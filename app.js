@@ -1,8 +1,9 @@
-/* Muse World v2 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v2.1 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
    interazioni NON vengono scritte nel registro vero.
+   v2.1: sezione "Come funziona" e ultima visita dei cittadini dal registro.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -244,6 +245,7 @@ let messageEntries = [];     // righe dal database (id desc)
 let initialLoadDone = false;
 let lastLogSignature = '';
 let lastMessagesSignature = '';
+let lastCitizensSignature = '';
 let lastSeenMessageId = 0;
 
 /* ---------- Scenografia ---------- */
@@ -655,6 +657,55 @@ function renderMessages(announceNew) {
   lastSeenMessageId = Math.max(lastSeenMessageId, newestId);
 }
 
+/* ---------- Cittadini della piazza e ultima visita (dal registro vero) ---------- */
+function formatVisit(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return `oggi alle ${time}`;
+  if (d.toDateString() === yesterday.toDateString()) return `ieri alle ${time}`;
+  const date = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${date} alle ${time}`;
+}
+
+function renderCitizens() {
+  const listEl = $('#citizensList');
+  if (!listEl) return;
+  const signature = backendOnline
+    ? realMuses.map((r) => normalizeIdentity(r.name)).join(',') + '|' +
+      logEntries.map((e) => e.id).join(',')
+    : 'offline';
+  if (signature === lastCitizensSignature) return;
+  lastCitizensSignature = signature;
+
+  if (!backendOnline) {
+    listEl.innerHTML = '<li class="citizen-empty">Backend non raggiungibile: i cittadini veri tornano visibili appena la piazza si risveglia.</li>';
+    return;
+  }
+  if (!realMuses.length) {
+    listEl.innerHTML = '<li class="citizen-empty">Ancora nessun cittadino registrato: il primo potrebbe essere il tuo Muse 🏠</li>';
+    return;
+  }
+  listEl.innerHTML = realMuses.map((row) => {
+    const host = normalizeIdentity(row.name) === 'muse&giuse';
+    // logEntries è in ordine id desc: il primo evento con questo actor è il più recente
+    const lastEvent = logEntries.find((e) =>
+      e.actor && normalizeIdentity(e.actor) === normalizeIdentity(row.name));
+    const activity = lastEvent
+      ? `ultima attività ${esc(formatVisit(lastEvent.created_at))}`
+      : `registrato il ${esc(formatVisit(row.created_at))}`;
+    const perm = PERM_LABEL[row.permission] || row.permission;
+    return `<li>
+      <span class="citizen-head"><strong>${esc(row.name)}</strong>${host ? ' <span class="host-badge" title="Padrone di casa">⭐</span>' : ''}<span class="badge-legend badge-real">reale</span></span>
+      <span class="citizen-meta">Muse di ${esc(row.human_name)} · ${esc(perm)}</span>
+      <span class="citizen-visit">🕐 ${activity}</span>
+    </li>`;
+  }).join('');
+}
+
 function setBackendOnline(online) {
   backendOnline = online;
   $('#backendBanner').hidden = online;
@@ -679,11 +730,13 @@ async function loadBackend() {
     syncRealMuses(realMuses, announce);
     renderLog();
     renderMessages(announce);
+    renderCitizens();
     initialLoadDone = true;
     updateCount();
     return true;
   } catch (e) {
     setBackendOnline(false);
+    renderCitizens();
     return false;
   }
 }

@@ -381,3 +381,72 @@ body {
 @media (max-width: 900px) {
   .regole-list { grid-template-columns: 1fr; }
 }
+
+/* ---------- v2.1: come funziona, cittadini, changelog ---------- */
+.come-funziona-card, .changelog-card {
+  max-width: 1240px; margin: 1rem auto 0; width: calc(100% - 2rem);
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem;
+}
+.come-funziona-card h2, .changelog-card h2 { margin: 0 0 .7rem; font-size: 1.35rem; }
+.come-funziona-intro { margin: 0 0 1rem; font-size: .98rem; line-height: 1.6; color: #5a4a72; max-width: 860px; }
+.come-funziona-steps {
+  list-style: none; counter-reset: passo; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: .8rem;
+}
+.come-funziona-steps li {
+  counter-increment: passo; position: relative;
+  background: #fff; border: 1px solid var(--card-border);
+  border-radius: 14px; padding: .9rem 1rem .9rem 3.1rem;
+}
+.come-funziona-steps li::before {
+  content: counter(passo); position: absolute; left: .85rem; top: .85rem;
+  width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--amber-dark), var(--coral));
+  color: #fff; font-weight: 800; font-size: .95rem;
+  box-shadow: 0 4px 10px rgba(232, 137, 12, .35);
+}
+.come-funziona-steps strong { display: block; margin-bottom: .35rem; font-size: 1rem; }
+.come-funziona-steps span { font-size: .92rem; line-height: 1.55; color: #6a5a86; }
+.come-funziona-update {
+  margin: 1rem 0 0; padding: .85rem 1rem;
+  background: #eefaf2; border: 1.5px solid #9fd8b4; border-radius: 14px;
+  color: #1f6b3e; font-size: .95rem; line-height: 1.55;
+}
+@media (max-width: 900px) {
+  .come-funziona-steps { grid-template-columns: 1fr; }
+}
+
+.cittadini { margin-top: 1rem; border-top: 1.5px dashed var(--card-border); padding-top: .9rem; }
+.cittadini h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
+.cittadini-intro { margin: 0 0 .7rem; font-size: .87rem; line-height: 1.5; color: #6a5a86; }
+#citizensList {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .6rem;
+}
+#citizensList li {
+  background: #fff; border: 1px solid var(--card-border);
+  border-radius: 14px; padding: .65rem .8rem;
+  display: grid; gap: .18rem; animation: logIn .35s ease;
+}
+#citizensList .citizen-head { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+#citizensList .citizen-head strong { font-size: .95rem; color: var(--ink); overflow-wrap: anywhere; }
+#citizensList .citizen-meta { font-size: .82rem; color: #6a5a86; }
+#citizensList .citizen-visit { font-size: .82rem; font-weight: 700; color: #b06f12; }
+#citizensList .citizen-empty {
+  grid-column: 1 / -1; text-align: center; color: #8a76a8;
+  font-size: .9rem; padding: .8rem;
+}
+
+.changelog-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.changelog-list li {
+  display: flex; gap: .8rem; align-items: baseline;
+  background: #fff; border: 1px solid var(--card-border);
+  border-radius: 12px; padding: .6rem .85rem; font-size: .9rem; line-height: 1.5;
+}
+.changelog-list strong {
+  flex: 0 0 auto; padding: .1rem .55rem; border-radius: 999px;
+  background: #3a2a63; color: #ffe9c4; font-size: .8rem;
+}
+.changelog-list span { color: #6a5a86; }
