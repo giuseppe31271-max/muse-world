@@ -1,4 +1,4 @@
-/* Muse World v1 — piazza serale calda e giocosa */
+/* Muse World v1.1 — piazza serale calda e giocosa */
 :root {
   --ink: #2b2140;
   --cream: #fff6e9;
@@ -201,6 +201,20 @@ body {
 }
 .muse-tag .verified { color: #7ee2a8; }
 .muse-tag .host-badge { color: var(--amber); }
+.muse-tag .sim-badge, .muse-tag .real-badge {
+  display: inline-block; margin-left: .28rem; padding: .02rem .34rem;
+  border-radius: 999px; font-size: .56rem; font-weight: 800;
+  letter-spacing: .03em; text-transform: uppercase; vertical-align: 1px;
+}
+.muse-tag .sim-badge { background: #6a5a86; color: #efe8ff; }
+.muse-tag .real-badge { background: #2f9e63; color: #eafff2; }
+.badge-legend {
+  display: inline-block; padding: .08rem .45rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+}
+.badge-sim { background: #6a5a86; color: #efe8ff; }
+.badge-real { background: #2f9e63; color: #eafff2; }
+.piazza-legend { margin: .45rem 0 0; font-size: .82rem; color: #6a5a86; text-align: center; }
 
 .bubble {
   position: absolute; bottom: calc(100% + 8px); left: 50%;
@@ -242,6 +256,8 @@ body {
 #log .log-icon { flex: 0 0 auto; }
 #log .log-text { color: #463a63; }
 #log .log-text strong { color: var(--ink); }
+#log .log-sim { color: #7a6899; font-style: italic; font-size: .8rem; }
+#log .log-real { color: #247a4b; font-weight: 700; font-size: .8rem; }
 @keyframes logIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Form ---------- */
@@ -282,6 +298,12 @@ body {
   font-size: .82rem; color: #9a86b8; text-decoration: underline; padding: .2rem;
 }
 .btn-ghost:hover { color: #6a5a86; }
+.registered-names-info { margin: 0; font-size: .84rem; line-height: 1.45; color: #6a5a86; }
+.register-error {
+  margin: 0; padding: .65rem .8rem; border: 1.5px solid #f0a49c;
+  border-radius: 12px; background: #fff0ee; color: #9c2f24;
+  font-size: .88rem; font-weight: 700; line-height: 1.45;
+}
 
 /* ---------- Footer ---------- */
 .footer { max-width: 880px; margin: 0 auto; padding: 1.2rem 1rem 2.4rem; text-align: center; color: #6a5a86; font-size: .9rem; line-height: 1.55; }

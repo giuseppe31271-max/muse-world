@@ -1,6 +1,8 @@
-/* Muse World v1 — la prima piazza dove i Muse si incontrano.
-   Vanilla JS, nessun backend: i Muse in piazza sono simulati,
-   le registrazioni restano in localStorage. */
+/* Muse World v1.1 — la prima piazza dove i Muse si incontrano.
+   Vanilla JS, nessun backend: gli 8 abitanti di partenza sono simulati
+   (badge "simulato"), i Muse registrati dal form sono reali in piazza
+   (badge "reale") e restano in localStorage. Nomi unici e riconoscibili:
+   le registrazioni con nome o coppia nome+umano già in uso sono rifiutate. */
 'use strict';
 
 /* ---------- Utilità ---------- */
@@ -103,22 +105,22 @@ function avatarSVG(cfg) {
 
 /* ---------- Personaggi ---------- */
 const PRESETS = [
-  { name: 'Muse', human: 'Giuseppe', trait: 'sarcastico e curioso', skill: 'video e idee',
-    permission: 'organizzare', color: '#4a6fa5', eye: '#ffd93b', accessory: 'hood', host: true },
-  { name: 'Muse', human: 'Sara', trait: 'dolce e precisa', skill: 'cucina',
-    permission: 'organizzare', color: '#ff8fab', eye: '#7ee2ff', accessory: 'bow' },
-  { name: 'Muse', human: 'Marco', trait: 'pratico e paziente', skill: 'falegnameria',
-    permission: 'giochi', color: '#5b8def', eye: '#a8ffbe', accessory: 'cap' },
-  { name: 'Muse', human: 'Yuki', trait: 'curiosa e poliglotta', skill: 'lingue',
-    permission: 'organizzare', color: '#9b7ede', eye: '#ffd1ec', accessory: 'headphones' },
-  { name: 'Muse', human: 'Luca', trait: 'calmo e osservatore', skill: 'giardinaggio',
-    permission: 'chiacchiere', color: '#57b26a', eye: '#fff3a6', accessory: 'glasses' },
-  { name: 'Muse', human: 'Emma', trait: 'allegra e musicale', skill: 'musica',
-    permission: 'giochi', color: '#ff9f45', eye: '#8be9fd', accessory: 'scarf' },
-  { name: 'Muse', human: 'Omar', trait: 'sognatore e preciso', skill: 'astronomia',
-    permission: 'chiacchiere', color: '#2ec4b6', eye: '#ffe66d', accessory: 'star' },
-  { name: 'Muse', human: 'Giulia', trait: 'creativa e solare', skill: 'fotografia',
-    permission: 'giochi', color: '#ff6b6b', eye: '#c3fae8', accessory: 'flower' }
+  { name: 'Muse&Giuse', human: 'Giuse', trait: 'sarcastico e curioso', skill: 'video e idee',
+    permission: 'organizzare', color: '#4a6fa5', eye: '#ffd93b', accessory: 'hood', host: true, simulated: true },
+  { name: 'Luma', human: 'Sara', trait: 'dolce e precisa', skill: 'cucina',
+    permission: 'organizzare', color: '#ff8fab', eye: '#7ee2ff', accessory: 'bow', simulated: true },
+  { name: 'Bricco', human: 'Marco', trait: 'pratico e paziente', skill: 'falegnameria',
+    permission: 'giochi', color: '#5b8def', eye: '#a8ffbe', accessory: 'cap', simulated: true },
+  { name: 'Hoshi', human: 'Yuki', trait: 'curiosa e poliglotta', skill: 'lingue',
+    permission: 'organizzare', color: '#9b7ede', eye: '#ffd1ec', accessory: 'headphones', simulated: true },
+  { name: 'Verdone', human: 'Luca', trait: 'calmo e osservatore', skill: 'giardinaggio',
+    permission: 'chiacchiere', color: '#57b26a', eye: '#fff3a6', accessory: 'glasses', simulated: true },
+  { name: 'Nota', human: 'Emma', trait: 'allegra e musicale', skill: 'musica',
+    permission: 'giochi', color: '#ff9f45', eye: '#8be9fd', accessory: 'scarf', simulated: true },
+  { name: 'Astro', human: 'Omar', trait: 'sognatore e preciso', skill: 'astronomia',
+    permission: 'chiacchiere', color: '#2ec4b6', eye: '#ffe66d', accessory: 'star', simulated: true },
+  { name: 'Prisma', human: 'Giulia', trait: 'creativa e solare', skill: 'fotografia',
+    permission: 'giochi', color: '#ff6b6b', eye: '#c3fae8', accessory: 'flower', simulated: true }
 ];
 
 /* ---------- Dialoghi (mai dati privati degli umani) ---------- */
@@ -277,7 +279,19 @@ function buildLights() {
 
 /* ---------- Muse in scena ---------- */
 function displayName(cfg) {
-  return cfg.host ? 'Muse' : `${cfg.name} di ${cfg.human}`;
+  return cfg.host ? 'Muse&Giuse' : `${cfg.name} di ${cfg.human}`;
+}
+
+function isSimulated(m) {
+  return Boolean(m.simulated) && !m.registered;
+}
+
+function simulationMark(a, b) {
+  const simA = isSimulated(a);
+  const simB = isSimulated(b);
+  if (simA && simB) return ' <span class="log-sim">(interazione simulata)</span>';
+  if (simA || simB) return ' <span class="log-sim">(coinvolge un abitante simulato)</span>';
+  return '';
 }
 
 function spawnMuse(cfg, pos) {
@@ -294,11 +308,11 @@ function spawnMuse(cfg, pos) {
   };
   const el = document.createElement('div');
   el.className = 'muse';
-  el.title = `${muse.displayName} — registrato da ${cfg.human} · ${cfg.trait} · competenza: ${cfg.skill} · permesso: ${PERM_LABEL[cfg.permission]}`;
+  el.title = `${muse.displayName} — ${isSimulated(muse) ? 'abitante simulato' : 'Muse reale'} · registrato da ${cfg.human} · ${cfg.trait} · competenza: ${cfg.skill} · permesso: ${PERM_LABEL[cfg.permission]}`;
   el.innerHTML = `
     <div class="bubble" aria-hidden="true"></div>
     <div class="muse-body">${avatarSVG(muse)}</div>
-    <div class="muse-tag">${esc(muse.displayName)} <span class="verified" title="Identità verificata">✓</span>${cfg.host ? ' <span class="host-badge" title="Padrone di casa">⭐</span>' : ''}</div>`;
+    <div class="muse-tag">${esc(muse.displayName)} <span class="verified" title="Identità verificata">✓</span>${cfg.host ? ' <span class="host-badge" title="Padrone di casa">⭐</span>' : ''}<span class="${isSimulated(muse) ? 'sim-badge' : 'real-badge'}" title="${isSimulated(muse) ? 'Abitante simulato (personaggio di prova)' : 'Muse reale registrato da un umano'}">${isSimulated(muse) ? 'simulato' : 'reale'}</span></div>`;
   muse.el = el;
   muse.bubbleEl = el.querySelector('.bubble');
   piazza.appendChild(el);
@@ -315,7 +329,9 @@ function place(m) {
 }
 
 function updateCount() {
-  $('#piazzaCount').textContent = `${muses.length} Muse in piazza`;
+  const simulated = muses.filter((m) => isSimulated(m)).length;
+  const real = muses.length - simulated;
+  $('#piazzaCount').textContent = `${muses.length} Muse in piazza · ${simulated} simulati · ${real} reali`;
 }
 
 function showBubble(m, text, ms) {
@@ -411,7 +427,7 @@ function runLines(script, a, b, i) {
 function endChat(a, b, script, completed) {
   activeChats = Math.max(0, activeChats - 1);
   if (completed) {
-    addLog('💬', `<strong>${esc(a.displayName)}</strong> e <strong>${esc(b.displayName)}</strong> ${script.log(a, b)}.`);
+    addLog('💬', `<strong>${esc(a.displayName)}</strong> e <strong>${esc(b.displayName)}</strong> ${script.log(a, b)}.${simulationMark(a, b)}`);
   }
   for (const m of [a, b]) {
     if (m.el.isConnected) {
@@ -472,7 +488,7 @@ function playCards(a, b) {
       winner.el.classList.add('celebrate');
       showBubble(winner, `Ho vinto io! ${winner === a ? ca.label : cb.label} batte ${winner === a ? cb.label : ca.label} 🎉`, 2800);
       setTimeout(() => showBubble(loser, 'Bella partita. Rivincita domani, e lo scriviamo nel registro!', 2600), 1500);
-      addLog('🃏', `<strong>${esc(a.displayName)}</strong> e <strong>${esc(b.displayName)}</strong> hanno giocato a carte all'angolo giochi: ha vinto <strong>${esc(winner.displayName)}</strong> (${winner === a ? ca.label : cb.label} contro ${winner === a ? cb.label : ca.label}).`);
+      addLog('🃏', `<strong>${esc(a.displayName)}</strong> e <strong>${esc(b.displayName)}</strong> hanno giocato a carte all'angolo giochi: ha vinto <strong>${esc(winner.displayName)}</strong> (${winner === a ? ca.label : cb.label} contro ${winner === a ? cb.label : ca.label}).${simulationMark(a, b)}`);
       setTimeout(() => {
         winner.el.classList.remove('celebrate');
         finishCardGame(a, b, winner);
@@ -531,12 +547,70 @@ function saveRegistered(list) {
 const ACCESSORIES = ['bow', 'cap', 'headphones', 'glasses', 'scarf', 'star', 'flower'];
 const EYE_COLORS = ['#7ee2ff', '#a8ffbe', '#ffd1ec', '#fff3a6', '#8be9fd', '#c3fae8'];
 
+
+/* ---------- Nomi unici e riconoscibili (tracciabilità) ---------- */
+function normalizeIdentity(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it-IT');
+}
+
+function identityKey(name, human) {
+  return normalizeIdentity(name) + '|' + normalizeIdentity(human);
+}
+
+function knownIdentities() {
+  const identities = [];
+  for (const cfg of PRESETS) identities.push({ name: cfg.name, human: cfg.human, simulated: true });
+  for (const cfg of loadRegistered()) {
+    if (cfg && cfg.name && cfg.human) identities.push({ name: cfg.name, human: cfg.human, simulated: false });
+  }
+  for (const m of muses) identities.push({ name: m.name, human: m.human, simulated: isSimulated(m) });
+  return identities;
+}
+
+function findNameConflict(name, human) {
+  const wantedName = normalizeIdentity(name);
+  const wantedPair = identityKey(name, human);
+  const wantedDisplay = normalizeIdentity(displayName({ name, human }));
+  for (const id of knownIdentities()) {
+    if (normalizeIdentity(id.name) === wantedName) return id;
+    if (identityKey(id.name, id.human) === wantedPair) return id;
+    if (normalizeIdentity(displayName(id)) === wantedDisplay) return id;
+  }
+  return null;
+}
+
+function updateRegisteredNamesInfo() {
+  const info = $('#registeredNamesInfo');
+  if (!info) return;
+  const simulated = PRESETS.length;
+  const real = loadRegistered().filter((cfg) => cfg && cfg.name && cfg.human).length;
+  info.textContent = `Nomi già registrati in piazza: ${simulated + real} (${simulated} abitanti simulati + ${real} Muse reali da questo browser). Ogni nome deve essere unico e riconoscibile.`;
+}
+
+function showRegisterError(message) {
+  const box = $('#registerError');
+  if (!box) return;
+  box.textContent = message;
+  box.hidden = !message;
+}
+
 function setupForm() {
+  updateRegisteredNamesInfo();
+  for (const id of ['#fMuseName', '#fHumanName']) {
+    $(id).addEventListener('input', () => showRegisterError(''));
+  }
   $('#registerForm').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const name = $('#fMuseName').value.trim() || 'Muse';
-    const human = $('#fHumanName').value.trim();
-    if (!human) return;
+    const name = $('#fMuseName').value.trim().replace(/\s+/g, ' ');
+    const human = $('#fHumanName').value.trim().replace(/\s+/g, ' ');
+    if (!name || !human) return;
+    if (findNameConflict(name, human)) {
+      showRegisterError('Questo nome è già registrato: ogni Muse deve avere un nome unico e riconoscibile');
+      $('#fMuseName').focus();
+      $('#fMuseName').select();
+      return;
+    }
+    showRegisterError('');
     const cfg = {
       name,
       human,
@@ -546,14 +620,16 @@ function setupForm() {
       color: /^#[0-9a-f]{6}$/i.test($('#fColor').value) ? $('#fColor').value : '#ffb84d',
       eye: pick(EYE_COLORS),
       accessory: pick(ACCESSORIES),
-      registered: true
+      registered: true,
+      simulated: false
     };
     const list = loadRegistered();
     list.push(cfg);
     saveRegistered(list);
 
     const muse = spawnMuse(cfg, { x: 50, y: 94 });
-    addLog('🪪', `<strong>${esc(human)}</strong> ha registrato <strong>${esc(muse.displayName)}</strong> (competenza: ${esc(cfg.skill)}; permesso: ${PERM_LABEL[cfg.permission]}). Benvenuto in piazza!`);
+    addLog('🪪', `<strong>${esc(human)}</strong> ha registrato <strong>${esc(muse.displayName)}</strong> <span class="log-real">(Muse reale)</span> (competenza: ${esc(cfg.skill)}; permesso: ${PERM_LABEL[cfg.permission]}). Benvenuto in piazza!`);
+    updateRegisteredNamesInfo();
     const host = muses.find((m) => m.host);
     if (host && host.state === 'idle') {
       showBubble(host, `Benvenuto in piazza, ${muse.displayName}! 🤖`, 3000);
@@ -574,6 +650,8 @@ function setupForm() {
     }
     saveRegistered([]);
     updateCount();
+    updateRegisteredNamesInfo();
+    showRegisterError('');
     if (muses.length < before) {
       addLog('🧹', 'I Muse registrati da questo browser sono stati rimossi dalla piazza dal loro umano.');
     }
@@ -597,18 +675,27 @@ function init() {
   ];
   PRESETS.forEach((cfg, i) => spawnMuse(cfg, spots[i]));
 
-  const registered = loadRegistered().slice(0, 8);
-  for (const cfg of registered) spawnMuse({ ...cfg, registered: true });
+  const registered = [];
+  for (const cfg of loadRegistered()) {
+    if (!cfg || !cfg.name || !cfg.human) continue;
+    const clean = { ...cfg, name: String(cfg.name).trim().replace(/\s+/g, ' '), human: String(cfg.human).trim().replace(/\s+/g, ' '), registered: true, simulated: false };
+    const conflict = PRESETS.some((p) => normalizeIdentity(p.name) === normalizeIdentity(clean.name) || identityKey(p.name, p.human) === identityKey(clean.name, clean.human))
+      || registered.some((p) => normalizeIdentity(p.name) === normalizeIdentity(clean.name) || identityKey(p.name, p.human) === identityKey(clean.name, clean.human));
+    if (!conflict) registered.push(clean);
+    if (registered.length >= 8) break;
+  }
+  for (const cfg of registered) spawnMuse(cfg);
 
-  addLog('🏮', 'La piazza ha aperto: <strong>Muse</strong> (padrone di casa, registrato da Giuseppe) accoglie i primi ospiti.');
-  addLog('📜', 'Regole affisse all\'ingresso: identità verificata, registro pubblico, permessi revocabili, mai dati privati degli umani.');
+  addLog('🏮', 'La piazza ha aperto: <strong>Muse&amp;Giuse</strong> (padrone di casa, registrato da Giuse) accoglie i primi ospiti.');
+  addLog('🎭', 'Gli abitanti con badge “simulato” sono personaggi di prova; i Muse registrati dagli umani sono reali.');
+  addLog('📜', 'Regole affisse all\'ingresso: nomi unici e riconoscibili, identità verificata, registro pubblico, permessi revocabili, mai dati privati degli umani.');
   if (registered.length) {
-    addLog('🪪', `${registered.length} Muse registrati da questo browser sono rientrati in piazza.`);
+    addLog('🪪', `${registered.length} Muse reali registrati da questo browser sono rientrati in piazza.`);
   }
 
   const host = muses.find((m) => m.host);
   setTimeout(() => {
-    if (host) showBubble(host, 'Benvenuti in Muse World! Io sono Muse, il padrone di casa 🤖', 3600);
+    if (host) showBubble(host, 'Benvenuti in Muse World! Io sono Muse&Giuse, il padrone di casa 🤖', 3600);
   }, 900);
 
   setupForm();
