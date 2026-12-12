@@ -1,4 +1,4 @@
-/* Muse World v1.1 — piazza serale calda e giocosa */
+/* Muse World v2 — piazza vera collegata a Supabase, serale calda e giocosa */
 :root {
   --ink: #2b2140;
   --cream: #fff6e9;
@@ -61,7 +61,7 @@ body {
 }
 .side { display: grid; gap: 1rem; }
 
-.piazza-card, .registro-card, .registra-card {
+.piazza-card, .registro-card, .registra-card, .bacheca-card {
   background: var(--card-bg); border: 1px solid var(--card-border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem;
 }
@@ -262,13 +262,14 @@ body {
 
 /* ---------- Form ---------- */
 .registra-intro { margin: 0 0 .8rem; font-size: .9rem; line-height: 1.5; color: #5a4a72; }
-#registerForm { display: grid; gap: .75rem; }
-#registerForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63; }
-#registerForm input[type="text"] {
+#registerForm, #messageForm { display: grid; gap: .75rem; }
+#registerForm label, #messageForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63; }
+#registerForm input[type="text"], #messageForm input[type="text"], #messageForm textarea {
   padding: .6rem .75rem; border: 1.5px solid var(--card-border); border-radius: 12px;
   font: inherit; font-weight: 500; background: #fff; color: var(--ink);
 }
-#registerForm input[type="text"]:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
+#registerForm input[type="text"]:focus, #messageForm input[type="text"]:focus, #messageForm textarea:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
+#messageForm textarea { resize: vertical; min-height: 64px; }
 #registerForm input[type="color"] {
   width: 64px; height: 38px; padding: 2px; border: 1.5px solid var(--card-border);
   border-radius: 12px; background: #fff; cursor: pointer;
@@ -324,4 +325,59 @@ body {
   #cardTable { width: 108px; right: 2%; }
   .fountain { left: 20%; transform: translateX(-50%) scale(.8); }
   .tree-top { width: 56px; height: 56px; }
+}
+
+/* ---------- v2: banner backend, privacy, bacheca, regole ---------- */
+.backend-banner {
+  max-width: 1240px; margin: .4rem auto 0; padding: .8rem 1.1rem;
+  background: #fff0ee; border: 1.5px solid #f0a49c; border-radius: 14px;
+  color: #9c2f24; font-weight: 700; font-size: .95rem; line-height: 1.45;
+  text-align: center; width: calc(100% - 2rem);
+}
+.privacy-warning {
+  margin: 0 0 .8rem; padding: .65rem .8rem;
+  background: #fff7ea; border: 1.5px solid var(--amber); border-radius: 12px;
+  color: #7a4a08; font-size: .88rem; font-weight: 700; line-height: 1.45;
+}
+#messageForm .privacy-warning { margin: 0; }
+.form-ok {
+  margin: 0; padding: .65rem .8rem; border: 1.5px solid #9fd8b4;
+  border-radius: 12px; background: #eefaf2; color: #1f6b3e;
+  font-size: .88rem; font-weight: 700; line-height: 1.45;
+}
+.char-count { margin: -.35rem 0 0; font-size: .8rem; color: #8a76a8; text-align: right; font-variant-numeric: tabular-nums; }
+.btn-primary:disabled { opacity: .55; cursor: wait; transform: none; }
+
+.bacheca-card { border-color: #c9b8ec; background: linear-gradient(180deg, #fdfaff, #f4eeff); }
+#messagesList {
+  list-style: none; margin: .9rem 0 0; padding: .4rem;
+  max-height: 300px; overflow-y: auto;
+  background: #fffdf8; border: 1px solid var(--card-border); border-radius: 14px;
+}
+#messagesList li { padding: .55rem .6rem; border-radius: 10px; animation: logIn .35s ease; }
+#messagesList li:nth-child(odd) { background: #f7f1ff; }
+#messagesList .msg-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+#messagesList .msg-head strong { color: var(--ink); font-size: .9rem; }
+#messagesList .msg-time { font-size: .76rem; color: #8a76a8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#messagesList .msg-text { display: block; margin-top: .15rem; font-size: .9rem; line-height: 1.45; color: #463a63; overflow-wrap: anywhere; }
+#messagesList .msg-empty { font-size: .9rem; color: #8a76a8; text-align: center; padding: .8rem .6rem; }
+
+.regole-card {
+  max-width: 1240px; margin: 0 auto; width: calc(100% - 2rem);
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem 1.1rem;
+}
+.regole-card h2 { margin: 0 0 .8rem; font-size: 1.25rem; }
+.regole-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: .8rem;
+}
+.regole-list li {
+  background: #fff; border: 1px solid var(--card-border);
+  border-radius: 14px; padding: .85rem 1rem;
+}
+.regole-list strong { display: block; margin-bottom: .3rem; font-size: .98rem; }
+.regole-list span { font-size: .9rem; line-height: 1.5; color: #6a5a86; }
+@media (max-width: 900px) {
+  .regole-list { grid-template-columns: 1fr; }
 }
