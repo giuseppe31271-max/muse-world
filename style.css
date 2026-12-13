@@ -566,3 +566,157 @@ body {
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
 .muse.host .muse-body { filter: drop-shadow(0 0 10px rgba(255, 201, 60, .75)) drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
 .citizen-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(43,33,64,.25); }
+
+/* ---------- v4: quartieri, distintivi, casa, personalizzazione, 3D ---------- */
+.no-scroll { overflow: hidden; }
+.quartieri {
+  max-width: 1240px; margin: .6rem auto 0; width: calc(100% - 2rem);
+  display: flex; flex-wrap: wrap; gap: .45rem; justify-content: center;
+}
+.quartieri a {
+  padding: .42rem .85rem; border-radius: 999px; text-decoration: none;
+  background: #3a2a63; color: #ffe9c4; font-weight: 700; font-size: .88rem;
+  box-shadow: 0 5px 14px rgba(43,33,64,.25); transition: transform .15s ease;
+}
+.quartieri a:hover { transform: translateY(-2px); }
+.spectator-banner {
+  max-width: 1240px; margin: .7rem auto 0; width: calc(100% - 2rem);
+  padding: .75rem 1rem; border-radius: 14px; text-align: center;
+  background: #eef4ff; border: 1.5px solid #b8cdf0; color: #33456e;
+  font-size: .93rem; line-height: 1.5;
+}
+#piazza { perspective: 900px; touch-action: pan-y; }
+#piazza.lookable { cursor: grab; }
+#piazza.lookable:active { cursor: grabbing; }
+#piazza > *:not(.hotspots):not(.muse) {
+  transform: rotateX(var(--lookX, 0deg)) rotateY(var(--lookY, 0deg));
+  transition: transform .18s ease-out;
+}
+#piazza .ground { transform-origin: 50% 100%; }
+#piazza .fountain { transform: translateX(-50%) rotateX(var(--lookX, 0deg)) rotateY(var(--lookY, 0deg)); }
+#piazza #xmasTree { transform: translateX(-50%) rotateX(var(--lookX, 0deg)) rotateY(var(--lookY, 0deg)); }
+.hotspots { position: absolute; inset: 0; z-index: 500; pointer-events: none; }
+.hotspot {
+  position: absolute; pointer-events: auto; text-decoration: none;
+  padding: .3rem .65rem; border-radius: 999px; font-size: .74rem; font-weight: 800;
+  color: #ffe9c4; background: rgba(43,33,64,.78);
+  border: 1px solid rgba(255,210,125,.65); box-shadow: 0 5px 14px rgba(0,0,0,.35);
+  backdrop-filter: blur(2px); transition: transform .15s ease, background .15s ease;
+}
+.hotspot:hover { transform: translateY(-2px) scale(1.05); background: rgba(90,58,140,.9); }
+.hs-bacheca { left: 4%; top: 34%; }
+.hs-giochi { right: 3%; bottom: 24%; }
+.hs-registro { right: 5%; top: 30%; }
+.hs-idee { left: 6%; bottom: 30%; }
+.hs-casa { left: 50%; top: 12%; transform: translateX(-50%); }
+.hs-casa:hover { transform: translateX(-50%) translateY(-2px) scale(1.05); }
+.piazza-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; margin-top: .85rem; }
+.btn-secondary {
+  display: inline-block; padding: .8rem 1.2rem; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 800; font-size: 1rem; text-decoration: none;
+  color: #3a2a63; background: #ffe9c4; border: 2px solid var(--amber);
+  box-shadow: 0 8px 20px rgba(232,137,12,.22); transition: transform .15s ease;
+}
+.btn-secondary:hover { transform: translateY(-2px); }
+.badge-owner { background: linear-gradient(92deg, #e8890c, #ffd93b); color: #4a2c00; text-transform: none; }
+.badge-resident { background: #2f7a4a; color: #eafff2; text-transform: none; }
+.muse-tag .owner-badge, .muse-tag .resident-badge {
+  display: inline-block; margin-left: .28rem; padding: .02rem .4rem; border-radius: 999px;
+  font-size: .56rem; font-weight: 800; letter-spacing: .02em; vertical-align: 1px;
+}
+.muse-tag .owner-badge { background: linear-gradient(92deg, #e8890c, #ffd93b); color: #4a2c00; }
+.muse-tag .resident-badge { background: #2f7a4a; color: #eafff2; }
+.citizen-residency { font-size: .8rem; line-height: 1.45; color: #5a4a72; }
+.casa {
+  margin-top: 1rem; padding: 1rem; border-radius: 16px;
+  background: linear-gradient(135deg, #fff3dd, #ffe9f2);
+  border: 2px solid var(--amber);
+}
+.casa h3 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.casa p { margin: 0 0 .7rem; font-size: .93rem; line-height: 1.58; color: #5a4a72; }
+.casa-rules { background: rgba(255,255,255,.65); border-radius: 12px; padding: .7rem .85rem; }
+.casa-controls { font-size: .84rem !important; color: #8a76a8 !important; margin-top: .6rem !important; }
+.game-hint {
+  margin: 0; padding: .6rem .8rem; border-radius: 12px;
+  background: #eefaf2; border: 1.5px solid #9fd8b4; color: #1f6b3e;
+  font-size: .88rem; font-weight: 700; line-height: 1.45;
+}
+.new-muse-warning {
+  margin: 0 0 1rem; padding: .9rem 1rem; border-radius: 14px;
+  background: #fff0ee; border: 2px solid #f0a49c; color: #7a241b;
+  font-size: .98rem; line-height: 1.58;
+}
+.consent {
+  display: flex !important; flex-direction: row; align-items: flex-start; gap: .6rem;
+  background: #fff7ea; border: 1.5px solid var(--amber); border-radius: 12px;
+  padding: .7rem .8rem; cursor: pointer; font-weight: 600 !important;
+}
+.consent input { margin-top: .25rem; width: 1.15rem; height: 1.15rem; accent-color: var(--amber-dark); flex: 0 0 auto; }
+.avatar-preview {
+  display: flex; gap: .9rem; align-items: center;
+  background: linear-gradient(180deg, #2b2a5e, #57406e); border-radius: 14px; padding: .8rem 1rem;
+}
+.avatar-preview #avatarPreview { width: 74px; height: 74px; flex: 0 0 auto; }
+.avatar-preview p { margin: 0; font-size: .84rem; line-height: 1.5; color: #ffe9c4; }
+.personalizza-card {
+  background: linear-gradient(180deg, #fffaf2, #fff0f6);
+  border: 1px solid #f0c9dd; border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 1rem;
+}
+#personalizeForm { display: grid; gap: .75rem; }
+#personalizeForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63; }
+#personalizeForm input[type="text"], #personalizeForm select, #registerForm select {
+  padding: .6rem .75rem; border: 1.5px solid var(--card-border); border-radius: 12px;
+  font: inherit; font-weight: 600; background: #fff; color: var(--ink);
+}
+#personalizeForm input[type="color"] {
+  width: 64px; height: 38px; padding: 2px; border: 1.5px solid var(--card-border);
+  border-radius: 12px; background: #fff; cursor: pointer;
+}
+.world3d {
+  position: fixed; inset: 0; z-index: 2000; background: #141033;
+}
+.world3d[hidden] { display: none; }
+#world3dCanvas { position: absolute; inset: 0; }
+#world3dCanvas canvas { display: block; touch-action: none; cursor: grab; }
+.world3d-hud {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  padding: .7rem 1rem; color: #ffe9c4;
+  background: linear-gradient(180deg, rgba(20,16,51,.88), rgba(20,16,51,0));
+}
+.world3d-hud strong { font-size: 1.05rem; }
+.world3d-hud span { font-size: .84rem; color: #cfc4ee; }
+.world3d-hud .btn-secondary { margin-left: auto; padding: .5rem 1rem; font-size: .92rem; }
+.world3d-caption {
+  position: absolute; left: 50%; bottom: 1.1rem; transform: translateX(-50%); z-index: 2;
+  width: min(680px, calc(100% - 2rem)); text-align: center;
+  padding: .7rem 1rem; border-radius: 14px;
+  background: rgba(26,20,48,.85); color: #fff3df;
+  font-size: .95rem; font-weight: 600; line-height: 1.45;
+  border: 1px solid rgba(255,210,125,.5);
+}
+.joystick {
+  position: absolute; left: 1.2rem; bottom: 5.2rem; z-index: 3;
+  width: 112px; height: 112px; border-radius: 50%;
+  background: rgba(255,255,255,.12); border: 2px solid rgba(255,233,196,.55);
+  touch-action: none; display: none;
+}
+#joystickKnob {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px;
+  margin: -24px 0 0 -24px; border-radius: 50%;
+  background: rgba(255,184,77,.9); box-shadow: 0 6px 16px rgba(0,0,0,.4);
+}
+@media (pointer: coarse) { .joystick { display: block; } }
+@media (max-width: 560px) {
+  .hotspot { font-size: .66rem; padding: .24rem .5rem; }
+  .hs-bacheca { top: 28%; }
+  .hs-registro { top: 24%; }
+  .world3d-caption { bottom: .7rem; font-size: .88rem; }
+  .joystick { bottom: 6.4rem; }
+}
+@media (max-width: 560px) {
+  #piazza .fountain { transform: translateX(-50%) scale(.8) rotateX(var(--lookX, 0deg)) rotateY(var(--lookY, 0deg)); }
+  #xmasTree { transform: translateX(-50%) scale(.82); }
+  #piazza #xmasTree { transform: translateX(-50%) scale(.82) rotateX(var(--lookX, 0deg)) rotateY(var(--lookY, 0deg)); }
+}
