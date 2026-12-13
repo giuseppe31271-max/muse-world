@@ -1,4 +1,4 @@
-/* Muse World v4.2 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v4.3 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -18,6 +18,8 @@
    v4.2: porta casa chiusa senza codice valido (invito salvato visibile e
    rimovibile), robot 3D rifatti, etichette SIMULATO leggibili; chi non
    c'è non si vede in scena, senza etichetta di assenza.
+   v4.3: presepe 3D curato e mercatini di Natale esplorabili (sei
+   bancarelle), hotspot/pulsanti dedicati e caption di prossimità.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -1454,6 +1456,17 @@ async function restoreCasaInvite() {
 let world3dState = null;
 function setupWorld3D() {
   const openPiazza = $('#enterPiazza3d');
+  const openFocus = async (focus) => {
+    if (!initialLoadDone) await loadBackend();
+    openWorld3D('piazza', focus);
+  };
+  const openPresepe = $('#enterPresepe3d');
+  if (openPresepe) openPresepe.addEventListener('click', () => openFocus('presepe'));
+  const openMercatini = $('#enterMercatini3d');
+  if (openMercatini) openMercatini.addEventListener('click', () => openFocus('mercatini'));
+  document.querySelectorAll('[data-open3d]').forEach((el) => {
+    el.addEventListener('click', (ev) => { ev.preventDefault(); openFocus(el.dataset.open3d); });
+  });
   const openCasa = $('#enterCasa3d');
   if (openPiazza) openPiazza.addEventListener('click', async () => {
     if (!initialLoadDone) await loadBackend(); /* presenza vera, non a vuoto */
@@ -1480,6 +1493,8 @@ function setupWorld3D() {
     }
   }, 600);
   if (location.hash === '#tour-piazza') setTimeout(() => openWorld3D('piazza'), 600);
+  if (location.hash === '#presepe-3d') setTimeout(() => openWorld3D('piazza', 'presepe'), 600);
+  if (location.hash === '#mercatini-3d') setTimeout(() => openWorld3D('piazza', 'mercatini'), 600);
 }
 function closeWorld3D() {
   const modal = $('#world3d');
@@ -1514,7 +1529,7 @@ function signTexture(text, sub, bg, fg) {
   const tex = new THREE.CanvasTexture(c);
   return tex;
 }
-function openWorld3D(mode) {
+function openWorld3D(mode, focus) {
   /* Difesa in profondità: nessun percorso apre la casa senza invito valido. */
   if (mode === 'casa' && !casaUnlocked) {
     const casa = $('#casa');
@@ -1540,7 +1555,7 @@ function openWorld3D(mode) {
   scene.fog = new THREE.Fog(scene.background, 18, 46);
   const camera = new THREE.PerspectiveCamera(68, holder.clientWidth / Math.max(1, holder.clientHeight), 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1)); /* mobile: tetto pixel ratio */
   renderer.setSize(holder.clientWidth, holder.clientHeight);
   holder.appendChild(renderer.domElement);
   scene.add(new THREE.AmbientLight(0xffe9c4, 0.75));
@@ -1550,7 +1565,14 @@ function openWorld3D(mode) {
   warm.position.set(0, 5, 0); scene.add(warm);
 
   const blockers = []; const zones = []; const animated = [];
-  const mat = (color, opts) => new THREE.MeshLambertMaterial({ color, ...(opts || {}) });
+  const matCache = new Map();
+  const mat = (color, opts) => {
+    if (!opts || (!opts.emissive && !opts.transparent)) {
+      if (!matCache.has(color)) matCache.set(color, new THREE.MeshLambertMaterial({ color }));
+      return matCache.get(color);
+    }
+    return new THREE.MeshLambertMaterial({ color, ...(opts || {}) });
+  };
   function box(x, y, z, w, h, d, color, opts) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
     m.position.set(x, y, z); scene.add(m); return m;
@@ -1746,6 +1768,417 @@ function openWorld3D(mode) {
     animated.push({ obj: points, kind: 'snow', phase: 0 });
   }
 
+  /* ---------- v4.3: presepe e mercatini di Natale ---------- */
+  function gAdd(parent, mesh, x, y, z) { mesh.position.set(x, y, z); parent.add(mesh); return mesh; }
+  function gBox(parent, x, y, z, w, h, d, color, opts) {
+    return gAdd(parent, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts)), x, y, z);
+  }
+  function gCyl(parent, x, y, z, rTop, rBot, h, color, seg) {
+    return gAdd(parent, new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 12), mat(color)), x, y, z);
+  }
+  function gSphere(parent, x, y, z, r, color, opts) {
+    return gAdd(parent, new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7), mat(color, opts)), x, y, z);
+  }
+  function gCone(parent, x, y, z, r, h, color, seg) {
+    return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), mat(color)), x, y, z);
+  }
+  function gSign(parent, x, y, z, w, h, text, sub, ry, bg, fg) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: signTexture(text, sub, bg, fg) }));
+    m.position.set(x, y, z); m.rotation.y = ry || 0; parent.add(m); return m;
+  }
+  function bulbRow(parent, x1, y, z1, x2, z2, n, sag) {
+    const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const b = gSphere(parent, x1 + (x2 - x1) * t,
+        y - Math.sin(t * Math.PI) * (sag || 0.16), z1 + (z2 - z1) * t,
+        0.055, colors[i % colors.length], { emissive: colors[i % colors.length] });
+      animated.push({ obj: b, kind: 'bulb', phase: i * 0.55 });
+    }
+  }
+  function garland(parent, x1, y, z1, x2, z2, n) {
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = x1 + (x2 - x1) * t; const z = z1 + (z2 - z1) * t;
+      const yy = y - Math.sin(t * Math.PI) * 0.14;
+      gSphere(parent, x, yy, z, 0.085, i % 2 ? 0x276b3f : 0x2f7a4a);
+      if (i % 3 === 0) gSphere(parent, x, yy - 0.07, z + 0.05, 0.04, 0xd63a2f, { emissive: 0x8f1d14 });
+    }
+  }
+  /* Personaggio stilizzato del presepe: veste, braccia, volto sereno. */
+  function nativityFigure(parent, x, z, ry, o) {
+    const opts = o || {};
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0;
+    const s = opts.scale || 1; g.scale.setScalar(s); parent.add(g);
+    const robeH = opts.kneel ? 0.72 : 1.02;
+    gCyl(g, 0, robeH / 2 + 0.04, 0, 0.21, opts.kneel ? 0.46 : 0.4, robeH, opts.robe, 14);
+    const torso = gSphere(g, 0, robeH + 0.16, 0, 0.27, opts.robe); torso.scale.set(1, 1.12, 0.82);
+    gCyl(g, 0, robeH - 0.06, 0, 0.27, 0.29, 0.09, opts.belt || 0x8a5a2b, 14); // cintura
+    if (opts.sash) { const sash = gBox(g, 0, robeH + 0.14, 0.2, 0.13, 0.52, 0.05, opts.sash); sash.rotation.z = 0.55; }
+    for (const side of [-1, 1]) { // braccia verso la mangiatoia / dono
+      const arm = gCyl(g, side * 0.3, robeH + 0.12, 0.12, 0.075, 0.09, 0.52, opts.robe, 9);
+      arm.rotation.z = side * 0.62; arm.rotation.x = opts.armsForward ? -0.95 : -0.35;
+      gSphere(g, side * (opts.armsForward ? 0.18 : 0.42), robeH - (opts.armsForward ? 0.02 : 0.12),
+        opts.armsForward ? 0.42 : 0.2, 0.075, opts.skin || 0xe8b48c);
+    }
+    const headY = robeH + 0.58;
+    gSphere(g, 0, headY, 0.02, 0.21, opts.skin || 0xe8b48c);
+    for (const dx of [-0.07, 0.07]) gSphere(g, dx, headY + 0.03, 0.21, 0.022, 0x2b2140);
+    const cheekL = gSphere(g, -0.12, headY - 0.05, 0.18, 0.04, 0xffb3a0); cheekL.scale.z = 0.4;
+    const cheekR = gSphere(g, 0.12, headY - 0.05, 0.18, 0.04, 0xffb3a0); cheekR.scale.z = 0.4;
+    if (opts.veil) { // velo di Maria
+      const veil = gSphere(g, 0, headY + 0.05, -0.07, 0.27, opts.veil); veil.scale.set(1.02, 1.18, 0.95);
+      const drape = gCone(g, 0, headY - 0.34, -0.14, 0.3, 0.72, opts.veil, 14); drape.scale.z = 0.72;
+      gSphere(g, 0, headY, 0.1, 0.19, opts.skin || 0xe8b48c); // volto davanti al velo
+      for (const dx of [-0.065, 0.065]) gSphere(g, dx, headY + 0.03, 0.28, 0.02, 0x2b2140);
+    } else if (opts.crown) {
+      gCyl(g, 0, headY + 0.22, 0, 0.17, 0.19, 0.16, 0xffd93b, 12);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        gCone(g, Math.cos(a) * 0.15, headY + 0.36, Math.sin(a) * 0.15, 0.045, 0.14, 0xffd93b, 6);
+      }
+      gSphere(g, 0, headY + 0.23, 0.19, 0.045, opts.gem || 0xd63a2f, { emissive: opts.gem || 0xd63a2f });
+    } else if (opts.turban) {
+      const turban = gSphere(g, 0, headY + 0.14, 0, 0.23, opts.turban); turban.scale.y = 0.72;
+      gSphere(g, 0, headY + 0.3, 0.1, 0.05, opts.gem || 0x3ecf7a, { emissive: opts.gem || 0x3ecf7a });
+    } else { // capelli / cappello da pastore
+      const hair = gSphere(g, 0, headY + 0.08, -0.04, 0.22, opts.hair || 0x5d3a2a); hair.scale.set(1, 0.82, 0.95);
+      if (opts.hat) {
+        gCyl(g, 0, headY + 0.2, 0, 0.2, 0.34, 0.07, 0xc9a15e, 14);
+        gSphere(g, 0, headY + 0.26, 0, 0.19, 0xb98d4a).scale.y = 0.65;
+      }
+    }
+    if (opts.beard) { const beard = gCone(g, 0, headY - 0.24, 0.13, 0.15, 0.42, opts.beard, 10); beard.rotation.x = Math.PI; beard.scale.z = 0.65; }
+    if (opts.staff) {
+      const staff = gCyl(g, 0.48, 0.85, 0.22, 0.03, 0.035, 1.7, 0x7a4a2f, 7); staff.rotation.z = 0.08;
+      const hook = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 7, 14, Math.PI), mat(0x7a4a2f)), 0.55, 1.72, 0.22);
+      hook.rotation.z = -0.5;
+    }
+    if (opts.gift) {
+      gBox(g, 0, robeH - 0.02, 0.44, 0.34, 0.24, 0.3, opts.gift);
+      gBox(g, 0, robeH + 0.11, 0.44, 0.38, 0.05, 0.34, 0xffd93b);
+      gSphere(g, 0, robeH + 0.2, 0.44, 0.07, 0xfff3df, { emissive: 0xffd27d });
+    }
+    if (opts.lamb) {
+      const lamb = gSphere(g, 0, robeH - 0.02, 0.42, 0.2, 0xf7f1e3); lamb.scale.set(1.25, 0.8, 0.85);
+      gSphere(g, 0.24, robeH + 0.06, 0.48, 0.1, 0xe8dcc8);
+      gSphere(g, 0.3, robeH + 0.1, 0.55, 0.025, 0x2b2140);
+    }
+    return g;
+  }
+  function nativityAnimal(parent, x, z, ry, o) {
+    const opts = o || {};
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; parent.add(g);
+    const body = gSphere(g, 0, 0.66, 0, 0.46, opts.color); body.scale.set(0.85, 0.82, 1.3);
+    const head = gSphere(g, 0, 0.82, 0.62, 0.27, opts.color); head.scale.set(0.82, 0.95, 1.05);
+    const muzzle = gSphere(g, 0, 0.7, 0.88, 0.17, opts.muzzle || 0xe8c8b0); muzzle.scale.set(0.9, 0.75, 0.9);
+    for (const dx of [-0.06, 0.06]) gSphere(g, dx, 0.68, 1.02, 0.028, 0x4a2c20);
+    for (const dx of [-0.14, 0.14]) gSphere(g, dx, 0.92, 0.8, 0.035, 0x2b2140);
+    for (const side of [-1, 1]) {
+      const ear = gCone(g, side * 0.26, opts.longEars ? 1.18 : 1.02, 0.55,
+        0.09, opts.longEars ? 0.52 : 0.24, opts.color, 8);
+      ear.rotation.z = side * (opts.longEars ? 0.32 : 0.85);
+      if (opts.horns) {
+        const horn = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 7, 14, Math.PI * 0.85), mat(0xe8dcc8)),
+          side * 0.3, 1.02, 0.55);
+        horn.rotation.z = side > 0 ? -0.5 : Math.PI + 0.5;
+      }
+      for (const dz of [-0.34, 0.34]) gCyl(g, side * 0.24, 0.26, dz, 0.07, 0.08, 0.52, opts.color, 8);
+    }
+    const tail = gCyl(g, 0, 0.62, -0.62, 0.03, 0.045, 0.62, opts.color, 7); tail.rotation.x = 0.5;
+    gSphere(g, 0, 0.36, -0.78, 0.08, opts.muzzle || 0xe8c8b0);
+    return g;
+  }
+  function sheep(parent, x, z, ry) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; parent.add(g);
+    for (const [dx, dy, dz, r] of [[0, 0.42, 0, 0.3], [-0.2, 0.5, 0.12, 0.22], [0.2, 0.5, -0.1, 0.22], [0, 0.58, 0.05, 0.24]]) {
+      gSphere(g, dx, dy, dz, r, 0xf7f1e3);
+    }
+    gSphere(g, 0, 0.48, 0.38, 0.15, 0x6b4a3a);
+    for (const dx of [-0.05, 0.05]) gSphere(g, dx, 0.52, 0.51, 0.025, 0xffffff, { emissive: 0xffffff });
+    for (const dx of [-0.14, 0.14]) for (const dz of [-0.16, 0.16]) gCyl(g, dx, 0.14, dz, 0.035, 0.04, 0.28, 0x6b4a3a, 6);
+    return g;
+  }
+  function buildPresepe() {
+    const g = new THREE.Group();
+    g.position.set(-8.3, 0, -8.0); g.rotation.y = 0.78; scene.add(g);
+    // Base innevata, paglia e sentiero
+    const base = gCyl(g, 0, 0.09, 0.2, 3.15, 3.35, 0.18, 0xeaf2ff, 28); base.scale.z = 0.8;
+    const straw = gCyl(g, 0, 0.2, 0.1, 2.65, 2.8, 0.07, 0xc9a15e, 24); straw.scale.z = 0.78;
+    for (let i = 0; i < 5; i++) {
+      const stone = gSphere(g, (i % 2 ? 0.22 : -0.18), 0.1, 2.35 + i * 0.52, 0.3, 0x9a8fa8);
+      stone.scale.set(1.25, 0.32, 0.9);
+    }
+    // Capanna: parete di assi, pali, tetto di paglia innevato
+    for (let i = 0; i < 9; i++) {
+      gBox(g, -1.8 + i * 0.45, 1.25, -1.25, 0.4, 2.1 + (i % 3) * 0.12, 0.14, i % 2 ? 0x7a4a2f : 0x8a5a3a);
+    }
+    for (const side of [-1, 1]) {
+      const wall = gBox(g, side * 2.0, 1.05, -0.55, 0.14, 1.75, 1.55, 0x6b4229);
+      wall.rotation.y = side * 0.18;
+      gCyl(g, side * 1.95, 1.35, 0.62, 0.09, 0.11, 2.7, 0x5d3a2a, 9);
+      const roof = gBox(g, side * 1.18, 2.78, -0.32, 2.75, 0.16, 2.7, 0xb98d4a);
+      roof.rotation.z = side * -0.42;
+      const snowRoof = gBox(g, side * 1.24, 2.9, -0.32, 2.6, 0.09, 2.55, 0xffffff);
+      snowRoof.rotation.z = side * -0.42;
+      // Lanterne calde ai pali
+      gSphere(g, side * 1.95, 2.18, 0.78, 0.13, 0xffd9a0, { emissive: 0xffb84d });
+      gCone(g, side * 1.95, 2.36, 0.78, 0.2, 0.18, 0x3a2a63, 10);
+    }
+    gBox(g, 0, 2.62, 0.62, 4.15, 0.18, 0.2, 0x5d3a2a); // trave frontale
+    gCyl(g, 0, 3.28, -0.32, 0.09, 0.09, 2.8, 0x7a4a2f, 8).rotation.x = Math.PI / 2; // colmo
+    bulbRow(g, -1.95, 2.5, 0.74, 1.95, 0.74, 12, 0.22);
+    garland(g, -1.95, 2.38, 0.76, 1.95, 0.76, 12);
+    const glow = new THREE.PointLight(0xffc46b, 1.05, 8);
+    glow.position.set(-7.55, 1.9, -7.25); scene.add(glow);
+    // Mangiatoia con Gesù bambino
+    const manger = new THREE.Group(); manger.position.set(0, 0.22, 0.32); g.add(manger);
+    for (const side of [-1, 1]) {
+      const sidePanel = gBox(manger, side * 0.42, 0.34, 0, 0.09, 0.42, 1.05, 0x8a5a3a);
+      sidePanel.rotation.z = side * 0.28;
+      gBox(manger, 0, 0.34, side * 0.52, 0.78, 0.4, 0.09, 0x7a4a2f);
+      for (const dz of [-0.4, 0.4]) {
+        const leg = gBox(manger, side * 0.34, 0.1, dz, 0.09, 0.34, 0.09, 0x5d3a2a);
+        leg.rotation.z = side * 0.3;
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const hay = gSphere(manger, (Math.random() - 0.5) * 0.55, 0.56, (Math.random() - 0.5) * 0.8, 0.17, i % 2 ? 0xe3c878 : 0xc9a15e);
+      hay.scale.y = 0.55;
+    }
+    const swaddle = gSphere(manger, 0, 0.68, 0.08, 0.27, 0xfff6e9); swaddle.scale.set(0.82, 0.62, 1.25);
+    gSphere(manger, 0, 0.78, 0.42, 0.16, 0xf2c49b);
+    for (const dx of [-0.055, 0.055]) gSphere(manger, dx, 0.8, 0.56, 0.018, 0x2b2140);
+    const halo = gAdd(manger, new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24),
+      mat(0xffd93b, { emissive: 0xffd93b })), 0, 1.02, 0.42);
+    halo.rotation.x = Math.PI / 2.6;
+    animated.push({ obj: halo, kind: 'star', phase: 1.2 });
+    // Sacra Famiglia, bue e asinello
+    nativityFigure(g, -1.02, 0.62, 0.72, { robe: 0x35548f, veil: 0xf3e6cf, kneel: true, armsForward: true, belt: 0xc9a15e });
+    nativityFigure(g, 1.08, 0.5, -0.62, { robe: 0x6b5a3e, sash: 0x8a3b2e, beard: 0x4a3220, staff: true });
+    nativityAnimal(g, -1.62, -0.52, 0.5, { color: 0x8a5a3a, muzzle: 0xd9a87e, horns: true });
+    nativityAnimal(g, 1.66, -0.58, -0.45, { color: 0x8d99b8, muzzle: 0xe8edf8, longEars: true });
+    // Pastori e pecore
+    nativityFigure(g, -2.25, 1.55, 0.55, { robe: 0x5a6b3e, hat: true, staff: true, scale: 0.94 });
+    nativityFigure(g, 2.3, 1.4, -0.5, { robe: 0x7a4a5e, lamb: true, armsForward: true, scale: 0.92 });
+    sheep(g, -1.65, 2.05, 0.7); sheep(g, -2.75, 2.3, 0.2); sheep(g, 2.85, 2.15, -0.6);
+    // Re magi in arrivo sul sentiero, con doni
+    nativityFigure(g, 1.15, 3.05, Math.PI + 0.25, { robe: 0x5e3a8a, crown: true, gift: 0xffd93b, gem: 0xd63a2f, beard: 0xe8e2d4 });
+    nativityFigure(g, 2.25, 3.95, Math.PI + 0.45, { robe: 0x9e2b25, turban: 0xf3e6cf, gift: 0x9fd8ff, gem: 0x3ecf7a, skin: 0x8a5a3a });
+    nativityFigure(g, 0.15, 4.15, Math.PI - 0.1, { robe: 0x1f6b6b, crown: true, gift: 0xffb3d9, gem: 0x9fd8ff, beard: 0x2b2140, scale: 0.96 });
+    // Angelo sopra la capanna
+    const angel = new THREE.Group(); angel.position.set(0, 3.72, -0.55); g.add(angel);
+    gCone(angel, 0, -0.28, 0, 0.3, 0.78, 0xfff6e9, 14);
+    gSphere(angel, 0, 0.28, 0.02, 0.17, 0xf2c49b);
+    const angelHalo = gAdd(angel, new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.02, 8, 22),
+      mat(0xffd93b, { emissive: 0xffd93b })), 0, 0.52, 0.02);
+    angelHalo.rotation.x = Math.PI / 2.4;
+    for (const side of [-1, 1]) {
+      const wing = gSphere(angel, side * 0.38, 0.08, -0.12, 0.34, 0xeaf2ff);
+      wing.scale.set(1.35, 0.62, 0.22); wing.rotation.z = side * 0.55;
+    }
+    animated.push({ obj: angel, kind: 'angel', phase: 0, baseY: 3.72 });
+    // Stella cometa con coda luminosa
+    const comet = new THREE.Group(); comet.position.set(-2.1, 4.85, -1.7); g.add(comet);
+    const cometStar = gAdd(comet, new THREE.Mesh(new THREE.OctahedronGeometry(0.34),
+      mat(0xffd93b, { emissive: 0xffd93b })), 0, 0, 0);
+    cometStar.scale.set(1, 1.5, 0.45);
+    gSphere(comet, 0, 0, 0, 0.52, 0xffd93b, { emissive: 0xffb84d, transparent: true, opacity: 0.2 });
+    for (let i = 1; i <= 7; i++) {
+      gSphere(comet, -i * 0.34, i * 0.2, -i * 0.05, 0.2 - i * 0.018, 0xffe9a8,
+        { emissive: 0xffd27d, transparent: true, opacity: 0.75 - i * 0.08 });
+    }
+    animated.push({ obj: comet, kind: 'comet', phase: 0, baseY: 4.85 });
+    // Recinto, balle di fieno, cartello
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) gCyl(g, side * (1.55 + i * 0.62), 0.42, 2.55 - i * 0.34, 0.045, 0.05, 0.84, 0x7a4a2f, 7);
+      const rail = gBox(g, side * 2.45, 0.62, 2.05, 2.15, 0.08, 0.08, 0x8a5a3a);
+      rail.rotation.y = side * -0.5;
+    }
+    for (const [x, z] of [[-2.85, 0.4], [2.9, 0.25]]) {
+      const bale = gCyl(g, x, 0.38, z, 0.38, 0.38, 0.62, 0xd9b96a, 14);
+      bale.rotation.z = Math.PI / 2;
+      const snowTop = gSphere(g, x, 0.74, z, 0.34, 0xffffff); snowTop.scale.y = 0.35;
+    }
+    gCyl(g, -2.55, 0.55, 2.85, 0.05, 0.06, 1.1, 0x5d3a2a, 8);
+    gSign(g, -2.55, 1.32, 2.85, 1.55, 0.78, 'Presepe', '⭐ Natale in piazza', 0.12, '#4a3220', '#ffe9c4');
+    block(-8.3, -8.0, 3.0, 2.6);
+    zone(-5.7, -5.2, 3.4, '⭐ Il presepe di Muse World: capanna, stella cometa, pastori e re magi in arrivo. Buon Natale, cittadini!');
+  }
+  function stallGoods(g, kind) {
+    if (kind === 'dolci') {
+      const cols = [0xff5d8f, 0x7ee2a8, 0xffd93b, 0x9fd8ff, 0xff9d8a];
+      cols.forEach((c, i) => {
+        gCyl(g, -0.95 + i * 0.48, 1.28, 0.72, 0.17, 0.19, 0.42, c, 12);
+        gCyl(g, -0.95 + i * 0.48, 1.53, 0.72, 0.19, 0.19, 0.07, 0xfff3df, 12);
+        gSphere(g, -0.95 + i * 0.48, 1.66, 0.72, 0.09, c, { emissive: c });
+      });
+      for (let i = 0; i < 4; i++) { // lecca-lecca
+        gCyl(g, -0.75 + i * 0.5, 1.85, 0.28, 0.02, 0.02, 0.55, 0xffffff, 6);
+        const pop = gCyl(g, -0.75 + i * 0.5, 2.2, 0.28, 0.16, 0.16, 0.06, cols[i], 16);
+        pop.rotation.x = Math.PI / 2;
+      }
+    } else if (kind === 'cioccolata') {
+      gCyl(g, -0.72, 1.32, 0.62, 0.34, 0.28, 0.5, 0x8a5a3a, 14); // pentolone
+      gCyl(g, -0.72, 1.6, 0.62, 0.3, 0.3, 0.06, 0x4a2c20, 14);
+      for (let i = 0; i < 3; i++) {
+        gSphere(g, -0.82 + i * 0.12, 1.82 + i * 0.16, 0.62, 0.09, 0xffffff, { transparent: true, opacity: 0.55 });
+      }
+      [0xd63a2f, 0x2f7a4a, 0xffb84d, 0x5b8def].forEach((c, i) => {
+        gCyl(g, 0.05 + i * 0.42, 1.22, 0.78, 0.13, 0.11, 0.26, c, 12);
+        gCyl(g, 0.05 + i * 0.42, 1.37, 0.78, 0.115, 0.115, 0.04, 0x6b3a24, 12);
+        gSphere(g, 0.05 + i * 0.42, 1.44, 0.78, 0.07, 0xfff6e9);
+      });
+      for (let i = 0; i < 3; i++) { // cannella
+        const stick = gCyl(g, 0.75 + i * 0.14, 1.3, 0.35, 0.035, 0.035, 0.55, 0xa86a3a, 7);
+        stick.rotation.z = 0.35;
+      }
+    } else if (kind === 'panettoni') {
+      [[-0.8, 0.68, 0.34], [0, 0.72, 0.4], [0.82, 0.68, 0.34], [-0.42, 0.3, 0.28], [0.45, 0.3, 0.28]].forEach(([x, z, r]) => {
+        gCyl(g, x, 1.08 + r * 0.55, z, r * 0.92, r, r * 1.15, 0xd99a4a, 16);
+        const dome = gSphere(g, x, 1.12 + r * 1.15, z, r * 0.92, 0xe8b05e); dome.scale.y = 0.62;
+        gBox(g, x, 1.1 + r * 0.55, z + r * 0.94, r * 0.7, r * 0.8, 0.03, 0x9e2b25);
+      });
+      gBox(g, 0, 1.78, 0.25, 1.7, 0.3, 0.5, 0x9e2b25);
+      gBox(g, 0, 1.78, 0.52, 1.74, 0.1, 0.04, 0xffd93b);
+    } else if (kind === 'decorazioni') {
+      const cols = [0xd63a2f, 0xffd93b, 0x3ecf7a, 0x9fd8ff, 0xffb3d9, 0xffb84d];
+      cols.forEach((c, i) => {
+        gSphere(g, -1.05 + i * 0.42, 1.28 + (i % 2) * 0.22, 0.72, 0.16, c, { emissive: c });
+        gCyl(g, -1.05 + i * 0.42, 1.48 + (i % 2) * 0.22, 0.72, 0.045, 0.045, 0.08, 0xffd93b, 8);
+      });
+      const wreath = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 24), mat(0x276b3f)), -0.72, 2.05, 0.3);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        gSphere(g, -0.72 + Math.cos(a) * 0.34, 2.05 + Math.sin(a) * 0.34, 0.42, 0.045, cols[i % cols.length], { emissive: cols[i % cols.length] });
+      }
+      for (const x of [0.25, 0.85]) { // alberelli
+        gCone(g, x, 1.42, 0.32, 0.3, 0.72, 0x276b3f, 12);
+        gCone(g, x, 1.72, 0.32, 0.21, 0.52, 0x2f7a4a, 12);
+        gSphere(g, x, 2.05, 0.32, 0.06, 0xffd93b, { emissive: 0xffd93b });
+      }
+    } else if (kind === 'giocattoli') {
+      [[-0.9, 0xff5d8f], [-0.3, 0x5b8def], [0.32, 0x3ecf7a]].forEach(([x, c]) => {
+        gBox(g, x, 1.3, 0.7, 0.46, 0.46, 0.46, c);
+        gBox(g, x, 1.3, 0.94, 0.1, 0.48, 0.03, 0xfff3df);
+        gBox(g, x, 1.54, 0.7, 0.5, 0.07, 0.5, 0xfff3df);
+      });
+      gSphere(g, 0.92, 1.3, 0.72, 0.24, 0xd63a2f);
+      gSphere(g, 0.92, 1.3, 0.9, 0.13, 0xffffff);
+      // trenino
+      gBox(g, -0.45, 1.82, 0.3, 0.85, 0.3, 0.34, 0x27784a);
+      gBox(g, -0.72, 2.08, 0.3, 0.34, 0.28, 0.34, 0xd63a2f);
+      gCyl(g, -0.12, 2.08, 0.3, 0.09, 0.11, 0.3, 0x2b2140, 10);
+      gBox(g, 0.48, 1.8, 0.3, 0.62, 0.26, 0.34, 0xffb84d);
+      for (const x of [-0.72, -0.2, 0.32, 0.66]) {
+        const wheel = gCyl(g, x, 1.64, 0.5, 0.11, 0.11, 0.06, 0x2b2140, 12);
+        wheel.rotation.x = Math.PI / 2;
+      }
+      // orsacchiotto
+      gSphere(g, 1.0, 1.82, 0.3, 0.2, 0xb98d5e);
+      gSphere(g, 1.0, 2.12, 0.3, 0.16, 0xc9a15e);
+      for (const dx of [-0.13, 0.13]) gSphere(g, 1.0 + dx, 2.26, 0.3, 0.07, 0xb98d5e);
+    } else { // stelle e candele
+      [0xfff3df, 0xd63a2f, 0x2f7a4a, 0xffb84d, 0x9fd8ff].forEach((c, i) => {
+        const h = 0.42 + (i % 3) * 0.18;
+        gCyl(g, -0.95 + i * 0.46, 1.08 + h / 2, 0.72, 0.11, 0.12, h, c, 12);
+        const flame = gSphere(g, -0.95 + i * 0.46, 1.18 + h, 0.72, 0.06, 0xffd93b, { emissive: 0xffb84d });
+        flame.scale.y = 1.7;
+        animated.push({ obj: flame, kind: 'flame', phase: i * 1.1 });
+      });
+      for (let i = 0; i < 4; i++) {
+        const star = gAdd(g, new THREE.Mesh(new THREE.OctahedronGeometry(0.17),
+          mat(0xffd93b, { emissive: 0xffd93b })), -0.8 + i * 0.55, 2.15 - (i % 2) * 0.18, 0.35);
+        star.scale.set(1, 1.45, 0.4);
+        gCyl(g, -0.8 + i * 0.55, 2.48 - (i % 2) * 0.18, 0.35, 0.012, 0.012, 0.4, 0xffe9c4, 5);
+        animated.push({ obj: star, kind: 'star', phase: i * 0.8 });
+      }
+    }
+  }
+  function marketStall(x, z, ry, cfg) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    const wood = 0x7a4a2f; const woodLight = 0x9a6a44;
+    // Tappeto, banco e pannelli
+    gBox(g, 0, 0.035, 1.55, 3.1, 0.07, 1.15, cfg.rug);
+    gBox(g, 0, 0.52, 0.62, 2.9, 1.04, 0.95, wood);
+    gBox(g, 0, 1.07, 0.62, 3.05, 0.1, 1.1, woodLight);
+    for (let i = 0; i < 6; i++) gBox(g, -1.25 + i * 0.5, 0.52, 1.11, 0.42, 0.92, 0.05, i % 2 ? 0x8a5a3a : wood);
+    gBox(g, 0, 1.55, -0.72, 2.8, 0.09, 0.55, woodLight); // mensola dietro
+    gBox(g, 0, 1.15, -0.95, 2.9, 2.3, 0.14, 0x5d3a2a); // fondale
+    for (const side of [-1, 1]) {
+      gBox(g, side * 1.48, 1.15, 0, 0.13, 2.3, 1.95, wood);
+      gCyl(g, side * 1.52, 1.55, 1.02, 0.07, 0.085, 3.1, 0x5d3a2a, 9);
+      // Lanterna laterale
+      gSphere(g, side * 1.52, 2.62, 1.16, 0.12, 0xffd9a0, { emissive: 0xffb84d });
+      gCone(g, side * 1.52, 2.79, 1.16, 0.19, 0.17, 0x3a2a63, 10);
+      // Casse e barile ai lati
+      gBox(g, side * 1.78, 0.3, 0.55, 0.58, 0.6, 0.58, woodLight);
+      gBox(g, side * 1.78, 0.88, 0.55, 0.48, 0.5, 0.48, wood);
+      const barrel = gCyl(g, side * 1.82, 0.42, 1.35, 0.3, 0.34, 0.84, 0x8a5a3a, 14);
+      gCyl(g, side * 1.82, 0.86, 1.35, 0.31, 0.31, 0.06, 0xffffff, 14); // neve sul barile
+    }
+    // Tetto a due falde innevato + bordo festonato
+    for (const side of [-1, 1]) {
+      const roof = gBox(g, side * 0.92, 3.28, 0.05, 2.15, 0.14, 2.55, cfg.roof);
+      roof.rotation.z = side * -0.4;
+      const snowRoof = gBox(g, side * 0.98, 3.4, 0.05, 2.0, 0.09, 2.42, 0xffffff);
+      snowRoof.rotation.z = side * -0.4;
+    }
+    gCyl(g, 0, 3.72, 0.05, 0.08, 0.08, 2.6, 0x5d3a2a, 8).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 9; i++) { // smerlo tenda a strisce
+      const scallop = gSphere(g, -1.44 + i * 0.36, 2.78, 1.18, 0.19, i % 2 ? 0xfff3df : cfg.roof);
+      scallop.scale.set(1, 0.72, 0.42);
+    }
+    gBox(g, 0, 2.92, 1.14, 3.15, 0.3, 0.08, cfg.roof);
+    gSign(g, 0, 2.48, 1.12, 2.35, 0.82, cfg.name, cfg.sub, 0, cfg.signBg, '#ffe9c4');
+    garland(g, -1.5, 2.02, 1.14, 1.5, 1.14, 12);
+    bulbRow(g, -1.52, 3.02, 1.2, 1.52, 1.2, 11, 0.13);
+    // Venditore Muse dietro il banco (scenografia, nessuna etichetta)
+    const vendor = new THREE.Group(); vendor.position.set(cfg.vendorX || 0.55, 0.95, -0.28); g.add(vendor);
+    gBox(vendor, 0, 0.32, 0, 0.62, 0.66, 0.42, cfg.vendor);
+    gSphere(vendor, -0.31, 0.6, 0, 0.13, cfg.vendor); gSphere(vendor, 0.31, 0.6, 0, 0.13, cfg.vendor);
+    gSphere(vendor, 0, 0.94, 0.02, 0.3, cfg.vendor);
+    gBox(vendor, 0, 0.94, 0.24, 0.44, 0.36, 0.08, 0x17142e);
+    for (const dx of [-0.11, 0.11]) gSphere(vendor, dx, 1.0, 0.3, 0.045, 0xffd93b, { emissive: 0xffd93b });
+    const hat = gCone(vendor, 0, 1.34, 0, 0.3, 0.55, 0xd63a2f, 14); hat.rotation.z = 0.28; // cappello Babbo
+    gCyl(vendor, 0, 1.14, 0, 0.31, 0.33, 0.12, 0xffffff, 14);
+    gSphere(vendor, 0.16, 1.58, 0, 0.1, 0xffffff);
+    stallGoods(g, cfg.kind);
+    const fx = x + Math.sin(ry) * 2.7; const fz = z + Math.cos(ry) * 2.7;
+    zone(fx, fz, 2.7, cfg.caption);
+    const sideStall = Math.abs(Math.sin(ry)) > 0.7;
+    block(x, z, sideStall ? 1.15 : 1.75, sideStall ? 1.75 : 1.15);
+    return g;
+  }
+  function buildMercatini() {
+    marketStall(-10.5, 6.9, Math.PI / 2, { kind: 'dolci', name: 'Dolci', sub: 'caramelle e lecca-lecca',
+      roof: 0xd63a6e, rug: 0x7a2e4a, signBg: '#7a2e4a', vendor: 0xff5d8f,
+      caption: '🍬 Bancarella dei dolci: barattoli colorati e lecca-lecca giganti.' });
+    marketStall(-6.9, 10.4, Math.PI, { kind: 'cioccolata', name: 'Cioccolata calda', sub: 'panna e cannella',
+      roof: 0x8a3b2e, rug: 0x5d2e24, signBg: '#5d2e24', vendor: 0xffb84d, vendorX: -0.55,
+      caption: '☕ Cioccolata calda con panna e cannella: il profumo dei mercatini.' });
+    marketStall(6.9, 10.4, Math.PI, { kind: 'panettoni', name: 'Panettoni', sub: 'classici e farciti',
+      roof: 0x9e2b25, rug: 0x6e1f1a, signBg: '#6e1f1a', vendor: 0xd63a2f,
+      caption: '🎂 Panettoni classici e farciti, impilati come torri dolci.' });
+    marketStall(10.5, 6.9, -Math.PI / 2, { kind: 'decorazioni', name: 'Decorazioni', sub: 'palline e ghirlande',
+      roof: 0x276b3f, rug: 0x1f4a2e, signBg: '#1f4a2e', vendor: 0x3ecf7a, vendorX: -0.55,
+      caption: '🎄 Decorazioni: palline luccicanti, ghirlande e alberelli.' });
+    marketStall(10.7, 2.9, -Math.PI / 2, { kind: 'giocattoli', name: 'Giocattoli', sub: 'trenino e peluche',
+      roof: 0x35548f, rug: 0x2b3a63, signBg: '#2b3a63', vendor: 0x5b8def,
+      caption: '🧸 Giocattoli: pacchi regalo, trenino di legno e un orsacchiotto.' });
+    marketStall(-10.7, 2.7, Math.PI / 2, { kind: 'stelle', name: 'Stelle e candele', sub: 'luce calda',
+      roof: 0x5e3a8a, rug: 0x3f2a63, signBg: '#3f2a63', vendor: 0x9a86c8, vendorX: -0.55,
+      caption: '🕯️ Stelle e candele: luce calda per le sere d’inverno.' });
+    // Festoni sopra l'ingresso e alberelli a incorniciare i mercatini
+    stringLights(-6.9, 3.9, 10.2, 6.9, 3.9, 10.2, 0.85);
+    stringLights(-10.4, 3.7, 6.9, -6.9, 3.9, 10.2, 0.6);
+    stringLights(10.4, 3.7, 6.9, 6.9, 3.9, 10.2, 0.6);
+    xmasTree(-4.4, 10.7, 0.55); xmasTree(4.4, 10.7, 0.55);
+    sign(0, 3.15, 10.55, 3.4, 1.05, 'Mercatini di Natale', '🎄 benvenuti in piazza', Math.PI);
+    zone(0, 8.2, 3.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
+  }
+
   let start = { x: 0, z: 9, yaw: 0 };
   let bounds = { minX: -13, maxX: 13, minZ: -13, maxZ: 13 };
 
@@ -1780,7 +2213,7 @@ function openWorld3D(mode) {
     zone(-5.5, 1.2, 2.6, '⛲ La fontana della piazza: qui i Muse si rilassano e chiacchierano.');
     // Albero di Natale centrale
     xmasTree(0, -6.5, 1.15);
-    zone(0, -3.4, 3, '🎄 L’albero di Natale della piazza, acceso per le feste.');
+    zone(0, -3.4, 3, '🎄 L’albero di Natale della piazza: a nord-ovest il presepe, intorno le bancarelle dei mercatini.');
     // Angolo giochi
     cyl(6, 0.55, 2.5, 1.25, 1.25, 0.14, 0x27784a, 24);
     cyl(6, 0.28, 2.5, 0.14, 0.2, 0.55, 0x5d3a2a, 10);
@@ -1812,13 +2245,16 @@ function openWorld3D(mode) {
     block(4.2, -11, 2.4, 0.6);
     zone(4.2, -8.6, 2.8, '🏠 Casa prototipo di Muse&Giuse: il tour in prima persona è nella sezione Casa qui sotto la piazza.');
     // Lucine tra i pali
-    for (const [x, z] of [[-9, -9], [9, -9], [-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8);
+    for (const [x, z] of [[9, -9], [-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8); /* -9,-9: c'è il presepe */
     stringLights(-9, 4.2, -9, 9, 4.2, -9, 0.9);
     stringLights(-9, 4.2, 8, 9, 4.2, 8, 0.9);
     stringLights(-9, 4.2, -9, -9, 4.2, 8, 0.8);
     stringLights(9, 4.2, -9, 9, 4.2, 8, 0.8);
     stringLights(-9, 4.2, -9, 9, 4.2, 8, 1.1);
     snow();
+    buildPresepe();
+    buildMercatini();
+    stringLights(-6.8, 3.7, -6.9, 0, 4.4, -6.5, 0.55);
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
     for (const [rIn, rOut, col] of [[4.6, 4.85, 0xc98a5e], [8.7, 8.95, 0xc98a5e], [12.4, 12.7, 0x8a5a44]]) {
@@ -1831,12 +2267,12 @@ function openWorld3D(mode) {
       back.position.x -= Math.sin(ry) * 0.26; back.position.z -= Math.cos(ry) * 0.26;
       block(x, z, 1.05, 0.55);
     }
-    for (const [x, z] of [[-9, -9], [9, -9], [-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
+    for (const [x, z] of [[9, -9], [-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
       sphere(x, 4.35, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
       sphere(x, 4.35, z, 0.42, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
       if (Math.abs(x) > 10) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8);
     }
-    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [-11.5, -7.5, 1.1], [11.5, -8, 0.9], [-6.5, -10.8, 1], [8.6, -10.6, 1.15]]) {
+    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [11.5, -8, 0.9], [-6.5, -10.8, 1], [8.6, -10.6, 1.15]]) {
       const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x2e6b4a); bush.scale.y = 0.72;
       const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
       block(x, z, 0.8 * s, 0.8 * s);
@@ -1883,9 +2319,15 @@ function openWorld3D(mode) {
       ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
       : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
     start = { x: 0, z: 10.5, yaw: 0 };
-    caption.textContent = presentCitizens.length
-      ? '🏮 Benvenuto in piazza: cittadini veri presenti ora e abitanti simulati etichettati. Esplora!'
-      : '🏮 Benvenuto in piazza: ora ci sono gli abitanti simulati (etichettati). I cittadini veri compaiono solo quando fanno davvero un giro.';
+    if (focus === 'presepe') start = { x: -4.7, z: -4.4, yaw: 0.66 };
+    if (focus === 'mercatini') start = { x: 0, z: 5.6, yaw: Math.PI };
+    caption.textContent = focus === 'presepe'
+      ? '⭐ Il presepe di Muse World, sotto la stella cometa: avvicinati con calma.'
+      : focus === 'mercatini'
+        ? '🎄 Mercatini di Natale: gira tra le sei bancarelle, tra lucine e festoni.'
+        : presentCitizens.length
+          ? '🏮 Benvenuto in piazza: presepe, mercatini, cittadini veri presenti ora e abitanti simulati etichettati. Esplora!'
+          : '🏮 Benvenuto in piazza: presepe e mercatini ti aspettano; ora ci sono gli abitanti simulati (etichettati), i cittadini veri compaiono solo quando fanno davvero un giro.';
   } else {
     bounds = { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), mat(0x9a6a4a));
@@ -1971,6 +2413,49 @@ function openWorld3D(mode) {
     caption.textContent = '🔑 Casa privata di Muse&Giuse: soggiorno, scrivania manga, lavagna QuantoResta, trofei e albero. Solo tu, Giuse, puoi visitarla.';
   }
 
+
+  /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
+     (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
+     animato (robot, lucine, angelo, cometa, fiamme) e le insegne testuali. */
+  function mergeStaticGeometry() {
+    const animatedRoots = new Set(animated.map((a) => a.obj));
+    const buckets = new Map(); const removable = [];
+    scene.updateMatrixWorld(true);
+    const visit = (obj, insideAnimated) => {
+      const animatedHere = insideAnimated || animatedRoots.has(obj);
+      if (!animatedHere && obj.isMesh && obj.material && obj.material.isMeshLambertMaterial
+          && !obj.material.transparent && obj.geometry && obj.geometry.attributes
+          && obj.geometry.attributes.position) {
+        const key = `${obj.material.color.getHex()}|${obj.material.emissive ? obj.material.emissive.getHex() : 0}`;
+        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [] });
+        const bucket = buckets.get(key);
+        const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
+        const pos = geo.attributes.position; const nor = geo.attributes.normal;
+        const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
+        const v = new THREE.Vector3(); const n = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+          bucket.pos.push(v.x, v.y, v.z);
+          if (nor) { n.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize(); }
+          else { n.set(0, 1, 0); }
+          bucket.nor.push(n.x, n.y, n.z);
+        }
+        removable.push(obj);
+        return;
+      }
+      (obj.children || []).slice().forEach((child) => visit(child, animatedHere));
+    };
+    visit(scene, false);
+    removable.forEach((obj) => { if (obj.parent) obj.parent.remove(obj); });
+    buckets.forEach((bucket) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bucket.pos), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.nor), 3));
+      scene.add(new THREE.Mesh(geo, bucket.material));
+    });
+  }
+
+  mergeStaticGeometry();
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: -0.04 };
   const keys = {};
   const joy = { x: 0, y: 0 };
@@ -2085,6 +2570,7 @@ function openWorld3D(mode) {
               w.tx = Math.cos(ang) * rad; w.tz = Math.sin(ang) * rad * 0.8 + 1;
               if (Math.hypot(w.tx + 5.5, w.tz + 2) < 2.6) w.tx += 3;
               if (Math.hypot(w.tx, w.tz + 6.5) < 2.2) w.tz += 3;
+              if (Math.hypot(w.tx + 8.3, w.tz + 8) < 3.6) { w.tx += 4; w.tz += 3; } /* fuori dal presepe */
               w.wait = 1.5 + Math.random() * 3.5;
             }
           } else {
@@ -2097,6 +2583,9 @@ function openWorld3D(mode) {
           a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.3;
         }
       }
+      else if (a.kind === 'angel') a.obj.position.y = a.baseY + Math.sin(t * 1.4 + a.phase) * 0.09;
+      else if (a.kind === 'comet') { a.obj.position.y = a.baseY + Math.sin(t * 0.9) * 0.12; a.obj.rotation.z = Math.sin(t * 0.7) * 0.05; }
+      else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
