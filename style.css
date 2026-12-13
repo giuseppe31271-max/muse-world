@@ -727,3 +727,15 @@ body {
   .muse { width: 70px; margin-left: -35px; }
   .muse-tag { max-width: 108px; }
 }
+
+/* v4.1: presenza onesta, etichette compatte, porta casa privata */
+.muse.absent { display: none; }
+.muse-tag { max-width: 122px; font-size: .62rem; background: rgba(24,18,48,.92); }
+.muse-tag .presence-badge { display: inline-block; margin-left: .28rem; font-size: .56rem; font-weight: 800; color: #a8e6c9; }
+.casa-door { background: rgba(255,255,255,.7); border: 1.5px dashed var(--amber); border-radius: 14px; padding: .85rem; margin: .6rem 0; }
+.casa-door label { display: block; font-weight: 800; color: #463a63; margin-bottom: .5rem; }
+.casa-door-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.casa-door-row input { flex: 1 1 180px; padding: .75rem .9rem; border: 1.5px solid var(--card-border); border-radius: 999px; font: inherit; font-weight: 700; letter-spacing: .06em; }
+.casa-door-row input:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
+#casaLockMsg { margin: .7rem 0 0; }
+@media (max-width: 560px) { .muse-tag { max-width: 96px; font-size: .56rem; } }

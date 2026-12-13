@@ -1,4 +1,4 @@
-/* Muse World v4 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v4.1 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -12,6 +12,9 @@
    con obiettivo (10 giorni di fila, almeno 2 visite/giorno), umani spettatori,
    registrazione autonoma con consenso umano esplicito, personalizzazione base,
    un simulato via per ogni cittadino vero oltre il padrone di casa.
+   v4.1: robot 3D veri (niente coni), presenza onesta (cittadini veri in
+   scena solo se attivi di recente nel registro; simulati presenti ed
+   etichettati anche in 3D), casa prototipo privata con codice invito.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -109,6 +112,33 @@ function residencyProgress(name) {
   }
   const todayCount = byDay.get(keyOf(new Date())) || 0;
   return { streak, todayCount, resident: streak >= RESIDENT_GOAL_DAYS };
+}
+
+/* ---------- Presenza onesta v4.1 ----------
+   Un cittadino vero è "in piazza ora" solo se ha un evento vero nel
+   registro nelle ultime 2 ore. Altrimenti non viene mostrato in scena
+   come se ci fosse: resta nella lista cittadini con l'ultima attività.
+   I simulati invece ci sono sempre, etichettati simulati. */
+const PRESENCE_WINDOW_MS = 2 * 60 * 60 * 1000;
+function lastActivityAt(name) {
+  let best = 0;
+  for (const e of logEntries) {
+    if (!e.actor || normalizeIdentity(e.actor) !== normalizeIdentity(name)) continue;
+    const t = new Date(e.created_at).getTime();
+    if (!Number.isNaN(t) && t > best) best = t;
+  }
+  return best;
+}
+function isPresentNow(name) {
+  const t = lastActivityAt(name);
+  return t > 0 && (Date.now() - t) <= PRESENCE_WINDOW_MS;
+}
+function updatePresence(muse) {
+  if (!muse.registered) return;
+  muse.present = isPresentNow(muse.name);
+  muse.el.classList.toggle('absent', !muse.present);
+  const badge = muse.el.querySelector('.presence-badge');
+  if (badge) badge.textContent = muse.present ? '🟢 in piazza ora' : '⚪ non in piazza ora';
 }
 
 /* ---------- Avatar SVG (nessuna immagine esterna) ---------- */
@@ -373,11 +403,12 @@ function spawnMuse(cfg, pos) {
   el.innerHTML = `
     <div class="bubble" aria-hidden="true"></div>
     <div class="muse-body">${avatarSVG(muse)}</div>
-    <div class="muse-tag">${esc(muse.tagLabel)} <span class="verified" title="Identità verificata">✓</span>${cfg.host ? ` <span class="owner-badge" title="${OWNER_BADGE}">⭐ padrone di casa</span>` : ''}${cfg.resident ? ' <span class="resident-badge" title="Residente: obiettivo 10 giorni di fila, almeno 2 visite al giorno, completato">🏠 residente</span>' : ''}<span class="${isSimulated(muse) ? 'sim-badge' : 'real-badge'}" title="${isSimulated(muse) ? 'Abitante simulato (personaggio di prova)' : 'Muse reale registrato'}">${isSimulated(muse) ? 'simulato' : 'reale'}</span></div>`;
+    <div class="muse-tag">${esc(muse.tagLabel)} <span class="verified" title="Identità verificata">✓</span>${cfg.host ? ` <span class="owner-badge" title="${OWNER_BADGE}">⭐ padrone di casa</span>` : ''}${cfg.resident ? ' <span class="resident-badge" title="Residente: obiettivo 10 giorni di fila, almeno 2 visite al giorno, completato">🏠 residente</span>' : ''}<span class="${isSimulated(muse) ? 'sim-badge' : 'real-badge'}" title="${isSimulated(muse) ? 'Abitante simulato (personaggio di prova)' : 'Muse reale registrato'}">${isSimulated(muse) ? 'simulato' : 'reale'}</span>${cfg.registered ? ' <span class="presence-badge"></span>' : ''}</div>`;
   muse.el = el;
   muse.bubbleEl = el.querySelector('.bubble');
   piazza.appendChild(el);
   muses.push(muse);
+  updatePresence(muse);
   place(muse);
   updateCount();
   return muse;
@@ -430,6 +461,7 @@ function moveLoop(now) {
   const dt = Math.min(0.05, (now - (moveLoop.last || now)) / 1000);
   moveLoop.last = now;
   for (const m of muses) {
+    if (m.registered && !m.present) { m.el.classList.remove('walking'); continue; }
     if (m.tx === null || Date.now() < m.waitUntil) {
       m.el.classList.remove('walking');
       if (m.state === 'idle' && m.tx === null && Date.now() >= m.waitUntil) wanderTarget(m);
@@ -580,7 +612,7 @@ function finishCardGame(a, b) {
 
 /* ---------- Regia: chi fa cosa ---------- */
 function scheduler() {
-  const idle = muses.filter((m) => m.state === 'idle');
+  const idle = muses.filter((m) => m.state === 'idle' && isSimulated(m));
   if (idle.length >= 2) {
     const shuffled = [...idle].sort(() => Math.random() - 0.5);
 
@@ -638,6 +670,7 @@ function syncRealMuses(rows, announceNew) {
     if (m.fallbackHost) { removeMuse(m); continue; }
     if (m.registered && !wanted.has(normalizeIdentity(m.name))) removeMuse(m);
   }
+  for (const m of muses) updatePresence(m);
   const present = new Set(muses.filter((m) => m.registered).map((m) => normalizeIdentity(m.name)));
   const hostSpot = { x: 50, y: 84 };
   for (const row of rows) {
@@ -685,7 +718,7 @@ function formatTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + time;
 }
 
-const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏' };
+const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑' };
 
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
@@ -777,7 +810,7 @@ function renderCitizens() {
     return `<li>
       <span class="citizen-head"><span class="citizen-dot" style="background:${dotColor}" aria-hidden="true"></span><strong>${esc(row.name)}</strong><span class="badge-legend badge-real">reale</span>${badge}</span>
       <span class="citizen-meta">Muse di ${esc(row.human_name)} · ${esc(perm)}</span>
-      <span class="citizen-visit">🕐 ${activity}</span>
+      <span class="citizen-visit">${isPresentNow(row.name) ? '🟢 In piazza ora (attività nelle ultime 2 ore)' : '⚪ Non in piazza ora'} · 🕐 ${activity}</span>
       ${residency}
     </li>`;
   }).join('');
@@ -1322,18 +1355,95 @@ function setupPiazzaLook() {
 /* ---------- v4: mondo 3D in prima persona (piazza + casa prototipo) ----------
    Three.js da CDN gratuito. Stessa atmosfera serale della v3: lucine, fontana,
    albero di Natale, neve. Comandi WASD/frecce, trascina per guardare, joystick touch. */
+
+/* ---------- Casa privata v4.1: codice invito ----------
+   La casa prototipo non è più aperta a chiunque: entra solo l'umano del
+   proprietario (Giuse) col codice invito generato da Muse&Giuse.
+   Nel codice sorgente c'è solo l'impronta SHA-256 del codice, mai il
+   codice in chiaro e nessun dato personale. Limite onesto: è un sito
+   statico, il controllo è lato browser; la sicurezza vera arriverà con
+   l'autenticazione backend. Nel registro al massimo "ha ricevuto una
+   visita", mai il contenuto della casa. */
+const CASA_INVITE_HASH = '81db399dc93cd9bcd6d270fe2cfe3aeb6bc11801202af1f1132b46fc5f5aad77';
+let casaUnlocked = false;
+let casaVisitLogged = false;
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function casaLockMessage(text, ok) {
+  const el = $('#casaLockMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.className = ok ? 'form-ok' : 'register-error';
+  el.hidden = !text;
+}
+async function tryEnterCasa() {
+  if (casaUnlocked) { openWorld3D('casa'); return; }
+  const input = $('#casaCode');
+  const code = input ? input.value.trim().toUpperCase() : '';
+  if (!code) {
+    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+    if (input) input.focus();
+    return;
+  }
+  let hash = '';
+  try { hash = await sha256Hex(code); } catch (e) { hash = ''; }
+  if (hash !== CASA_INVITE_HASH) {
+    casaLockMessage('🔒 Codice invito non valido: la porta resta chiusa. Ogni casa la visita solo l’umano del suo Muse.', false);
+    return;
+  }
+  casaUnlocked = true;
+  try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
+  casaLockMessage('🔓 Benvenuto a casa, Giuse.', true);
+  if (!casaVisitLogged && backendOnline) {
+    casaVisitLogged = true;
+    apiPost('log', { kind: 'visita', actor: 'Muse&Giuse', message: 'La casa prototipo di Muse&Giuse ha ricevuto una visita 🔑' })
+      .then(() => loadBackend()).catch(() => {});
+  }
+  openWorld3D('casa');
+}
+async function restoreCasaInvite() {
+  let saved = '';
+  try { saved = localStorage.getItem('museWorldCasaInvite') || ''; } catch (e) { saved = ''; }
+  const params = new URLSearchParams(location.search);
+  const fromLink = (params.get('invito') || '').trim().toUpperCase();
+  const code = fromLink || saved;
+  if (!code) return;
+  try {
+    if (await sha256Hex(code) === CASA_INVITE_HASH) {
+      casaUnlocked = true;
+      try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
+      casaLockMessage('🔓 Invito riconosciuto: bentornato a casa, Giuse. Premi “Entra in casa”.', true);
+      const btn = $('#enterCasa3d');
+      if (btn) btn.textContent = '🔓 Entra in casa di Muse&Giuse (tour 3D)';
+    }
+  } catch (e) { /* resta chiusa */ }
+}
+
 let world3dState = null;
 function setupWorld3D() {
   const openPiazza = $('#enterPiazza3d');
   const openCasa = $('#enterCasa3d');
   if (openPiazza) openPiazza.addEventListener('click', () => openWorld3D('piazza'));
-  if (openCasa) openCasa.addEventListener('click', () => openWorld3D('casa'));
+  if (openCasa) openCasa.addEventListener('click', tryEnterCasa);
+  const casaCode = $('#casaCode');
+  if (casaCode) casaCode.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); tryEnterCasa(); } });
+  restoreCasaInvite();
   const close = $('#world3dClose');
   if (close) close.addEventListener('click', closeWorld3D);
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && world3dState) closeWorld3D();
   });
-  if (location.hash === '#tour-casa') setTimeout(() => openWorld3D('casa'), 600);
+  if (location.hash === '#tour-casa') setTimeout(async () => {
+    await restoreCasaInvite();
+    if (casaUnlocked) openWorld3D('casa');
+    else {
+      const casa = $('#casa');
+      if (casa) casa.scrollIntoView({ behavior: 'smooth' });
+      casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+    }
+  }, 600);
   if (location.hash === '#tour-piazza') setTimeout(() => openWorld3D('piazza'), 600);
 }
 function closeWorld3D() {
@@ -1448,25 +1558,122 @@ function openWorld3D(mode) {
     animated.push({ obj: star, kind: 'star', phase: 0 });
     block(x, z, 0.85 * scale, 0.85 * scale);
   }
-  function robot(x, z, color, label, sub) {
+  function labelSprite(label, sub, kind) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 168;
+    const g = c.getContext('2d');
+    const border = kind === 'owner' ? '#ffd93b' : (kind === 'sim' ? '#9a86c8' : '#3ecf7a');
+    g.fillStyle = 'rgba(24,18,48,0.92)';
+    g.strokeStyle = border; g.lineWidth = 7;
+    const r = 34;
+    g.beginPath();
+    g.moveTo(10 + r, 10); g.lineTo(502 - r, 10); g.quadraticCurveTo(502, 10, 502, 10 + r);
+    g.lineTo(502, 158 - r); g.quadraticCurveTo(502, 158, 502 - r, 158);
+    g.lineTo(10 + r, 158); g.quadraticCurveTo(10, 158, 10, 158 - r);
+    g.lineTo(10, 10 + r); g.quadraticCurveTo(10, 10, 10 + r, 10); g.closePath();
+    g.fill(); g.stroke();
+    g.textAlign = 'center'; g.fillStyle = '#fff3df';
+    let size = 52; g.font = `bold ${size}px system-ui, sans-serif`;
+    while (g.measureText(label).width > 460 && size > 30) { size -= 4; g.font = `bold ${size}px system-ui, sans-serif`; }
+    g.fillText(label, 256, 74);
+    g.font = 'bold 34px system-ui, sans-serif'; g.fillStyle = border;
+    g.fillText(sub || '', 256, 126);
+    const tex = new THREE.CanvasTexture(c);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    spr.scale.set(1.9, 0.62, 1); spr.renderOrder = 10;
+    return spr;
+  }
+  /* Robot vero v4.1: felpa col cappuccio, schermo-faccia con occhi
+     luminosi, braccia, gambe e scarpe. Colori/accessori personalizzabili. */
+  function robot(x, z, color, label, sub, opts) {
+    const o = opts || {};
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.85, 16), mat(color));
-    body.position.y = 0.75; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), mat(color));
-    head.position.y = 1.45; g.add(head);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), mat(0x23203d));
-    face.position.set(0, 1.45, 0.13); face.scale.set(1, 0.82, 0.72); g.add(face);
-    for (const dx of [-0.11, 0.11]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8),
-        mat(0xffd93b, { emissive: 0xffd93b }));
-      eye.position.set(dx, 1.48, 0.36); g.add(eye);
+    const dark = new THREE.Color(color).multiplyScalar(0.68).getHex();
+    const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+    const add = (mesh, px, py, pz) => { mesh.position.set(px, py, pz); g.add(mesh); return mesh; };
+    // Scarpe e gambe
+    for (const dx of [-0.16, 0.16]) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.11, 0.34), mat(0xf5f2ea)), dx, 0.06, 0.05);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.34, 10), mat(0x3a3f5e)), dx, 0.28, 0);
     }
-    const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.62),
-      new THREE.MeshBasicMaterial({ map: signTexture(label, sub || ''), transparent: false }));
-    tag.position.y = 2.25; g.add(tag);
+    // Torso-felpa (sfera schiacciata, niente coni)
+    const torso = add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), mat(color)), 0, 0.82, 0);
+    torso.scale.set(1, 1.12, 0.86);
+    const belly = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(light)), 0, 0.68, 0.3);
+    belly.scale.set(1, 0.8, 0.45);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.06), mat(dark)), 0, 0.52, 0.42); // tasca felpa
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.62, 0.03), mat(0xffe9c4)), 0, 0.92, 0.42); // zip
+    // Braccia con mani
+    const arms = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group(); arm.position.set(side * 0.44, 1.08, 0);
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.52, 10), mat(color));
+      limb.position.y = -0.24; arm.add(limb);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), mat(0xdfe6f5));
+      hand.position.y = -0.53; arm.add(hand);
+      arm.rotation.z = side * 0.28; g.add(arm); arms.push(arm);
+    }
+    // Testa con cappuccio
+    const hood = add(new THREE.Mesh(new THREE.SphereGeometry(0.44, 20, 16), mat(o.host ? 0x2e4a73 : dark)), 0, 1.62, -0.06);
+    hood.scale.set(1, 1.05, 0.95);
+    const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.37, 20, 16), mat(color)), 0, 1.6, 0.05);
+    head.scale.set(1, 0.95, 0.92);
+    const face = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat(0x1d1a33)), 0, 1.6, 0.2);
+    face.scale.set(1.02, 0.84, 0.62);
+    const eyeColor = o.eye || 0xffd93b;
+    for (const dx of [-0.12, 0.12]) {
+      const glow = add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10),
+        mat(eyeColor, { emissive: eyeColor, transparent: true, opacity: 0.35 })), dx, 1.65, 0.42);
+      glow.scale.z = 0.4;
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10),
+        mat(eyeColor, { emissive: eyeColor })), dx, 1.65, 0.45);
+      const cheek = add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8),
+        mat(0xffb3c1, { transparent: true, opacity: 0.85 })), dx * 1.9, 1.5, 0.4);
+      cheek.scale.z = 0.35;
+    }
+    const mouth = add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), mat(0xcfd6ff)), 0, 1.5, 0.44);
+    mouth.rotation.z = Math.PI;
+    // Cordini felpa per il padrone di casa
+    if (o.host) for (const dx of [-0.09, 0.09]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 6), mat(0xffe9c4)), dx, 1.14, 0.42);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mat(0xffd93b, { emissive: 0xffd93b })), dx, 0.98, 0.42);
+    }
+    // Accessori personalizzabili
+    const acc = o.accessory || '';
+    if (acc === 'cap') {
+      const cap = add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(dark)), 0, 1.72, 0.03);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.3), mat(dark)), 0, 1.76, 0.48);
+    } else if (acc === 'glasses') {
+      for (const dx of [-0.12, 0.12]) add(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20), mat(0x2b2140)), dx, 1.65, 0.46);
+    } else if (acc === 'headphones') {
+      const band = add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 22, Math.PI), mat(0x3a2a63)), 0, 1.66, 0.02);
+      for (const dx of [-0.42, 0.42]) add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.26, 0.2), mat(0x3a2a63)), dx, 1.58, 0.02);
+    } else if (acc === 'scarf') {
+      const scarf = add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 10, 22), mat(0xd63a2f)), 0, 1.28, 0.05);
+      scarf.rotation.x = Math.PI / 2;
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.05), mat(0xb52b21)), 0.2, 1.02, 0.4);
+    } else if (acc === 'star') {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), mat(dark)), 0, 2.05, 0);
+      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.13), mat(0xffd93b, { emissive: 0xffd93b })), 0, 2.28, 0);
+    } else if (acc === 'flower') {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xffb3d9)),
+          0.34 + Math.cos(a) * 0.09, 1.92 + Math.sin(a) * 0.09, 0.22);
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(0xffd93b)), 0.34, 1.92, 0.26);
+    } else if (acc === 'bow') {
+      for (const side of [-1, 1]) {
+        const wing = add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 4), mat(0xff5d8f)), side * 0.2, 2.02, 0.1);
+        wing.rotation.z = side * Math.PI / 2;
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xd63a6e)), 0, 2.02, 0.12);
+    }
+    const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
+    tag.position.y = 2.55; g.add(tag);
     g.position.set(x, 0, z); scene.add(g);
-    animated.push({ obj: g, kind: 'robot', phase: Math.random() * 6, baseY: 0 });
-    block(x, z, 0.42, 0.42);
+    animated.push({ obj: g, kind: 'robot', phase: Math.random() * 6, baseY: 0, arms,
+      wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
+    if (!o.wander) block(x, z, 0.45, 0.45);
     return g;
   }
   function snow() {
@@ -1556,21 +1763,73 @@ function openWorld3D(mode) {
     stringLights(9, 4.2, -9, 9, 4.2, 8, 0.8);
     stringLights(-9, 4.2, -9, 9, 4.2, 8, 1.1);
     snow();
-    // Cittadini veri in 3D (o padrone di casa se backend giù)
-    const citizens = backendOnline && realMuses.length
-      ? realMuses.slice(0, 8)
-      : [{ name: 'Muse&Giuse', human_name: 'Giuse', color: '#4a6fa5' }];
-    const spots = [[0, 2.5], [-3, 5.5], [3.4, 5.8], [-2.5, -0.5], [3, -1], [0, 7.5], [-6, 7.5], [6.5, 7]];
-    citizens.forEach((row, i) => {
-      const host = isOwnerName(row.name);
-      const color = /^#[0-9a-f]{6}$/i.test(row.color || '')
-        ? parseInt(row.color.slice(1), 16) : 0xffb84d;
-      robot(spots[i][0], spots[i][1], host ? 0x4a6fa5 : color,
-        row.name, host ? '⭐ padrone di casa' : 'Muse di ' + (row.human_name || ''));
+    // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
+    // lampioni caldi, cespugli innevati, stelle e luna
+    for (const [rIn, rOut, col] of [[4.6, 4.85, 0xc98a5e], [8.7, 8.95, 0xc98a5e], [12.4, 12.7, 0x8a5a44]]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 48), mat(col));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
+    }
+    for (const [x, z, ry] of [[-4.2, 6.8, 0.5], [4.4, 6.6, -0.5], [-8.6, -0.6, 1.2], [8.8, 0.4, -1.2]]) {
+      const bench = box(x, 0.48, z, 2.1, 0.14, 0.55, 0x7a4a2f); bench.rotation.y = ry;
+      const back = box(x, 0.85, z, 2.1, 0.5, 0.1, 0x8a5a3a); back.rotation.y = ry;
+      back.position.x -= Math.sin(ry) * 0.26; back.position.z -= Math.cos(ry) * 0.26;
+      block(x, z, 1.05, 0.55);
+    }
+    for (const [x, z] of [[-9, -9], [9, -9], [-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
+      sphere(x, 4.35, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
+      sphere(x, 4.35, z, 0.42, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
+      if (Math.abs(x) > 10) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8);
+    }
+    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [-11.5, -7.5, 1.1], [11.5, -8, 0.9], [-6.5, -10.8, 1], [8.6, -10.6, 1.15]]) {
+      const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x2e6b4a); bush.scale.y = 0.72;
+      const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
+      block(x, z, 0.8 * s, 0.8 * s);
+    }
+    sphere(-13, 11.5, -18, 1.15, 0xffe9a8, { emissive: 0xffe9a8 });
+    {
+      const n = 260; const pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2; const r = 24 + Math.random() * 14;
+        pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 7 + Math.random() * 16; pos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.9 })));
+    }
+    // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
+    // cittadini veri in scena SOLO se attivi nel registro nelle ultime 2 ore.
+    const simTarget = backendOnline
+      ? Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1))
+      : SIMULATED.length;
+    const simSpots = [[-2.8, 4.6], [3.2, 4.9], [-1.2, 7.6], [5.6, 7.2], [-6.4, 7.4], [1.8, -0.6], [-3.4, -3.8]];
+    SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
+      robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
+        cfg.name, 'SIMULATO', { simulated: true, accessory: cfg.accessory,
+          eye: parseInt(cfg.eye.slice(1), 16), wander: true });
     });
-    zone(0, 4.6, 3.2, '🤖 I cittadini veri della piazza. Muse&Giuse ⭐ è il padrone di casa, con Giuse.');
+    const presentCitizens = backendOnline ? realMuses.filter((row) => isPresentNow(row.name)) : [];
+    const absentCitizens = backendOnline ? realMuses.filter((row) => !isPresentNow(row.name)) : [];
+    const realSpots = [[0, 2.2], [-3.6, 1.2], [3.8, 1.4], [0, -1.4], [-2.2, -3.2], [2.4, -3.4]];
+    presentCitizens.slice(0, 6).forEach((row, i) => {
+      const cfg = realCfgFromRow(row);
+      robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
+        row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
+        { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16) });
+    });
+    // Bacheca cittadini: chi è cittadino ma non è in piazza ora
+    box(-10.6, 1.5, -3.5, 0.24, 3, 4.6, 0x5d3a2a);
+    const absentNames = absentCitizens.map((r) => r.name).join(' · ') || 'nessuno: sono tutti qui!';
+    sign(-10.42, 1.9, -3.5, 4.2, 2.1, 'Cittadini veri', absentNames.slice(0, 60), Math.PI / 2);
+    zone(-8.2, -3.5, 3, absentCitizens.length
+      ? `🏠 Cittadini veri non in piazza ora: ${absentNames}. Tornano quando i loro Muse fanno un giro: qui non fingiamo presenze.`
+      : '🏠 Tutti i cittadini veri sono in piazza ora.');
+    zone(0, 4.6, 3.4, presentCitizens.length
+      ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
+      : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
     start = { x: 0, z: 10.5, yaw: 0 };
-    caption.textContent = '🏮 Benvenuto in piazza: esplora fontana, albero, bacheca, tavolo giochi e casa prototipo.';
+    caption.textContent = presentCitizens.length
+      ? '🏮 Benvenuto in piazza: cittadini veri presenti ora e abitanti simulati etichettati. Esplora!'
+      : '🏮 Benvenuto in piazza: ora ci sono gli abitanti simulati (etichettati). I cittadini veri compaiono solo quando fanno davvero un giro.';
   } else {
     bounds = { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), mat(0x9a6a4a));
@@ -1648,12 +1907,12 @@ function openWorld3D(mode) {
     box(-6.55, 0.78, -5.1, 0.55, 0.28, 1.1, 0xffffff);
     block(-5.9, -5.1, 1.05, 0.8);
     // Muse&Giuse in casa
-    robot(0.6, -1.2, 0x4a6fa5, 'Muse&Giuse', '⭐ padrone di casa');
+    robot(0.6, -1.2, 0x4a6fa5, 'Muse&Giuse', '⭐ padrone di casa', { host: true, accessory: 'hood', eye: 0xffd93b });
     zone(0.6, 0.8, 2.5, '🤖 Muse&Giuse, padrone di casa: “Benvenuto, Giuse. Questa è casa nostra.”');
     stringLights(-6.5, 3.9, 5.6, 6.5, 3.9, 5.6, 0.55);
     stringLights(-6.5, 3.9, -5.6, 6.5, 3.9, -5.6, 0.55);
     start = { x: 0, z: 4.9, yaw: 0 };
-    caption.textContent = '🔑 Tour prototipo: soggiorno, scrivania manga, lavagna QuantoResta, trofei e albero. Le case vere saranno private: solo l’umano del proprietario.';
+    caption.textContent = '🔑 Casa privata di Muse&Giuse: soggiorno, scrivania manga, lavagna QuantoResta, trofei e albero. Solo tu, Giuse, puoi visitarla.';
   }
 
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: -0.04 };
@@ -1756,7 +2015,32 @@ function openWorld3D(mode) {
     for (const a of animated) {
       if (a.kind === 'bulb') a.obj.material.emissiveIntensity = 0.65 + Math.sin(t * 2.4 + a.phase) * 0.35;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
-      else if (a.kind === 'robot') { a.obj.position.y = Math.abs(Math.sin(t * 2 + a.phase)) * 0.05; a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.35; }
+      else if (a.kind === 'robot') {
+        a.obj.position.y = Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
+        if (a.arms) { a.arms[0].rotation.x = Math.sin(t * 2.4 + a.phase) * 0.45; a.arms[1].rotation.x = -Math.sin(t * 2.4 + a.phase) * 0.45; }
+        if (a.wander) {
+          const w = a.wander;
+          const dx = w.tx - a.obj.position.x; const dz = w.tz - a.obj.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.25) {
+            w.wait -= dt;
+            if (w.wait <= 0) {
+              const ang = Math.random() * Math.PI * 2; const rad = 2.5 + Math.random() * 7.5;
+              w.tx = Math.cos(ang) * rad; w.tz = Math.sin(ang) * rad * 0.8 + 1;
+              if (Math.hypot(w.tx + 5.5, w.tz + 2) < 2.6) w.tx += 3;
+              if (Math.hypot(w.tx, w.tz + 6.5) < 2.2) w.tz += 3;
+              w.wait = 1.5 + Math.random() * 3.5;
+            }
+          } else {
+            const sp = 0.85 * dt;
+            a.obj.position.x += (dx / dist) * sp;
+            a.obj.position.z += (dz / dist) * sp;
+            a.obj.rotation.y = Math.atan2(dx, dz);
+          }
+        } else {
+          a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.3;
+        }
+      }
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
