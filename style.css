@@ -761,3 +761,8 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
   .xc-scene { font-size: 1.45rem; } .xc-stalls { font-size: 1rem; }
   .xmas-presepe { bottom: 20%; } .xmas-mercatini { bottom: 19%; }
 }
+
+/* v4.4: registra visita / contatore residenza */
+.visita { margin-top: 1rem; border-top: 1.5px dashed var(--card-border); padding-top: .9rem; }
+.visita h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
+.visita form { display: grid; gap: .6rem; }
