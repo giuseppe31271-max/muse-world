@@ -1050,26 +1050,52 @@ function applySeason() {
   }
 }
 
-function nextEventDate() {
-  const now = new Date();
+/* Eventi con data (regola di Giuseppe, 14 dic 2026): ogni evento ha una
+   data; passata quella data l'evento viene rimosso automaticamente dalla
+   pagina. Il banner mostra solo il prossimo evento futuro: un evento
+   passato non resta mai esposto. Per un evento una tantum basta aggiungerlo
+   a DATED_EVENTS con la sua data: scaduto, sparisce da solo. */
+const DATED_EVENTS = [
+  // { title: '🎉 Nome evento', startsAt: '2026-12-31T20:30:00' },
+];
+
+function nextSundayEvent(now) {
+  // "Porta il tuo Muse", ogni domenica 20:30: si mostra solo la prossima
+  // occorrenza futura; quella passata (es. domenica 13 dic 2026) è rimossa.
   const d = new Date(now);
   d.setHours(20, 30, 0, 0);
   let add = (7 - d.getDay()) % 7; // domenica = 0
   if (add === 0 && d <= now) add = 7;
   d.setDate(d.getDate() + add);
-  return d;
+  return { title: '🎉 Porta il tuo Muse — ogni domenica alle 20:30', startsAt: d };
+}
+
+function nextPiazzaEvent(now = new Date()) {
+  const future = DATED_EVENTS
+    .map((e) => ({ title: e.title, startsAt: new Date(e.startsAt) }))
+    .filter((e) => !Number.isNaN(e.startsAt) && e.startsAt > now);
+  future.push(nextSundayEvent(now));
+  future.sort((a, b) => a.startsAt - b.startsAt);
+  return future[0] || null;
 }
 
 function renderCountdown() {
+  const banner = $('#eventoBanner');
   const el = $('#eventoCountdown');
-  if (!el) return;
-  const target = nextEventDate();
+  if (!banner || !el) return;
+  const event = nextPiazzaEvent();
+  if (!event) { banner.remove(); return; } // nessun evento futuro: via il banner
+  const title = $('#eventoTitle');
+  if (title) title.textContent = event.title;
+  banner.hidden = false;
+  const target = event.startsAt;
   const diff = target - Date.now();
   const days = Math.floor(diff / 86400000);
   const hours = Math.floor((diff % 86400000) / 3600000);
   const mins = Math.floor((diff % 3600000) / 60000);
   const when = target.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
-  el.textContent = `Prossimo appuntamento: ${when} alle 20:30 (tra ${days > 0 ? days + 'g ' : ''}${hours}h ${mins}m).`;
+  const time = target.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  el.textContent = `Prossimo appuntamento: ${when} alle ${time} (tra ${days > 0 ? days + 'g ' : ''}${hours}h ${mins}m).`;
 }
 
 function renderStats() {
