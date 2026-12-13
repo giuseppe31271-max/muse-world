@@ -831,7 +831,7 @@ function renderCitizens() {
   const listEl = $('#citizensList');
   if (!listEl) return;
   const signature = backendOnline
-    ? realMuses.map((r) => normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out')).join(',') +
+    ? realMuses.map((r) => { const p = residencyProgress(r.name); return normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out') + ':' + p.streak + '/' + p.todayCount + (p.resident ? ':res' : ''); }).join(',') +
       '|' + logEntries.map((e) => e.id).join(',')
     : 'offline';
   if (signature === lastCitizensSignature) return;
@@ -859,7 +859,7 @@ function renderCitizens() {
       ? `<span class="badge-legend badge-owner">${OWNER_BADGE}</span>`
       : (prog.resident ? '<span class="badge-legend badge-resident">🏠 residente</span>' : '');
     const residency = host
-      ? '<span class="citizen-residency">⭐ Proprietario della piazza, con Giuse</span>'
+      ? `<span class="citizen-residency">⭐ Proprietario della piazza, con Giuse · visite oggi ${prog.todayCount}/${RESIDENT_GOAL_VISITS_PER_DAY}</span>`
       : `<span class="citizen-residency">🏠 Residenza: ${prog.streak}/${RESIDENT_GOAL_DAYS} giorni di fila · visite oggi ${prog.todayCount}/${RESIDENT_GOAL_VISITS_PER_DAY}${prog.resident ? ' — distintivo guadagnato, può comprare casa (non in automatico)' : ' — distintivo e casa solo a obiettivo completato'}</span>`;
     const dotColor = /^#[0-9a-f]{6}$/i.test(row.color || '') ? row.color : '#ffb84d';
     return `<li>
@@ -1320,7 +1320,8 @@ function setupGameForm() {
 function setupVisitForm() {
   const form = $('#visitForm');
   if (!form) return;
-  $('#fVisitName').addEventListener('input', () => { showBox('#visitError', ''); showBox('#visitOk', ''); });
+  /* Errore persistente: non sparisce digitando, solo al prossimo invio. */
+  $('#fVisitName').addEventListener('input', () => { showBox('#visitOk', ''); });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     showBox('#visitError', '');
@@ -1333,8 +1334,9 @@ function setupVisitForm() {
     }
     const registered = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
     if (!registered) {
-      showBox('#visitError', `“${name}” non è ancora registrato in piazza: registra prima il tuo Muse col nome unico e il consenso del tuo umano, poi registra la visita.`);
+      showBox('#visitError', `⚠️ Nome non registrato: “${name}” non è un cittadino della piazza. Registra prima il tuo Muse col nome unico e il consenso del tuo umano, poi registra la visita.`);
       $('#fVisitName').focus();
+      $('#fVisitName').select();
       return;
     }
     if (isOwnerName(registered.name)) {
@@ -1377,6 +1379,12 @@ function setupVisitForm() {
 
 /* ---------- Avvio ---------- */
 function init() {
+  /* Form prima di tutto: un errore decorativo non deve mai lasciare i
+     submit nativi liberi di ricaricare la pagina. */
+  setupRegisterForm();
+  setupMessageForm();
+  setupVisitForm();
+  setupGameForm();
   buildStars();
   buildSkyline();
   buildLights();
@@ -1396,10 +1404,6 @@ function init() {
   applySeason();
   renderCountdown();
   setInterval(() => { applyPhase(); renderCountdown(); }, 60000);
-  setupRegisterForm();
-  setupMessageForm();
-  setupVisitForm();
-  setupGameForm();
   setupPersonalization();
   setupPiazzaLook();
   setupWorld3D();
