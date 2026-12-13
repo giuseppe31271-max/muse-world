@@ -739,3 +739,7 @@ body {
 .casa-door-row input:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
 #casaLockMsg { margin: .7rem 0 0; }
 @media (max-width: 560px) { .muse-tag { max-width: 96px; font-size: .56rem; } }
+/* v4.2: 🟢 solo a chi è in piazza ora (niente etichetta di assenza) + dimentica invito */
+#citizensList .citizen-presence { display: inline-block; font-size: .82rem; font-weight: 800; padding: .18rem .6rem; border-radius: 999px; }
+#citizensList .citizen-presence.is-present { background: #d9f5e3; color: #14663a; border: 1.5px solid #3ecf7a; }
+#forgetCasaInvite { margin-top: .6rem; }

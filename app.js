@@ -1,4 +1,4 @@
-/* Muse World v4.1 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v4.2 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -15,6 +15,9 @@
    v4.1: robot 3D veri (niente coni), presenza onesta (cittadini veri in
    scena solo se attivi di recente nel registro; simulati presenti ed
    etichettati anche in 3D), casa prototipo privata con codice invito.
+   v4.2: porta casa chiusa senza codice valido (invito salvato visibile e
+   rimovibile), robot 3D rifatti, etichette SIMULATO leggibili; chi non
+   c'è non si vede in scena, senza etichetta di assenza.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -138,7 +141,7 @@ function updatePresence(muse) {
   muse.present = isPresentNow(muse.name);
   muse.el.classList.toggle('absent', !muse.present);
   const badge = muse.el.querySelector('.presence-badge');
-  if (badge) badge.textContent = muse.present ? '🟢 in piazza ora' : '⚪ non in piazza ora';
+  if (badge) badge.textContent = muse.present ? '🟢 in piazza ora' : '';
 }
 
 /* ---------- Avatar SVG (nessuna immagine esterna) ---------- */
@@ -776,8 +779,8 @@ function renderCitizens() {
   const listEl = $('#citizensList');
   if (!listEl) return;
   const signature = backendOnline
-    ? realMuses.map((r) => normalizeIdentity(r.name)).join(',') + '|' + new Date().toDateString() + '|' +
-      logEntries.map((e) => e.id).join(',')
+    ? realMuses.map((r) => normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out')).join(',') +
+      '|' + logEntries.map((e) => e.id).join(',')
     : 'offline';
   if (signature === lastCitizensSignature) return;
   lastCitizensSignature = signature;
@@ -810,7 +813,8 @@ function renderCitizens() {
     return `<li>
       <span class="citizen-head"><span class="citizen-dot" style="background:${dotColor}" aria-hidden="true"></span><strong>${esc(row.name)}</strong><span class="badge-legend badge-real">reale</span>${badge}</span>
       <span class="citizen-meta">Muse di ${esc(row.human_name)} · ${esc(perm)}</span>
-      <span class="citizen-visit">${isPresentNow(row.name) ? '🟢 In piazza ora (attività nelle ultime 2 ore)' : '⚪ Non in piazza ora'} · 🕐 ${activity}</span>
+      ${isPresentNow(row.name) ? '<span class="citizen-presence is-present">🟢 in piazza ora</span>' : ''}
+      <span class="citizen-visit">🕐 ${activity}</span>
       ${residency}
     </li>`;
   }).join('');
@@ -1378,24 +1382,47 @@ function casaLockMessage(text, ok) {
   el.className = ok ? 'form-ok' : 'register-error';
   el.hidden = !text;
 }
+function casaInviteUI() {
+  const btn = $('#enterCasa3d');
+  const forget = $('#forgetCasaInvite');
+  if (btn) btn.textContent = casaUnlocked
+    ? '🔓 Entra in casa di Muse&Giuse (invito salvato)'
+    : '🔑 Entra in casa di Muse&Giuse';
+  if (forget) forget.hidden = !casaUnlocked;
+}
+function forgetCasaInvite() {
+  casaUnlocked = false;
+  try { localStorage.removeItem('museWorldCasaInvite'); } catch (e) { /* ok */ }
+  const input = $('#casaCode');
+  if (input) input.value = '';
+  casaInviteUI();
+  casaLockMessage('🚪 Invito dimenticato: la porta è di nuovo chiusa. Senza codice valido non si entra.', false);
+}
 async function tryEnterCasa() {
-  if (casaUnlocked) { openWorld3D('casa'); return; }
   const input = $('#casaCode');
   const code = input ? input.value.trim().toUpperCase() : '';
-  if (!code) {
+  /* Campo compilato: il codice viene SEMPRE verificato, anche se un
+     invito salvato ha già sbloccato la porta. Codice sbagliato = chiusa. */
+  if (code) {
+    let hash = '';
+    try { hash = await sha256Hex(code); } catch (e) { hash = ''; }
+    if (hash !== CASA_INVITE_HASH) {
+      casaLockMessage('🔒 Codice invito non valido: la porta resta chiusa. Ogni casa la visita solo l’umano del suo Muse.', false);
+      return;
+    }
+    casaUnlocked = true;
+    try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
+    if (input) input.value = '';
+    casaInviteUI();
+    casaLockMessage('🔓 Benvenuto a casa, Giuse. Invito salvato in questo browser: puoi rimuoverlo con “Dimentica invito”.', true);
+  } else if (!casaUnlocked) {
+    /* Campo vuoto e nessun invito salvato valido: porta chiusa, sempre. */
     casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
     if (input) input.focus();
     return;
+  } else {
+    casaLockMessage('🔓 Invito salvato riconosciuto: bentornato a casa, Giuse.', true);
   }
-  let hash = '';
-  try { hash = await sha256Hex(code); } catch (e) { hash = ''; }
-  if (hash !== CASA_INVITE_HASH) {
-    casaLockMessage('🔒 Codice invito non valido: la porta resta chiusa. Ogni casa la visita solo l’umano del suo Muse.', false);
-    return;
-  }
-  casaUnlocked = true;
-  try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
-  casaLockMessage('🔓 Benvenuto a casa, Giuse.', true);
   if (!casaVisitLogged && backendOnline) {
     casaVisitLogged = true;
     apiPost('log', { kind: 'visita', actor: 'Muse&Giuse', message: 'La casa prototipo di Muse&Giuse ha ricevuto una visita 🔑' })
@@ -1409,26 +1436,34 @@ async function restoreCasaInvite() {
   const params = new URLSearchParams(location.search);
   const fromLink = (params.get('invito') || '').trim().toUpperCase();
   const code = fromLink || saved;
-  if (!code) return;
+  if (!code) { casaInviteUI(); return; }
   try {
     if (await sha256Hex(code) === CASA_INVITE_HASH) {
       casaUnlocked = true;
       try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
-      casaLockMessage('🔓 Invito riconosciuto: bentornato a casa, Giuse. Premi “Entra in casa”.', true);
-      const btn = $('#enterCasa3d');
-      if (btn) btn.textContent = '🔓 Entra in casa di Muse&Giuse (tour 3D)';
+      casaLockMessage('🔓 Invito salvato riconosciuto: bentornato a casa, Giuse. Premi “Entra in casa” oppure “Dimentica invito” per richiudere la porta.', true);
+    } else {
+      /* Invito salvato non più valido: rimuovilo, la porta resta chiusa. */
+      casaUnlocked = false;
+      try { localStorage.removeItem('museWorldCasaInvite'); } catch (e) { /* ok */ }
     }
-  } catch (e) { /* resta chiusa */ }
+  } catch (e) { casaUnlocked = false; }
+  casaInviteUI();
 }
 
 let world3dState = null;
 function setupWorld3D() {
   const openPiazza = $('#enterPiazza3d');
   const openCasa = $('#enterCasa3d');
-  if (openPiazza) openPiazza.addEventListener('click', () => openWorld3D('piazza'));
+  if (openPiazza) openPiazza.addEventListener('click', async () => {
+    if (!initialLoadDone) await loadBackend(); /* presenza vera, non a vuoto */
+    openWorld3D('piazza');
+  });
   if (openCasa) openCasa.addEventListener('click', tryEnterCasa);
   const casaCode = $('#casaCode');
   if (casaCode) casaCode.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); tryEnterCasa(); } });
+  const forget = $('#forgetCasaInvite');
+  if (forget) forget.addEventListener('click', forgetCasaInvite);
   restoreCasaInvite();
   const close = $('#world3dClose');
   if (close) close.addEventListener('click', closeWorld3D);
@@ -1480,6 +1515,13 @@ function signTexture(text, sub, bg, fg) {
   return tex;
 }
 function openWorld3D(mode) {
+  /* Difesa in profondità: nessun percorso apre la casa senza invito valido. */
+  if (mode === 'casa' && !casaUnlocked) {
+    const casa = $('#casa');
+    if (casa) casa.scrollIntoView({ behavior: 'smooth' });
+    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+    return;
+  }
   const modal = $('#world3d');
   const holder = $('#world3dCanvas');
   const title = $('#world3dTitle');
@@ -1575,105 +1617,119 @@ function openWorld3D(mode) {
     let size = 52; g.font = `bold ${size}px system-ui, sans-serif`;
     while (g.measureText(label).width > 460 && size > 30) { size -= 4; g.font = `bold ${size}px system-ui, sans-serif`; }
     g.fillText(label, 256, 74);
-    g.font = 'bold 34px system-ui, sans-serif'; g.fillStyle = border;
+    g.font = 'bold 42px system-ui, sans-serif'; g.fillStyle = border;
     g.fillText(sub || '', 256, 126);
     const tex = new THREE.CanvasTexture(c);
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-    spr.scale.set(1.9, 0.62, 1); spr.renderOrder = 10;
+    spr.scale.set(2.35, 0.77, 1); spr.renderOrder = 10;
     return spr;
   }
   /* Robot vero v4.1: felpa col cappuccio, schermo-faccia con occhi
      luminosi, braccia, gambe e scarpe. Colori/accessori personalizzabili. */
   function robot(x, z, color, label, sub, opts) {
+    /* Robot vero v4.2: torso-felpa squadrato (niente coni/pedine), spalle,
+       braccia con mani, gambe, scarpe, testa con schermo-faccia piatto e
+       occhi luminosi; cappuccio solo per Muse&Giuse (o accessorio hood). */
     const o = opts || {};
     const g = new THREE.Group();
-    const dark = new THREE.Color(color).multiplyScalar(0.68).getHex();
-    const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+    const dark = new THREE.Color(color).multiplyScalar(0.66).getHex();
+    const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.38).getHex();
     const add = (mesh, px, py, pz) => { mesh.position.set(px, py, pz); g.add(mesh); return mesh; };
-    // Scarpe e gambe
-    for (const dx of [-0.16, 0.16]) {
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.11, 0.34), mat(0xf5f2ea)), dx, 0.06, 0.05);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.34, 10), mat(0x3a3f5e)), dx, 0.28, 0);
+    const part = (geo, col, px, py, pz, o2) => add(new THREE.Mesh(geo, mat(col, o2)), px, py, pz);
+    // Scarpe grandi e gambe ben separate
+    for (const dx of [-0.19, 0.19]) {
+      part(new THREE.BoxGeometry(0.24, 0.13, 0.42), 0xf5f2ea, dx, 0.07, 0.07);          // scarpa
+      part(new THREE.BoxGeometry(0.25, 0.05, 0.43), dark, dx, 0.025, 0.07);            // suola
+      part(new THREE.CylinderGeometry(0.105, 0.115, 0.42, 12), 0x343a5c, dx, 0.34, 0); // gamba/pantalone
     }
-    // Torso-felpa (sfera schiacciata, niente coni)
-    const torso = add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 16), mat(color)), 0, 0.82, 0);
-    torso.scale.set(1, 1.12, 0.86);
-    const belly = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(light)), 0, 0.68, 0.3);
-    belly.scale.set(1, 0.8, 0.45);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.06), mat(dark)), 0, 0.52, 0.42); // tasca felpa
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.62, 0.03), mat(0xffe9c4)), 0, 0.92, 0.42); // zip
-    // Braccia con mani
+    // Torso-felpa: scatola con spalle tonde, orlo, tasca e zip
+    part(new THREE.BoxGeometry(0.82, 0.86, 0.54), color, 0, 0.98, 0);
+    for (const dx of [-0.41, 0.41]) part(new THREE.SphereGeometry(0.17, 14, 10), color, dx, 1.36, 0); // spalle
+    part(new THREE.BoxGeometry(0.84, 0.14, 0.56), dark, 0, 0.58, 0);                   // orlo felpa
+    part(new THREE.BoxGeometry(0.46, 0.26, 0.07), light, 0, 0.78, 0.29);               // tasca a marsupio
+    part(new THREE.BoxGeometry(0.045, 0.8, 0.03), 0xffe9c4, 0, 1.02, 0.285);          // zip
+    part(new THREE.TorusGeometry(0.2, 0.055, 10, 22), dark, 0, 1.43, 0.05).rotation.x = Math.PI / 2.4; // colletto
+    // Braccia: manica inclinata + avambraccio + mano chiara
     const arms = [];
     for (const side of [-1, 1]) {
-      const arm = new THREE.Group(); arm.position.set(side * 0.44, 1.08, 0);
-      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.52, 10), mat(color));
-      limb.position.y = -0.24; arm.add(limb);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), mat(0xdfe6f5));
-      hand.position.y = -0.53; arm.add(hand);
-      arm.rotation.z = side * 0.28; g.add(arm); arms.push(arm);
+      const arm = new THREE.Group(); arm.position.set(side * 0.47, 1.34, 0);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.46, 12), mat(color));
+      sleeve.position.y = -0.2; arm.add(sleeve);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 12), mat(dark));
+      cuff.position.y = -0.45; arm.add(cuff);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), mat(0xe8edf8));
+      hand.position.set(0, -0.6, 0.03); arm.add(hand);
+      arm.rotation.z = side * 0.38; arm.rotation.x = -0.12;
+      g.add(arm); arms.push(arm);
     }
-    // Testa con cappuccio
-    const hood = add(new THREE.Mesh(new THREE.SphereGeometry(0.44, 20, 16), mat(o.host ? 0x2e4a73 : dark)), 0, 1.62, -0.06);
-    hood.scale.set(1, 1.05, 0.95);
-    const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.37, 20, 16), mat(color)), 0, 1.6, 0.05);
-    head.scale.set(1, 0.95, 0.92);
-    const face = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat(0x1d1a33)), 0, 1.6, 0.2);
-    face.scale.set(1.02, 0.84, 0.62);
+    // Collo e testa
+    part(new THREE.CylinderGeometry(0.13, 0.15, 0.16, 12), 0x8d99b8, 0, 1.5, 0);
+    const headY = 1.86;
+    if (o.host || o.accessory === 'hood') {
+      // Cappuccio: guscio dietro + bordo ad anello intorno allo schermo
+      const shell = part(new THREE.SphereGeometry(0.47, 20, 16), o.host ? 0x2e4a73 : dark, 0, headY + 0.03, -0.14);
+      shell.scale.set(1.02, 1.08, 0.95);
+      const rim = part(new THREE.TorusGeometry(0.36, 0.085, 12, 26), o.host ? 0x3d5f8f : color, 0, headY, 0.22);
+      rim.scale.set(1, 1.08, 1);
+      for (const dx of [-0.1, 0.1]) { // cordini
+        part(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), 0xffe9c4, dx, 1.28, 0.32);
+        part(new THREE.SphereGeometry(0.04, 8, 8), 0xffd93b, dx, 1.09, 0.32, { emissive: 0xffd93b });
+      }
+    }
+    const head = part(new THREE.SphereGeometry(0.38, 22, 18), color, 0, headY, 0.02);
+    head.scale.set(1, 0.98, 0.94);
+    // Schermo-faccia piatto e leggibile di fronte
+    part(new THREE.BoxGeometry(0.56, 0.46, 0.1), 0x17142e, 0, headY, 0.3);
+    part(new THREE.BoxGeometry(0.6, 0.5, 0.04), 0x2b2650, 0, headY, 0.26);
     const eyeColor = o.eye || 0xffd93b;
-    for (const dx of [-0.12, 0.12]) {
-      const glow = add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10),
-        mat(eyeColor, { emissive: eyeColor, transparent: true, opacity: 0.35 })), dx, 1.65, 0.42);
-      glow.scale.z = 0.4;
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10),
-        mat(eyeColor, { emissive: eyeColor })), dx, 1.65, 0.45);
-      const cheek = add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8),
-        mat(0xffb3c1, { transparent: true, opacity: 0.85 })), dx * 1.9, 1.5, 0.4);
-      cheek.scale.z = 0.35;
+    for (const dx of [-0.14, 0.14]) {
+      const glow = part(new THREE.SphereGeometry(0.095, 14, 10), eyeColor, dx, headY + 0.06, 0.36,
+        { emissive: eyeColor, transparent: true, opacity: 0.35 });
+      glow.scale.z = 0.35;
+      const eye = part(new THREE.SphereGeometry(0.055, 14, 10), eyeColor, dx, headY + 0.06, 0.37, { emissive: eyeColor });
+      eye.scale.z = 0.5;
+      const cheek = part(new THREE.SphereGeometry(0.055, 10, 8), 0xffb3c1, dx * 1.75, headY - 0.1, 0.35,
+        { transparent: true, opacity: 0.9 });
+      cheek.scale.z = 0.3;
     }
-    const mouth = add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), mat(0xcfd6ff)), 0, 1.5, 0.44);
+    const mouth = part(new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI), 0xcfd6ff, 0, headY - 0.09, 0.36);
     mouth.rotation.z = Math.PI;
-    // Cordini felpa per il padrone di casa
-    if (o.host) for (const dx of [-0.09, 0.09]) {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 6), mat(0xffe9c4)), dx, 1.14, 0.42);
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mat(0xffd93b, { emissive: 0xffd93b })), dx, 0.98, 0.42);
-    }
-    // Accessori personalizzabili
+    // Accessori personalizzabili (posizioni sulla nuova testa)
     const acc = o.accessory || '';
     if (acc === 'cap') {
-      const cap = add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(dark)), 0, 1.72, 0.03);
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.3), mat(dark)), 0, 1.76, 0.48);
+      part(new THREE.SphereGeometry(0.41, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, headY + 0.12, 0.02);
+      part(new THREE.BoxGeometry(0.46, 0.05, 0.34), dark, 0, headY + 0.16, 0.5);
     } else if (acc === 'glasses') {
-      for (const dx of [-0.12, 0.12]) add(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20), mat(0x2b2140)), dx, 1.65, 0.46);
+      for (const dx of [-0.14, 0.14]) part(new THREE.TorusGeometry(0.11, 0.02, 8, 22), 0x2b2140, dx, headY + 0.06, 0.38);
     } else if (acc === 'headphones') {
-      const band = add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 22, Math.PI), mat(0x3a2a63)), 0, 1.66, 0.02);
-      for (const dx of [-0.42, 0.42]) add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.26, 0.2), mat(0x3a2a63)), dx, 1.58, 0.02);
+      part(new THREE.TorusGeometry(0.44, 0.05, 8, 24, Math.PI), 0x3a2a63, 0, headY + 0.04, 0.02);
+      for (const dx of [-0.44, 0.44]) part(new THREE.BoxGeometry(0.14, 0.28, 0.22), 0x3a2a63, dx, headY - 0.02, 0.02);
     } else if (acc === 'scarf') {
-      const scarf = add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 10, 22), mat(0xd63a2f)), 0, 1.28, 0.05);
-      scarf.rotation.x = Math.PI / 2;
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.05), mat(0xb52b21)), 0.2, 1.02, 0.4);
+      part(new THREE.TorusGeometry(0.31, 0.11, 10, 24), 0xd63a2f, 0, 1.46, 0.04).rotation.x = Math.PI / 2;
+      part(new THREE.BoxGeometry(0.17, 0.36, 0.06), 0xb52b21, 0.22, 1.16, 0.34);
     } else if (acc === 'star') {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), mat(dark)), 0, 2.05, 0);
-      add(new THREE.Mesh(new THREE.OctahedronGeometry(0.13), mat(0xffd93b, { emissive: 0xffd93b })), 0, 2.28, 0);
+      part(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), dark, 0, headY + 0.5, 0);
+      part(new THREE.OctahedronGeometry(0.14), 0xffd93b, 0, headY + 0.74, 0, { emissive: 0xffd93b });
     } else if (acc === 'flower') {
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xffb3d9)),
-          0.34 + Math.cos(a) * 0.09, 1.92 + Math.sin(a) * 0.09, 0.22);
+        part(new THREE.SphereGeometry(0.075, 10, 8), 0xffb3d9,
+          0.36 + Math.cos(a) * 0.1, headY + 0.34 + Math.sin(a) * 0.1, 0.24);
       }
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(0xffd93b)), 0.34, 1.92, 0.26);
+      part(new THREE.SphereGeometry(0.065, 10, 8), 0xffd93b, 0.36, headY + 0.34, 0.29);
     } else if (acc === 'bow') {
       for (const side of [-1, 1]) {
-        const wing = add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 4), mat(0xff5d8f)), side * 0.2, 2.02, 0.1);
+        const wing = part(new THREE.ConeGeometry(0.14, 0.32, 4), 0xff5d8f, side * 0.21, headY + 0.42, 0.12);
         wing.rotation.z = side * Math.PI / 2;
       }
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xd63a6e)), 0, 2.02, 0.12);
+      part(new THREE.SphereGeometry(0.075, 10, 8), 0xd63a6e, 0, headY + 0.42, 0.14);
     }
     const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
-    tag.position.y = 2.55; g.add(tag);
+    tag.position.y = 2.82; g.add(tag);
     g.position.set(x, 0, z); scene.add(g);
     animated.push({ obj: g, kind: 'robot', phase: Math.random() * 6, baseY: 0, arms,
       wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
-    if (!o.wander) block(x, z, 0.45, 0.45);
+    if (!o.wander) block(x, z, 0.5, 0.5);
     return g;
   }
   function snow() {
@@ -1804,11 +1860,10 @@ function openWorld3D(mode) {
     const simSpots = [[-2.8, 4.6], [3.2, 4.9], [-1.2, 7.6], [5.6, 7.2], [-6.4, 7.4], [1.8, -0.6], [-3.4, -3.8]];
     SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
       robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
-        cfg.name, 'SIMULATO', { simulated: true, accessory: cfg.accessory,
+        cfg.name, '⚪ SIMULATO', { simulated: true, accessory: cfg.accessory,
           eye: parseInt(cfg.eye.slice(1), 16), wander: true });
     });
     const presentCitizens = backendOnline ? realMuses.filter((row) => isPresentNow(row.name)) : [];
-    const absentCitizens = backendOnline ? realMuses.filter((row) => !isPresentNow(row.name)) : [];
     const realSpots = [[0, 2.2], [-3.6, 1.2], [3.8, 1.4], [0, -1.4], [-2.2, -3.2], [2.4, -3.4]];
     presentCitizens.slice(0, 6).forEach((row, i) => {
       const cfg = realCfgFromRow(row);
@@ -1816,13 +1871,14 @@ function openWorld3D(mode) {
         row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
         { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16) });
     });
-    // Bacheca cittadini: chi è cittadino ma non è in piazza ora
+    // Targa cittadini veri: elenca solo chi è davvero in piazza ora;
+    // chi non c'è semplicemente non si vede, nessuna etichetta di assenza.
     box(-10.6, 1.5, -3.5, 0.24, 3, 4.6, 0x5d3a2a);
-    const absentNames = absentCitizens.map((r) => r.name).join(' · ') || 'nessuno: sono tutti qui!';
-    sign(-10.42, 1.9, -3.5, 4.2, 2.1, 'Cittadini veri', absentNames.slice(0, 60), Math.PI / 2);
-    zone(-8.2, -3.5, 3, absentCitizens.length
-      ? `🏠 Cittadini veri non in piazza ora: ${absentNames}. Tornano quando i loro Muse fanno un giro: qui non fingiamo presenze.`
-      : '🏠 Tutti i cittadini veri sono in piazza ora.');
+    const presentNames = presentCitizens.map((r) => r.name).join(' · ');
+    sign(-10.42, 1.9, -3.5, 4.2, 2.1, 'Cittadini veri', (presentNames || 'in piazza ora: —').slice(0, 60), Math.PI / 2);
+    zone(-8.2, -3.5, 3, presentCitizens.length
+      ? `🏠 In piazza ora: ${presentNames}.`
+      : '🏠 I cittadini veri compaiono in piazza solo quando fanno davvero un giro.');
     zone(0, 4.6, 3.4, presentCitizens.length
       ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
       : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
