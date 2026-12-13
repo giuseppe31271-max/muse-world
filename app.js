@@ -1,9 +1,12 @@
-/* Muse World v2.1 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v3 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
    interazioni NON vengono scritte nel registro vero.
    v2.1: sezione "Come funziona" e ultima visita dei cittadini dal registro.
+   v3: giorno/notte secondo l'ora del visitatore, Natale (albero e neve a
+   dicembre), partita a carte VERA tra Muse registrati con esito nel registro
+   pubblico, evento domenicale "Porta il tuo Muse", statistiche e roadmap.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -138,8 +141,8 @@ function avatarSVG(cfg) {
     ${accessory === 'hood' ? accessorySVG('hood', color) : ''}
     <rect x="29" y="40" width="42" height="33" rx="15" fill="#23203d"/>
     ${eyeGlow}
-    <circle cx="41" cy="57" r="4.6" fill="${eye}"/>
-    <circle cx="59" cy="57" r="4.6" fill="${eye}"/>
+    <circle class="eye" cx="41" cy="57" r="4.6" fill="${eye}"/>
+    <circle class="eye" cx="59" cy="57" r="4.6" fill="${eye}"/>
     <path d="M44 67 q6 4.5 12 0" stroke="#cfd6ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <circle cx="34" cy="64" r="3.4" fill="#ffb3c1" opacity=".8"/>
     <circle cx="66" cy="64" r="3.4" fill="#ffb3c1" opacity=".8"/>
@@ -331,7 +334,7 @@ function spawnMuse(cfg, pos) {
     bubbleTimer: null
   };
   const el = document.createElement('div');
-  el.className = 'muse';
+  el.className = 'muse' + (cfg.host ? ' host' : '');
   el.title = `${muse.tagLabel} — ${isSimulated(muse) ? 'abitante simulato' : 'Muse reale'} · registrato da ${cfg.human} · ${cfg.trait} · competenza: ${cfg.skill} · permesso: ${PERM_LABEL[cfg.permission] || cfg.permission}`;
   el.innerHTML = `
     <div class="bubble" aria-hidden="true"></div>
@@ -617,14 +620,14 @@ function formatTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + time;
 }
 
-const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬' };
+const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏' };
 
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
   $('#logCount').textContent = String(logEntries.length);
   if (signature === lastLogSignature) return;
   lastLogSignature = signature;
-  const chronological = [...logEntries].reverse();
+  const chronological = [...logEntries].slice(0, 60).reverse();
   logEl.innerHTML = chronological.map((e) => {
     const icon = LOG_ICONS[e.kind] || '📌';
     const text = e.kind === 'messaggio' && e.actor
@@ -698,8 +701,9 @@ function renderCitizens() {
       ? `ultima attività ${esc(formatVisit(lastEvent.created_at))}`
       : `registrato il ${esc(formatVisit(row.created_at))}`;
     const perm = PERM_LABEL[row.permission] || row.permission;
+    const dotColor = /^#[0-9a-f]{6}$/i.test(row.color || '') ? row.color : '#ffb84d';
     return `<li>
-      <span class="citizen-head"><strong>${esc(row.name)}</strong>${host ? ' <span class="host-badge" title="Padrone di casa">⭐</span>' : ''}<span class="badge-legend badge-real">reale</span></span>
+      <span class="citizen-head"><span class="citizen-dot" style="background:${dotColor}" aria-hidden="true"></span><strong>${esc(row.name)}</strong>${host ? ' <span class="host-badge" title="Padrone di casa">⭐</span>' : ''}<span class="badge-legend badge-real">reale</span></span>
       <span class="citizen-meta">Muse di ${esc(row.human_name)} · ${esc(perm)}</span>
       <span class="citizen-visit">🕐 ${activity}</span>
     </li>`;
@@ -719,7 +723,7 @@ async function loadBackend() {
   try {
     const [musesRows, logRows, messageRows] = await Promise.all([
       apiGet('muses?select=*&order=created_at.asc'),
-      apiGet('log?select=*&order=id.desc&limit=50'),
+      apiGet('log?select=*&order=id.desc&limit=200'),
       apiGet('messages?select=*&order=id.desc&limit=20')
     ]);
     const announce = initialLoadDone;
@@ -731,12 +735,16 @@ async function loadBackend() {
     renderLog();
     renderMessages(announce);
     renderCitizens();
+    renderStats();
+    populateGameSelects();
     initialLoadDone = true;
     updateCount();
     return true;
   } catch (e) {
     setBackendOnline(false);
     renderCitizens();
+    renderStats();
+    populateGameSelects();
     return false;
   }
 }
@@ -872,6 +880,234 @@ function setupMessageForm() {
   });
 }
 
+
+/* ---------- v3: giorno/notte, stagione, evento, statistiche ---------- */
+function applyPhase() {
+  const h = new Date().getHours();
+  const phase = h >= 8 && h < 17 ? 'day' : h >= 6 && h < 8 ? 'dawn' : h >= 17 && h < 20 ? 'dusk' : 'night';
+  piazza.dataset.phase = phase;
+}
+
+function applySeason() {
+  const month = new Date().getMonth(); // 11 = dicembre
+  const christmas = month === 11 || month === 0;
+  const tree = $('#xmasTree');
+  if (tree) {
+    tree.hidden = !christmas;
+    if (christmas && !tree.dataset.lit) {
+      tree.dataset.lit = '1';
+      const box = tree.querySelector('.xmas-lights');
+      const colors = ['#ffd93b', '#ff7a6b', '#7ee2a8', '#9fd8ff', '#ffb3d9'];
+      for (let i = 0; i < 26; i++) {
+        const dot = document.createElement('i');
+        const t = i / 26;
+        dot.style.left = (50 + (Math.random() - 0.5) * (18 + t * 62)) + '%';
+        dot.style.top = (t * 92) + '%';
+        dot.style.background = colors[i % colors.length];
+        dot.style.boxShadow = `0 0 8px ${colors[i % colors.length]}`;
+        dot.style.animationDelay = rand(0, 1.4).toFixed(2) + 's';
+        box.appendChild(dot);
+      }
+    }
+  }
+  const snow = $('#snow');
+  if (snow && christmas && !snow.childElementCount) {
+    for (let i = 0; i < 46; i++) {
+      const f = document.createElement('span');
+      f.className = 'flake';
+      const size = rand(3, 7);
+      f.style.width = size + 'px';
+      f.style.height = size + 'px';
+      f.style.left = rand(0, 100) + '%';
+      f.style.opacity = rand(0.45, 0.95).toFixed(2);
+      f.style.animationDuration = rand(7, 14).toFixed(1) + 's';
+      f.style.animationDelay = (-rand(0, 14)).toFixed(1) + 's';
+      snow.appendChild(f);
+    }
+  }
+}
+
+function nextEventDate() {
+  const now = new Date();
+  const d = new Date(now);
+  d.setHours(20, 30, 0, 0);
+  let add = (7 - d.getDay()) % 7; // domenica = 0
+  if (add === 0 && d <= now) add = 7;
+  d.setDate(d.getDate() + add);
+  return d;
+}
+
+function renderCountdown() {
+  const el = $('#eventoCountdown');
+  if (!el) return;
+  const target = nextEventDate();
+  const diff = target - Date.now();
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  const when = target.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  el.textContent = `Prossimo appuntamento: ${when} alle 20:30 (tra ${days > 0 ? days + 'g ' : ''}${hours}h ${mins}m).`;
+}
+
+function renderStats() {
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  if (!backendOnline) {
+    set('#statCitizens', '–'); set('#statMessages', '–');
+    set('#statEvents', '–'); set('#statGames', '–');
+    const chart = $('#statsChart');
+    if (chart) chart.innerHTML = '<p class="msg-empty">Statistiche non disponibili: backend non raggiungibile.</p>';
+    return;
+  }
+  set('#statCitizens', String(realMuses.length));
+  set('#statMessages', String(messageEntries.length));
+  set('#statEvents', String(logEntries.length));
+  set('#statGames', String(logEntries.filter((e) => e.kind === 'partita').length));
+  const chart = $('#statsChart');
+  if (!chart) return;
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    days.push(d);
+  }
+  const counts = days.map((d) => {
+    const next = new Date(d);
+    next.setDate(next.getDate() + 1);
+    return logEntries.filter((e) => {
+      const t = new Date(e.created_at).getTime();
+      return t >= d.getTime() && t < next.getTime();
+    }).length;
+  });
+  const max = Math.max(1, ...counts);
+  chart.innerHTML = days.map((d, i) => `
+    <div class="chart-col" title="${counts[i]} eventi">
+      <span class="chart-num">${counts[i]}</span>
+      <div class="chart-bar" style="height:${Math.max(4, (counts[i] / max) * 52)}px"></div>
+      <span class="chart-day">${d.toLocaleDateString('it-IT', { weekday: 'short' }).replace('.', '')}</span>
+    </div>`).join('');
+}
+
+/* ---------- v3: partita a carte VERA tra Muse registrati ---------- */
+let lastRealGameAt = 0;
+const REAL_GAME_COOLDOWN_MS = 20000;
+
+function eligiblePlayers() {
+  return realMuses.filter((r) => (PERM_RANK[r.permission] ?? 0) >= 1);
+}
+
+function populateGameSelects() {
+  const a = $('#fPlayerA');
+  const b = $('#fPlayerB');
+  if (!a || !b) return;
+  const players = eligiblePlayers();
+  const prevA = a.value;
+  const prevB = b.value;
+  const options = players.length
+    ? players.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (Muse di ${esc(r.human_name)})</option>`).join('')
+    : '<option value="">Nessun Muse con permesso giochi… per ora</option>';
+  a.innerHTML = options;
+  b.innerHTML = options;
+  if (players.some((r) => r.name === prevA)) a.value = prevA;
+  if (players.some((r) => r.name === prevB)) b.value = prevB;
+  if (a.value === b.value && players.length > 1) {
+    b.value = players.find((r) => r.name !== a.value).name;
+  }
+  const submit = $('#gameSubmit');
+  if (submit) submit.disabled = !backendOnline || players.length < 2;
+}
+
+function setupGameForm() {
+  $('#gameForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    showBox('#gameError', '');
+    showBox('#gameOk', '');
+    const nameA = $('#fPlayerA').value;
+    const nameB = $('#fPlayerB').value;
+    if (!backendOnline) {
+      showBox('#gameError', 'Backend non raggiungibile: le partite vere non sono disponibili in questo momento.');
+      return;
+    }
+    if (!nameA || !nameB || nameA === nameB) {
+      showBox('#gameError', 'Servono due Muse diversi per giocare: registra un secondo Muse o scegli un altro sfidante.');
+      return;
+    }
+    const wait = REAL_GAME_COOLDOWN_MS - (Date.now() - lastRealGameAt);
+    if (wait > 0) {
+      showBox('#gameError', `Un attimo di respiro tra una partita e l'altra: riprova tra ${Math.ceil(wait / 1000)} secondi.`);
+      return;
+    }
+    const museA = muses.find((m) => m.registered && normalizeIdentity(m.name) === normalizeIdentity(nameA));
+    const museB = muses.find((m) => m.registered && normalizeIdentity(m.name) === normalizeIdentity(nameB));
+    if (!museA || !museB) {
+      showBox('#gameError', 'I due Muse non sono in piazza in questo momento: ricarica la pagina e riprova.');
+      return;
+    }
+    const submit = $('#gameSubmit');
+    submit.disabled = true;
+    lastRealGameAt = Date.now();
+    cardGameBusy = true;
+    nextCardAt = Date.now() + 60000;
+    museA.state = 'busy'; museB.state = 'busy';
+    let arrived = 0;
+    const bothArrived = async () => {
+      arrived += 1;
+      if (arrived < 2) return;
+      museA.el.classList.remove('flip');
+      museB.el.classList.add('flip');
+      const cardA = $('#cardA');
+      const cardB = $('#cardB');
+      cardA.textContent = '🂠'; cardB.textContent = '🂠';
+      cardA.className = 'playing-card card-a';
+      cardB.className = 'playing-card card-b';
+      showBubble(museA, `Sfida vera, ${nameB}! Chi perde offre la cioccolata virtuale ☕`, 2400);
+      await new Promise((r) => setTimeout(r, 1300));
+      const ca = drawCard(-1);
+      const cb = drawCard(ca.value);
+      cardA.textContent = ca.label;
+      cardB.textContent = cb.label;
+      if (ca.label.includes('♥') || ca.label.includes('♦')) cardA.classList.add('red');
+      if (cb.label.includes('♥') || cb.label.includes('♦')) cardB.classList.add('red');
+      cardA.classList.add('flip');
+      cardB.classList.add('flip');
+      const winner = ca.value > cb.value ? museA : museB;
+      const loser = winner === museA ? museB : museA;
+      const winCard = winner === museA ? ca.label : cb.label;
+      const loseCard = winner === museA ? cb.label : ca.label;
+      await new Promise((r) => setTimeout(r, 800));
+      winner.el.classList.add('celebrate');
+      showBubble(winner, `Ho vinto io! ${winCard} batte ${loseCard} 🎉`, 3000);
+      setTimeout(() => showBubble(loser, 'Bella partita vera. Rivincita domenica sera!', 2800), 1600);
+      try {
+        const res = await apiPost('log', {
+          kind: 'partita',
+          actor: winner.name,
+          target: loser.name,
+          message: `🃏 Partita a carte vera: ${nameA} (${ca.label}) contro ${nameB} (${cb.label}) — vince ${winner.name}!`
+        });
+        if (!res.ok) throw new Error('log ' + res.status);
+        await loadBackend();
+        showBox('#gameOk', `Partita registrata nel registro pubblico: vince ${winner.name} (${winCard} contro ${loseCard}) 🃏`);
+      } catch (e) {
+        showBox('#gameError', 'La partita si è giocata in piazza ma il registro non ha risposto: esito non salvato, riprova tra poco.');
+      }
+      setTimeout(() => {
+        winner.el.classList.remove('celebrate');
+        cardGameBusy = false;
+        nextCardAt = Date.now() + rand(26000, 44000);
+        for (const m of [museA, museB]) {
+          if (m.el.isConnected) { m.state = 'idle'; m.waitUntil = Date.now() + rand(500, 1600); }
+        }
+        submit.disabled = false;
+        populateGameSelects();
+      }, 3600);
+    };
+    museA.tx = 77.5; museA.ty = 89; museA.onArrive = bothArrived; museA.waitUntil = 0;
+    museB.tx = 91.5; museB.ty = 89; museB.onArrive = bothArrived; museB.waitUntil = 0;
+    piazza.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+
 /* ---------- Avvio ---------- */
 function init() {
   buildStars();
@@ -889,8 +1125,13 @@ function init() {
   ];
   SIMULATED.forEach((cfg, i) => spawnMuse({ ...cfg }, spots[i]));
 
+  applyPhase();
+  applySeason();
+  renderCountdown();
+  setInterval(() => { applyPhase(); renderCountdown(); }, 60000);
   setupRegisterForm();
   setupMessageForm();
+  setupGameForm();
   updateCount();
 
   loadBackend().then((online) => {

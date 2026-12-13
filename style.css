@@ -450,3 +450,119 @@ body {
   background: #3a2a63; color: #ffe9c4; font-size: .8rem;
 }
 .changelog-list span { color: #6a5a86; }
+
+/* ---------- v3: giorno/notte, Natale, evento, statistiche, partita vera, roadmap ---------- */
+#piazza { transition: background 1.2s ease; }
+#piazza[data-phase="day"] { background: linear-gradient(180deg, #7ec8f7 0%, #a8dcff 34%, #cdeffd 55%, #ffe3b3 72%, #f7c98b 82%); }
+#piazza[data-phase="dawn"] { background: linear-gradient(180deg, #4a4a8a 0%, #8a6aa8 34%, #e88a7a 58%, #ffb37d 74%, #e89a6b 84%); }
+#piazza[data-phase="dusk"] { background: linear-gradient(180deg, #2b2a5e 0%, #57406e 34%, #a85a6b 56%, #e88a5a 72%, #c97b5a 82%); }
+.sun {
+  position: absolute; top: 6%; left: 8%; width: 54px; height: 54px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #fffbe8, #ffd93b 72%);
+  box-shadow: 0 0 44px 14px rgba(255, 217, 59, .55);
+  opacity: 0; transition: opacity 1.2s ease;
+}
+#piazza[data-phase="day"] .sun, #piazza[data-phase="dawn"] .sun { opacity: 1; }
+#piazza[data-phase="day"] .moon, #piazza[data-phase="dawn"] .moon { opacity: .25; }
+.moon { transition: opacity 1.2s ease; }
+#stars { transition: opacity 1.2s ease; }
+#piazza[data-phase="day"] #stars { opacity: 0; }
+#piazza[data-phase="dawn"] #stars, #piazza[data-phase="dusk"] #stars { opacity: .45; }
+#piazza[data-phase="day"] .building { background: linear-gradient(180deg, #8a7a9e, #6e5f87); }
+#piazza[data-phase="day"] .building .win { background: #eaf6ff; box-shadow: none; opacity: .85; }
+#piazza[data-phase="day"] .ground { filter: brightness(1.22); }
+#piazza[data-phase="day"] #lights .bulb { opacity: .35; animation: none; }
+
+/* Neve leggera */
+#snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 400; }
+.flake {
+  position: absolute; top: -12px; border-radius: 50%; background: #fff;
+  opacity: .9; animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  0% { transform: translate3d(0, -12px, 0); }
+  100% { transform: translate3d(28px, 640px, 0); }
+}
+
+/* Albero di Natale */
+#xmasTree { position: absolute; left: 50%; bottom: 27%; width: 130px; height: 210px; transform: translateX(-50%); z-index: 105; text-align: center; }
+.xmas-star { font-size: 1.5rem; filter: drop-shadow(0 0 8px rgba(255,217,59,.9)); animation: bulbGlow 1.6s ease-in-out infinite alternate; }
+.xmas-tier { margin: -6px auto 0; width: 0; height: 0; border-left: solid transparent; border-right: solid transparent; }
+.xmas-tier.t1 { border-left-width: 30px; border-right-width: 30px; border-bottom: 52px solid #2f7a4a; }
+.xmas-tier.t2 { border-left-width: 44px; border-right-width: 44px; border-bottom: 62px solid #276b3f; }
+.xmas-tier.t3 { border-left-width: 58px; border-right-width: 58px; border-bottom: 70px solid #1f5c35; }
+.xmas-trunk { width: 16px; height: 22px; margin: 0 auto; background: #5d3a2a; border-radius: 3px; }
+.xmas-gifts { font-size: 1.05rem; margin-top: 1px; }
+.xmas-lights { position: absolute; inset: 34px 8px 30px; pointer-events: none; }
+.xmas-lights i {
+  position: absolute; width: 8px; height: 8px; border-radius: 50%;
+  animation: bulbGlow 1.4s ease-in-out infinite alternate;
+}
+
+/* Evento + statistiche */
+.evento {
+  margin-top: 1rem; padding: .9rem 1rem; border-radius: 14px;
+  background: linear-gradient(135deg, #fff3dd, #ffe3ec);
+  border: 1.5px solid var(--amber);
+}
+.evento h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.evento p { margin: 0; font-size: .92rem; line-height: 1.55; color: #5a4a72; }
+.stats { margin-top: 1rem; border-top: 1.5px dashed var(--card-border); padding-top: .9rem; }
+.stats h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+.stat {
+  background: #fff; border: 1px solid var(--card-border); border-radius: 14px;
+  padding: .65rem .5rem; text-align: center; display: grid; gap: .1rem;
+}
+.stat strong { font-size: 1.45rem; color: #3a2a63; font-variant-numeric: tabular-nums; }
+.stat span { font-size: .74rem; color: #8a76a8; font-weight: 700; }
+.stats-chart-title { margin: .85rem 0 .4rem; font-size: .85rem; font-weight: 700; color: #6a5a86; }
+.stats-chart {
+  display: flex; align-items: flex-end; gap: .5rem; height: 92px;
+  background: #fff; border: 1px solid var(--card-border); border-radius: 14px; padding: .7rem .8rem .45rem;
+}
+.chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .25rem; height: 100%; }
+.chart-bar {
+  width: 100%; max-width: 34px; min-height: 3px; border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--amber), var(--coral));
+  transition: height .6s ease;
+}
+.chart-num { font-size: .72rem; font-weight: 800; color: #b06f12; font-variant-numeric: tabular-nums; }
+.chart-day { font-size: .68rem; color: #8a76a8; font-weight: 700; text-transform: capitalize; }
+@media (max-width: 560px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Partita vera */
+.gioco-card {
+  background: linear-gradient(180deg, #f2fff6, #e6f7ec);
+  border: 1px solid #b8e2c6; border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 1rem;
+}
+#gameForm { display: grid; gap: .75rem; }
+#gameForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63; }
+#gameForm select {
+  padding: .6rem .75rem; border: 1.5px solid var(--card-border); border-radius: 12px;
+  font: inherit; font-weight: 600; background: #fff; color: var(--ink);
+}
+#gameForm select:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
+
+/* Roadmap */
+.roadmap-card {
+  max-width: 1240px; margin: 1rem auto 0; width: calc(100% - 2rem);
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem;
+}
+.roadmap-card h2 { margin: 0 0 .7rem; font-size: 1.35rem; }
+.roadmap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.roadmap-list li {
+  display: flex; gap: .8rem; align-items: baseline;
+  background: #fff; border: 1px solid var(--card-border);
+  border-radius: 12px; padding: .6rem .85rem; font-size: .92rem; line-height: 1.5;
+}
+.roadmap-list strong { flex: 0 0 auto; }
+.roadmap-list span { color: #6a5a86; }
+
+/* Avatar: battito di ciglia e anello del padrone di casa */
+.muse-body svg .eye { transform-origin: center; transform-box: fill-box; animation: blink 4.6s ease-in-out infinite; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
+.muse.host .muse-body { filter: drop-shadow(0 0 10px rgba(255, 201, 60, .75)) drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+.citizen-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(43,33,64,.25); }
