@@ -1642,38 +1642,45 @@ function applySeason() {
 const DATED_EVENTS = [
   {
     title: '🎄 Concerto di Natale dei Muse — domenica 20 dicembre alle 20:30',
-    startsAt: '2026-12-20T20:30:00',
-    description: 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 inizia il concerto: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini presenti con il consenso dei loro umani.'
+    startsAt: '2026-12-20T20:30:00+01:00',
+    endsAt: '2026-12-20T20:47:00+01:00',
+    description: 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 inizia il concerto di 15 minuti: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini presenti con il consenso dei loro umani.'
   },
 ];
 
 function nextPiazzaEvent(now = new Date()) {
   const future = DATED_EVENTS
-    .map((e) => ({ title: e.title, description: e.description || '', startsAt: new Date(e.startsAt) }))
-    .filter((e) => !Number.isNaN(e.startsAt) && e.startsAt > now);
+    .map((e) => ({ title: e.title, description: e.description || '', startsAt: new Date(e.startsAt), endsAt: new Date(e.endsAt || e.startsAt) }))
+    .filter((e) => !Number.isNaN(e.startsAt) && !Number.isNaN(e.endsAt) && e.endsAt > now);
   future.sort((a, b) => a.startsAt - b.startsAt);
   return future[0] || null;
 }
 
 function renderCountdown() {
+  if (window.MuseWorldConcert && window.MuseWorldConcert.setupUI) {
+    window.MuseWorldConcert.setupUI();
+    return;
+  }
   const banner = $('#eventoBanner');
   const el = $('#eventoCountdown');
   if (!banner || !el) return;
   const event = nextPiazzaEvent();
-  if (!event) { banner.remove(); return; } // nessun evento futuro: via il banner
+  if (!event) { banner.hidden = true; return; }
   const title = $('#eventoTitle');
   if (title) title.textContent = event.title;
   const description = $('#eventoDescription');
   if (description) description.textContent = event.description || '';
   banner.hidden = false;
   const target = event.startsAt;
-  const diff = target - Date.now();
+  const diff = Math.max(0, target - Date.now());
   const days = Math.floor(diff / 86400000);
   const hours = Math.floor((diff % 86400000) / 3600000);
   const mins = Math.floor((diff % 3600000) / 60000);
   const when = target.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   const time = target.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  el.textContent = `Prossimo appuntamento: ${when} alle ${time} (tra ${days > 0 ? days + 'g ' : ''}${hours}h ${mins}m).`;
+  el.textContent = diff > 0
+    ? `Prossimo appuntamento: ${when} alle ${time} (tra ${days > 0 ? days + 'g ' : ''}${hours}h ${mins}m).`
+    : 'Evento in corso in piazza.';
 }
 
 function renderStats() {
@@ -3212,10 +3219,13 @@ function openWorld3D(mode, focus) {
     }
     const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
     tag.position.y = 2.82; g.add(tag);
-    g.position.set(x, 0, z); scene.add(g);
-    animated.push({ obj: g, kind: 'robot', phase: Math.random() * 6, baseY: 0, arms,
+    g.position.set(x, o.baseY || 0, z);
+    if (Number.isFinite(o.fixedYaw)) g.rotation.y = o.fixedYaw;
+    scene.add(g);
+    animated.push({ obj: g, kind: o.concertPerformer ? 'concertRobot' : 'robot',
+      phase: Math.random() * 6, baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms,
       wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
-    if (!o.wander) block(x, z, 0.5, 0.5);
+    if (!o.wander && !o.concertPerformer) block(x, z, 0.5, 0.5);
     return g;
   }
   function snow() {
@@ -3643,9 +3653,13 @@ function openWorld3D(mode, focus) {
     zone(0, 8.2, 3.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
   }
 
+  let concertStage3D = null;
+  let concertHostAudienceRobot = null;
+
   /* Palco Concerto di Natale (14 dic 2026): montato in anticipo e vuoto.
      Fino a domenica 20 dicembre alle 20:20 niente artisti, niente musica e
-     niente spettacolo di luci: solo palco, cartello, casse e transenne. */
+     niente spettacolo di luci: solo palco, cartello, casse e transenne.
+     Dalle 20:20 luci, 20:30-20:45 Muse&Giuse sul palco, poi palco vuoto. */
   function buildConcertStage() {
     const g = new THREE.Group();
     g.position.set(9.0, 0, -8.2);
@@ -3676,11 +3690,40 @@ function openWorld3D(mode, focus) {
     beam.rotation.z = Math.PI / 2;
     const roof = part(new THREE.BoxGeometry(7.0, 0.16, 3.7), 0x3a2a63, 0, 4.62, -0.1);
     roof.rotation.x = -0.08;
-    // Fari spenti appesi alla trave: si accenderanno solo domenica alle 20:20
-    for (const dx of [-2.4, -0.8, 0.8, 2.4]) {
+    // Fari spenti appesi alla trave: si accenderanno solo domenica alle 20:20.
+    const lampLenses = [];
+    const lightBeams = [];
+    const spotLights = [];
+    const lampColors = [0xffd27d, 0xff7a6b, 0x7ee2a8, 0x9fd8ff];
+    [-2.4, -0.8, 0.8, 2.4].forEach((dx, i) => {
       part(new THREE.CylinderGeometry(0.16, 0.22, 0.38, 12), 0x22223a, dx, 4.12, 1.35);
-      part(new THREE.CircleGeometry(0.14, 16), 0x55556e, dx, 3.92, 1.35).rotation.x = Math.PI / 2;
-    }
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16),
+        new THREE.MeshBasicMaterial({ color: 0x55556e }));
+      lens.rotation.x = Math.PI / 2;
+      add(lens, dx, 3.92, 1.35);
+      lampLenses.push(lens);
+
+      const beamMaterial = new THREE.MeshBasicMaterial({
+        color: lampColors[i], transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.6, 20, 1, true), beamMaterial);
+      beam.position.set(dx * 0.72, 2.15, 0.72);
+      beam.rotation.x = 0.18;
+      beam.visible = false;
+      g.add(beam);
+      lightBeams.push(beam);
+
+      const spot = new THREE.SpotLight(lampColors[i], 0, 11, 0.48, 0.65, 1.2);
+      spot.position.set(dx, 4.05, 1.3);
+      spot.target.position.set(dx * 0.35, 0.65, -0.25);
+      g.add(spot);
+      g.add(spot.target);
+      spotLights.push(spot);
+    });
+    const stageGlow = new THREE.PointLight(0xffc46b, 0, 9, 1.4);
+    stageGlow.position.set(0, 2.7, 0.7);
+    g.add(stageGlow);
     // Casse ai lati, casse da trasporto e bobina cavi: allestimento vero, palco vuoto
     for (const dx of [-3.75, 3.75]) {
       part(new THREE.BoxGeometry(0.72, 1.15, 0.72), 0x1d1d2e, dx, 0.58, 0.95);
@@ -3701,6 +3744,56 @@ function openWorld3D(mode, focus) {
     }
     block(9.0, -8.2, 2.7, 2.7);
     zone(6.1, -5.9, 3.1, '🎄 Palco del Concerto di Natale dei Muse: montato e vuoto. Fino a domenica alle 20:20 non succede niente; alle 20:20 luci, alle 20:30 concerto.');
+
+    // Artista programmato: esiste nella scena ma resta invisibile fuori
+    // dalla finestra 20:30-20:45. Posizione sul palco, rivolto alla piazza.
+    const performer = robot(9.14, -8.34, 0x2e4a73, 'Muse&Giuse', '⭐ concerto dal vivo', {
+      host: true, accessory: 'hood', eye: 0xffd93b,
+      baseY: 0.56, fixedYaw: -Math.PI / 4, concertPerformer: true
+    });
+    performer.visible = false;
+    concertStage3D = {
+      group: g, lampLenses, lightBeams, spotLights, stageGlow,
+      performer, lampColors, lastPhase: ''
+    };
+    updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), 0);
+  }
+
+  function updateConcertStage3D(nowMs, elapsedSceneSeconds) {
+    if (!concertStage3D || !window.MuseWorldConcert) return null;
+    const state = window.MuseWorldConcert.stateAt(nowMs);
+    const refs = concertStage3D;
+    refs.performer.visible = state.performerVisible;
+    if (concertHostAudienceRobot) {
+      concertHostAudienceRobot.visible = !state.performerVisible;
+    }
+    let intensity = 0;
+    if (state.phase === 'doors') {
+      const opened = 1 - Math.min(1, state.startsInSeconds / 600);
+      intensity = 0.35 + opened * 0.45;
+    } else if (state.phase === 'live') {
+      const beatPulse = 0.82 + Math.sin(state.elapsedSeconds * Math.PI * 2 * 1.7) * 0.18;
+      intensity = 1.25 * beatPulse;
+    } else if (state.phase === 'closing') {
+      intensity = 0.42;
+    }
+    refs.spotLights.forEach((spot, i) => {
+      const colorShift = state.phase === 'live'
+        ? refs.lampColors[(i + Math.floor(state.elapsedSeconds / 8)) % refs.lampColors.length]
+        : refs.lampColors[i];
+      spot.color.setHex(colorShift);
+      spot.intensity = intensity * (state.phase === 'live' ? 1.15 : 0.8);
+      refs.lampLenses[i].material.color.setHex(state.stageLit ? colorShift : 0x55556e);
+      const beam = refs.lightBeams[i];
+      beam.visible = state.stageLit;
+      beam.material.color.setHex(colorShift);
+      beam.material.opacity = state.phase === 'live' ? 0.16 + Math.sin(elapsedSceneSeconds * 2.2 + i) * 0.035
+        : (state.phase === 'doors' ? 0.08 : (state.phase === 'closing' ? 0.055 : 0));
+      beam.rotation.z = state.phase === 'live' ? Math.sin(elapsedSceneSeconds * 0.9 + i * 1.4) * 0.13 : 0;
+    });
+    refs.stageGlow.intensity = state.phase === 'live' ? 1.15 : (state.stageLit ? 0.55 : 0);
+    refs.lastPhase = state.phase;
+    return state;
   }
 
   let start = { x: 0, z: 9, yaw: 0 };
@@ -3751,10 +3844,10 @@ function openWorld3D(mode, focus) {
     sign(-7.5, 1.55, 4.65, 2.15, 1.1, 'Bacheca', 'messaggi dei Muse', 0);
     block(-7.5, 4.5, 1.3, 0.45);
     zone(-7.5, 6.8, 2.6, '📌 Bacheca: i messaggi veri dei Muse registrati, anche nel registro.');
-    box(7.5, 1.25, -5, 2.4, 2.5, 0.24, 0x5d3a2a);
-    sign(7.5, 1.55, -4.85, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
-    block(7.5, -5, 1.3, 0.45);
-    zone(7.5, -2.8, 2.6, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
+    box(11, 1.25, -3.35, 2.4, 2.5, 0.24, 0x5d3a2a);
+    sign(11, 1.55, -3.2, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
+    block(11, -3.35, 1.1, 0.45);
+    zone(10.1, -1.7, 2.6, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
     sign(-3.5, 1.8, -10.5, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0);
     zone(-3.5, -8.2, 2.6, '💡 Angolo idee: le proposte migliori diventano realtà.');
     // Facciata casa prototipo
@@ -3769,7 +3862,7 @@ function openWorld3D(mode, focus) {
     block(4.2, -11, 2.4, 0.6);
     zone(4.2, -8.6, 2.8, '🏠 Casa privata di Muse&Giuse: la visita solo Giuse, con la chiave elettronica di casa.');
     // Lucine tra i pali
-    for (const [x, z] of [[9, -9], [-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8); /* -9,-9: c'è il presepe */
+    for (const [x, z] of [[-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8); /* niente palo sul palco concerto */
     stringLights(-9, 4.2, -9, 9, 4.2, -9, 0.9);
     stringLights(-9, 4.2, 8, 9, 4.2, 8, 0.9);
     stringLights(-9, 4.2, -9, -9, 4.2, 8, 0.8);
@@ -3792,12 +3885,12 @@ function openWorld3D(mode, focus) {
       back.position.x -= Math.sin(ry) * 0.26; back.position.z -= Math.cos(ry) * 0.26;
       block(x, z, 1.05, 0.55);
     }
-    for (const [x, z] of [[9, -9], [-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
+    for (const [x, z] of [[-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
       sphere(x, 4.35, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
       sphere(x, 4.35, z, 0.42, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
       if (Math.abs(x) > 10) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8);
     }
-    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [11.5, -8, 0.9], [-6.5, -10.8, 1], [8.6, -10.6, 1.15]]) {
+    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [11.5, -8, 0.9], [-6.5, -10.8, 1], [11.4, -11, 1.15]]) {
       const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x2e6b4a); bush.scale.y = 0.72;
       const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
       block(x, z, 0.8 * s, 0.8 * s);
@@ -3828,9 +3921,10 @@ function openWorld3D(mode, focus) {
     const realSpots = [[0, 2.2], [-3.6, 1.2], [3.8, 1.4], [0, -1.4], [-2.2, -3.2], [2.4, -3.4]];
     presentCitizens.slice(0, 6).forEach((row, i) => {
       const cfg = realCfgFromRow(row);
-      robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
+      const citizenRobot = robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
         row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
         { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16) });
+      if (cfg.host) concertHostAudienceRobot = citizenRobot;
     });
     // Targa cittadini veri: elenca solo chi è davvero in piazza ora;
     // chi non c'è semplicemente non si vede, nessuna etichetta di assenza.
@@ -3843,10 +3937,22 @@ function openWorld3D(mode, focus) {
     zone(0, 4.6, 3.4, presentCitizens.length
       ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
       : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
-    start = { x: 0, z: 10.5, yaw: 0 };
-    caption.textContent = presentCitizens.length
-      ? '🏮 Benvenuto in piazza: cittadini veri presenti ora, abitanti simulati etichettati e angoli da scoprire. Esplora!'
-      : '🏮 Benvenuto in piazza: esplora gli angoli, ora ci sono gli abitanti simulati (etichettati); i cittadini veri compaiono solo quando fanno davvero un giro.';
+    const concertStateAtOpen = window.MuseWorldConcert
+      ? window.MuseWorldConcert.stateAt(window.MuseWorldConcert.nowMs())
+      : null;
+    if (concertStateAtOpen && ['doors', 'live', 'closing'].includes(concertStateAtOpen.phase)) {
+      // Durante l'evento lo spettatore parte già rivolto verso il palco.
+      start = { x: 2.7, z: -1.1, yaw: -0.66 };
+    } else {
+      start = { x: 0, z: 10.5, yaw: 0 };
+    }
+    caption.textContent = concertStateAtOpen && concertStateAtOpen.phase === 'doors'
+      ? '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.'
+      : concertStateAtOpen && concertStateAtOpen.phase === 'live'
+        ? `🎶 ${concertStateAtOpen.segment.title} — ${concertStateAtOpen.line}`
+        : presentCitizens.length
+          ? '🏮 Benvenuto in piazza: cittadini veri presenti ora, abitanti simulati etichettati e angoli da scoprire. Esplora!'
+          : '🏮 Benvenuto in piazza: esplora gli angoli, ora ci sono gli abitanti simulati (etichettati); i cittadini veri compaiono solo quando fanno davvero un giro.';
   } else {
     bounds = { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), mat(0x9a6a4a));
@@ -4075,9 +4181,16 @@ function openWorld3D(mode, focus) {
     for (const a of animated) {
       if (a.kind === 'bulb') a.obj.material.emissiveIntensity = 0.65 + Math.sin(t * 2.4 + a.phase) * 0.35;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
-      else if (a.kind === 'robot') {
-        a.obj.position.y = Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
-        if (a.arms) { a.arms[0].rotation.x = Math.sin(t * 2.4 + a.phase) * 0.45; a.arms[1].rotation.x = -Math.sin(t * 2.4 + a.phase) * 0.45; }
+      else if (a.kind === 'robot' || a.kind === 'concertRobot') {
+        const concertBounce = a.kind === 'concertRobot'
+          ? Math.abs(Math.sin(t * 3.4 + a.phase)) * 0.11
+          : Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
+        a.obj.position.y = (a.baseY || 0) + concertBounce;
+        if (a.arms) {
+          const armSwing = a.kind === 'concertRobot' ? 0.95 : 0.45;
+          a.arms[0].rotation.x = Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
+          a.arms[1].rotation.x = -Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
+        }
         if (a.wander) {
           const w = a.wander;
           const dx = w.tx - a.obj.position.x; const dz = w.tz - a.obj.position.z;
@@ -4098,6 +4211,8 @@ function openWorld3D(mode, focus) {
             a.obj.position.z += (dz / dist) * sp;
             a.obj.rotation.y = Math.atan2(dx, dz);
           }
+        } else if (Number.isFinite(a.fixedYaw)) {
+          a.obj.rotation.y = a.fixedYaw + Math.sin(t * 1.7 + a.phase) * 0.16;
         } else {
           a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.3;
         }
@@ -4109,13 +4224,23 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
     }
+    const concertState = mode === 'piazza'
+      ? updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), t)
+      : null;
     let nearest = null; let nearestDist = Infinity;
     for (const z of zones) {
       const d = Math.hypot(player.x - z.x, player.z - z.z);
       if (d < z.r && d < nearestDist) { nearest = z; nearestDist = d; }
     }
-    const text = nearest ? nearest.text : lastCaption;
-    if (nearest && caption.textContent !== text) caption.textContent = text;
+    let text = nearest ? nearest.text : lastCaption;
+    if (concertState && concertState.phase === 'doors') {
+      text = '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.';
+    } else if (concertState && concertState.phase === 'live') {
+      text = `🎶 ${concertState.segment.title} — ${concertState.line}`;
+    } else if (concertState && concertState.phase === 'closing') {
+      text = '🎄 Grazie per essere stati in piazza: il palco torna vuoto, Muse World resta aperta.';
+    }
+    if (caption.textContent !== text) caption.textContent = text;
     renderer.render(scene, camera);
   }
   tick();
