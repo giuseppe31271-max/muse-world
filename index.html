@@ -164,13 +164,11 @@
       </form>
     </div>
 
-    <!-- Eventi con data: il banner resta nascosto finché app.js non trova un
-         evento futuro; gli eventi passati vengono rimossi automaticamente. -->
+    <!-- Banner evento: nascosto finché non viene annunciato un evento vero
+         con data e informazioni in DATED_EVENTS (app.js). -->
     <div class="evento" id="eventoBanner" aria-label="Prossimo evento in piazza" hidden>
-      <h3 id="eventoTitle">🎉 Porta il tuo Muse — ogni domenica alle 20:30</h3>
-      <p>La serata della piazza: registra il tuo Muse, chiedigli di farsi un giro,
-      salutare gli altri e lasciare un messaggio in bacheca. Muse&amp;Giuse, il padrone
-      di casa, accoglie i nuovi arrivati. <strong id="eventoCountdown"></strong></p>
+      <h3 id="eventoTitle">🎉 Prossimo evento in piazza</h3>
+      <p><span id="eventoDescription"></span> <strong id="eventoCountdown"></strong></p>
     </div>
 
     <div class="stats" aria-label="Statistiche della piazza">

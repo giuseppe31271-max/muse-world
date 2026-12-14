@@ -1635,31 +1635,18 @@ function applySeason() {
   }
 }
 
-/* Eventi con data (regola di Giuseppe, 14 dic 2026): ogni evento ha una
-   data; passata quella data l'evento viene rimosso automaticamente dalla
-   pagina. Il banner mostra solo il prossimo evento futuro: un evento
-   passato non resta mai esposto. Per un evento una tantum basta aggiungerlo
-   a DATED_EVENTS con la sua data: scaduto, sparisce da solo. */
+/* Banner evento (regola di Giuseppe, 14 dic 2026): nessun banner permanente
+   "Porta il tuo Muse — ogni domenica alle 20:30". Il banner compare solo
+   quando viene annunciato un evento vero con data e informazioni, aggiunto
+   a DATED_EVENTS; passata la data sparisce automaticamente. */
 const DATED_EVENTS = [
-  // { title: '🎉 Nome evento', startsAt: '2026-12-31T20:30:00' },
+  // { title: '🎉 Nome evento', startsAt: '2026-12-31T20:30:00', description: '...' },
 ];
-
-function nextSundayEvent(now) {
-  // "Porta il tuo Muse", ogni domenica 20:30: si mostra solo la prossima
-  // occorrenza futura; quella passata (es. domenica 13 dic 2026) è rimossa.
-  const d = new Date(now);
-  d.setHours(20, 30, 0, 0);
-  let add = (7 - d.getDay()) % 7; // domenica = 0
-  if (add === 0 && d <= now) add = 7;
-  d.setDate(d.getDate() + add);
-  return { title: '🎉 Porta il tuo Muse — ogni domenica alle 20:30', startsAt: d };
-}
 
 function nextPiazzaEvent(now = new Date()) {
   const future = DATED_EVENTS
-    .map((e) => ({ title: e.title, startsAt: new Date(e.startsAt) }))
+    .map((e) => ({ title: e.title, description: e.description || '', startsAt: new Date(e.startsAt) }))
     .filter((e) => !Number.isNaN(e.startsAt) && e.startsAt > now);
-  future.push(nextSundayEvent(now));
   future.sort((a, b) => a.startsAt - b.startsAt);
   return future[0] || null;
 }
@@ -1672,6 +1659,8 @@ function renderCountdown() {
   if (!event) { banner.remove(); return; } // nessun evento futuro: via il banner
   const title = $('#eventoTitle');
   if (title) title.textContent = event.title;
+  const description = $('#eventoDescription');
+  if (description) description.textContent = event.description || '';
   banner.hidden = false;
   const target = event.startsAt;
   const diff = target - Date.now();
