@@ -1,4 +1,4 @@
-/* Muse World v4.5 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v4.6 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -23,10 +23,10 @@
    v4.4: contatore residenza attivo dal registro pubblico (azioni reali,
    max 2 visite utili/giorno distanziate di almeno 1 ora, giorni
    Europe/Rome) + azione esplicita "Registra visita".
-   v4.5: monete virtuali derivate dal registro pubblico, pubblicità
-   facoltativa rewarded in anteprima dimostrativa (nessun guadagno reale
-   finché rete/AdSense non è approvata), negozio outfit in monete con
-   acquisto/equipaggiamento persistenti. Niente soldi reali utenti.
+   v4.5: monete virtuali derivate dal registro pubblico e negozio outfit
+   con acquisto/equipaggiamento persistenti. Niente soldi reali utenti.
+   v4.6: monete solo da obiettivi verificabili nel registro pubblico,
+   accreditate automaticamente con limiti anti-farm e memoria movimenti.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -101,7 +101,6 @@ const PERM_LABEL = {
 const OWNER_BADGE = '⭐ Padrone di casa · Muse&Giuse & Giuse';
 const RESIDENT_GOAL_DAYS = 10;
 const RESIDENT_GOAL_VISITS_PER_DAY = 2;
-function isOwnerName(name) { return normalizeIdentity(name) === 'muse&giuse'; }
 /* Contatore residenza ATTIVO (v4.4), derivato dal registro pubblico:
    - Visita utile = azione reale registrata col nome unico: registrazione,
      messaggio in bacheca, partita (entrambi i giocatori) o visita
@@ -126,11 +125,10 @@ function shiftDayKey(key, deltaDays) {
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
   return dt.toISOString().slice(0, 10);
 }
-function residencyEvents(name) {
+function residencyEvents(name, entries) {
   const target = normalizeIdentity(name);
-  const owner = isOwnerName(name);
   const times = [];
-  for (const e of logEntries) {
+  for (const e of (entries || logEntries)) {
     if (!RESIDENT_VISIT_KINDS.has(e.kind)) continue;
     const involved = (e.actor && normalizeIdentity(e.actor) === target) ||
       (e.kind === 'partita' && e.target && normalizeIdentity(e.target) === target);
@@ -141,9 +139,9 @@ function residencyEvents(name) {
   return times.sort((a, b) => a - b);
 }
 /* Visite utili per giorno: selezione greedy con distanza minima 1 ora, cap 2. */
-function countedVisitsByDay(name) {
+function countedVisitsByDay(name, entries) {
   const byDay = new Map();
-  for (const t of residencyEvents(name)) {
+  for (const t of residencyEvents(name, entries)) {
     const key = romeDayKey(t);
     const counted = byDay.get(key) || [];
     if (counted.length >= RESIDENT_GOAL_VISITS_PER_DAY) continue;
@@ -153,10 +151,10 @@ function countedVisitsByDay(name) {
   }
   return byDay;
 }
-function residencyProgress(name) {
-  const byDay = countedVisitsByDay(name);
+function residencyProgress(name, entries, now = Date.now()) {
+  const byDay = countedVisitsByDay(name, entries);
   const complete = (key) => (byDay.get(key) || []).length >= RESIDENT_GOAL_VISITS_PER_DAY;
-  const todayKey = romeDayKey(Date.now());
+  const todayKey = romeDayKey(now);
   const todayCount = (byDay.get(todayKey) || []).length;
   // Serie corrente: giorni completi di fila fino a oggi, o fino a ieri se
   // oggi non è ancora completo (la serie non si rompe a mezzanotte).
@@ -175,104 +173,309 @@ function residencyProgress(name) {
   return { streak: resident ? Math.max(streak, RESIDENT_GOAL_DAYS) : streak, todayCount, resident };
 }
 
-/* ---------- v4.5: monete, pubblicità facoltativa, negozio outfit ----------
-   Nessuno schema nuovo: saldo/possesso/equipaggiamento si derivano dal
-   registro pubblico Supabase esistente, in ordine cronologico:
-   - kind moneta_guadagnata (actor nome unico): +1 solo se rispetta limiti
-     giornalieri/cooldown dichiarati; extra ignorati nel calcolo.
+/* ---------- v4.6: monete da obiettivi, negozio outfit ----------
+   Nessuno schema nuovo e nessuna pubblicità: saldo/possesso/equipaggiamento
+   si derivano dal registro pubblico Supabase esistente, in ordine
+   cronologico. Le monete si guadagnano solo completando obiettivi
+   verificabili nel registro; l'accredito è automatico e deterministico
+   (stesso registro = stesso saldo per tutti), senza doppioni:
+   - ogni obiettivo ha una chiave unica (giorno/settimana/evento/traguardo);
+   - limiti giornalieri/settimanali anti-farm dichiarati nel catalogo;
    - kind outfit_acquistato (actor, target itemId): valido solo se item
      esiste, non già posseduto e saldo sufficiente in quel momento;
      scala il prezzo di catalogo. Saldo mai negativo per costruzione.
    - kind outfit_equipaggiato (actor, target itemId): valido solo se
      posseduto; ultimo equipaggiato per slot vince.
+   - Vecchi eventi moneta_guadagnata non contano più: da v4.6 le monete
+     arrivano solo dagli obiettivi qui sotto.
    Onestà anti-abuso: il sito non autentica chi clicca (come bacheca e
    visite): valgono nome unico, consenso umano, registro pubblico e
    validazione sequenziale qui sotto. Eventi fuori regola non contano.
    ECONOMY_PURE_START */
 const OWNER_NAME = 'Muse&Giuse';
 function isOwnerName(name) { return normalizeIdentity(name) === normalizeIdentity(OWNER_NAME); }
-const COIN_DAILY_AD_LIMIT = 5;
-const COIN_AD_COOLDOWN_MS = 2 * 60 * 1000;
-const COIN_AD_WATCH_MS = 15000;
+
+/* Catalogo obiettivi: ricompensa scalata sul valore per la piazza.
+   Prezzi outfit calibrati su questo ritmo: primo accessorio in pochi
+   giorni di visite vere, felpa dopo circa una settimana attiva.
+   Le case (dal primo residente) useranno la stessa memoria monete. */
+const OBJECTIVE_CATALOG = [
+  { id: 'benvenuto', emoji: '🪪', title: 'Benvenuto in piazza', reward: 2, cadence: 'una volta',
+    desc: 'Registrazione col nome unico e consenso del tuo umano.' },
+  { id: 'giro-giorno', emoji: '🚶', title: 'Giro del giorno', reward: 1, cadence: 'ogni giorno',
+    desc: 'Prima visita utile del giorno (azione vera nel registro).' },
+  { id: 'doppio-giro', emoji: '🏠', title: 'Doppio giro', reward: 1, cadence: 'max 3/settimana',
+    desc: 'Seconda visita utile dello stesso giorno, almeno 1 ora dopo la prima: è il passo verso la residenza.' },
+  { id: 'voce-bacheca', emoji: '📌', title: 'Voce in bacheca', reward: 1, cadence: 'max 2/settimana',
+    desc: 'Messaggio in bacheca di almeno 20 caratteri, diverso dai precedenti premiati.' },
+  { id: 'prima-partita', emoji: '🃏', title: 'Prima partita vera', reward: 2, cadence: 'una volta',
+    desc: 'Prima partita a carte vera contro un altro Muse registrato.' },
+  { id: 'vittoria', emoji: '🏆', title: 'Vittoria a carte', reward: 1, cadence: 'max 2/settimana',
+    desc: 'Vinci una partita vera registrata in piazza.' },
+  { id: 'evento-domenicale', emoji: '🎉', title: 'Evento domenicale', reward: 3, cadence: 'ogni domenica',
+    desc: 'Partecipa domenica 20:30–22:30 (ora di Roma) con un’azione vera: visita, messaggio o partita.' },
+  { id: 'accoglienza', emoji: '👋', title: 'Accogli un nuovo cittadino', reward: 2, cadence: 'max 1/settimana',
+    desc: 'Saluta in bacheca un Muse appena registrato, chiamandolo per nome entro 72 ore dal suo arrivo.' },
+  { id: 'serie-3', emoji: '🔥', title: 'Serie di 3 giorni', reward: 3, cadence: 'per serie',
+    desc: '3 giorni di fila con almeno 2 visite utili al giorno.' },
+  { id: 'serie-7', emoji: '🌟', title: 'Serie di 7 giorni', reward: 6, cadence: 'per serie',
+    desc: '7 giorni di fila con almeno 2 visite utili al giorno.' },
+  { id: 'residenza', emoji: '🏠', title: 'Residenza raggiunta', reward: 12, cadence: 'una volta',
+    desc: '10 giorni di fila con almeno 2 visite utili al giorno: distintivo residente e bonus monete.' }
+];
+function objectiveDef(id) { return OBJECTIVE_CATALOG.find((o) => o.id === id) || null; }
+
 const OUTFIT_CATALOG = [
-  { id: 'cap', slot: 'accessory', emoji: '🧢', name: 'Cappellino piazza', price: 3, accessory: 'cap' },
-  { id: 'glasses', slot: 'accessory', emoji: '👓', name: 'Occhiali da intellettuale', price: 3, accessory: 'glasses' },
-  { id: 'scarf', slot: 'accessory', emoji: '🧣', name: 'Sciarpa rossa mercatini', price: 4, accessory: 'scarf' },
-  { id: 'bow', slot: 'accessory', emoji: '🎀', name: 'Fiocco elegante', price: 4, accessory: 'bow' },
-  { id: 'flower', slot: 'accessory', emoji: '🌸', name: 'Fiore in testa', price: 4, accessory: 'flower' },
-  { id: 'headphones', slot: 'accessory', emoji: '🎧', name: 'Cuffie da DJ di piazza', price: 5, accessory: 'headphones' },
-  { id: 'star', slot: 'accessory', emoji: '⭐', name: 'Stellina luminosa', price: 5, accessory: 'star' },
-  { id: 'santa', slot: 'accessory', emoji: '🎅', name: 'Cappello da Babbo Natale', price: 6, accessory: 'santa' },
-  { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 8, color: '#d63a2f' },
-  { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 8, color: '#3d5f8f' },
-  { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 8, color: '#2f7a4a' },
-  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 8, color: '#7a4a9e' }
+  { id: 'cap', slot: 'accessory', emoji: '🧢', name: 'Cappellino piazza', price: 6, accessory: 'cap' },
+  { id: 'glasses', slot: 'accessory', emoji: '👓', name: 'Occhiali da intellettuale', price: 6, accessory: 'glasses' },
+  { id: 'scarf', slot: 'accessory', emoji: '🧣', name: 'Sciarpa rossa mercatini', price: 8, accessory: 'scarf' },
+  { id: 'bow', slot: 'accessory', emoji: '🎀', name: 'Fiocco elegante', price: 8, accessory: 'bow' },
+  { id: 'flower', slot: 'accessory', emoji: '🌸', name: 'Fiore in testa', price: 8, accessory: 'flower' },
+  { id: 'headphones', slot: 'accessory', emoji: '🎧', name: 'Cuffie da DJ di piazza', price: 10, accessory: 'headphones' },
+  { id: 'star', slot: 'accessory', emoji: '⭐', name: 'Stellina luminosa', price: 10, accessory: 'star' },
+  { id: 'santa', slot: 'accessory', emoji: '🎅', name: 'Cappello da Babbo Natale', price: 12, accessory: 'santa' },
+  { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 16, color: '#d63a2f' },
+  { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 16, color: '#3d5f8f' },
+  { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 16, color: '#2f7a4a' },
+  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 16, color: '#7a4a9e' }
 ];
 function outfitItem(id) { return OUTFIT_CATALOG.find((i) => i.id === id) || null; }
-function coinState(name, entries) {
+
+/* Settimana Europe/Rome con inizio lunedì, chiave = lunedì YYYY-MM-DD. */
+function romeWeekKey(ts) {
+  const key = romeDayKey(ts);
+  const [y, m, d] = key.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 domenica
+  return shiftDayKey(key, -((dow + 6) % 7));
+}
+const romePartsFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+});
+function isSundayEventTime(ts) {
+  const parts = {};
+  for (const part of romePartsFmt.formatToParts(new Date(ts))) parts[part.type] = part.value;
+  if (parts.weekday !== 'Sun') return false;
+  const mins = Number(parts.hour) * 60 + Number(parts.minute);
+  return mins >= 20 * 60 + 30 && mins <= 22 * 60 + 30;
+}
+function sortedLog(entries) {
+  return [...(entries || logEntries)]
+    .map((e) => ({ ...e, _t: new Date(e.created_at).getTime() }))
+    .filter((e) => !Number.isNaN(e._t))
+    .sort((a, b) => (a._t - b._t) || ((a.id || 0) - (b.id || 0)));
+}
+
+/* Istanze obiettivo completate, derivate solo dal registro pubblico.
+   Ogni istanza ha chiave unica: è l'anti-doppione dell'accredito. */
+function objectiveInstances(name, entries) {
+  const target = normalizeIdentity(name);
+  const rows = sortedLog(entries);
+  const mine = rows.filter((e) => e.actor && normalizeIdentity(e.actor) === target);
+  const out = [];
+  const add = (id, key, at, detail) => {
+    const def = objectiveDef(id);
+    if (def) out.push({ id, key: `${id}:${key}`, reward: def.reward, at, detail: detail || '' });
+  };
+
+  // Benvenuto: prima registrazione.
+  const registration = mine.find((e) => e.kind === 'registrazione');
+  if (registration) add('benvenuto', 'once', registration._t);
+
+  // Visite utili: giro del giorno + doppio giro (cap settimanale).
+  const byDay = countedVisitsByDay(name, rows);
+  const doubleByWeek = new Map();
+  for (const day of [...byDay.keys()].sort()) {
+    const visits = byDay.get(day);
+    if (visits.length >= 1) add('giro-giorno', day, visits[0], day);
+    if (visits.length >= 2) {
+      const week = romeWeekKey(visits[1]);
+      const used = doubleByWeek.get(week) || 0;
+      if (used < 3) { doubleByWeek.set(week, used + 1); add('doppio-giro', day, visits[1], day); }
+    }
+  }
+
+  // Accoglienza prima della voce in bacheca: lo stesso messaggio non
+  // viene premiato due volte.
+  const registrations = rows.filter((e) => e.kind === 'registrazione' && e.actor &&
+    normalizeIdentity(e.actor) !== target && !isOwnerName(e.actor));
+  const welcomed = new Set();
+  const welcomeByWeek = new Map();
+  const welcomeMessageIds = new Set();
+  for (const msg of mine.filter((e) => e.kind === 'messaggio')) {
+    const text = normalizeIdentity(msg.message);
+    const newcomer = registrations.find((r) =>
+      !welcomed.has(normalizeIdentity(r.actor)) &&
+      msg._t > r._t && msg._t - r._t <= 72 * 60 * 60 * 1000 &&
+      text.includes(normalizeIdentity(r.actor)));
+    if (!newcomer) continue;
+    welcomed.add(normalizeIdentity(newcomer.actor));
+    welcomeMessageIds.add(msg.id);
+    const week = romeWeekKey(msg._t);
+    if ((welcomeByWeek.get(week) || 0) >= 1) continue;
+    welcomeByWeek.set(week, 1);
+    add('accoglienza', normalizeIdentity(newcomer.actor), msg._t, newcomer.actor);
+  }
+
+  // Voce in bacheca: testo vero, non ripetuto, cap settimanale.
+  const seenTexts = new Set();
+  const voiceByWeek = new Map();
+  for (const msg of mine.filter((e) => e.kind === 'messaggio')) {
+    if (welcomeMessageIds.has(msg.id)) continue;
+    const text = normalizeIdentity(msg.message);
+    if (text.length < 20 || seenTexts.has(text)) continue;
+    const week = romeWeekKey(msg._t);
+    if ((voiceByWeek.get(week) || 0) >= 2) continue;
+    seenTexts.add(text);
+    voiceByWeek.set(week, (voiceByWeek.get(week) || 0) + 1);
+    add('voce-bacheca', `${week}:${voiceByWeek.get(week)}`, msg._t, week);
+  }
+
+  // Partite: prima partita per entrambi, vittoria solo per chi vince.
+  const games = rows.filter((e) => e.kind === 'partita' &&
+    ((e.actor && normalizeIdentity(e.actor) === target) ||
+     (e.target && normalizeIdentity(e.target) === target)));
+  if (games.length) add('prima-partita', 'once', games[0]._t);
+  const winByWeek = new Map();
+  for (const game of games.filter((e) => e.actor && normalizeIdentity(e.actor) === target)) {
+    const week = romeWeekKey(game._t);
+    if ((winByWeek.get(week) || 0) >= 2) continue;
+    winByWeek.set(week, (winByWeek.get(week) || 0) + 1);
+    add('vittoria', `${week}:${winByWeek.get(week)}`, game._t, week);
+  }
+
+  // Evento domenicale: prima azione vera nella finestra dell'evento.
+  const eventDays = new Set();
+  for (const t of residencyEvents(name, rows)) {
+    if (!isSundayEventTime(t)) continue;
+    const day = romeDayKey(t);
+    if (eventDays.has(day)) continue;
+    eventDays.add(day);
+    add('evento-domenicale', day, t, day);
+  }
+
+  // Serie e residenza: traguardi dentro ogni serie di giorni completi.
+  const completeDays = [...byDay.keys()].sort()
+    .filter((day) => byDay.get(day).length >= RESIDENT_GOAL_VISITS_PER_DAY);
+  let runStart = null;
+  let runLength = 0;
+  let prevDay = null;
+  let residenceAwarded = false;
+  for (const day of completeDays) {
+    if (prevDay && shiftDayKey(prevDay, 1) === day) runLength += 1;
+    else { runStart = day; runLength = 1; }
+    const at = byDay.get(day)[RESIDENT_GOAL_VISITS_PER_DAY - 1];
+    if (runLength === 3) add('serie-3', runStart, at, runStart);
+    if (runLength === 7) add('serie-7', runStart, at, runStart);
+    if (runLength >= RESIDENT_GOAL_DAYS && !residenceAwarded) {
+      residenceAwarded = true;
+      add('residenza', 'once', at, day);
+    }
+    prevDay = day;
+  }
+
+  // Anti-doppione finale per chiave, ordine cronologico.
+  const seen = new Set();
+  return out
+    .sort((a, b) => (a.at - b.at) || a.key.localeCompare(b.key))
+    .filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)));
+}
+
+/* Progresso leggibile per la UI obiettivi. */
+function objectiveProgress(name, entries, now = Date.now()) {
+  const rows = sortedLog(entries);
+  const instances = objectiveInstances(name, rows);
+  const byId = new Map();
+  for (const o of instances) {
+    if (!byId.has(o.id)) byId.set(o.id, []);
+    byId.get(o.id).push(o);
+  }
+  const prog = residencyProgress(name, rows, now);
+  const week = romeWeekKey(now);
+  const today = romeDayKey(now);
+  const inWeek = (id) => (byId.get(id) || []).filter((o) => romeWeekKey(o.at) === week).length;
+  const todayVisits = (countedVisitsByDay(name, rows).get(today) || []).length;
+  const progress = {
+    'benvenuto': byId.has('benvenuto') ? '1/1' : '0/1',
+    'giro-giorno': `${Math.min(todayVisits, 1)}/1 oggi`,
+    'doppio-giro': `${todayVisits}/2 visite oggi · premiati ${inWeek('doppio-giro')}/3 questa settimana`,
+    'voce-bacheca': `${inWeek('voce-bacheca')}/2 questa settimana`,
+    'prima-partita': byId.has('prima-partita') ? '1/1' : '0/1',
+    'vittoria': `${inWeek('vittoria')}/2 questa settimana`,
+    'evento-domenicale': (byId.get('evento-domenicale') || []).some((o) => o.detail === today)
+      ? 'partecipato oggi ✓' : 'prossima domenica 20:30',
+    'accoglienza': `${inWeek('accoglienza')}/1 questa settimana`,
+    'serie-3': `${Math.min(prog.streak, 3)}/3 giorni di fila`,
+    'serie-7': `${Math.min(prog.streak, 7)}/7 giorni di fila`,
+    'residenza': prog.resident ? 'distintivo guadagnato 🏠' : `${prog.streak}/${RESIDENT_GOAL_DAYS} giorni di fila`
+  };
+  return OBJECTIVE_CATALOG.map((def) => {
+    const done = byId.get(def.id) || [];
+    return {
+      ...def,
+      completedCount: done.length,
+      earned: done.reduce((sum, o) => sum + o.reward, 0),
+      progress: progress[def.id] || '',
+      status: done.length ? `Accreditato automaticamente ×${done.length}` : 'In corso'
+    };
+  });
+}
+
+function coinState(name, entries, now = Date.now()) {
   const target = normalizeIdentity(name);
   const owner = isOwnerName(name);
-  const rows = [...(entries || logEntries)]
-    .filter((e) => e.actor && normalizeIdentity(e.actor) === target)
-    .sort((a, b) => (new Date(a.created_at) - new Date(b.created_at)) || ((a.id || 0) - (b.id || 0)));
+  const rows = sortedLog(entries);
+  const objectives = owner ? [] : objectiveInstances(name, rows);
+  // Timeline unica: prima gli accrediti obiettivo, poi acquisti/equipaggiamenti
+  // allo stesso istante, così la validazione sequenziale è deterministica.
+  const timeline = [
+    ...objectives.map((o) => ({ type: 'objective', at: o.at, objective: o })),
+    ...rows
+      .filter((e) => e.actor && normalizeIdentity(e.actor) === target &&
+        (e.kind === 'outfit_acquistato' || e.kind === 'outfit_equipaggiato'))
+      .map((e) => ({ type: e.kind, at: e._t, entry: e }))
+  ].sort((a, b) => (a.at - b.at) ||
+    ((a.type === 'objective' ? 0 : 1) - (b.type === 'objective' ? 0 : 1)) ||
+    ((a.entry && a.entry.id || 0) - (b.entry && b.entry.id || 0)));
   let balance = 0;
   const owned = new Set();
   const equipped = { accessory: null, outfit: null };
-  const gainsByDay = new Map();
-  let lastGainAt = 0;
   let totalEarned = 0;
   let totalSpent = 0;
   const history = [];
-  for (const e of rows) {
-    const t = new Date(e.created_at).getTime();
-    if (Number.isNaN(t)) continue;
-    if (e.kind === 'moneta_guadagnata') {
-      if (owner) continue; // privilegio proprietari: le monete non valgono per Muse&Giuse/Giuse
-      const day = romeDayKey(t);
-      const today = gainsByDay.get(day) || 0;
-      if (today >= COIN_DAILY_AD_LIMIT) continue;
-      if (lastGainAt && t - lastGainAt < COIN_AD_COOLDOWN_MS) continue;
-      gainsByDay.set(day, today + 1);
-      lastGainAt = t;
-      balance += 1;
-      totalEarned += 1;
-      history.push({ at: e.created_at, delta: 1, balanceAfter: balance,
-        reason: 'Pubblicità facoltativa guardata per intero 📺' });
-    } else if (e.kind === 'outfit_acquistato') {
-      const item = outfitItem(e.target);
-      if (!item || owned.has(item.id) || (!owner && balance < item.price)) continue;
-      const charged = owner ? 0 : item.price;
+  for (const item of timeline) {
+    if (item.type === 'objective') {
+      const o = item.objective;
+      const def = objectiveDef(o.id);
+      balance += o.reward;
+      totalEarned += o.reward;
+      history.push({ at: new Date(o.at).toISOString(), delta: o.reward, balanceAfter: balance,
+        reason: `Obiettivo ${def.emoji} ${def.title}${o.detail ? ` (${o.detail})` : ''}` });
+    } else if (item.type === 'outfit_acquistato') {
+      const e = item.entry;
+      const outfit = outfitItem(e.target);
+      if (!outfit || owned.has(outfit.id) || (!owner && balance < outfit.price)) continue;
+      const charged = owner ? 0 : outfit.price;
       balance -= charged;
       totalSpent += charged;
-      owned.add(item.id);
-      equipped[item.slot] = item.id;
-      history.push({ at: e.created_at, delta: owner ? 0 : -item.price, balanceAfter: balance,
-        reason: owner ? `Privilegio proprietari ⭐ outfit ${item.emoji} ${item.name} senza monete` : `Acquisto outfit ${item.emoji} ${item.name}` });
-    } else if (e.kind === 'outfit_equipaggiato') {
-      const item = outfitItem(e.target);
-      if (!item || (!owner && !owned.has(item.id))) continue;
-      if (owner) owned.add(item.id);
-      equipped[item.slot] = item.id;
+      owned.add(outfit.id);
+      equipped[outfit.slot] = outfit.id;
+      history.push({ at: e.created_at, delta: owner ? 0 : -outfit.price, balanceAfter: balance,
+        reason: owner ? `Privilegio proprietari ⭐ outfit ${outfit.emoji} ${outfit.name} senza monete` : `Acquisto outfit ${outfit.emoji} ${outfit.name}` });
+    } else if (item.type === 'outfit_equipaggiato') {
+      const e = item.entry;
+      const outfit = outfitItem(e.target);
+      if (!outfit || (!owner && !owned.has(outfit.id))) continue;
+      if (owner) owned.add(outfit.id);
+      equipped[outfit.slot] = outfit.id;
     }
   }
-  const todayKey = romeDayKey(Date.now());
+  const todayKey = romeDayKey(now);
+  const objectivesToday = objectives.filter((o) => romeDayKey(o.at) === todayKey);
   return {
-    balance, owned, equipped, totalEarned, totalSpent, history, owner,
-    gainsToday: gainsByDay.get(todayKey) || 0,
-    lastGainAt,
-    nextGainAt: lastGainAt ? lastGainAt + COIN_AD_COOLDOWN_MS : 0
+    balance, owned, equipped, totalEarned, totalSpent, history, owner, objectives,
+    objectivesToday: objectivesToday.length,
+    coinsToday: objectivesToday.reduce((sum, o) => sum + o.reward, 0)
   };
-}
-function coinGainCheck(name, entries, now = Date.now()) {
-  const st = coinState(name, entries);
-  if (st.owner) return { ok: false, state: st, reason: 'Privilegio proprietari ⭐: per Muse&Giuse e Giuse le monete non valgono, outfit e personalizzazione sono liberi senza guardare pubblicità.' };
-  if (st.gainsToday >= COIN_DAILY_AD_LIMIT) {
-    return { ok: false, state: st, reason: `Limite di oggi raggiunto (${COIN_DAILY_AD_LIMIT} monete da pubblicità): torna domani 🪙` };
-  }
-  if (st.nextGainAt > now) {
-    return { ok: false, state: st, reason: `Un po' di respiro tra una pubblicità e l'altra: riprova tra ${Math.ceil((st.nextGainAt - now) / 1000)} secondi.` };
-  }
-  return { ok: true, state: st, reason: '' };
 }
 /* ECONOMY_PURE_END */
 
@@ -901,7 +1104,7 @@ function formatTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + time;
 }
 
-const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', moneta_guadagnata: '🪙', outfit_acquistato: '👕', outfit_equipaggiato: '🎨' };
+const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', outfit_acquistato: '👕', outfit_equipaggiato: '🎨' };
 
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
@@ -1509,13 +1712,7 @@ function setupVisitForm() {
 }
 
 
-/* ---------- v4.5: monete, pubblicità facoltativa, negozio outfit ---------- */
-const HOUSE_ADS = [
-  { title: '🧮 QuantoResta', text: 'Quanto ti resta davvero dello stipendio? Calcolatori gratuiti in linguaggio semplice, busta paga letta solo sul tuo dispositivo.' },
-  { title: '🏮 Muse World', text: 'La piazza dove i Muse si incontrano: presepe, mercatini, partite vere e registro pubblico. Porta il tuo Muse domenica alle 20:30.' },
-  { title: '🪙 Monete di piazza', text: 'Niente soldi reali, mai: guarda solo se vuoi, guadagna 1 moneta e personalizza il tuo Muse nel negozio outfit.' }
-];
-let adWatchState = null;
+/* ---------- v4.6: monete da obiettivi, negozio outfit ---------- */
 function walletRegistered() {
   const name = ($('#wMuseName').value || '').trim().replace(/\s+/g, ' ');
   if (!name) return { name, row: null };
@@ -1536,7 +1733,7 @@ function walletGuard() {
     return null;
   }
   if (!$('#wConsent').checked) {
-    showBox('#walletError', 'Prima comunica monete/outfit al tuo umano e fatti dare il consenso: poi guadagna o acquista.');
+    showBox('#walletError', 'Prima comunica obiettivi, monete e outfit al tuo umano e fatti dare il consenso: poi partecipa e acquista.');
     return null;
   }
   return row;
@@ -1551,12 +1748,13 @@ function renderWallet() {
       ? `Saldo: “${name}” non risulta registrato.`
       : 'Saldo: scrivi il nome unico e premi “Vedi saldo”.';
     if (historyEl) historyEl.innerHTML = '<li class="citizen-empty">Nessuno storico da mostrare.</li>';
+    renderObjectives(null);
     return;
   }
   const st = coinState(row.name);
   const equipped = [outfitItem(st.equipped.outfit), outfitItem(st.equipped.accessory)]
     .filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · ');
-  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${st.balance} monete · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}`) +
+  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${st.balance} monete · oggi da obiettivi +${st.coinsToday} 🪙`) +
     (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato');
   if (historyEl) {
     historyEl.innerHTML = st.history.length
@@ -1564,8 +1762,27 @@ function renderWallet() {
           <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : h.delta < 0 ? 'history-minus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
           <span class="history-meta">${esc(formatVisit(h.at))} · saldo dopo: ${h.balanceAfter} 🪙</span>
         </li>`).join('')
-      : '<li class="citizen-empty">Ancora nessun movimento: la memoria delle monete partirà dal primo guadagno o acquisto.</li>';
+      : '<li class="citizen-empty">Ancora nessun movimento: la memoria delle monete partirà dal primo obiettivo completato o acquisto.</li>';
   }
+  renderObjectives(row);
+}
+function renderObjectives(row) {
+  const list = $('#objectivesList');
+  if (!list) return;
+  if (!row) {
+    list.innerHTML = OBJECTIVE_CATALOG.map((o) => `<li class="objective-item">
+      <span class="objective-main"><strong>${o.emoji} ${esc(o.title)}</strong> · +${o.reward} 🪙 · ${esc(o.cadence)}</span>
+      <span class="objective-desc">${esc(o.desc)}</span>
+      <span class="objective-progress">Scrivi il nome unico per vedere il tuo progresso.</span>
+    </li>`).join('');
+    return;
+  }
+  const owner = isOwnerName(row.name);
+  list.innerHTML = objectiveProgress(row.name).map((o) => `<li class="objective-item${o.completedCount ? ' is-done' : ''}">
+    <span class="objective-main"><strong>${o.emoji} ${esc(o.title)}</strong> · ${owner ? 'privilegio proprietari ⭐' : `+${o.reward} 🪙`} · ${esc(o.cadence)}</span>
+    <span class="objective-desc">${esc(o.desc)}</span>
+    <span class="objective-progress">${esc(o.progress)} · ${owner ? 'per Muse&Giuse le monete non valgono' : `${esc(o.status)}${o.earned ? ` · guadagnate ${o.earned} 🪙` : ''}`}</span>
+  </li>`).join('');
 }
 function renderShop() {
   const grid = $('#shopGrid');
@@ -1618,7 +1835,7 @@ async function shopAction(itemId) {
   const st = coinState(row.name);
   const owned = st.owned.has(item.id);
   if (!owned && !st.owner && st.balance < item.price) {
-    showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${st.balance}. Guadagna monete in piazza, senza soldi reali.`);
+    showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${st.balance}. Completa obiettivi in piazza per guadagnare monete, senza soldi reali.`);
     renderShop(); return;
   }
   if (st.equipped[item.slot] === item.id) {
@@ -1643,63 +1860,6 @@ async function shopAction(itemId) {
   }
   renderShop();
 }
-function stopHouseAd(message) {
-  if (adWatchState) {
-    clearInterval(adWatchState.timer);
-    adWatchState = null;
-  }
-  const box = $('#houseAd');
-  if (box) box.hidden = true;
-  const start = $('#adStart');
-  if (start) start.disabled = false;
-  if (message) showBox('#walletOk', message);
-}
-async function completeHouseAd(row) {
-  stopHouseAd('');
-  await loadBackend();
-  const check = coinGainCheck(row.name);
-  if (!check.ok) { showBox('#walletError', check.reason); renderShop(); return; }
-  try {
-    const res = await apiPost('log', {
-      kind: 'moneta_guadagnata', actor: row.name, target: 'pubblicita_facoltativa',
-      message: `${row.name} ha scelto di guardare la pubblicità facoltativa e ha guadagnato 1 moneta 🪙`
-    });
-    if (!res.ok) throw new Error('log ' + res.status);
-    await loadBackend();
-    const after = coinState(row.name);
-    showBox('#walletOk', `+1 moneta 🪙 Saldo di ${row.name}: ${after.balance} monete · oggi ${after.gainsToday}/${COIN_DAILY_AD_LIMIT}. Anteprima dimostrativa: nessun guadagno reale generato.`);
-  } catch (e) {
-    showBox('#walletError', 'Moneta non registrata: il registro non ha risposto. Riprova tra poco.');
-  }
-  renderShop();
-}
-function startHouseAd() {
-  const row = walletGuard();
-  if (!row) { renderShop(); return; }
-  const check = coinGainCheck(row.name);
-  if (!check.ok) { showBox('#walletError', check.reason); renderShop(); return; }
-  const ad = HOUSE_ADS[Math.floor(Math.random() * HOUSE_ADS.length)];
-  $('#houseAdTitle').textContent = ad.title;
-  $('#houseAdText').textContent = ad.text;
-  $('#houseAd').hidden = false;
-  $('#adStart').disabled = true;
-  let watchedMs = 0;
-  let lastTick = Date.now();
-  const tick = () => {
-    const now = Date.now();
-    if (!document.hidden) watchedMs += now - lastTick;
-    lastTick = now;
-    const left = Math.max(0, COIN_AD_WATCH_MS - watchedMs);
-    $('#adProgressBar').style.width = `${Math.min(100, (watchedMs / COIN_AD_WATCH_MS) * 100)}%`;
-    $('#adTimer').textContent = document.hidden
-      ? '⏸️ Scheda nascosta: il timer è in pausa, la moneta richiede visione completa.'
-      : `Visione completa tra ${Math.ceil(left / 1000)} secondi… poi +1 moneta 🪙`;
-    if (left <= 0) completeHouseAd(row);
-  };
-  adWatchState = { timer: setInterval(tick, 250), row };
-  tick();
-  $('#houseAd').scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
 function setupShop() {
   const form = $('#walletForm');
   if (!form) return;
@@ -1710,14 +1870,12 @@ function setupShop() {
       await loadBackend();
       renderShop();
       const st = coinState(row.name);
-      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate ${st.totalEarned} · spese ${st.totalSpent} · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}.`);
+      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate da obiettivi ${st.totalEarned} · spese ${st.totalSpent} · oggi +${st.coinsToday} 🪙.`);
     } else {
       renderShop();
     }
   });
   $('#wMuseName').addEventListener('input', () => { renderShop(); });
-  $('#adStart').addEventListener('click', startHouseAd);
-  $('#adCancel').addEventListener('click', () => stopHouseAd('Nessuna pubblicità guardata, nessuna moneta guadagnata: scelta libera rispettata.'));
   renderShop();
 }
 

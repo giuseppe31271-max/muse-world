@@ -768,7 +768,7 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
 .visita form { display: grid; gap: .6rem; }
 
 
-/* ---------- v4.5 monete, pubblicità facoltativa, negozio outfit ---------- */
+/* ---------- v4.6 monete da obiettivi, negozio outfit ---------- */
 .negozio-card {
   background: var(--card-bg); border: 1px solid var(--card-border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem;
@@ -789,21 +789,22 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
 .history-plus { color: #1f7a45; }
 .history-minus { color: #b52b21; }
 .history-meta { font-size: .8rem; color: #8a76a8; }
-.ad-box {
+.objectives-box {
   margin-top: 1rem; padding: .9rem; border-radius: 16px;
   background: linear-gradient(180deg, #2b2650, #3a2a63); color: #fff3df;
   border: 1px solid #57406e;
 }
-.ad-box h3 { margin: 0 0 .45rem; }
-.ad-box p { line-height: 1.5; }
-.ad-honesty { font-size: .88rem; background: rgba(255,243,214,.12); border: 1px solid rgba(255,210,125,.45); border-radius: 12px; padding: .65rem .75rem; }
-.house-ad { margin: .8rem 0; padding: .9rem; border-radius: 14px; background: #fffaf2; color: var(--ink); text-align: center; }
-.house-ad-kicker { margin: 0; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8a76a8; }
-.house-ad-title { margin: .35rem 0; font-size: 1.35rem; font-weight: 900; color: #3a2a63; }
-.house-ad-text { margin: 0 auto .7rem; max-width: 34rem; }
-.ad-progress { height: 10px; border-radius: 999px; background: #eadfc8; overflow: hidden; }
-.ad-progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--amber), var(--coral)); transition: width .25s linear; }
-.ad-timer { font-weight: 800; }
+.objectives-box h3 { margin: 0 0 .45rem; }
+.objectives-box p { line-height: 1.5; }
+.objectives-list { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.objective-item {
+  display: grid; gap: .15rem; padding: .65rem .75rem; border-radius: 14px;
+  background: rgba(255,243,214,.1); border: 1px solid rgba(255,210,125,.35);
+}
+.objective-item.is-done { border-color: rgba(126,226,168,.65); }
+.objective-main { font-weight: 800; }
+.objective-desc { font-size: .88rem; line-height: 1.45; }
+.objective-progress { font-size: .82rem; font-weight: 800; color: #ffd97d; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; }
 .shop-item {
   display: grid; gap: .35rem; align-content: start; text-align: center;
