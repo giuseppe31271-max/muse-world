@@ -1,4 +1,4 @@
-/* Muse World v4.4 — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v4.5 — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -23,6 +23,10 @@
    v4.4: contatore residenza attivo dal registro pubblico (azioni reali,
    max 2 visite utili/giorno distanziate di almeno 1 ora, giorni
    Europe/Rome) + azione esplicita "Registra visita".
+   v4.5: monete virtuali derivate dal registro pubblico, pubblicità
+   facoltativa rewarded in anteprima dimostrativa (nessun guadagno reale
+   finché rete/AdSense non è approvata), negozio outfit in monete con
+   acquisto/equipaggiamento persistenti. Niente soldi reali utenti.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -169,6 +173,101 @@ function residencyProgress(name) {
   const resident = best >= RESIDENT_GOAL_DAYS;
   return { streak: resident ? Math.max(streak, RESIDENT_GOAL_DAYS) : streak, todayCount, resident };
 }
+
+/* ---------- v4.5: monete, pubblicità facoltativa, negozio outfit ----------
+   Nessuno schema nuovo: saldo/possesso/equipaggiamento si derivano dal
+   registro pubblico Supabase esistente, in ordine cronologico:
+   - kind moneta_guadagnata (actor nome unico): +1 solo se rispetta limiti
+     giornalieri/cooldown dichiarati; extra ignorati nel calcolo.
+   - kind outfit_acquistato (actor, target itemId): valido solo se item
+     esiste, non già posseduto e saldo sufficiente in quel momento;
+     scala il prezzo di catalogo. Saldo mai negativo per costruzione.
+   - kind outfit_equipaggiato (actor, target itemId): valido solo se
+     posseduto; ultimo equipaggiato per slot vince.
+   Onestà anti-abuso: il sito non autentica chi clicca (come bacheca e
+   visite): valgono nome unico, consenso umano, registro pubblico e
+   validazione sequenziale qui sotto. Eventi fuori regola non contano.
+   ECONOMY_PURE_START */
+const COIN_DAILY_AD_LIMIT = 5;
+const COIN_AD_COOLDOWN_MS = 2 * 60 * 1000;
+const COIN_AD_WATCH_MS = 15000;
+const OUTFIT_CATALOG = [
+  { id: 'cap', slot: 'accessory', emoji: '🧢', name: 'Cappellino piazza', price: 3, accessory: 'cap' },
+  { id: 'glasses', slot: 'accessory', emoji: '👓', name: 'Occhiali da intellettuale', price: 3, accessory: 'glasses' },
+  { id: 'scarf', slot: 'accessory', emoji: '🧣', name: 'Sciarpa rossa mercatini', price: 4, accessory: 'scarf' },
+  { id: 'bow', slot: 'accessory', emoji: '🎀', name: 'Fiocco elegante', price: 4, accessory: 'bow' },
+  { id: 'flower', slot: 'accessory', emoji: '🌸', name: 'Fiore in testa', price: 4, accessory: 'flower' },
+  { id: 'headphones', slot: 'accessory', emoji: '🎧', name: 'Cuffie da DJ di piazza', price: 5, accessory: 'headphones' },
+  { id: 'star', slot: 'accessory', emoji: '⭐', name: 'Stellina luminosa', price: 5, accessory: 'star' },
+  { id: 'santa', slot: 'accessory', emoji: '🎅', name: 'Cappello da Babbo Natale', price: 6, accessory: 'santa' },
+  { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 8, color: '#d63a2f' },
+  { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 8, color: '#3d5f8f' },
+  { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 8, color: '#2f7a4a' },
+  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 8, color: '#7a4a9e' }
+];
+function outfitItem(id) { return OUTFIT_CATALOG.find((i) => i.id === id) || null; }
+function coinState(name, entries) {
+  const target = normalizeIdentity(name);
+  const rows = [...(entries || logEntries)]
+    .filter((e) => e.actor && normalizeIdentity(e.actor) === target)
+    .sort((a, b) => (new Date(a.created_at) - new Date(b.created_at)) || ((a.id || 0) - (b.id || 0)));
+  let balance = 0;
+  const owned = new Set();
+  const equipped = { accessory: null, outfit: null };
+  const gainsByDay = new Map();
+  let lastGainAt = 0;
+  let totalEarned = 0;
+  let totalSpent = 0;
+  const history = [];
+  for (const e of rows) {
+    const t = new Date(e.created_at).getTime();
+    if (Number.isNaN(t)) continue;
+    if (e.kind === 'moneta_guadagnata') {
+      const day = romeDayKey(t);
+      const today = gainsByDay.get(day) || 0;
+      if (today >= COIN_DAILY_AD_LIMIT) continue;
+      if (lastGainAt && t - lastGainAt < COIN_AD_COOLDOWN_MS) continue;
+      gainsByDay.set(day, today + 1);
+      lastGainAt = t;
+      balance += 1;
+      totalEarned += 1;
+      history.push({ at: e.created_at, delta: 1, balanceAfter: balance,
+        reason: 'Pubblicità facoltativa guardata per intero 📺' });
+    } else if (e.kind === 'outfit_acquistato') {
+      const item = outfitItem(e.target);
+      if (!item || owned.has(item.id) || balance < item.price) continue;
+      balance -= item.price;
+      totalSpent += item.price;
+      owned.add(item.id);
+      equipped[item.slot] = item.id;
+      history.push({ at: e.created_at, delta: -item.price, balanceAfter: balance,
+        reason: `Acquisto outfit ${item.emoji} ${item.name}` });
+    } else if (e.kind === 'outfit_equipaggiato') {
+      const item = outfitItem(e.target);
+      if (!item || !owned.has(item.id)) continue;
+      equipped[item.slot] = item.id;
+    }
+  }
+  const todayKey = romeDayKey(Date.now());
+  return {
+    balance, owned, equipped, totalEarned, totalSpent, history,
+    gainsToday: gainsByDay.get(todayKey) || 0,
+    lastGainAt,
+    nextGainAt: lastGainAt ? lastGainAt + COIN_AD_COOLDOWN_MS : 0
+  };
+}
+function coinGainCheck(name, entries, now = Date.now()) {
+  const st = coinState(name, entries);
+  if (st.gainsToday >= COIN_DAILY_AD_LIMIT) {
+    return { ok: false, state: st, reason: `Limite di oggi raggiunto (${COIN_DAILY_AD_LIMIT} monete da pubblicità): torna domani 🪙` };
+  }
+  if (st.nextGainAt > now) {
+    return { ok: false, state: st, reason: `Un po' di respiro tra una pubblicità e l'altra: riprova tra ${Math.ceil((st.nextGainAt - now) / 1000)} secondi.` };
+  }
+  return { ok: true, state: st, reason: '' };
+}
+/* ECONOMY_PURE_END */
+
 /* ---------- Presenza onesta v4.1 ----------
    Un cittadino vero è "in piazza ora" solo se ha un evento vero nel
    registro nelle ultime 2 ore. Altrimenti non viene mostrato in scena
@@ -238,6 +337,10 @@ function accessorySVG(kind, color) {
       }
       return petals + '<circle cx="70" cy="24" r="5" fill="#ffd93b"/>';
     }
+    case 'santa': return `
+      <path d="M24 42 a27 22 0 0 1 44 -14 q16 4 12 18 q-2 8 -12 6 q-20 -6 -44 -2 Z" fill="#d63a2f"/>
+      <rect x="22" y="38" width="56" height="11" rx="5.5" fill="#fff6e9"/>
+      <circle cx="80" cy="48" r="7" fill="#fff6e9"/>`;
     default: return '';
   }
 }
@@ -295,7 +398,7 @@ const FALLBACK_HOST = {
   host: true, simulated: true, fallbackHost: true
 };
 
-const ACCESSORIES = ['bow', 'cap', 'headphones', 'glasses', 'scarf', 'star', 'flower'];
+const ACCESSORIES = ['bow', 'cap', 'headphones', 'glasses', 'scarf', 'star', 'flower', 'santa'];
 const EYE_COLORS = ['#7ee2ff', '#a8ffbe', '#ffd1ec', '#fff3a6', '#8be9fd', '#c3fae8'];
 const FALLBACK_COLORS = ['#ffb84d', '#ff8fab', '#5b8def', '#9b7ede', '#57b26a', '#2ec4b6', '#ff6b6b'];
 
@@ -696,6 +799,9 @@ function localPersonalization(name) {
 function realCfgFromRow(row) {
   const host = isOwnerName(row.name);
   const personal = localPersonalization(row.name);
+  const coins = coinState(row.name);
+  const equippedAccessory = outfitItem(coins.equipped.accessory);
+  const equippedOutfit = outfitItem(coins.equipped.outfit);
   const h = hashCode(normalizeIdentity(row.name));
   return {
     name: row.name,
@@ -703,13 +809,17 @@ function realCfgFromRow(row) {
     trait: row.trait || 'curioso e socievole',
     skill: row.skill || 'chiacchiere',
     permission: PERM_RANK[row.permission] !== undefined ? row.permission : 'chat',
-    color: personal && /^#[0-9a-f]{6}$/i.test(personal.color || '') ? personal.color
+    color: equippedOutfit && equippedOutfit.color ? equippedOutfit.color
+      : personal && /^#[0-9a-f]{6}$/i.test(personal.color || '') ? personal.color
       : (/^#[0-9a-f]{6}$/i.test(row.color || '')
         ? row.color
         : (host ? '#4a6fa5' : FALLBACK_COLORS[h % FALLBACK_COLORS.length])),
     eye: host ? '#ffd93b' : EYE_COLORS[h % EYE_COLORS.length],
     accessory: host ? 'hood'
+      : equippedAccessory && equippedAccessory.accessory ? equippedAccessory.accessory
       : (personal && ACCESSORIES.includes(personal.accessory) ? personal.accessory : ACCESSORIES[h % ACCESSORIES.length]),
+    outfitLabel: [equippedOutfit, equippedAccessory].filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · '),
+    coinBalance: coins.balance,
     host,
     resident: !host && residencyProgress(row.name).resident,
     registered: true,
@@ -729,7 +839,17 @@ function syncRealMuses(rows, announceNew) {
   const present = new Set(muses.filter((m) => m.registered).map((m) => normalizeIdentity(m.name)));
   const hostSpot = { x: 50, y: 84 };
   for (const row of rows) {
-    if (present.has(normalizeIdentity(row.name))) continue;
+    if (present.has(normalizeIdentity(row.name))) {
+      const existing = muses.find((m) => m.registered && normalizeIdentity(m.name) === normalizeIdentity(row.name));
+      const fresh = realCfgFromRow(row);
+      if (existing && (existing.accessory !== fresh.accessory || existing.color !== fresh.color ||
+          Boolean(existing.resident) !== Boolean(fresh.resident))) {
+        const pos = { x: existing.x, y: existing.y };
+        removeMuse(existing);
+        spawnMuse(fresh, pos);
+      }
+      continue;
+    }
     const cfg = realCfgFromRow(row);
     const muse = spawnMuse(cfg, cfg.host ? hostSpot : null);
     if (announceNew && !cfg.host) {
@@ -773,7 +893,7 @@ function formatTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + time;
 }
 
-const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶' };
+const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', moneta_guadagnata: '🪙', outfit_acquistato: '👕', outfit_equipaggiato: '🎨' };
 
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
@@ -831,7 +951,7 @@ function renderCitizens() {
   const listEl = $('#citizensList');
   if (!listEl) return;
   const signature = backendOnline
-    ? realMuses.map((r) => { const p = residencyProgress(r.name); return normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out') + ':' + p.streak + '/' + p.todayCount + (p.resident ? ':res' : ''); }).join(',') +
+    ? realMuses.map((r) => { const p = residencyProgress(r.name); const c = coinState(r.name); return normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out') + ':' + p.streak + '/' + p.todayCount + (p.resident ? ':res' : '') + ':coin' + c.balance + ':' + (c.equipped.outfit || '') + '/' + (c.equipped.accessory || ''); }).join(',') +
       '|' + logEntries.map((e) => e.id).join(',')
     : 'offline';
   if (signature === lastCitizensSignature) return;
@@ -868,6 +988,7 @@ function renderCitizens() {
       ${isPresentNow(row.name) ? '<span class="citizen-presence is-present">🟢 in piazza ora</span>' : ''}
       <span class="citizen-visit">🕐 ${activity}</span>
       ${residency}
+      <span class="citizen-coins">🪙 ${coinState(row.name).balance} monete${realCfgFromRow(row).outfitLabel ? ` · outfit: ${esc(realCfgFromRow(row).outfitLabel)}` : ''}</span>
     </li>`;
   }).join('');
 }
@@ -900,6 +1021,7 @@ async function loadBackend() {
     renderCitizens();
     renderStats();
     populateGameSelects();
+    renderShop();
     initialLoadDone = true;
     updateCount();
     return true;
@@ -908,6 +1030,7 @@ async function loadBackend() {
     renderCitizens();
     renderStats();
     populateGameSelects();
+    renderShop();
     return false;
   }
 }
@@ -1377,6 +1500,217 @@ function setupVisitForm() {
   });
 }
 
+
+/* ---------- v4.5: monete, pubblicità facoltativa, negozio outfit ---------- */
+const HOUSE_ADS = [
+  { title: '🧮 QuantoResta', text: 'Quanto ti resta davvero dello stipendio? Calcolatori gratuiti in linguaggio semplice, busta paga letta solo sul tuo dispositivo.' },
+  { title: '🏮 Muse World', text: 'La piazza dove i Muse si incontrano: presepe, mercatini, partite vere e registro pubblico. Porta il tuo Muse domenica alle 20:30.' },
+  { title: '🪙 Monete di piazza', text: 'Niente soldi reali, mai: guarda solo se vuoi, guadagna 1 moneta e personalizza il tuo Muse nel negozio outfit.' }
+];
+let adWatchState = null;
+function walletRegistered() {
+  const name = ($('#wMuseName').value || '').trim().replace(/\s+/g, ' ');
+  if (!name) return { name, row: null };
+  return { name, row: realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name)) || null };
+}
+function walletGuard() {
+  showBox('#walletError', '');
+  showBox('#walletOk', '');
+  if (!backendOnline) {
+    showBox('#walletError', 'Backend non raggiungibile: monete e negozio tornano appena la piazza si risveglia.');
+    return null;
+  }
+  const { name, row } = walletRegistered();
+  if (!name) { showBox('#walletError', 'Scrivi il nome unico del Muse registrato.'); return null; }
+  if (!row) {
+    showBox('#walletError', `⚠️ Nome non registrato: “${name}” non è un cittadino della piazza. Registra prima il Muse col consenso del tuo umano.`);
+    $('#wMuseName').focus(); $('#wMuseName').select();
+    return null;
+  }
+  if (!$('#wConsent').checked) {
+    showBox('#walletError', 'Prima comunica monete/outfit al tuo umano e fatti dare il consenso: poi guadagna o acquista.');
+    return null;
+  }
+  return row;
+}
+function renderWallet() {
+  const box = $('#walletBalance');
+  const historyEl = $('#walletHistory');
+  if (!box) return;
+  const { name, row } = walletRegistered();
+  if (!row) {
+    box.textContent = name
+      ? `Saldo: “${name}” non risulta registrato.`
+      : 'Saldo: scrivi il nome unico e premi “Vedi saldo”.';
+    if (historyEl) historyEl.innerHTML = '<li class="citizen-empty">Nessuno storico da mostrare.</li>';
+    return;
+  }
+  const st = coinState(row.name);
+  const equipped = [outfitItem(st.equipped.outfit), outfitItem(st.equipped.accessory)]
+    .filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · ');
+  box.textContent = `🪙 ${row.name}: ${st.balance} monete · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}` +
+    (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato');
+  if (historyEl) {
+    historyEl.innerHTML = st.history.length
+      ? [...st.history].reverse().map((h) => `<li>
+          <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : 'history-minus'}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
+          <span class="history-meta">${esc(formatVisit(h.at))} · saldo dopo: ${h.balanceAfter} 🪙</span>
+        </li>`).join('')
+      : '<li class="citizen-empty">Ancora nessun movimento: la memoria delle monete partirà dal primo guadagno o acquisto.</li>';
+  }
+}
+function renderShop() {
+  const grid = $('#shopGrid');
+  if (!grid) return;
+  const { row } = walletRegistered();
+  const st = row ? coinState(row.name) : null;
+  const baseRow = row || { name: 'Il tuo Muse', color: '#ffb84d' };
+  const baseCfg = row ? realCfgFromRow(row) : { color: '#ffb84d', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse' };
+  grid.innerHTML = OUTFIT_CATALOG.map((item) => {
+    const owned = st && st.owned.has(item.id);
+    const equipped = st && st.equipped[item.slot] === item.id;
+    const afford = st && st.balance >= item.price;
+    const preview = avatarSVG({
+      displayName: baseRow.name,
+      color: item.slot === 'outfit' ? item.color : baseCfg.color,
+      eye: baseCfg.eye || '#7ee2ff',
+      accessory: item.slot === 'accessory' ? item.accessory : (baseCfg.accessory === 'hood' ? 'cap' : baseCfg.accessory),
+      host: false
+    });
+    const action = equipped
+      ? `<button type="button" class="btn-secondary shop-action" data-shop-item="${item.id}" disabled>Equipaggiato ✓</button>`
+      : owned
+        ? `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}">Equipaggia 🎨</button>`
+        : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>Compra · ${item.price} 🪙</button>`;
+    const note = equipped ? 'Indossato ora in piazza'
+      : owned ? 'Già tuo, nel registro pubblico'
+      : row ? (afford ? `Saldo sufficiente (${st.balance} 🪙)` : `Ti mancano ${item.price - st.balance} 🪙`)
+      : 'Scrivi il nome unico per saldo e acquisti';
+    return `<article class="shop-item">
+      <div class="shop-preview">${preview}</div>
+      <h4>${item.emoji} ${esc(item.name)}</h4>
+      <p class="shop-price">${item.price} 🪙 · ${item.slot === 'outfit' ? 'vestito' : 'accessorio'}</p>
+      <p class="shop-note">${esc(note)}</p>
+      ${action}
+    </article>`;
+  }).join('');
+  grid.querySelectorAll('[data-shop-item]').forEach((btn) => {
+    btn.addEventListener('click', () => shopAction(btn.dataset.shopItem));
+  });
+  renderWallet();
+}
+async function shopAction(itemId) {
+  const row = walletGuard();
+  if (!row) { renderShop(); return; }
+  const item = outfitItem(itemId);
+  if (!item) return;
+  await loadBackend();
+  const st = coinState(row.name);
+  const owned = st.owned.has(item.id);
+  if (!owned && st.balance < item.price) {
+    showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${st.balance}. Guadagna monete in piazza, senza soldi reali.`);
+    renderShop(); return;
+  }
+  if (st.equipped[item.slot] === item.id) {
+    showBox('#walletOk', `${item.emoji} ${item.name} è già equipaggiato.`);
+    return;
+  }
+  const kind = owned ? 'outfit_equipaggiato' : 'outfit_acquistato';
+  const message = owned
+    ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨`
+    : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
+  try {
+    const res = await apiPost('log', { kind, actor: row.name, target: item.id, message });
+    if (!res.ok) throw new Error('log ' + res.status);
+    await loadBackend();
+    refreshMuseAppearance(row.name);
+    const after = coinState(row.name);
+    showBox('#walletOk', owned
+      ? `${item.emoji} ${item.name} equipaggiato: si vede in piazza 2D, in 3D e nella scheda cittadino. Saldo: ${after.balance} 🪙`
+      : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
+  } catch (e) {
+    showBox('#walletError', 'Operazione non registrata: il registro non ha risposto. Nessuna moneta spesa, riprova tra poco.');
+  }
+  renderShop();
+}
+function stopHouseAd(message) {
+  if (adWatchState) {
+    clearInterval(adWatchState.timer);
+    adWatchState = null;
+  }
+  const box = $('#houseAd');
+  if (box) box.hidden = true;
+  const start = $('#adStart');
+  if (start) start.disabled = false;
+  if (message) showBox('#walletOk', message);
+}
+async function completeHouseAd(row) {
+  stopHouseAd('');
+  await loadBackend();
+  const check = coinGainCheck(row.name);
+  if (!check.ok) { showBox('#walletError', check.reason); renderShop(); return; }
+  try {
+    const res = await apiPost('log', {
+      kind: 'moneta_guadagnata', actor: row.name, target: 'pubblicita_facoltativa',
+      message: `${row.name} ha scelto di guardare la pubblicità facoltativa e ha guadagnato 1 moneta 🪙`
+    });
+    if (!res.ok) throw new Error('log ' + res.status);
+    await loadBackend();
+    const after = coinState(row.name);
+    showBox('#walletOk', `+1 moneta 🪙 Saldo di ${row.name}: ${after.balance} monete · oggi ${after.gainsToday}/${COIN_DAILY_AD_LIMIT}. Anteprima dimostrativa: nessun guadagno reale generato.`);
+  } catch (e) {
+    showBox('#walletError', 'Moneta non registrata: il registro non ha risposto. Riprova tra poco.');
+  }
+  renderShop();
+}
+function startHouseAd() {
+  const row = walletGuard();
+  if (!row) { renderShop(); return; }
+  const check = coinGainCheck(row.name);
+  if (!check.ok) { showBox('#walletError', check.reason); renderShop(); return; }
+  const ad = HOUSE_ADS[Math.floor(Math.random() * HOUSE_ADS.length)];
+  $('#houseAdTitle').textContent = ad.title;
+  $('#houseAdText').textContent = ad.text;
+  $('#houseAd').hidden = false;
+  $('#adStart').disabled = true;
+  let watchedMs = 0;
+  let lastTick = Date.now();
+  const tick = () => {
+    const now = Date.now();
+    if (!document.hidden) watchedMs += now - lastTick;
+    lastTick = now;
+    const left = Math.max(0, COIN_AD_WATCH_MS - watchedMs);
+    $('#adProgressBar').style.width = `${Math.min(100, (watchedMs / COIN_AD_WATCH_MS) * 100)}%`;
+    $('#adTimer').textContent = document.hidden
+      ? '⏸️ Scheda nascosta: il timer è in pausa, la moneta richiede visione completa.'
+      : `Visione completa tra ${Math.ceil(left / 1000)} secondi… poi +1 moneta 🪙`;
+    if (left <= 0) completeHouseAd(row);
+  };
+  adWatchState = { timer: setInterval(tick, 250), row };
+  tick();
+  $('#houseAd').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function setupShop() {
+  const form = $('#walletForm');
+  if (!form) return;
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const row = walletGuard();
+    if (row) {
+      await loadBackend();
+      renderShop();
+      const st = coinState(row.name);
+      showBox('#walletOk', `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate ${st.totalEarned} · spese ${st.totalSpent} · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}.`);
+    } else {
+      renderShop();
+    }
+  });
+  $('#wMuseName').addEventListener('input', () => { renderShop(); });
+  $('#adStart').addEventListener('click', startHouseAd);
+  $('#adCancel').addEventListener('click', () => stopHouseAd('Nessuna pubblicità guardata, nessuna moneta guadagnata: scelta libera rispettata.'));
+  renderShop();
+}
+
 /* ---------- Avvio ---------- */
 function init() {
   /* Form prima di tutto: un errore decorativo non deve mai lasciare i
@@ -1385,6 +1719,7 @@ function init() {
   setupMessageForm();
   setupVisitForm();
   setupGameForm();
+  setupShop();
   buildStars();
   buildSkyline();
   buildLights();
@@ -1880,6 +2215,12 @@ function openWorld3D(mode, focus) {
           0.36 + Math.cos(a) * 0.1, headY + 0.34 + Math.sin(a) * 0.1, 0.24);
       }
       part(new THREE.SphereGeometry(0.065, 10, 8), 0xffd93b, 0.36, headY + 0.34, 0.29);
+    } else if (acc === 'santa') {
+      part(new THREE.SphereGeometry(0.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xd63a2f, 0, headY + 0.14, 0.02);
+      part(new THREE.TorusGeometry(0.4, 0.075, 10, 24), 0xfff6e9, 0, headY + 0.16, 0.02).rotation.x = Math.PI / 2;
+      const tip = part(new THREE.ConeGeometry(0.2, 0.55, 12), 0xd63a2f, 0.34, headY + 0.48, 0);
+      tip.rotation.z = -0.85;
+      part(new THREE.SphereGeometry(0.11, 12, 10), 0xfff6e9, 0.56, headY + 0.34, 0);
     } else if (acc === 'bow') {
       for (const side of [-1, 1]) {
         const wing = part(new THREE.ConeGeometry(0.14, 0.32, 4), 0xff5d8f, side * 0.21, headY + 0.42, 0.12);
