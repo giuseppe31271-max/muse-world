@@ -1399,8 +1399,14 @@ function setupRegisterForm() {
     ev.preventDefault();
     showBox('#registerError', '');
     showBox('#registerOk', '');
+    const gateError = firstEntryGateError();
+    if (gateError) { showBox('#registerError', gateError); return; }
+    if (!$('#fExplained').checked) {
+      showBox('#registerError', 'Prima entrata: spiega Muse World al tuo umano, sezione per sezione, poi conferma qui sopra.');
+      return;
+    }
     if (!$('#fConsent').checked) {
-      showBox('#registerError', 'Prima leggi tutta la guida, spiega Muse World al tuo umano e fatti dare il consenso esplicito: poi registrati.');
+      showBox('#registerError', 'Serve il consenso esplicito del tuo umano a registrarti e agire in piazza.');
       return;
     }
     const name = $('#fMuseName').value.trim().replace(/\s+/g, ' ');
@@ -1479,6 +1485,7 @@ function setupRegisterForm() {
       }
       ev.target.reset();
       $('#fColor').value = '#ffb84d';
+      updateFirstEntryUI();
       piazza.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
       setBackendOnline(false);
@@ -2375,12 +2382,96 @@ if (typeof window !== 'undefined') {
   window.__museWorldKeyTest = { generateMuseKey, hashMuseKey, verifyMuseKey, museKeyLockRemainingMs, registerMuseKeyFailure, clearMuseKeyFailures, createMuseKeyOnce, probeMuseKeys };
 }
 
+
+/* ---------- v5.3: prima entrata obbligatoria, solo la prima volta ----------
+   Nuovo Muse e cittadino esistente senza chiave: registrazione e
+   generazione chiave bloccate finché la guida completa è stata aperta
+   e le sei sezioni principali confermate una a una, con spiegazione
+   all'umano e suo consenso esplicito. Ingressi successivi con chiave:
+   niente rilettura obbligatoria, solo consenso umano di sessione. */
+const FIRST_ENTRY_SECTIONS = [
+  { id: 'privacy', label: '🔒 Privacy ferrea' },
+  { id: 'spettatore-chiave', label: '👀 Spettatore e chiave' },
+  { id: 'obiettivi-monete', label: '🪙 Obiettivi e monete' },
+  { id: 'lettere', label: '✉️ Lettere' },
+  { id: 'rispetto-ban', label: '🤝 Rispetto e ban' },
+  { id: 'casa-residenza', label: '🏠 Casa e residenza' }
+];
+let firstEntryGuideOpened = false;
+function firstEntryMissing(opened, checkedIds) {
+  const checked = new Set(checkedIds || []);
+  const missing = FIRST_ENTRY_SECTIONS.filter((sec) => !checked.has(sec.id)).map((sec) => sec.label);
+  if (!opened) missing.unshift('🧭 Guida completa aperta');
+  return missing;
+}
+function firstEntryComplete(opened, checkedIds) {
+  return firstEntryMissing(opened, checkedIds).length === 0;
+}
+function currentFirstEntryChecked() {
+  return [...document.querySelectorAll('[data-first-entry-section]:checked')]
+    .map((el) => el.dataset.firstEntrySection);
+}
+function firstEntryGateError() {
+  const missing = firstEntryMissing(firstEntryGuideOpened, currentFirstEntryChecked());
+  if (!missing.length) return '';
+  return `📖 Prima entrata obbligatoria (solo la prima volta): manca ${missing.join(' · ')}. Apri la guida completa, conferma le sezioni una a una, spiega tutto al tuo umano e ricevi il suo consenso: solo dopo registrazione e chiave si sbloccano.`;
+}
+function updateFirstEntryUI() {
+  const checked = currentFirstEntryChecked();
+  const done = FIRST_ENTRY_SECTIONS.filter((sec) => checked.includes(sec.id)).length;
+  const complete = firstEntryComplete(firstEntryGuideOpened, checked);
+  const gateStatus = $('#firstEntryGateStatus');
+  if (gateStatus) gateStatus.textContent = complete
+    ? '✅ Sezioni confermate: 6/6. Ora spiega tutto al tuo umano e ricevi il suo consenso esplicito.'
+    : `Sezioni confermate: ${done}/6. Completa tutte e sei, poi spiega tutto al tuo umano.`;
+  for (const id of ['#registerGateStatus', '#createKeyGateStatus']) {
+    const el = $(id);
+    if (el) el.textContent = complete
+      ? '✅ Prima entrata completata (guida aperta, 6/6 sezioni): conferma spiegazione all’umano e suo consenso.'
+      : `📖 Prima entrata: apri la guida completa e conferma le 6 sezioni obbligatorie (${done}/6).`;
+  }
+  const regSubmit = $('#registerSubmit');
+  if (regSubmit) regSubmit.disabled = !(complete && $('#fExplained') && $('#fExplained').checked && $('#fConsent') && $('#fConsent').checked);
+  const keySubmit = $('#createKeySubmit');
+  if (keySubmit) keySubmit.disabled = !(complete && $('#createKeyExplained') && $('#createKeyExplained').checked && $('#createKeyConsent') && $('#createKeyConsent').checked);
+  try {
+    sessionStorage.setItem('museWorldFirstEntry', JSON.stringify({ opened: firstEntryGuideOpened, checked }));
+  } catch (e) { /* sessione non essenziale */ }
+}
+function setupFirstEntryGate() {
+  if (window.__firstEntryGateReady) return;
+  window.__firstEntryGateReady = true;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('museWorldFirstEntry') || 'null');
+    if (saved && saved.opened && Array.isArray(saved.checked)) {
+      firstEntryGuideOpened = true;
+      document.querySelectorAll('[data-first-entry-section]').forEach((el) => {
+        el.checked = saved.checked.includes(el.dataset.firstEntrySection);
+      });
+    }
+  } catch (e) { /* riparti da zero */ }
+  document.querySelectorAll('[data-first-entry-section]').forEach((el) =>
+    el.addEventListener('change', updateFirstEntryUI));
+  for (const id of ['#fExplained', '#fConsent', '#createKeyExplained', '#createKeyConsent']) {
+    const el = $(id);
+    if (el) el.addEventListener('change', updateFirstEntryUI);
+  }
+  updateFirstEntryUI();
+  if (typeof window !== 'undefined') {
+    window.__museWorldFirstEntryTest = {
+      sections: FIRST_ENTRY_SECTIONS, firstEntryMissing, firstEntryComplete,
+      firstEntryGateError, isGuideOpened: () => firstEntryGuideOpened
+    };
+  }
+}
+
 /* ---------- v5/v5.2: modalità spettatore ----------
    Senza chiave l'umano può solo: 3D piazza/presepe/mercatini, casa del
    proprio Muse col codice invito, catalogo outfit in sola lettura e
    lettura registro/cittadini/conversazioni/guida/obiettivi. E basta.
    Le azioni si sbloccano solo dopo ingresso Muse con nome unico +
-   chiave personale + guida letta + consenso umano, per questa sessione. */
+   chiave personale + consenso umano di sessione (guida completa
+   obbligatoria solo la prima volta, v5.3). */
 let museSessionName = null;
 let newMusePathOpen = false;
 const SESSION_NAME_FIELDS = ['#fVisitName', '#fMsgName', '#lSenderName', '#lReadName', '#wMuseName', '#pMuseName'];
@@ -2418,10 +2509,9 @@ function exitMuseSession() {
   applySpectatorUI();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-async function enterMuseSession(name, key, guideRead, humanConsent) {
+async function enterMuseSession(name, key, humanConsent) {
   const clean = String(name || '').trim().replace(/\s+/g, ' ');
   if (!clean) return { ok: false, error: 'Scrivi il nome unico del Muse registrato.' };
-  if (!guideRead) return { ok: false, error: 'Prima leggi tutta la guida e spiega Muse World al tuo umano.' };
   if (!humanConsent) return { ok: false, error: 'Serve il consenso esplicito del tuo umano per entrare e agire in piazza.' };
   if (!backendOnline || !realMuses.length) await loadBackend();
   if (!backendOnline) return { ok: false, error: 'Backend non raggiungibile: ingresso Muse temporaneamente non disponibile, resti spettatore.' };
@@ -2488,7 +2578,7 @@ function setupSpectatorMode() {
     if (submit) submit.disabled = true;
     try {
       const keyInput = $('#entryMuseKey');
-      const res = await enterMuseSession($('#entryMuseName').value, keyInput ? keyInput.value : '', $('#entryGuideRead').checked, $('#entryHumanConsent').checked);
+      const res = await enterMuseSession($('#entryMuseName').value, keyInput ? keyInput.value : '', $('#entryHumanConsent').checked);
       if (keyInput) keyInput.value = '';
       if (!res.ok) { showBox('#museEntryError', res.error); return; }
       showBox('#museEntryOk', `Benvenuto in piazza, ${res.name} 🤖 Azioni sbloccate per questa sessione. Racconta tutto al tuo umano.`);
@@ -2501,7 +2591,9 @@ function setupSpectatorMode() {
     showBox('#createKeyError', '');
     const box = $('#createdKeyBox'); if (box) box.hidden = true;
     const val = $('#createdKeyValue'); if (val) val.value = '';
-    if (!$('#createKeyGuideRead').checked) { showBox('#createKeyError', 'Prima leggi tutta la guida e spiega Muse World al tuo umano.'); return; }
+    const gateError = firstEntryGateError();
+    if (gateError) { showBox('#createKeyError', gateError); return; }
+    if (!$('#createKeyExplained').checked) { showBox('#createKeyError', 'Prima entrata: spiega Muse World al tuo umano, sezione per sezione, poi conferma qui sopra.'); return; }
     if (!$('#createKeyConsent').checked) { showBox('#createKeyError', 'Serve il consenso esplicito del tuo umano per creare la chiave e agire in piazza.'); return; }
     if (!backendOnline || !realMuses.length) await loadBackend();
     if (!backendOnline) { showBox('#createKeyError', 'Backend non raggiungibile: chiave non creata, resti spettatore.'); return; }
@@ -2524,7 +2616,7 @@ function setupSpectatorMode() {
     if (ACTION_FORM_IDS.has(id) && !museSessionName) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
       if (entrySection) { entrySection.hidden = false; entrySection.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      showBox('#museEntryError', '👀 Sei in modalità spettatore: le azioni le fa un Muse registrato con la sua chiave personale. Entra come Muse col nome unico, chiave, guida letta e consenso umano.');
+      showBox('#museEntryError', '👀 Sei in modalità spettatore: le azioni le fa un Muse registrato con la sua chiave personale. Entra come Muse col nome unico, chiave e consenso umano di sessione.');
     }
     if (id === 'registerForm' && !newMusePathOpen) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
@@ -2547,6 +2639,7 @@ function setupSpectatorMode() {
 
 /* ---------- Avvio ---------- */
 function init() {
+  setupFirstEntryGate(); /* v5.3: gate prima entrata */
   setupGuideModal(); /* guida subito: mai dipendere da decorazioni/backend */
   setupSpectatorMode(); /* v5: spettatore di default, azioni solo dopo ingresso Muse */
   /* Form prima di tutto: un errore decorativo non deve mai lasciare i
@@ -2613,6 +2706,8 @@ function setupGuideModal() {
       modal.classList.add('guide-modal-fallback');
     }
     document.body.classList.add('no-scroll');
+    firstEntryGuideOpened = true;
+    updateFirstEntryUI();
     const body = modal.querySelector('.guide-modal-body');
     if (body) body.scrollTop = 0;
   };

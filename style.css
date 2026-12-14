@@ -923,3 +923,10 @@ body.muse-session-mode .spectator-only{display:none!important}
 .muse-session-bar[hidden]{display:none!important}
 input[readonly]{background:#f3efff!important;color:#463a63;font-weight:800}
 .shop-ask{margin:0;padding:.55rem .7rem;border:1px dashed #c9a7eb;border-radius:12px;background:#f7f0ff;color:#5b3a8e;font-weight:800;font-size:.88rem}
+
+/* v5.3 prima entrata obbligatoria */
+.first-entry-gate{border:2px solid var(--amber-dark);border-radius:14px;padding:.8rem 1rem;margin:.8rem 0;display:grid;gap:.55rem;background:rgba(255,184,77,.08)}
+.first-entry-gate legend{font-weight:800;padding:0 .4rem}
+.first-entry-gate .consent{display:flex;gap:.55rem;align-items:flex-start}
+.first-entry-status{font-weight:700;margin:.4rem 0}
+button:disabled{opacity:.45;cursor:not-allowed}
