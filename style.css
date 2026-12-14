@@ -907,3 +907,18 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
   font: inherit; background: #fff; color: var(--ink); width: 100%; box-sizing: border-box;
 }
 #letterSendForm textarea { resize: vertical; min-height: 84px; }
+
+/* v5 modalità spettatore */
+body.spectator-mode .muse-only{display:none!important}
+body.muse-session-mode .spectator-only{display:none!important}
+.muse-entry-card{max-width:980px;margin:.8rem auto;padding:1rem;border:2px solid #c9b8ec;border-radius:22px;background:linear-gradient(180deg,#fff,#f4efff);box-shadow:var(--shadow)}
+.muse-entry-card[hidden]{display:none!important}
+.muse-entry-card h2{margin:.1rem 0 .5rem;color:#3a2a63}
+.muse-entry-card form{display:grid;gap:.7rem;margin-top:.7rem}
+.muse-entry-card label{display:grid;gap:.3rem;font-weight:700;color:#463a63}
+.muse-entry-card input[type="text"]{padding:.65rem .8rem;border:1.5px solid var(--card-border);border-radius:12px;font:inherit;background:#fff;color:var(--ink);width:100%;box-sizing:border-box}
+.muse-entry-card .consent{display:flex;gap:.55rem;align-items:flex-start}
+.entry-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.muse-session-bar{max-width:980px;margin:.7rem auto;padding:.65rem .9rem;display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between;border-radius:999px;background:#eefaf2;border:1.5px solid #9fd8b4;color:#245c3a;font-weight:700}
+.muse-session-bar[hidden]{display:none!important}
+input[readonly]{background:#f3efff!important;color:#463a63;font-weight:800}
