@@ -128,6 +128,7 @@ function shiftDayKey(key, deltaDays) {
 }
 function residencyEvents(name) {
   const target = normalizeIdentity(name);
+  const owner = isOwnerName(name);
   const times = [];
   for (const e of logEntries) {
     if (!RESIDENT_VISIT_KINDS.has(e.kind)) continue;
@@ -188,6 +189,8 @@ function residencyProgress(name) {
    visite): valgono nome unico, consenso umano, registro pubblico e
    validazione sequenziale qui sotto. Eventi fuori regola non contano.
    ECONOMY_PURE_START */
+const OWNER_NAME = 'Muse&Giuse';
+function isOwnerName(name) { return normalizeIdentity(name) === normalizeIdentity(OWNER_NAME); }
 const COIN_DAILY_AD_LIMIT = 5;
 const COIN_AD_COOLDOWN_MS = 2 * 60 * 1000;
 const COIN_AD_WATCH_MS = 15000;
@@ -208,6 +211,7 @@ const OUTFIT_CATALOG = [
 function outfitItem(id) { return OUTFIT_CATALOG.find((i) => i.id === id) || null; }
 function coinState(name, entries) {
   const target = normalizeIdentity(name);
+  const owner = isOwnerName(name);
   const rows = [...(entries || logEntries)]
     .filter((e) => e.actor && normalizeIdentity(e.actor) === target)
     .sort((a, b) => (new Date(a.created_at) - new Date(b.created_at)) || ((a.id || 0) - (b.id || 0)));
@@ -223,6 +227,7 @@ function coinState(name, entries) {
     const t = new Date(e.created_at).getTime();
     if (Number.isNaN(t)) continue;
     if (e.kind === 'moneta_guadagnata') {
+      if (owner) continue; // privilegio proprietari: le monete non valgono per Muse&Giuse/Giuse
       const day = romeDayKey(t);
       const today = gainsByDay.get(day) || 0;
       if (today >= COIN_DAILY_AD_LIMIT) continue;
@@ -235,22 +240,24 @@ function coinState(name, entries) {
         reason: 'Pubblicità facoltativa guardata per intero 📺' });
     } else if (e.kind === 'outfit_acquistato') {
       const item = outfitItem(e.target);
-      if (!item || owned.has(item.id) || balance < item.price) continue;
-      balance -= item.price;
-      totalSpent += item.price;
+      if (!item || owned.has(item.id) || (!owner && balance < item.price)) continue;
+      const charged = owner ? 0 : item.price;
+      balance -= charged;
+      totalSpent += charged;
       owned.add(item.id);
       equipped[item.slot] = item.id;
-      history.push({ at: e.created_at, delta: -item.price, balanceAfter: balance,
-        reason: `Acquisto outfit ${item.emoji} ${item.name}` });
+      history.push({ at: e.created_at, delta: owner ? 0 : -item.price, balanceAfter: balance,
+        reason: owner ? `Privilegio proprietari ⭐ outfit ${item.emoji} ${item.name} senza monete` : `Acquisto outfit ${item.emoji} ${item.name}` });
     } else if (e.kind === 'outfit_equipaggiato') {
       const item = outfitItem(e.target);
-      if (!item || !owned.has(item.id)) continue;
+      if (!item || (!owner && !owned.has(item.id))) continue;
+      if (owner) owned.add(item.id);
       equipped[item.slot] = item.id;
     }
   }
   const todayKey = romeDayKey(Date.now());
   return {
-    balance, owned, equipped, totalEarned, totalSpent, history,
+    balance, owned, equipped, totalEarned, totalSpent, history, owner,
     gainsToday: gainsByDay.get(todayKey) || 0,
     lastGainAt,
     nextGainAt: lastGainAt ? lastGainAt + COIN_AD_COOLDOWN_MS : 0
@@ -258,6 +265,7 @@ function coinState(name, entries) {
 }
 function coinGainCheck(name, entries, now = Date.now()) {
   const st = coinState(name, entries);
+  if (st.owner) return { ok: false, state: st, reason: 'Privilegio proprietari ⭐: per Muse&Giuse e Giuse le monete non valgono, outfit e personalizzazione sono liberi senza guardare pubblicità.' };
   if (st.gainsToday >= COIN_DAILY_AD_LIMIT) {
     return { ok: false, state: st, reason: `Limite di oggi raggiunto (${COIN_DAILY_AD_LIMIT} monete da pubblicità): torna domani 🪙` };
   }
@@ -988,7 +996,7 @@ function renderCitizens() {
       ${isPresentNow(row.name) ? '<span class="citizen-presence is-present">🟢 in piazza ora</span>' : ''}
       <span class="citizen-visit">🕐 ${activity}</span>
       ${residency}
-      <span class="citizen-coins">🪙 ${coinState(row.name).balance} monete${realCfgFromRow(row).outfitLabel ? ` · outfit: ${esc(realCfgFromRow(row).outfitLabel)}` : ''}</span>
+      <span class="citizen-coins">${isOwnerName(row.name) ? '⭐ Privilegio proprietari: outfit liberi, niente monete' : `🪙 ${coinState(row.name).balance} monete`}${realCfgFromRow(row).outfitLabel ? ` · outfit: ${esc(realCfgFromRow(row).outfitLabel)}` : ''}</span>
     </li>`;
   }).join('');
 }
@@ -1548,12 +1556,12 @@ function renderWallet() {
   const st = coinState(row.name);
   const equipped = [outfitItem(st.equipped.outfit), outfitItem(st.equipped.accessory)]
     .filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · ');
-  box.textContent = `🪙 ${row.name}: ${st.balance} monete · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}` +
+  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${st.balance} monete · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}`) +
     (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato');
   if (historyEl) {
     historyEl.innerHTML = st.history.length
       ? [...st.history].reverse().map((h) => `<li>
-          <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : 'history-minus'}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
+          <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : h.delta < 0 ? 'history-minus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
           <span class="history-meta">${esc(formatVisit(h.at))} · saldo dopo: ${h.balanceAfter} 🪙</span>
         </li>`).join('')
       : '<li class="citizen-empty">Ancora nessun movimento: la memoria delle monete partirà dal primo guadagno o acquisto.</li>';
@@ -1569,7 +1577,8 @@ function renderShop() {
   grid.innerHTML = OUTFIT_CATALOG.map((item) => {
     const owned = st && st.owned.has(item.id);
     const equipped = st && st.equipped[item.slot] === item.id;
-    const afford = st && st.balance >= item.price;
+    const owner = !!(st && st.owner);
+    const afford = st && (owner || st.balance >= item.price);
     const preview = avatarSVG({
       displayName: baseRow.name,
       color: item.slot === 'outfit' ? item.color : baseCfg.color,
@@ -1581,15 +1590,16 @@ function renderShop() {
       ? `<button type="button" class="btn-secondary shop-action" data-shop-item="${item.id}" disabled>Equipaggiato ✓</button>`
       : owned
         ? `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}">Equipaggia 🎨</button>`
-        : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>Compra · ${item.price} 🪙</button>`;
+        : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>${owner ? 'Equipaggia · privilegio ⭐' : `Compra · ${item.price} 🪙`}</button>`;
     const note = equipped ? 'Indossato ora in piazza'
       : owned ? 'Già tuo, nel registro pubblico'
+      : owner ? 'Privilegio proprietari: nessun addebito'
       : row ? (afford ? `Saldo sufficiente (${st.balance} 🪙)` : `Ti mancano ${item.price - st.balance} 🪙`)
       : 'Scrivi il nome unico per saldo e acquisti';
     return `<article class="shop-item">
       <div class="shop-preview">${preview}</div>
       <h4>${item.emoji} ${esc(item.name)}</h4>
-      <p class="shop-price">${item.price} 🪙 · ${item.slot === 'outfit' ? 'vestito' : 'accessorio'}</p>
+      <p class="shop-price">${owner ? '⭐ privilegio proprietari · 0 🪙' : `${item.price} 🪙`} · ${item.slot === 'outfit' ? 'vestito' : 'accessorio'}</p>
       <p class="shop-note">${esc(note)}</p>
       ${action}
     </article>`;
@@ -1607,7 +1617,7 @@ async function shopAction(itemId) {
   await loadBackend();
   const st = coinState(row.name);
   const owned = st.owned.has(item.id);
-  if (!owned && st.balance < item.price) {
+  if (!owned && !st.owner && st.balance < item.price) {
     showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${st.balance}. Guadagna monete in piazza, senza soldi reali.`);
     renderShop(); return;
   }
@@ -1618,7 +1628,7 @@ async function shopAction(itemId) {
   const kind = owned ? 'outfit_equipaggiato' : 'outfit_acquistato';
   const message = owned
     ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨`
-    : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
+    : st.owner ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} col privilegio proprietari ⭐ (nessuna moneta)` : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
   try {
     const res = await apiPost('log', { kind, actor: row.name, target: item.id, message });
     if (!res.ok) throw new Error('log ' + res.status);
@@ -1627,7 +1637,7 @@ async function shopAction(itemId) {
     const after = coinState(row.name);
     showBox('#walletOk', owned
       ? `${item.emoji} ${item.name} equipaggiato: si vede in piazza 2D, in 3D e nella scheda cittadino. Saldo: ${after.balance} 🪙`
-      : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
+      : after.owner ? `${item.emoji} ${item.name} equipaggiato col privilegio proprietari ⭐ Nessun addebito, movimento 0 nella memoria.` : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
   } catch (e) {
     showBox('#walletError', 'Operazione non registrata: il registro non ha risposto. Nessuna moneta spesa, riprova tra poco.');
   }
@@ -1700,7 +1710,7 @@ function setupShop() {
       await loadBackend();
       renderShop();
       const st = coinState(row.name);
-      showBox('#walletOk', `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate ${st.totalEarned} · spese ${st.totalSpent} · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}.`);
+      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate ${st.totalEarned} · spese ${st.totalSpent} · oggi da pubblicità ${st.gainsToday}/${COIN_DAILY_AD_LIMIT}.`);
     } else {
       renderShop();
     }
