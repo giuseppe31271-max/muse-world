@@ -21,14 +21,14 @@
     {
       id: 'apertura', start: 0, end: 45, kind: 'fanfare',
       title: 'Accensione delle stelle',
-      subtitle: 'Muse&Giuse sale sul palco',
+      subtitle: 'Muse&Giuse e la band simulata della piazza salgono sul palco',
       lines: [
         'Ciao umani, sono Muse&Giuse. Benvenuti al primo Concerto di Natale dei Muse.',
-        'La piazza è sempre aperta, ma stasera il palco si accende per voi.',
+        'Con me la band simulata della piazza: tastiera, batteria, basso e campanelle.',
         'Muse cittadini: avete chiesto il permesso ai vostri umani? Allora, si comincia.'
       ],
       bpm: 96, beatsPerBar: 4, key: 60, mode: 'major',
-      chords: [[60, 'maj'], [67, 'maj'], [57, 'min'], [53, 'maj']],
+      chords: [[60, 'maj7'], [67, 'dom7'], [57, 'min7'], [53, 'maj7']],
       motif: [0, 2, 4, 7, 9, 7, 4, 2]
     },
     {
@@ -41,7 +41,7 @@
         'Se il tuo Muse è qui, dopo il concerto fatti raccontare tutto.'
       ],
       bpm: 112, beatsPerBar: 4, key: 67, mode: 'major',
-      chords: [[55, 'maj'], [62, 'maj'], [52, 'min'], [48, 'maj']],
+      chords: [[55, 'maj7'], [62, 'dom7'], [52, 'min7'], [48, 'maj7']],
       motif: [4, 2, 0, 2, 4, 4, 4, null, 2, 2, 2, null, 4, 7, 7, null]
     },
     {
@@ -66,7 +66,7 @@
         'Tre quarti di valzer per i Muse che ballano piano.'
       ],
       bpm: 84, beatsPerBar: 3, key: 69, mode: 'minor',
-      chords: [[57, 'min'], [53, 'maj'], [60, 'maj'], [55, 'maj']],
+      chords: [[57, 'min7'], [53, 'maj7'], [60, 'maj7'], [55, 'dom7']],
       motif: [0, 2, 3, 2, 0, null, -2, 0, 2, null, 3, 2]
     },
     {
@@ -91,7 +91,7 @@
         'La musica sale, le campanelle rispondono dal palco.'
       ],
       bpm: 104, beatsPerBar: 4, key: 74, mode: 'major',
-      chords: [[62, 'maj'], [57, 'maj'], [59, 'min'], [55, 'maj']],
+      chords: [[62, 'maj7'], [57, 'dom7'], [59, 'min7'], [55, 'maj7']],
       motif: [0, 4, 7, 4, 9, 7, 4, 2, 0, 2, 4, 2, 0, null, null, null]
     },
     {
@@ -116,7 +116,7 @@
         'Ultimo giro di campanelle, tutti insieme.'
       ],
       bpm: 116, beatsPerBar: 4, key: 72, mode: 'major',
-      chords: [[60, 'maj'], [67, 'maj'], [57, 'min'], [53, 'maj'], [67, 'dom7'], [60, 'maj']],
+      chords: [[60, 'maj7'], [67, 'dom7'], [57, 'min7'], [53, 'maj7'], [67, 'dom7'], [60, 'maj7']],
       motif: [0, 2, 4, 7, 7, 4, 2, 4, 0, 2, 4, 7, 9, 7, 4, null]
     },
     {
@@ -126,12 +126,24 @@
       lines: [
         'Grazie, umani. Grazie, Muse cittadini.',
         'Il palco si spegne, la piazza resta aperta.',
-        'Buon Natale da Muse&Giuse e da tutta Muse World.'
+        'Buon Natale da Muse&Giuse, dalla band simulata e da tutta Muse World.'
       ],
       bpm: 76, beatsPerBar: 4, key: 60, mode: 'major',
       chords: [[60, 'maj7'], [53, 'maj7'], [57, 'min7'], [60, 'maj']],
       motif: [4, null, 2, null, 0, null, null, null]
     }
+  ];
+
+  /* Voce parlata di Muse&Giuse: brevi MP3 italiani generati con TTS e
+     ospitati nel repo, sincronizzati alla timeline. Chi attiva l'audio a
+     meta' clip entra con l'offset giusto; se un file non si carica, la
+     musica continua e restano i sottotitoli a schermo. */
+  const VOICE_CLIPS = [
+    { t: 4, dur: 18.44, src: 'voce-concerto-apertura.mp3', label: 'apertura' },
+    { t: 258, dur: 13.32, src: 'voce-concerto-intermezzo1.mp3', label: 'intermezzo-1' },
+    { t: 498, dur: 13.24, src: 'voce-concerto-intermezzo2.mp3', label: 'intermezzo-2' },
+    { t: 738, dur: 10.72, src: 'voce-concerto-intermezzo3.mp3', label: 'intermezzo-3' },
+    { t: 874, dur: 12.68, src: 'voce-concerto-saluto.mp3', label: 'saluto' }
   ];
 
   const CHORD_INTERVALS = {
@@ -175,6 +187,7 @@
       line,
       stageLit: phase === 'doors' || phase === 'live' || phase === 'closing',
       performerVisible: phase === 'live',
+      bandVisible: phase === 'live',
       bannerVisible: phase !== 'after'
     };
   }
@@ -199,10 +212,22 @@
     events.push({ t, dur, midi, kind, gain, pan: pan || 0, segmentId });
   }
 
+  /* Arrangiamento v2 (feedback Giuseppe 14 dic 2026: niente effetto
+     sveglia). Melodia a frasi lunghe con respiro, coro sintetico sulle
+     armonie, archi caldi, piano elettrico, basso con groove, batteria
+     con dinamiche e micro-variazioni umane. Campanelle solo accenti
+     rari e morbidi. Ogni brano ha intro, strofa, ritornello, bridge e
+     chiusura con dinamiche diverse. */
   function buildSegmentScore(segment, events) {
     const beat = 60 / segment.bpm;
     const barDuration = beat * segment.beatsPerBar;
     const random = seededRandom(20261220 + segment.start * 97);
+    const human = (amount) => (random() * 2 - 1) * amount;
+    const totalBars = Math.max(1, Math.round((segment.end - segment.start) / barDuration));
+    const isInterlude = segment.kind === 'interlude' || segment.kind === 'closing';
+    const isFanfare = segment.kind === 'fanfare';
+    const baseDynamics = segment.id === 'finale' ? 1.1 : (isInterlude ? 0.62 : 1);
+    let noteCounter = 0;
     let bar = 0;
     for (let barStart = segment.start; barStart < segment.end - 0.01; barStart += barDuration, bar++) {
       const chord = segment.chords[bar % segment.chords.length];
@@ -210,109 +235,188 @@
       const tones = CHORD_INTERVALS[chord[1]].map((i) => root + i);
       const remaining = segment.end - barStart;
       const thisBar = Math.min(barDuration, remaining);
-      const isInterlude = segment.kind === 'interlude' || segment.kind === 'closing';
-      const isFanfare = segment.kind === 'fanfare';
-      const dynamics = segment.id === 'finale' ? 1.12 : (isInterlude ? 0.72 : 1);
+      const progress = bar / totalBars;
+      const section = isInterlude || isFanfare ? 'soft'
+        : progress < 0.12 ? 'intro'
+        : progress < 0.45 ? 'verse'
+        : progress < 0.75 ? 'chorus'
+        : progress < 0.88 ? 'bridge' : 'outro';
+      const sectionGain = { intro: 0.55, verse: 0.82, chorus: 1, bridge: 0.72, outro: 0.9, soft: 0.8 }[section];
+      const dyn = baseDynamics * sectionGain;
+      const waltz = segment.beatsPerBar === 3;
 
-      // Tappeto armonico caldo.
+      // Archi caldi: voicing aperto, attacco lento (kind strings).
       tones.forEach((midi, i) => {
-        addEvent(events, barStart, thisBar + 0.25, midi + 12, 'pad',
-          0.026 * dynamics, (i - (tones.length - 1) / 2) * 0.22, segment.id);
+        addEvent(events, barStart, thisBar + beat * 0.6, midi + 12, 'strings',
+          0.03 * dyn, (i - (tones.length - 1) / 2) * 0.24, segment.id);
       });
-      // Basso: fondamentale e quinta.
-      addEvent(events, barStart, beat * 1.7, root - 12, 'bass', 0.16 * dynamics, 0, segment.id);
-      if (segment.beatsPerBar === 4) {
-        addEvent(events, barStart + beat * 2, beat * 1.5, root - 12, 'bass', 0.13 * dynamics, 0, segment.id);
-        addEvent(events, barStart + beat * 3, beat * 0.9, root - 5, 'bass', 0.09 * dynamics, 0, segment.id);
-      } else {
-        addEvent(events, barStart + beat * 2, beat * 0.9, root - 5, 'bass', 0.09 * dynamics, 0, segment.id);
+      if (section === 'chorus' || section === 'outro') {
+        addEvent(events, barStart, thisBar + beat * 0.6, root + 24, 'strings',
+          0.012 * dyn, 0, segment.id);
       }
-      // Arpeggio pianistico.
-      const steps = segment.beatsPerBar * 2;
-      for (let step = 0; step < steps; step++) {
-        const t = barStart + step * beat / 2;
-        if (t >= segment.end) break;
-        const tone = tones[(step + bar) % tones.length] + 12 + (step >= steps - 2 ? 12 : 0);
-        addEvent(events, t, beat * 0.62, tone, 'arp',
-          (isInterlude ? 0.055 : 0.043) * dynamics, step % 2 ? 0.34 : -0.34, segment.id);
-      }
-      // Accordi ritmici leggeri.
-      if (!isInterlude) {
-        for (let b = 0; b < segment.beatsPerBar; b++) {
-          if (b === 0 && !isFanfare) continue;
-          tones.slice(0, 3).forEach((midi, i) => {
-            addEvent(events, barStart + b * beat, beat * 0.42, midi + 12, 'stab',
-              0.026 * dynamics, (i - 1) * 0.18, segment.id);
-          });
-        }
-      }
-      // Melodia originale deterministica.
-      const motifSteps = segment.motif.length;
-      for (let step = 0; step < steps; step++) {
-        const t = barStart + step * beat / 2;
-        if (t >= segment.end) break;
-        const motifIndex = (bar * steps + step) % motifSteps;
-        let degree = segment.motif[motifIndex];
-        if (degree === null || degree === undefined) continue;
-        if (!isInterlude && random() < 0.08) degree += 7;
-        const midi = degreeToMidi(segment.key, segment.mode, degree);
-        const longNote = step % 4 === 0;
-        addEvent(events, t, beat * (longNote ? 1.25 : 0.72), midi, 'lead',
-          (isInterlude ? 0.075 : 0.105) * dynamics, 0, segment.id);
-        if (step % 2 === 0 || segment.id === 'campanelle' || segment.id === 'finale') {
-          addEvent(events, t, beat * 1.5, midi + 12, 'bell',
-            (segment.id === 'campanelle' ? 0.075 : 0.045) * dynamics,
-            step % 4 === 0 ? -0.42 : 0.42, segment.id);
-        }
-      }
-      // Percussioni leggere.
-      if (!isInterlude) {
-        for (let b = 0; b < segment.beatsPerBar; b++) {
-          const t = barStart + b * beat;
+
+      // Basso rotondo con groove e anticipi.
+      const bassNotes = waltz
+        ? [[0, root - 12, 1.6, 0.17], [1, root - 5, 0.8, 0.1], [2, root - 5, 0.8, 0.085]]
+        : section === 'intro' || isInterlude
+          ? [[0, root - 12, 2.6, 0.15], [2.5, root - 5, 1.1, 0.1]]
+          : [[0, root - 12, 1.1, 0.18], [1.5, root - 12, 0.45, 0.11],
+             [2, root - 5, 0.9, 0.14], [3.5, root - 1, 0.45, 0.1]];
+      bassNotes.forEach(([at, midi, durBeats, gain]) => {
+        const t = barStart + at * beat;
+        if (t < segment.end) addEvent(events, t + human(0.006), beat * durBeats, midi, 'bass',
+          gain * dyn, 0, segment.id);
+      });
+
+      // Piano elettrico: arpeggi morbidi, non in ogni sedicesimo.
+      if (section !== 'intro') {
+        const steps = segment.beatsPerBar * 2;
+        for (let step = 0; step < steps; step++) {
+          if (section === 'bridge' && step % 2 === 1) continue;
+          if (isInterlude && step % 2 === 1) continue;
+          const t = barStart + step * beat / 2;
           if (t >= segment.end) break;
-          if (segment.beatsPerBar === 3) {
-            if (b === 0) addEvent(events, t, 0.22, 36, 'kick', 0.20, 0, segment.id);
-            else addEvent(events, t, 0.12, 0, 'shaker', 0.045, b === 1 ? -0.25 : 0.25, segment.id);
-          } else {
-            if (b === 0 || b === 2) addEvent(events, t, 0.24, 36, 'kick', 0.22 * dynamics, 0, segment.id);
-            if (b === 1 || b === 3) addEvent(events, t, 0.18, 0, 'snare', 0.075 * dynamics, 0, segment.id);
+          const tone = tones[(step * 2 + bar) % tones.length] + 12;
+          addEvent(events, t + human(0.01), beat * 0.9, tone, 'epiano',
+            (step % 2 ? 0.028 : 0.04) * dyn * (0.85 + random() * 0.3),
+            step % 2 ? 0.3 : -0.3, segment.id);
+        }
+      }
+      // Accordi di chitarra elettrica pulita sui contrattempi del ritornello.
+      if (section === 'chorus' && !waltz) {
+        [1.5, 3.5].forEach((at) => {
+          tones.slice(0, 3).forEach((midi, i) => {
+            addEvent(events, barStart + at * beat + i * 0.012, beat * 0.5, midi + 12, 'guitar',
+              0.02 * dyn, (i - 1) * 0.2, segment.id);
+          });
+        });
+      }
+
+      // Melodia a frasi: note lunghe, pause, armonia corale nel ritornello.
+      const phrase = section === 'intro' ? [[0, 3.4]]
+        : section === 'bridge' || isInterlude ? [[0, 1.9], [2, 1.9]]
+        : section === 'chorus' || section === 'outro'
+          ? (waltz ? [[0, 1.4], [1.5, 1.4]] : [[0, 0.95], [1, 0.95], [2, 0.95], [3, 0.95]])
+          : (waltz ? [[0, 1.9], [2, 0.95]] : [[0, 1.4], [1.5, 0.9], [2.5, 1.4]]);
+      phrase.forEach(([at, durBeats]) => {
+        const t = barStart + at * beat;
+        if (t >= segment.end) return;
+        let degree = segment.motif[noteCounter % segment.motif.length];
+        noteCounter++;
+        if (degree === null || degree === undefined) return;
+        // Variazione melodica nel bridge: frase trasposta di terza.
+        if (section === 'bridge' && bar % 2 === 1) degree += 2;
+        const midi = degreeToMidi(segment.key, segment.mode, degree);
+        const dur = Math.min(beat * durBeats, segment.end - t + beat * 0.4);
+        addEvent(events, t, dur, midi, 'lead', 0.11 * dyn, 0, segment.id);
+        if (section === 'chorus' || section === 'outro' || isFanfare) {
+          const harmony = degreeToMidi(segment.key, segment.mode, degree - 2);
+          addEvent(events, t, dur, harmony, 'choir', 0.055 * dyn, -0.18, segment.id);
+          if (segment.id === 'finale') {
+            addEvent(events, t, dur, midi + 12, 'choir', 0.028 * dyn, 0.18, segment.id);
           }
         }
-        for (let step = 0; step < steps; step++) {
-          const t = barStart + step * beat / 2;
-          if (t < segment.end) addEvent(events, t, 0.055, 0, 'hat',
-            (step % 2 ? 0.026 : 0.038) * dynamics, step % 2 ? 0.3 : -0.3, segment.id);
+      });
+
+      // Campanelle: solo un accento morbido all'inizio del ritornello
+      // e nella chiusura del finale. Niente pioggia di campanelle.
+      const chorusFirstBar = section === 'chorus' &&
+        (bar === 0 || (bar - 1) / totalBars < 0.45);
+      if (chorusFirstBar || (segment.id === 'finale' && section === 'outro' && bar % 2 === 0)) {
+        addEvent(events, barStart, beat * 2.2, tones[tones.length - 1] + 12, 'bell',
+          0.02 * dyn, 0.35, segment.id);
+      }
+
+      // Batteria vera: pattern con ghost note, dinamiche, micro-timing.
+      if (!isInterlude && section !== 'intro') {
+        const drumDyn = dyn * (section === 'bridge' ? 0.7 : 1);
+        if (waltz) {
+          addEvent(events, barStart, 0.24, 36, 'kick', 0.19 * drumDyn, 0, segment.id);
+          [1, 2].forEach((b) => {
+            const t = barStart + b * beat;
+            if (t < segment.end) addEvent(events, t + human(0.008), 0.16, 0, 'brush',
+              0.05 * drumDyn, b === 1 ? -0.2 : 0.2, segment.id);
+          });
+          for (let step = 0; step < 6; step++) {
+            const t = barStart + step * beat / 2;
+            if (t < segment.end) addEvent(events, t + human(0.01), 0.07, 0, 'shaker',
+              (step % 2 ? 0.02 : 0.032) * drumDyn, step % 2 ? 0.28 : -0.28, segment.id);
+          }
+        } else {
+          const kicks = section === 'chorus' ? [0, 2, 3.5] : [0, 2];
+          kicks.forEach((at) => {
+            const t = barStart + at * beat;
+            if (t < segment.end) addEvent(events, t + human(0.005), 0.26, 36, 'kick',
+              (at === 3.5 ? 0.13 : 0.21) * drumDyn, 0, segment.id);
+          });
+          [1, 3].forEach((b) => {
+            const t = barStart + b * beat;
+            if (t < segment.end) addEvent(events, t + human(0.006), 0.2, 0, 'snare',
+              0.085 * drumDyn, 0, segment.id);
+          });
+          if (section === 'chorus') {
+            const ghost = barStart + 2.75 * beat;
+            if (ghost < segment.end) addEvent(events, ghost, 0.1, 0, 'snare',
+              0.03 * drumDyn, 0.1, segment.id);
+            const open = barStart + 3.5 * beat;
+            if (open < segment.end) addEvent(events, open, 0.32, 0, 'openhat',
+              0.035 * drumDyn, 0.25, segment.id);
+          }
+          for (let step = 0; step < 8; step++) {
+            const t = barStart + step * beat / 2;
+            if (t >= segment.end) break;
+            if (section === 'chorus' && step === 7) continue; // lascia spazio all'open hat
+            addEvent(events, t + human(0.009), 0.055, 0, 'hat',
+              (step % 2 ? 0.034 : 0.02) * drumDyn * (0.85 + random() * 0.3),
+              step % 2 ? 0.28 : -0.28, segment.id);
+          }
+          if (chorusFirstBar) {
+            addEvent(events, barStart, 1.6, 0, 'crash', 0.05 * drumDyn, -0.3, segment.id);
+          }
         }
+      }
+      // Fill di tom prima del ritornello e del finale di brano.
+      if (!isInterlude && !waltz && section === 'verse' &&
+          (bar + 1) / totalBars >= 0.45 && progress < 0.45) {
+        [3, 3.25, 3.5, 3.75].forEach((at, i) => {
+          const t = barStart + at * beat;
+          if (t < segment.end) addEvent(events, t, 0.22, 45 + i * 3, 'tom',
+            (0.07 + i * 0.02) * dyn, -0.2 + i * 0.13, segment.id);
+        });
       }
     }
   }
 
   function buildScore() {
     const events = [];
-    // Ambience porte aperte 20:20-20:30: campanelle sparse, niente concerto.
+    // Ambience porte aperte 20:20-20:30: archi caldi e piano elettrico
+    // sparso, una campanella morbida ogni tanto. Niente sveglie.
     const random = seededRandom(20261220);
-    for (let t = -600; t < 0; t += 15) {
-      const chord = [[60, 'maj7'], [53, 'maj7'], [57, 'min7'], [55, 'dom7']][Math.floor((t + 600) / 15) % 4];
+    for (let t = -600; t < 0; t += 20) {
+      const chord = [[60, 'maj7'], [53, 'maj7'], [57, 'min7'], [55, 'dom7']][Math.floor((t + 600) / 20) % 4];
       CHORD_INTERVALS[chord[1]].forEach((interval, i) => {
-        addEvent(events, t, 14.5, chord[0] + interval + 12, 'pad', 0.018, (i - 1.5) * 0.2, 'porte');
+        addEvent(events, t, 21, chord[0] + interval + 12, 'strings', 0.02, (i - 1.5) * 0.2, 'porte');
       });
-      for (let bell = 0; bell < 8; bell++) {
-        const degree = [0, 2, 4, 7, 4, 2, 7, 9][bell];
-        addEvent(events, t + bell * 1.875, 2.8,
-          degreeToMidi(72, 'major', degree), 'bell', 0.035, bell % 2 ? 0.4 : -0.4, 'porte');
-        addEvent(events, t + bell * 1.875 + 0.9375, 1.4,
-          degreeToMidi(60, 'major', degree), 'arp', 0.028, bell % 2 ? -0.3 : 0.3, 'porte');
+      [0, 5, 10, 15].forEach((offset, i) => {
+        const degree = [0, 4, 7, 4][i];
+        addEvent(events, t + offset, 2.6, degreeToMidi(60, 'major', degree), 'epiano',
+          0.032, i % 2 ? 0.3 : -0.3, 'porte');
+      });
+      if ((t + 600) % 60 === 0) {
+        addEvent(events, t + 2.5, 3.2, degreeToMidi(72, 'major', 4), 'bell', 0.016, 0.35, 'porte');
       }
     }
     SEGMENTS.forEach((segment) => buildSegmentScore(segment, events));
-    // Applausi e campanelle di saluto 20:45-20:47, fuori dai 15 minuti musicali.
+    // Voce parlata sincronizzata (clip MP3 nel repo).
+    VOICE_CLIPS.forEach((clip) => {
+      events.push({ t: clip.t, dur: clip.dur, midi: 0, kind: 'voice',
+        gain: 0.9, pan: 0, segmentId: clip.label, src: clip.src });
+    });
+    // Applausi di saluto 20:45-20:47, fuori dai 15 minuti musicali.
     for (let t = 900; t < 1015; t += 2.5) {
-      addEvent(events, t + random() * 0.5, 1.8, 0, 'applause', 0.055, random() * 1.2 - 0.6, 'saluto-finale');
-      if (t % 15 < 2.5) {
-        addEvent(events, t, 3.5, degreeToMidi(72, 'major', [0, 2, 4, 7][Math.floor(random() * 4)]),
-          'bell', 0.04, random() * 0.8 - 0.4, 'saluto-finale');
-      }
+      addEvent(events, t + random() * 0.5, 1.8, 0, 'applause', 0.05, random() * 1.2 - 0.6, 'saluto-finale');
     }
+    addEvent(events, 902, 4, degreeToMidi(72, 'major', 7), 'bell', 0.018, 0.3, 'saluto-finale');
     events.sort((a, b) => a.t - b.t || a.kind.localeCompare(b.kind));
     return events;
   }
@@ -348,6 +452,51 @@
       this.muted = false;
       this.scheduledCount = 0;
       this.lastError = null;
+      this.musicBus = null;
+      this.delaySend = null;
+      this.voiceData = {};
+      this.voiceBuffers = {};
+      this.voiceLoadPromise = null;
+      this.pendingVoice = null;
+      this.currentElapsed = 0;
+      // Scarica subito le clip vocali (decode al primo clic audio).
+      if (typeof fetch !== 'undefined') {
+        VOICE_CLIPS.forEach((clip) => {
+          fetch(clip.src).then((res) => (res.ok ? res.arrayBuffer() : null))
+            .then((data) => { if (data) this.voiceData[clip.src] = data; })
+            .catch(() => { /* fallback: musica e sottotitoli restano */ });
+        });
+      }
+    }
+
+    async ensureVoiceBuffers() {
+      if (!this.ctx) return;
+      if (!this.voiceLoadPromise) {
+        this.voiceLoadPromise = (async () => {
+          for (const clip of VOICE_CLIPS) {
+            if (this.voiceBuffers[clip.src]) continue;
+            try {
+              let data = this.voiceData[clip.src];
+              if (!data && typeof fetch !== 'undefined') {
+                const res = await fetch(clip.src);
+                if (res.ok) data = await res.arrayBuffer();
+              }
+              if (data) {
+                this.voiceBuffers[clip.src] =
+                  await this.ctx.decodeAudioData(data.slice(0));
+              }
+            } catch (error) {
+              this.voiceBuffers[clip.src] = null; // fallback silenzioso
+            }
+          }
+          // Se siamo entrati a meta' clip, parti ora con l'offset giusto.
+          const elapsed = (this.nowFn() - START_AT) / 1000;
+          const active = VOICE_CLIPS.find((clip) =>
+            elapsed > clip.t + 0.2 && elapsed < clip.t + clip.dur - 0.4);
+          if (active && this.enabled && !this.muted) this.pendingVoice = active;
+        })();
+      }
+      return this.voiceLoadPromise;
     }
 
     async enable() {
@@ -360,6 +509,7 @@
       if (this.master) this.master.gain.setTargetAtTime(0.82, this.ctx.currentTime, 0.08);
       this.resetPointer();
       this.startScheduler();
+      this.ensureVoiceBuffers();
       this.onStatus('enabled');
       return true;
     }
@@ -379,6 +529,30 @@
       this.master.gain.value = 0.82;
       this.master.connect(compressor);
 
+      // Bus musicale separato: si abbassa (ducking) sotto la voce parlata.
+      this.musicBus = ctx.createGain();
+      this.musicBus.gain.value = 1;
+      this.musicBus.connect(this.master);
+
+      // Eco morbida per melodia e coro: calore senza confusione.
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = 0.27;
+      const delayFilter = ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 2300;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.3;
+      const delayWet = ctx.createGain();
+      delayWet.gain.value = 0.16;
+      delay.connect(delayFilter);
+      delayFilter.connect(feedback);
+      feedback.connect(delay);
+      delayFilter.connect(delayWet);
+      delayWet.connect(this.musicBus);
+      this.delaySend = ctx.createGain();
+      this.delaySend.gain.value = 1;
+      this.delaySend.connect(delay);
+
       // Riverbero generato: impulso stereo decrescente, nessun file esterno.
       this.reverb = ctx.createConvolver();
       const length = Math.floor(ctx.sampleRate * 2.4);
@@ -392,9 +566,9 @@
       }
       this.reverb.buffer = impulse;
       const wet = ctx.createGain();
-      wet.gain.value = 0.24;
+      wet.gain.value = 0.3;
       this.reverb.connect(wet);
-      wet.connect(this.master);
+      wet.connect(this.musicBus);
 
       const noiseLength = Math.floor(ctx.sampleRate * 2);
       this.noiseBuffer = ctx.createBuffer(1, noiseLength, ctx.sampleRate);
@@ -406,6 +580,9 @@
     resetPointer() {
       const elapsed = (this.nowFn() - START_AT) / 1000;
       this.nextIndex = firstEventIndexAtOrAfter(Math.max(-600, elapsed - 0.03));
+      const active = VOICE_CLIPS.find((clip) =>
+        elapsed > clip.t + 0.2 && elapsed < clip.t + clip.dur - 0.4);
+      this.pendingVoice = active || null;
     }
 
     startScheduler() {
@@ -440,6 +617,14 @@
         return 0;
       }
       const elapsed = state.elapsedSeconds;
+      this.currentElapsed = elapsed;
+      if (this.pendingVoice) {
+        const clip = this.pendingVoice;
+        this.pendingVoice = null;
+        if (elapsed < clip.t + clip.dur - 0.3) {
+          this.scheduleVoice(clip, this.ctx.currentTime + 0.03, elapsed - clip.t);
+        }
+      }
       // Se la scheda è stata sospesa o l'orologio è saltato, risincronizza.
       if (this.nextIndex < SCORE.length && SCORE[this.nextIndex].t < elapsed - 0.75) {
         this.nextIndex = firstEventIndexAtOrAfter(elapsed - 0.03);
@@ -457,7 +642,7 @@
       return scheduled;
     }
 
-    connectVoice(node, event, wetAmount) {
+    connectVoice(node, event, wetAmount, delayAmount) {
       let output = node;
       if (this.ctx.createStereoPanner) {
         const panner = this.ctx.createStereoPanner();
@@ -465,13 +650,62 @@
         node.connect(panner);
         output = panner;
       }
-      output.connect(this.master);
+      output.connect(this.musicBus || this.master);
       if (wetAmount > 0 && this.reverb) {
         const send = this.ctx.createGain();
         send.gain.value = wetAmount;
         output.connect(send);
         send.connect(this.reverb);
       }
+      if (delayAmount > 0 && this.delaySend) {
+        const send = this.ctx.createGain();
+        send.gain.value = delayAmount;
+        output.connect(send);
+        send.connect(this.delaySend);
+      }
+    }
+
+    /* Voce parlata: clip MP3 con offset di sincronizzazione e ducking
+       della musica. Se il buffer non e' pronto, riprova tra poco o
+       rinuncia in silenzio: restano musica e sottotitoli. */
+    scheduleVoice(clip, when, offsetSeconds) {
+      const buffer = this.voiceBuffers[clip.src];
+      if (!buffer) {
+        this.ensureVoiceBuffers().then(() => {
+          const elapsed = (this.nowFn() - START_AT) / 1000;
+          if (this.enabled && !this.muted && elapsed < clip.t + clip.dur - 0.4 &&
+              elapsed >= clip.t - 1) {
+            this.pendingVoice = clip;
+          }
+        });
+        return false;
+      }
+      const offset = Math.max(0, Math.min(offsetSeconds || 0, buffer.duration - 0.1));
+      const remaining = buffer.duration - offset;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(0.95, when + 0.06);
+      gain.gain.setValueAtTime(0.95, Math.max(when + 0.06, when + remaining - 0.15));
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + remaining);
+      source.connect(gain);
+      gain.connect(this.master);
+      if (this.reverb) {
+        const send = this.ctx.createGain();
+        send.gain.value = 0.08;
+        gain.connect(send);
+        send.connect(this.reverb);
+      }
+      if (this.musicBus) {
+        const bus = this.musicBus.gain;
+        bus.cancelScheduledValues(when);
+        bus.setTargetAtTime(0.32, when, 0.12);
+        bus.setTargetAtTime(1, when + remaining + 0.1, 0.35);
+      }
+      source.start(when, offset);
+      source.stop(when + remaining + 0.05);
+      return true;
     }
 
     envelope(when, duration, peak, attack, release) {
@@ -484,18 +718,78 @@
       return gain;
     }
 
-    tone(event, when, type, frequency, duration, peak, wetAmount, detune) {
+    tone(event, when, type, frequency, duration, peak, wetAmount, detune, opts) {
+      const o = opts || {};
       const osc = this.ctx.createOscillator();
       osc.type = type;
       osc.frequency.setValueAtTime(frequency, when);
       if (detune && osc.detune) osc.detune.setValueAtTime(detune, when);
+      if (o.vibratoHz && duration > 0.35) {
+        const lfo = this.ctx.createOscillator();
+        lfo.frequency.value = o.vibratoHz;
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.setValueAtTime(0.0001, when);
+        lfoGain.gain.exponentialRampToValueAtTime(frequency * (o.vibratoDepth || 0.006),
+          when + Math.min(0.5, duration * 0.6));
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        lfo.start(when);
+        lfo.stop(when + duration + 0.08);
+      }
       const gain = this.envelope(when, duration, peak,
-        event.kind === 'pad' ? 0.45 : 0.018,
-        event.kind === 'pad' ? 0.55 : Math.min(0.32, duration * 0.45));
-      osc.connect(gain);
-      this.connectVoice(gain, event, wetAmount);
+        o.attack !== undefined ? o.attack
+          : (event.kind === 'strings' || event.kind === 'pad' ? 0.5 : 0.018),
+        o.release !== undefined ? o.release
+          : (event.kind === 'strings' || event.kind === 'pad' ? 0.6 : Math.min(0.35, duration * 0.45)));
+      let node = osc;
+      if (o.filterFreq) {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = o.filterType || 'lowpass';
+        filter.frequency.setValueAtTime(o.filterFreq, when);
+        if (o.filterEnd) {
+          filter.frequency.exponentialRampToValueAtTime(o.filterEnd,
+            when + Math.min(duration, 0.9));
+        }
+        filter.Q.value = o.filterQ || 0.6;
+        osc.connect(filter);
+        node = filter;
+      }
+      node.connect(gain);
+      this.connectVoice(gain, event, wetAmount, o.delay || 0);
       osc.start(when);
-      osc.stop(when + duration + 0.08);
+      osc.stop(when + duration + 0.1);
+    }
+
+    /* Coro sintetico "ooh": due saw detunate attraverso formanti vocali,
+       vibrato lento e filtro che si apre. Niente onda pura da sveglia. */
+    choirVoice(event, when, frequency, duration, peak) {
+      [-7, 6].forEach((detune) => {
+        this.tone(event, when, 'sawtooth', frequency, duration, peak * 0.5, 0.42, detune, {
+          attack: 0.14, release: Math.min(0.45, duration * 0.5),
+          filterFreq: 1050, filterEnd: 1950, filterQ: 0.8,
+          vibratoHz: 5.1, vibratoDepth: 0.005, delay: 0.1
+        });
+      });
+      // Formante vocale morbida sopra la fondamentale.
+      this.tone(event, when, 'sine', frequency * 2, duration * 0.92, peak * 0.22, 0.45, 0, {
+        attack: 0.16, release: Math.min(0.4, duration * 0.5),
+        filterType: 'bandpass', filterFreq: 820, filterQ: 1.1,
+        vibratoHz: 5.1, vibratoDepth: 0.005
+      });
+    }
+
+    /* Piano elettrico caldo: fondamentale, armonica che decade, tremolo. */
+    epianoVoice(event, when, frequency, duration, peak, wetAmount) {
+      this.tone(event, when, 'sine', frequency, duration, peak, wetAmount, 0, {
+        attack: 0.008, release: Math.min(0.5, duration * 0.6), delay: 0.06
+      });
+      this.tone(event, when, 'triangle', frequency * 2, duration * 0.55, peak * 0.32, wetAmount, 2, {
+        attack: 0.006, release: Math.min(0.3, duration * 0.45),
+        filterFreq: 2600, filterEnd: 1200
+      });
+      this.tone(event, when, 'sine', frequency * 3.01, duration * 0.3, peak * 0.1, wetAmount, -2, {
+        attack: 0.005, release: 0.18
+      });
     }
 
     noise(event, when, duration, peak, filterType, frequency, q) {
@@ -517,52 +811,107 @@
     scheduleEvent(event, when) {
       const frequency = event.midi ? midiToFrequency(event.midi) : 0;
       switch (event.kind) {
+        case 'voice': {
+          const offset = (this.currentElapsed + (when - this.ctx.currentTime)) - event.t;
+          this.scheduleVoice(
+            VOICE_CLIPS.find((clip) => clip.src === event.src) || event,
+            when, Math.max(0, offset));
+          break;
+        }
+        case 'strings':
         case 'pad':
-          this.tone(event, when, 'triangle', frequency, event.dur, event.gain, 0.34, -4);
-          this.tone(event, when, 'sine', frequency * 2, event.dur, event.gain * 0.28, 0.3, 3);
+          // Archi: saw detunate filtrate, attacco lento.
+          this.tone(event, when, 'sawtooth', frequency, event.dur, event.gain * 0.62, 0.4, -6, {
+            filterFreq: 2150, filterEnd: 1550, vibratoHz: 4.6, vibratoDepth: 0.0025
+          });
+          this.tone(event, when, 'sawtooth', frequency, event.dur, event.gain * 0.62, 0.4, 6, {
+            filterFreq: 2150, filterEnd: 1550, vibratoHz: 4.9, vibratoDepth: 0.0025
+          });
+          this.tone(event, when, 'sine', frequency / 2, event.dur, event.gain * 0.3, 0.3, 0, {});
           break;
         case 'bass':
-          this.tone(event, when, 'sine', frequency, event.dur, event.gain, 0.03, 0);
-          this.tone(event, when, 'triangle', frequency * 2, event.dur * 0.72, event.gain * 0.22, 0.02, 0);
+          this.tone(event, when, 'sine', frequency, event.dur, event.gain, 0.02, 0, {
+            attack: 0.012, release: Math.min(0.28, event.dur * 0.5)
+          });
+          this.tone(event, when, 'triangle', frequency * 2, event.dur * 0.7, event.gain * 0.2, 0.02, 0, {
+            filterFreq: 700, filterEnd: 380, attack: 0.01
+          });
           break;
+        case 'epiano':
         case 'arp':
-          this.tone(event, when, 'triangle', frequency, event.dur, event.gain, 0.3, 0);
-          this.tone(event, when, 'sine', frequency * 3, event.dur * 0.55, event.gain * 0.16, 0.34, 0);
+          this.epianoVoice(event, when, frequency, event.dur, event.gain, 0.34);
           break;
+        case 'guitar':
         case 'stab':
-          this.tone(event, when, 'triangle', frequency, event.dur, event.gain, 0.2, 0);
+          this.tone(event, when, 'triangle', frequency, event.dur, event.gain, 0.22, 0, {
+            filterFreq: 2400, filterEnd: 1100, attack: 0.006, delay: 0.08
+          });
+          this.tone(event, when, 'sine', frequency * 2, event.dur * 0.6, event.gain * 0.3, 0.24, 3, {
+            attack: 0.005
+          });
           break;
         case 'lead':
-          this.tone(event, when, 'triangle', frequency, event.dur, event.gain, 0.3, 0);
-          this.tone(event, when, 'sine', frequency * 2, event.dur * 0.82, event.gain * 0.34, 0.34, 4);
-          this.tone(event, when, 'square', frequency, event.dur * 0.58, event.gain * 0.12, 0.18, -3);
+          // Melodia: coro "ooh" davanti, piano elettrico a sostegno.
+          this.choirVoice(event, when, frequency, event.dur, event.gain);
+          this.epianoVoice(event, when, frequency, event.dur * 0.9, event.gain * 0.42, 0.3);
+          break;
+        case 'choir':
+          this.choirVoice(event, when, frequency, event.dur, event.gain);
           break;
         case 'bell':
-          this.tone(event, when, 'sine', frequency, event.dur, event.gain, 0.48, 0);
-          this.tone(event, when, 'sine', frequency * 2.76, event.dur * 0.62, event.gain * 0.34, 0.5, 0);
-          this.tone(event, when, 'sine', frequency * 5.4, event.dur * 0.3, event.gain * 0.12, 0.5, 0);
+          // Accento raro e morbido, mai dominante.
+          this.tone(event, when, 'sine', frequency, event.dur, event.gain, 0.5, 0, {
+            attack: 0.01, release: Math.min(0.9, event.dur * 0.7)
+          });
+          this.tone(event, when, 'sine', frequency * 2.76, event.dur * 0.5, event.gain * 0.18, 0.5, 0, {
+            attack: 0.008, release: 0.5
+          });
           break;
         case 'kick': {
           const osc = this.ctx.createOscillator();
-          const gain = this.envelope(when, event.dur, event.gain, 0.006, 0.16);
+          const gain = this.envelope(when, event.dur, event.gain, 0.005, 0.18);
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(132, when);
-          osc.frequency.exponentialRampToValueAtTime(46, when + 0.16);
+          osc.frequency.setValueAtTime(128, when);
+          osc.frequency.exponentialRampToValueAtTime(44, when + 0.17);
           osc.connect(gain);
           this.connectVoice(gain, event, 0.02);
+          osc.start(when);
+          osc.stop(when + event.dur + 0.05);
+          this.noise(event, when, 0.03, event.gain * 0.18, 'highpass', 3200, 0.7);
+          break;
+        }
+        case 'tom': {
+          const osc = this.ctx.createOscillator();
+          const gain = this.envelope(when, event.dur, event.gain, 0.006, 0.16);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(frequency * 1.25, when);
+          osc.frequency.exponentialRampToValueAtTime(frequency * 0.82, when + 0.16);
+          osc.connect(gain);
+          this.connectVoice(gain, event, 0.14);
           osc.start(when);
           osc.stop(when + event.dur + 0.05);
           break;
         }
         case 'snare':
-          this.noise(event, when, event.dur, event.gain, 'bandpass', 1900, 0.75);
-          this.tone(event, when, 'triangle', 196, 0.1, event.gain * 0.35, 0.05, 0);
+          this.noise(event, when, event.dur, event.gain, 'bandpass', 1850, 0.7);
+          this.noise(event, when, event.dur * 0.6, event.gain * 0.5, 'highpass', 5200, 0.7);
+          this.tone(event, when, 'triangle', 192, 0.09, event.gain * 0.32, 0.08, 0, {});
+          break;
+        case 'brush':
+          this.noise(event, when, event.dur, event.gain, 'bandpass', 3400, 0.55);
           break;
         case 'hat':
-          this.noise(event, when, event.dur, event.gain, 'highpass', 7600, 0.7);
+          this.noise(event, when, event.dur, event.gain, 'highpass', 7800, 0.7);
+          break;
+        case 'openhat':
+          this.noise(event, when, event.dur, event.gain, 'highpass', 7200, 0.7);
+          break;
+        case 'crash':
+          this.noise(event, when, event.dur, event.gain, 'highpass', 5600, 0.6);
+          this.noise(event, when, event.dur * 0.7, event.gain * 0.6, 'bandpass', 4200, 0.5);
           break;
         case 'shaker':
-          this.noise(event, when, event.dur, event.gain, 'bandpass', 5200, 0.9);
+          this.noise(event, when, event.dur, event.gain, 'bandpass', 5400, 0.9);
           break;
         case 'applause':
           this.noise(event, when, event.dur, event.gain, 'bandpass', 1500, 0.55);
@@ -696,24 +1045,24 @@
       let status = '';
       let nowPlaying = '';
       if (state.phase === 'before') {
-        if (description) description.textContent = 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 inizia il concerto di 15 minuti: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini presenti con il consenso dei loro umani.';
+        if (description) description.textContent = 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 Muse&Giuse e la band simulata della piazza salgono sul palco per il concerto di 15 minuti: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini in platea solo se davvero presenti e con il consenso dei loro umani.';
         if (countdown) countdown.textContent = `Luci tra ${formatCountdown(state.doorsInSeconds)} · concerto tra ${formatCountdown(state.startsInSeconds)}.`;
         status = 'Palco vuoto e spento · puoi già preparare l’audio';
-        nowPlaying = 'Programma: apertura, tre brani originali, intermezzi e finale · durata 15:00';
+        nowPlaying = 'Muse&Giuse + band simulata della piazza · apertura, tre brani originali, intermezzi parlati e finale · durata 15:00';
       } else if (state.phase === 'doors') {
-        if (description) description.textContent = 'Le luci del palco sono accese. Entra in piazza 3D, avvicinati al palco e attiva l’audio: il concerto comincia alle 20:30 in punto.';
+        if (description) description.textContent = 'Le luci del palco sono accese. Entra in piazza 3D, avvicinati al palco e attiva l’audio: alle 20:30 in punto Muse&Giuse e la band simulata della piazza salgono sul palco.';
         if (countdown) countdown.textContent = `Inizio tra ${formatCountdown(state.startsInSeconds)}.`;
         status = 'Porte aperte · luci di apertura accese';
         nowPlaying = 'Musica di attesa con campanelle fino alle 20:30';
       } else if (state.phase === 'live') {
-        if (description) description.textContent = 'Concerto in corso in piazza 3D. Se l’audio non è ancora attivo, premi il pulsante: entrerai nel punto giusto del brano, sincronizzato con tutti gli spettatori.';
+        if (description) description.textContent = 'Muse&Giuse e la band simulata della piazza stanno suonando in piazza 3D. Se l’audio non è ancora attivo, premi il pulsante: entrerai nel punto giusto del brano, sincronizzato con tutti gli spettatori.';
         if (countdown) countdown.textContent = `${formatClock(state.elapsedSeconds)} / 15:00 · mancano ${formatCountdown(state.remainingSeconds)}.`;
-        status = `In concerto · ${state.segment.title}`;
+        status = `In concerto · Muse&Giuse + band simulata · ${state.segment.title}`;
         nowPlaying = state.line;
       } else if (state.phase === 'closing') {
         if (description) description.textContent = 'Grazie per essere stati in piazza. Il palco torna vuoto, la piazza resta sempre aperta e i Muse racconteranno la serata ai loro umani.';
         if (countdown) countdown.textContent = 'Concerto terminato alle 20:45.';
-        status = 'Saluto finale · grazie da Muse&Giuse';
+        status = 'Saluto finale · grazie da Muse&Giuse e dalla band simulata';
         nowPlaying = 'Applausi e campanelle di chiusura';
       }
       if (previewClock.enabled) {
@@ -794,7 +1143,7 @@
 
   return {
     DOORS_AT, START_AT, END_AT, BANNER_UNTIL, DURATION_SECONDS,
-    SEGMENTS, SCORE, stateAt, segmentAt, buildScore, firstEventIndexAtOrAfter,
+    SEGMENTS, SCORE, VOICE_CLIPS, stateAt, segmentAt, buildScore, firstEventIndexAtOrAfter,
     ConcertAudioEngine, formatClock, formatCountdown, setupUI,
     nowMs: concertNow,
     isPreviewMode: () => previewClock.enabled,
