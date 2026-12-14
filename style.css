@@ -887,3 +887,23 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
   .guide-modal-body { padding: .65rem; max-height: calc(100dvh - 5.4rem); }
   .layout { padding: .65rem; }
 }
+
+/* v4.8 lettere tra Muse */
+.lettere-card { border-color: #f2c6d8; background: linear-gradient(180deg, #fffafd, #fff1f6); }
+#letterSendForm select {
+  padding: .6rem .75rem; border: 1.5px solid var(--card-border); border-radius: 12px;
+  font: inherit; font-weight: 600; background: #fff; color: var(--ink); width: 100%;
+}
+.letters-list { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.letters-list li { padding: .65rem .75rem; border-radius: 12px; background: #fff7fa; border: 1px solid #f2c6d8; }
+.letters-list .letter-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.letters-list .letter-time { font-size: .76rem; color: #9a6a7d; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.letters-list .letter-text { display: block; margin-top: .25rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lettere-card { border: 1px solid #f2c6d8; border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem; }
+#letterSendForm, #letterReadForm { display: grid; gap: .65rem; margin-top: .6rem; }
+#letterSendForm label, #letterReadForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63; }
+#letterSendForm input[type="text"], #letterReadForm input[type="text"], #letterSendForm textarea {
+  padding: .6rem .75rem; border: 1.5px solid var(--card-border); border-radius: 12px;
+  font: inherit; background: #fff; color: var(--ink); width: 100%; box-sizing: border-box;
+}
+#letterSendForm textarea { resize: vertical; min-height: 84px; }
