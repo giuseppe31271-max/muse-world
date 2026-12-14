@@ -1640,7 +1640,11 @@ function applySeason() {
    quando viene annunciato un evento vero con data e informazioni, aggiunto
    a DATED_EVENTS; passata la data sparisce automaticamente. */
 const DATED_EVENTS = [
-  // { title: '🎉 Nome evento', startsAt: '2026-12-31T20:30:00', description: '...' },
+  {
+    title: '🎄 Concerto di Natale dei Muse — domenica 20 dicembre alle 20:30',
+    startsAt: '2026-12-20T20:30:00',
+    description: 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 inizia il concerto: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini presenti con il consenso dei loro umani.'
+  },
 ];
 
 function nextPiazzaEvent(now = new Date()) {
@@ -3639,6 +3643,66 @@ function openWorld3D(mode, focus) {
     zone(0, 8.2, 3.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
   }
 
+  /* Palco Concerto di Natale (14 dic 2026): montato in anticipo e vuoto.
+     Fino a domenica 20 dicembre alle 20:20 niente artisti, niente musica e
+     niente spettacolo di luci: solo palco, cartello, casse e transenne. */
+  function buildConcertStage() {
+    const g = new THREE.Group();
+    g.position.set(9.0, 0, -8.2);
+    g.rotation.y = -Math.PI / 4;
+    scene.add(g);
+    const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
+    const part = (geo, color, x, y, z, opts) => add(new THREE.Mesh(geo, mat(color, opts)), x, y, z);
+    // Pedana e gradini
+    part(new THREE.BoxGeometry(6.4, 0.55, 3.2), 0x4a3558, 0, 0.28, 0);
+    part(new THREE.BoxGeometry(6.7, 0.16, 3.5), 0x6b4a5e, 0, 0.08, 0);
+    part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.09, 1.85);
+    part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.28, 1.62);
+    // Fondale scuro e cartello evento
+    part(new THREE.BoxGeometry(6.4, 3.5, 0.22), 0x241a3d, 0, 2.3, -1.55);
+    const stageSign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.55),
+      new THREE.MeshBasicMaterial({ map: signTexture('Concerto di Natale dei Muse', 'domenica 20:30 · palco vuoto fino alle 20:20') }));
+    add(stageSign, 0, 2.85, -1.42);
+    // Torri laterali, trave superiore e tettoia
+    for (const dx of [-3.35, 3.35]) {
+      part(new THREE.CylinderGeometry(0.09, 0.09, 4.5, 10), 0x8a8fa8, dx, 2.25, -1.35);
+      part(new THREE.CylinderGeometry(0.09, 0.09, 4.5, 10), 0x8a8fa8, dx, 2.25, 1.35);
+      for (const y of [0.7, 1.7, 2.7, 3.7]) {
+        const cross = part(new THREE.CylinderGeometry(0.045, 0.045, 2.85, 8), 0x6f7590, dx, y, 0);
+        cross.rotation.x = Math.PI / 2;
+      }
+    }
+    const beam = part(new THREE.CylinderGeometry(0.09, 0.09, 6.9, 10), 0x8a8fa8, 0, 4.45, 1.35);
+    beam.rotation.z = Math.PI / 2;
+    const roof = part(new THREE.BoxGeometry(7.0, 0.16, 3.7), 0x3a2a63, 0, 4.62, -0.1);
+    roof.rotation.x = -0.08;
+    // Fari spenti appesi alla trave: si accenderanno solo domenica alle 20:20
+    for (const dx of [-2.4, -0.8, 0.8, 2.4]) {
+      part(new THREE.CylinderGeometry(0.16, 0.22, 0.38, 12), 0x22223a, dx, 4.12, 1.35);
+      part(new THREE.CircleGeometry(0.14, 16), 0x55556e, dx, 3.92, 1.35).rotation.x = Math.PI / 2;
+    }
+    // Casse ai lati, casse da trasporto e bobina cavi: allestimento vero, palco vuoto
+    for (const dx of [-3.75, 3.75]) {
+      part(new THREE.BoxGeometry(0.72, 1.15, 0.72), 0x1d1d2e, dx, 0.58, 0.95);
+      part(new THREE.BoxGeometry(0.62, 0.82, 0.62), 0x26263c, dx, 1.56, 0.95);
+      part(new THREE.CircleGeometry(0.24, 20), 0x3d3d5c, dx, 0.62, 1.32);
+      part(new THREE.CircleGeometry(0.16, 20), 0x3d3d5c, dx, 1.58, 1.27);
+    }
+    part(new THREE.BoxGeometry(0.95, 0.62, 0.68), 0x2e2a52, 2.55, 0.31, 2.15);
+    part(new THREE.BoxGeometry(0.8, 0.5, 0.58), 0x3a2a63, 2.5, 0.87, 2.12);
+    const reel = part(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 20), 0x22223a, -3.15, 0.42, 2.1);
+    reel.rotation.z = Math.PI / 2;
+    // Transenne davanti al palco
+    for (const dx of [-2.4, -0.8, 0.8, 2.4]) {
+      const rail = part(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 8), 0xb8bdd6, dx, 0.82, 2.65);
+      rail.rotation.z = Math.PI / 2;
+      part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), 0xb8bdd6, dx - 0.72, 0.43, 2.65);
+      part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), 0xb8bdd6, dx + 0.72, 0.43, 2.65);
+    }
+    block(9.0, -8.2, 2.7, 2.7);
+    zone(6.1, -5.9, 3.1, '🎄 Palco del Concerto di Natale dei Muse: montato e vuoto. Fino a domenica alle 20:20 non succede niente; alle 20:20 luci, alle 20:30 concerto.');
+  }
+
   let start = { x: 0, z: 9, yaw: 0 };
   let bounds = { minX: -13, maxX: 13, minZ: -13, maxZ: 13 };
 
@@ -3714,6 +3778,7 @@ function openWorld3D(mode, focus) {
     snow();
     buildPresepe();
     buildMercatini();
+    buildConcertStage();
     stringLights(-6.8, 3.7, -6.9, 0, 4.4, -6.5, 0.55);
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
