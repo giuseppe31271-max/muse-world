@@ -868,7 +868,7 @@ button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
 }
 .guide-modal::backdrop { background: rgba(24,18,48,.62); backdrop-filter: blur(3px); }
 .guide-modal-fallback {
-  position: fixed; inset: .6rem; z-index: 2100; margin: auto; overflow: hidden;
+  display: block; position: fixed; inset: .6rem; z-index: 2100; margin: auto; overflow: hidden;
 }
 .guide-modal-head {
   position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 1rem;

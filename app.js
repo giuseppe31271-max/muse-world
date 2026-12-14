@@ -1926,6 +1926,7 @@ function setupShop() {
 
 /* ---------- Avvio ---------- */
 function init() {
+  setupGuideModal(); /* guida subito: mai dipendere da decorazioni/backend */
   /* Form prima di tutto: un errore decorativo non deve mai lasciare i
      submit nativi liberi di ricaricare la pagina. */
   setupRegisterForm();
@@ -1953,7 +1954,6 @@ function init() {
   renderCountdown();
   setInterval(() => { applyPhase(); renderCountdown(); }, 60000);
   setupPersonalization();
-  setupGuideModal();
   setupPiazzaLook();
   setupWorld3D();
   updateCount();
@@ -1976,12 +1976,16 @@ function init() {
 
 /* ---------- v4.7: guida completa in modal, home pulita ---------- */
 function setupGuideModal() {
+  if (window.__guideModalReady) return;
   const modal = $('#guideModal');
   if (!modal) return;
+  window.__guideModalReady = true;
   const openGuide = () => {
-    if (typeof modal.showModal === 'function') {
-      if (!modal.open) modal.showModal();
-    } else {
+    try {
+      if (typeof modal.showModal === 'function') {
+        if (!modal.open) modal.showModal();
+      } else throw new Error('dialog non supportato');
+    } catch (e) {
       modal.setAttribute('open', '');
       modal.classList.add('guide-modal-fallback');
     }
@@ -1990,18 +1994,24 @@ function setupGuideModal() {
     if (body) body.scrollTop = 0;
   };
   const closeGuide = () => {
-    if (typeof modal.close === 'function' && modal.open) modal.close();
+    try { if (typeof modal.close === 'function' && modal.open) modal.close(); } catch (e) {}
     modal.removeAttribute('open');
     modal.classList.remove('guide-modal-fallback');
     document.body.classList.remove('no-scroll');
   };
-  document.querySelectorAll('[data-open-guide]').forEach((el) =>
-    el.addEventListener('click', (ev) => { ev.preventDefault(); openGuide(); }));
-  document.querySelectorAll('[data-close-guide]').forEach((el) =>
-    el.addEventListener('click', closeGuide));
-  modal.addEventListener('click', (ev) => { if (ev.target === modal) closeGuide(); });
+  window.__openGuide = openGuide;
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-open-guide]')) { ev.preventDefault(); openGuide(); return; }
+    if (ev.target.closest('[data-close-guide]')) { ev.preventDefault(); closeGuide(); return; }
+    if (ev.target === modal) {
+      const r = modal.getBoundingClientRect();
+      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) closeGuide();
+    }
+  }, true);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && (modal.open || modal.classList.contains('guide-modal-fallback'))) closeGuide();
+  });
   modal.addEventListener('close', () => document.body.classList.remove('no-scroll'));
-  /* Link interni alla guida: chiudi e vai alla sezione in pagina. */
   modal.querySelectorAll('a[href^="#"]').forEach((link) =>
     link.addEventListener('click', () => closeGuide()));
   const openFromHash = () => {
