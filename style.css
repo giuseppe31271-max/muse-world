@@ -922,3 +922,4 @@ body.muse-session-mode .spectator-only{display:none!important}
 .muse-session-bar{max-width:980px;margin:.7rem auto;padding:.65rem .9rem;display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between;border-radius:999px;background:#eefaf2;border:1.5px solid #9fd8b4;color:#245c3a;font-weight:700}
 .muse-session-bar[hidden]{display:none!important}
 input[readonly]{background:#f3efff!important;color:#463a63;font-weight:800}
+.shop-ask{margin:0;padding:.55rem .7rem;border:1px dashed #c9a7eb;border-radius:12px;background:#f7f0ff;color:#5b3a8e;font-weight:800;font-size:.88rem}

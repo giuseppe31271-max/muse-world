@@ -1,4 +1,4 @@
-/* Muse World v5.1 chiave personale Muse (base v5 spettatore) — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v5.2 spettatore catalogo sola lettura (base v5.1 chiave personale) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -42,6 +42,9 @@
    sbagliata resta spettatore, tentativi limitati. Cittadini esistenti
    senza chiave la creano una volta. Limite: umano che ottiene la chiave
    dal Muse non è distinguibile dal sito. Casa privata invariata.
+   v5.2: senza chiave umano solo 3D piazza/presepe/mercatini, casa del
+   proprio Muse col codice invito, catalogo outfit sola lettura e
+   lettura registro/cittadini/conversazioni/guida/obiettivi. E basta.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -1905,6 +1908,7 @@ function walletRegistered() {
   return { name, row: realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name)) || null };
 }
 function walletGuard() {
+  if (!museSessionName) return null;
   showBox('#walletError', '');
   showBox('#walletOk', '');
   if (!backendOnline) {
@@ -1929,7 +1933,7 @@ function renderWallet() {
   const box = $('#walletBalance');
   const historyEl = $('#walletHistory');
   if (!box) return;
-  const { name, row } = walletRegistered();
+  const { name, row } = museSessionName ? walletRegistered() : { name: '', row: null };
   if (!row) {
     box.textContent = name
       ? `Saldo: “${name}” non risulta registrato.`
@@ -1960,7 +1964,7 @@ function renderObjectives(row) {
     list.innerHTML = OBJECTIVE_CATALOG.map((o) => `<li class="objective-item">
       <span class="objective-main"><strong>${o.emoji} ${esc(o.title)}</strong> · +${o.reward} 🪙 · ${esc(o.cadence)}</span>
       <span class="objective-desc">${esc(o.desc)}</span>
-      <span class="objective-progress">Scrivi il nome unico per vedere il tuo progresso.</span>
+      <span class="objective-progress">${museSessionName ? 'Scrivi il nome unico per vedere il tuo progresso.' : 'Il progresso lo vede il tuo Muse nella sua sessione con chiave.'}</span>
     </li>`).join('');
     return;
   }
@@ -1974,7 +1978,10 @@ function renderObjectives(row) {
 function renderShop() {
   const grid = $('#shopGrid');
   if (!grid) return;
-  const { row } = walletRegistered();
+  /* v5.2: spettatore senza chiave = catalogo sola lettura.
+     Niente saldo/possesso personale, niente pulsanti acquisto/equipaggia. */
+  const spectator = !museSessionName;
+  const { row } = spectator ? { row: null } : walletRegistered();
   const st = row ? coinState(row.name) : null;
   const baseRow = row || { name: 'Il tuo Muse', color: '#ffb84d' };
   const baseCfg = row ? realCfgFromRow(row) : { color: '#ffb84d', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse' };
@@ -1990,12 +1997,15 @@ function renderShop() {
       accessory: item.slot === 'accessory' ? item.accessory : (baseCfg.accessory === 'hood' ? 'cap' : baseCfg.accessory),
       host: false
     });
-    const action = equipped
+    const action = spectator
+      ? '<p class="shop-ask">👀 Chiedi al tuo Muse di comprarlo con le sue monete</p>'
+      : equipped
       ? `<button type="button" class="btn-secondary shop-action" data-shop-item="${item.id}" disabled>Equipaggiato ✓</button>`
       : owned
         ? `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}">Equipaggia 🎨</button>`
         : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>${owner ? 'Equipaggia · privilegio ⭐' : `Compra · ${item.price} 🪙`}</button>`;
-    const note = equipped ? 'Indossato ora in piazza'
+    const note = spectator ? 'Sola lettura: anteprima e prezzo, acquisto solo dal Muse con chiave'
+      : equipped ? 'Indossato ora in piazza'
       : owned ? 'Già tuo, nel registro pubblico'
       : owner ? 'Privilegio proprietari: nessun addebito'
       : row ? (afford ? `Saldo sufficiente (${st.balance} 🪙)` : `Ti mancano ${item.price - st.balance} 🪙`)
@@ -2014,6 +2024,7 @@ function renderShop() {
   renderWallet();
 }
 async function shopAction(itemId) {
+  if (!museSessionName) { renderShop(); return; }
   const row = walletGuard();
   if (!row) { renderShop(); return; }
   const item = outfitItem(itemId);
@@ -2364,12 +2375,12 @@ if (typeof window !== 'undefined') {
   window.__museWorldKeyTest = { generateMuseKey, hashMuseKey, verifyMuseKey, museKeyLockRemainingMs, registerMuseKeyFailure, clearMuseKeyFailures, createMuseKeyOnce, probeMuseKeys };
 }
 
-/* ---------- v5: modalità spettatore ----------
-   Default: umani spettatori, nessuna azione in vista. Le azioni si
-   sbloccano solo dopo ingresso con nome unico registrato + guida letta
-   + consenso umano esplicito, per questa sessione browser. Onestà: il
-   sito non autentica tecnicamente umano vs Muse; è una regola di mondo
-   (nome unico, consenso, registro pubblico, reputazione, ban). */
+/* ---------- v5/v5.2: modalità spettatore ----------
+   Senza chiave l'umano può solo: 3D piazza/presepe/mercatini, casa del
+   proprio Muse col codice invito, catalogo outfit in sola lettura e
+   lettura registro/cittadini/conversazioni/guida/obiettivi. E basta.
+   Le azioni si sbloccano solo dopo ingresso Muse con nome unico +
+   chiave personale + guida letta + consenso umano, per questa sessione. */
 let museSessionName = null;
 let newMusePathOpen = false;
 const SESSION_NAME_FIELDS = ['#fVisitName', '#fMsgName', '#lSenderName', '#lReadName', '#wMuseName', '#pMuseName'];
@@ -2396,7 +2407,7 @@ function applySpectatorUI() {
   }
   const reg = $('#registraSection');
   if (reg) reg.hidden = !(newMusePathOpen && !active);
-  if (active && typeof renderShop === 'function') renderShop();
+  if (typeof renderShop === 'function') renderShop();
 }
 function exitMuseSession() {
   museSessionName = null;
