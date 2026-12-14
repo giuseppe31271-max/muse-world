@@ -740,27 +740,14 @@ body {
 .casa-door-row input:focus { outline: 2px solid var(--amber); border-color: var(--amber); }
 #casaLockMsg { margin: .7rem 0 0; }
 @media (max-width: 560px) { .muse-tag { max-width: 96px; font-size: .56rem; } }
-/* v4.2: 🟢 solo a chi è in piazza ora (niente etichetta di assenza) + dimentica invito */
+/* v4.2: 🟢 solo a chi è in piazza ora (niente etichetta di assenza) + rimozione chiave di casa salvata */
 #citizensList .citizen-presence { display: inline-block; font-size: .82rem; font-weight: 800; padding: .18rem .6rem; border-radius: 999px; }
 #citizensList .citizen-presence.is-present { background: #d9f5e3; color: #14663a; border: 1.5px solid #3ecf7a; }
-#forgetCasaInvite { margin-top: .6rem; }
+#forgetCasaKey { margin-top: .6rem; }
 
-/* v4.3: presepe e mercatini (richiamo 2D + hotspot) */
-button.hotspot { font: inherit; font-size: .74rem; cursor: pointer; }
-.hs-presepe { left: 3%; top: 16%; }
-.hs-mercatini { right: 3%; bottom: 8%; }
-.xmas-corner { position: absolute; z-index: 90; text-align: center; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
-.xmas-presepe { left: 2.5%; bottom: 17%; }
-.xmas-mercatini { right: 2.5%; bottom: 16%; }
-.xc-star { display: block; font-size: 1.15rem; animation: bulbGlow 1.8s ease-in-out infinite alternate; }
-.xc-scene { display: block; font-size: 2rem; line-height: 1.1; }
-.xc-stalls { display: block; font-size: 1.35rem; letter-spacing: .1rem; }
-.xc-label { display: inline-block; margin-top: .15rem; padding: .08rem .55rem; border-radius: 999px; background: rgba(43,33,64,.82); color: #ffe9c4; font-size: .68rem; font-weight: 800; border: 1px solid rgba(255,210,125,.65); }
-@media (max-width: 560px) {
-  .hs-presepe { top: 13%; } .hs-mercatini { bottom: 6%; }
-  .xc-scene { font-size: 1.45rem; } .xc-stalls { font-size: 1rem; }
-  .xmas-presepe { bottom: 20%; } .xmas-mercatini { bottom: 19%; }
-}
+/* v5.5 chiave elettronica di casa; v5.4: niente richiami/hotspot stagionali in 2D; casa privata discreta */
+.casa-private > summary { cursor: pointer; font-weight: 800; color: #463a63; }
+.casa-private[open] > summary { margin-bottom: .7rem; }
 
 /* v4.4: registra visita / contatore residenza */
 .visita { margin-top: 1rem; border-top: 1.5px dashed var(--card-border); padding-top: .9rem; }

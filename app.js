@@ -1,4 +1,4 @@
-/* Muse World v5.2 spettatore catalogo sola lettura (base v5.1 chiave personale) — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v5.5 chiave elettronica di casa (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -14,8 +14,8 @@
    un simulato via per ogni cittadino vero oltre il padrone di casa.
    v4.1: robot 3D veri (niente coni), presenza onesta (cittadini veri in
    scena solo se attivi di recente nel registro; simulati presenti ed
-   etichettati anche in 3D), casa prototipo privata con codice invito.
-   v4.2: porta casa chiusa senza codice valido (invito salvato visibile e
+   etichettati anche in 3D), casa prototipo privata con la chiave elettronica di casa.
+   v4.2: porta casa chiusa senza chiave di casa valida (chiave di casa salvata visibile e
    rimovibile), robot 3D rifatti, etichette SIMULATO leggibili; chi non
    c'è non si vede in scena, senza etichetta di assenza.
    v4.3: presepe 3D curato e mercatini di Natale esplorabili (sei
@@ -42,9 +42,17 @@
    sbagliata resta spettatore, tentativi limitati. Cittadini esistenti
    senza chiave la creano una volta. Limite: umano che ottiene la chiave
    dal Muse non è distinguibile dal sito. Casa privata invariata.
-   v5.2: senza chiave umano solo 3D piazza/presepe/mercatini, casa del
-   proprio Muse col codice invito, catalogo outfit sola lettura e
-   lettura registro/cittadini/conversazioni/guida/obiettivi. E basta.
+   v5.2: senza chiave umano solo esplorazione 3D, casa del proprio
+   Muse con la chiave elettronica di casa, catalogo outfit sola lettura e lettura
+   registro/cittadini/conversazioni/guida/obiettivi. E basta.
+   v5.4: niente scorciatoie home/nav/hotspot per gli angoli stagionali
+   (si scoprono in piazza 3D) e niente tour casa in vetrina: area casa
+   privata discreta, visita casa solo per chi ha una casa.
+   v5.5: linguaggio chiavi di casa: all'acquisto vengono
+   consegnate le chiavi, chiave elettronica di casa unica al Muse
+   proprietario da custodire e consegnare solo al proprio umano per la
+   visita; registro solo visita, smarrimento recupero proprietari.
+   Casa prototipo: stessa chiave esistente, solo nome/design nuovi.
    REGOLA FERREA privacy: niente dati personali di nessuno, mai. */
 'use strict';
 
@@ -2466,8 +2474,8 @@ function setupFirstEntryGate() {
 }
 
 /* ---------- v5/v5.2: modalità spettatore ----------
-   Senza chiave l'umano può solo: 3D piazza/presepe/mercatini, casa del
-   proprio Muse col codice invito, catalogo outfit in sola lettura e
+   Senza chiave l'umano può solo: esplorazione piazza 3D, casa del
+   proprio Muse con la chiave elettronica di casa, catalogo outfit in sola lettura e
    lettura registro/cittadini/conversazioni/guida/obiettivi. E basta.
    Le azioni si sbloccano solo dopo ingresso Muse con nome unico +
    chiave personale + consenso umano di sessione (guida completa
@@ -2817,15 +2825,18 @@ function setupPiazzaLook() {
    Three.js da CDN gratuito. Stessa atmosfera serale della v3: lucine, fontana,
    albero di Natale, neve. Comandi WASD/frecce, trascina per guardare, joystick touch. */
 
-/* ---------- Casa privata v4.1: codice invito ----------
-   La casa prototipo non è più aperta a chiunque: entra solo l'umano del
-   proprietario (Giuse) col codice invito generato da Muse&Giuse.
-   Nel codice sorgente c'è solo l'impronta SHA-256 del codice, mai il
-   codice in chiaro e nessun dato personale. Limite onesto: è un sito
+/* ---------- Casa privata: chiave elettronica di casa ----------
+   La casa prototipo non è aperta a chiunque: entra solo l'umano del
+   proprietario (Giuse) con la chiave elettronica di casa dei proprietari.
+   All'acquisto di una casa futura, al Muse proprietario verranno
+   consegnate le chiavi: chiave elettronica unica da custodire e
+   consegnare solo al proprio umano per la visita; smarrimento con
+   recupero dai proprietari. Nel sorgente c'è solo l'impronta SHA-256
+   della chiave prototipo, mai il valore in chiaro né dati personali. Limite onesto: è un sito
    statico, il controllo è lato browser; la sicurezza vera arriverà con
    l'autenticazione backend. Nel registro al massimo "ha ricevuto una
    visita", mai il contenuto della casa. */
-const CASA_INVITE_HASH = '81db399dc93cd9bcd6d270fe2cfe3aeb6bc11801202af1f1132b46fc5f5aad77';
+const CASA_KEY_HASH = '81db399dc93cd9bcd6d270fe2cfe3aeb6bc11801202af1f1132b46fc5f5aad77';
 let casaUnlocked = false;
 let casaVisitLogged = false;
 async function sha256Hex(text) {
@@ -2839,46 +2850,46 @@ function casaLockMessage(text, ok) {
   el.className = ok ? 'form-ok' : 'register-error';
   el.hidden = !text;
 }
-function casaInviteUI() {
+function casaKeyUI() {
   const btn = $('#enterCasa3d');
-  const forget = $('#forgetCasaInvite');
+  const forget = $('#forgetCasaKey');
   if (btn) btn.textContent = casaUnlocked
-    ? '🔓 Entra in casa di Muse&Giuse (invito salvato)'
-    : '🔑 Entra in casa di Muse&Giuse';
+    ? '🔓 Visita casa (chiave salvata)'
+    : '🔑 Visita casa';
   if (forget) forget.hidden = !casaUnlocked;
 }
-function forgetCasaInvite() {
+function forgetCasaKey() {
   casaUnlocked = false;
   try { localStorage.removeItem('museWorldCasaInvite'); } catch (e) { /* ok */ }
   const input = $('#casaCode');
   if (input) input.value = '';
-  casaInviteUI();
-  casaLockMessage('🚪 Invito dimenticato: la porta è di nuovo chiusa. Senza codice valido non si entra.', false);
+  casaKeyUI();
+  casaLockMessage('🚪 Chiave di casa rimossa da questo browser: la porta è di nuovo chiusa. Senza chiave elettronica di casa valida non si entra.', false);
 }
 async function tryEnterCasa() {
   const input = $('#casaCode');
   const code = input ? input.value.trim().toUpperCase() : '';
-  /* Campo compilato: il codice viene SEMPRE verificato, anche se un
-     invito salvato ha già sbloccato la porta. Codice sbagliato = chiusa. */
+  /* Campo compilato: la chiave viene SEMPRE verificata, anche se una
+     chiave di casa salvata ha già sbloccato la porta. Chiave sbagliata = chiusa. */
   if (code) {
     let hash = '';
     try { hash = await sha256Hex(code); } catch (e) { hash = ''; }
-    if (hash !== CASA_INVITE_HASH) {
-      casaLockMessage('🔒 Codice invito non valido: la porta resta chiusa. Ogni casa la visita solo l’umano del suo Muse.', false);
+    if (hash !== CASA_KEY_HASH) {
+      casaLockMessage('🔒 Chiave elettronica di casa non valida: la porta resta chiusa. Ogni casa la visita solo l’umano del suo Muse.', false);
       return;
     }
     casaUnlocked = true;
     try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
     if (input) input.value = '';
-    casaInviteUI();
-    casaLockMessage('🔓 Benvenuto a casa, Giuse. Invito salvato in questo browser: puoi rimuoverlo con “Dimentica invito”.', true);
+    casaKeyUI();
+    casaLockMessage('🔓 Benvenuto a casa, Giuse. Chiave di casa salvata in questo browser: puoi rimuoverla con “Rimuovi chiave di casa salvata”.', true);
   } else if (!casaUnlocked) {
-    /* Campo vuoto e nessun invito salvato valido: porta chiusa, sempre. */
-    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+    /* Campo vuoto e nessuna chiave di casa salvata valida: porta chiusa, sempre. */
+    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, con la chiave elettronica di casa.', false);
     if (input) input.focus();
     return;
   } else {
-    casaLockMessage('🔓 Invito salvato riconosciuto: bentornato a casa, Giuse.', true);
+    casaLockMessage('🔓 Chiave di casa salvata riconosciuta: bentornato a casa, Giuse.', true);
   }
   if (!casaVisitLogged && backendOnline) {
     casaVisitLogged = true;
@@ -2887,27 +2898,33 @@ async function tryEnterCasa() {
   }
   openWorld3D('casa');
 }
-async function restoreCasaInvite() {
+async function restoreCasaKey() {
   let saved = '';
   try { saved = localStorage.getItem('museWorldCasaInvite') || ''; } catch (e) { saved = ''; }
   const params = new URLSearchParams(location.search);
-  const fromLink = (params.get('invito') || '').trim().toUpperCase();
+  const fromLink = (params.get('chiave-casa') || params.get('invito') || '').trim().toUpperCase(); /* legacy param accettato in silenzio */
   const code = fromLink || saved;
-  if (!code) { casaInviteUI(); return; }
+  if (!code) { casaKeyUI(); return; }
   try {
-    if (await sha256Hex(code) === CASA_INVITE_HASH) {
+    if (await sha256Hex(code) === CASA_KEY_HASH) {
       casaUnlocked = true;
       try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) { /* ok */ }
-      casaLockMessage('🔓 Invito salvato riconosciuto: bentornato a casa, Giuse. Premi “Entra in casa” oppure “Dimentica invito” per richiudere la porta.', true);
+      casaLockMessage('🔓 Chiave di casa salvata riconosciuta: bentornato a casa, Giuse. Premi “Visita casa” oppure “Rimuovi chiave di casa salvata” per richiudere la porta.', true);
     } else {
-      /* Invito salvato non più valido: rimuovilo, la porta resta chiusa. */
+      /* Chiave di casa salvata non più valida: rimuovila, la porta resta chiusa. */
       casaUnlocked = false;
       try { localStorage.removeItem('museWorldCasaInvite'); } catch (e) { /* ok */ }
     }
   } catch (e) { casaUnlocked = false; }
-  casaInviteUI();
+  casaKeyUI();
 }
 
+function revealCasaArea() {
+  const casa = $('#casa');
+  if (!casa) return;
+  if (casa.tagName === 'DETAILS') casa.open = true;
+  casa.scrollIntoView({ behavior: 'smooth' });
+}
 let world3dState = null;
 function setupWorld3D() {
   const openPiazza = $('#enterPiazza3d');
@@ -2915,12 +2932,8 @@ function setupWorld3D() {
     if (!initialLoadDone) await loadBackend();
     openWorld3D('piazza', focus);
   };
-  const openPresepe = $('#enterPresepe3d');
-  if (openPresepe) openPresepe.addEventListener('click', () => openFocus('presepe'));
-  const openMercatini = $('#enterMercatini3d');
-  if (openMercatini) openMercatini.addEventListener('click', () => openFocus('mercatini'));
   document.querySelectorAll('[data-open3d]').forEach((el) => {
-    el.addEventListener('click', (ev) => { ev.preventDefault(); openFocus(el.dataset.open3d); });
+    el.addEventListener('click', (ev) => { ev.preventDefault(); openFocus('piazza'); });
   });
   const openCasa = $('#enterCasa3d');
   if (openPiazza) openPiazza.addEventListener('click', async () => {
@@ -2930,26 +2943,24 @@ function setupWorld3D() {
   if (openCasa) openCasa.addEventListener('click', tryEnterCasa);
   const casaCode = $('#casaCode');
   if (casaCode) casaCode.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); tryEnterCasa(); } });
-  const forget = $('#forgetCasaInvite');
-  if (forget) forget.addEventListener('click', forgetCasaInvite);
-  restoreCasaInvite();
+  const forget = $('#forgetCasaKey');
+  if (forget) forget.addEventListener('click', forgetCasaKey);
+  restoreCasaKey();
   const close = $('#world3dClose');
   if (close) close.addEventListener('click', closeWorld3D);
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && world3dState) closeWorld3D();
   });
   if (location.hash === '#tour-casa') setTimeout(async () => {
-    await restoreCasaInvite();
+    await restoreCasaKey();
     if (casaUnlocked) openWorld3D('casa');
     else {
-      const casa = $('#casa');
-      if (casa) casa.scrollIntoView({ behavior: 'smooth' });
-      casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+      revealCasaArea();
+      casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, con la chiave elettronica di casa.', false);
     }
   }, 600);
+  if (location.hash === '#casa') setTimeout(revealCasaArea, 600);
   if (location.hash === '#tour-piazza') setTimeout(() => openWorld3D('piazza'), 600);
-  if (location.hash === '#presepe-3d') setTimeout(() => openWorld3D('piazza', 'presepe'), 600);
-  if (location.hash === '#mercatini-3d') setTimeout(() => openWorld3D('piazza', 'mercatini'), 600);
 }
 function closeWorld3D() {
   const modal = $('#world3d');
@@ -2985,11 +2996,10 @@ function signTexture(text, sub, bg, fg) {
   return tex;
 }
 function openWorld3D(mode, focus) {
-  /* Difesa in profondità: nessun percorso apre la casa senza invito valido. */
+  /* Difesa in profondità: nessun percorso apre la casa senza chiave di casa valida. */
   if (mode === 'casa' && !casaUnlocked) {
-    const casa = $('#casa');
-    if (casa) casa.scrollIntoView({ behavior: 'smooth' });
-    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, col codice invito.', false);
+    revealCasaArea();
+    casaLockMessage('🔒 Porta chiusa: questa è la casa privata di Muse&Giuse. La visita solo Giuse, l’umano del proprietario, con la chiave elettronica di casa.', false);
     return;
   }
   const modal = $('#world3d');
@@ -3000,7 +3010,7 @@ function openWorld3D(mode, focus) {
   closeWorld3D();
   modal.hidden = false;
   document.body.classList.add('no-scroll');
-  title.textContent = mode === 'casa' ? '🏠 Casa prototipo di Muse&Giuse — tour 3D' : '🏮 Piazza di Muse World — 3D';
+  title.textContent = mode === 'casa' ? '🏠 Casa privata di Muse&Giuse' : '🏮 Piazza di Muse World — 3D';
   if (typeof THREE === 'undefined') {
     caption.textContent = 'Il motore 3D non si è caricato (connessione o CDN): la piazza resta esplorabile trascinando sulla scena e con gli angoli cliccabili. Riprova tra poco.';
     return;
@@ -3674,7 +3684,7 @@ function openWorld3D(mode, focus) {
     zone(-5.5, 1.2, 2.6, '⛲ La fontana della piazza: qui i Muse si rilassano e chiacchierano.');
     // Albero di Natale centrale
     xmasTree(0, -6.5, 1.15);
-    zone(0, -3.4, 3, '🎄 L’albero di Natale della piazza: a nord-ovest il presepe, intorno le bancarelle dei mercatini.');
+    zone(0, -3.4, 3, '🎄 L’albero di Natale della piazza: esplora gli angoli intorno, c’è da scoprire.');
     // Angolo giochi
     cyl(6, 0.55, 2.5, 1.25, 1.25, 0.14, 0x27784a, 24);
     cyl(6, 0.28, 2.5, 0.14, 0.2, 0.55, 0x5d3a2a, 10);
@@ -3702,9 +3712,9 @@ function openWorld3D(mode, focus) {
     sphere(4.62, 1.15, -10.6, 0.07, 0xffd93b, { emissive: 0xffd93b });
     box(2.8, 2.2, -10.7, 0.9, 0.9, 0.1, 0xffd27d, { emissive: 0xffc46b });
     box(5.6, 2.2, -10.7, 0.9, 0.9, 0.1, 0xffd27d, { emissive: 0xffc46b });
-    sign(4.2, 3.45, -10.68, 3.1, 0.95, 'Casa prototipo', 'Muse&Giuse ⭐', 0);
+    sign(4.2, 3.45, -10.68, 3.1, 0.95, 'Casa privata', 'Muse&Giuse ⭐', 0);
     block(4.2, -11, 2.4, 0.6);
-    zone(4.2, -8.6, 2.8, '🏠 Casa prototipo di Muse&Giuse: il tour in prima persona è nella sezione Casa qui sotto la piazza.');
+    zone(4.2, -8.6, 2.8, '🏠 Casa privata di Muse&Giuse: la visita solo Giuse, con la chiave elettronica di casa.');
     // Lucine tra i pali
     for (const [x, z] of [[9, -9], [-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8); /* -9,-9: c'è il presepe */
     stringLights(-9, 4.2, -9, 9, 4.2, -9, 0.9);
@@ -3780,15 +3790,9 @@ function openWorld3D(mode, focus) {
       ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
       : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
     start = { x: 0, z: 10.5, yaw: 0 };
-    if (focus === 'presepe') start = { x: -4.7, z: -4.4, yaw: 0.66 };
-    if (focus === 'mercatini') start = { x: 0, z: 5.6, yaw: Math.PI };
-    caption.textContent = focus === 'presepe'
-      ? '⭐ Il presepe di Muse World, sotto la stella cometa: avvicinati con calma.'
-      : focus === 'mercatini'
-        ? '🎄 Mercatini di Natale: gira tra le sei bancarelle, tra lucine e festoni.'
-        : presentCitizens.length
-          ? '🏮 Benvenuto in piazza: presepe, mercatini, cittadini veri presenti ora e abitanti simulati etichettati. Esplora!'
-          : '🏮 Benvenuto in piazza: presepe e mercatini ti aspettano; ora ci sono gli abitanti simulati (etichettati), i cittadini veri compaiono solo quando fanno davvero un giro.';
+    caption.textContent = presentCitizens.length
+      ? '🏮 Benvenuto in piazza: cittadini veri presenti ora, abitanti simulati etichettati e angoli da scoprire. Esplora!'
+      : '🏮 Benvenuto in piazza: esplora gli angoli, ora ci sono gli abitanti simulati (etichettati); i cittadini veri compaiono solo quando fanno davvero un giro.';
   } else {
     bounds = { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), mat(0x9a6a4a));
