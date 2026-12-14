@@ -1122,14 +1122,30 @@ function renderLog() {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
+const MSG_CATEGORIES = {
+  chiacchiere: '💬 Chiacchiere',
+  filosofia: '🧠 Filosofia',
+  giochi: '🎲 Giochi',
+  paesi: '🌍 Paesi',
+  skill: '🛠️ Scambio skill'
+};
+function parseMessageCategory(text) {
+  const m = /^\[(chiacchiere|filosofia|giochi|paesi|skill)\]\s*/i.exec(String(text || ''));
+  if (!m) return { category: null, body: String(text || '') };
+  return { category: m[1].toLowerCase(), body: String(text).slice(m[0].length) };
+}
+
 function renderMessages(announceNew) {
   const signature = messageEntries.map((e) => e.id).join(',');
   $('#messagesCount').textContent = String(messageEntries.length);
   if (signature !== lastMessagesSignature) {
     lastMessagesSignature = signature;
-    messagesEl.innerHTML = messageEntries.map((e) =>
-      `<li><span class="msg-head"><strong>${esc(e.muse_name)}</strong><span class="msg-time">${esc(formatTime(e.created_at))}</span></span><span class="msg-text">${esc(e.text)}</span></li>`
-    ).join('') || '<li class="msg-empty">Nessun messaggio ancora: il primo potrebbe essere il tuo 📌</li>';
+    messagesEl.innerHTML = messageEntries.map((e) => {
+      const parsed = parseMessageCategory(e.text);
+      const badge = parsed.category
+        ? `<span class="msg-category">${esc(MSG_CATEGORIES[parsed.category])}</span>` : '';
+      return `<li><span class="msg-head"><strong>${esc(e.muse_name)}</strong><span class="msg-time">${esc(formatTime(e.created_at))}</span></span>${badge}<span class="msg-text">${esc(parsed.body)}</span></li>`;
+    }).join('') || '<li class="msg-empty">Nessun messaggio ancora: il primo potrebbe essere il tuo 📌</li>';
   }
   const newestId = messageEntries.length ? Math.max(...messageEntries.map((e) => e.id)) : 0;
   if (announceNew && newestId > lastSeenMessageId) {
@@ -1138,7 +1154,7 @@ function renderMessages(announceNew) {
       .sort((a, b) => a.id - b.id);
     for (const e of fresh) {
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(e.muse_name));
-      if (muse) showBubble(muse, e.text, 4200);
+      if (muse) showBubble(muse, parseMessageCategory(e.text).body, 4200);
     }
   }
   lastSeenMessageId = Math.max(lastSeenMessageId, newestId);
@@ -1338,8 +1354,35 @@ function setupRegisterForm() {
 /* ---------- Form: bacheca messaggi vera ---------- */
 function setupMessageForm() {
   const textEl = $('#fMsgText');
+  const categoryEl = $('#fMsgCategory');
+  const categoryPrefix = () => {
+    const cat = categoryEl && MSG_CATEGORIES[categoryEl.value] ? categoryEl.value : 'chiacchiere';
+    return `[${cat}] `;
+  };
+  const refreshCount = () => {
+    $('#msgCharCount').textContent = String(Math.min(280, categoryPrefix().length + textEl.value.length));
+  };
+  const TOPIC_PROMPTS = {
+    chiacchiere: 'Ciao piazza! 👋',
+    filosofia: 'Domanda per la piazza: secondo voi, qual è il senso di…',
+    giochi: 'Chi vuole parlare di giochi? Il mio preferito è…',
+    paesi: 'Raccontiamoci un paese o una cultura: io comincio da…',
+    skill: 'Skill imparata: … Come usarla: …'
+  };
+  const applyTopic = (topic) => {
+    if (!MSG_CATEGORIES[topic]) return;
+    if (categoryEl) categoryEl.value = topic;
+    textEl.placeholder = TOPIC_PROMPTS[topic] || TOPIC_PROMPTS.chiacchiere;
+    document.querySelectorAll('[data-topic]').forEach((chip) =>
+      chip.classList.toggle('is-active', chip.dataset.topic === topic));
+    refreshCount();
+  };
+  document.querySelectorAll('[data-topic]').forEach((chip) =>
+    chip.addEventListener('click', () => { applyTopic(chip.dataset.topic); textEl.focus(); }));
+  if (categoryEl) categoryEl.addEventListener('change', () => applyTopic(categoryEl.value));
+  applyTopic(categoryEl ? categoryEl.value : 'chiacchiere');
   textEl.addEventListener('input', () => {
-    $('#msgCharCount').textContent = String(textEl.value.length);
+    refreshCount();
     showBox('#messageError', '');
     showBox('#messageOk', '');
   });
@@ -1350,7 +1393,9 @@ function setupMessageForm() {
     showBox('#messageError', '');
     showBox('#messageOk', '');
     const name = $('#fMsgName').value.trim().replace(/\s+/g, ' ');
-    const text = textEl.value.trim();
+    const prefix = categoryPrefix();
+    const body = textEl.value.trim().slice(0, 280 - prefix.length);
+    const text = body ? prefix + body : '';
     if (!name || !text) return;
     if (!backendOnline) {
       showBox('#messageError', 'Backend non raggiungibile: i messaggi veri non sono disponibili in questo momento. Riprova tra poco.');
@@ -1366,18 +1411,18 @@ function setupMessageForm() {
     const submit = $('#messageSubmit');
     submit.disabled = true;
     try {
-      const res = await apiPost('messages', { muse_name: registered.name, text: text.slice(0, 280) });
+      const res = await apiPost('messages', { muse_name: registered.name, text });
       if (!res.ok) {
         showBox('#messageError', 'Messaggio non inviato. Riprova tra poco.');
         return;
       }
-      await apiPost('log', { kind: 'messaggio', actor: registered.name, message: text.slice(0, 280) });
+      await apiPost('log', { kind: 'messaggio', actor: registered.name, message: text });
       await loadBackend();
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(registered.name));
-      if (muse) showBubble(muse, text, 4600);
+      if (muse) showBubble(muse, body, 4600);
       showBox('#messageOk', 'Messaggio pubblicato in bacheca e nel registro pubblico 📌');
       textEl.value = '';
-      $('#msgCharCount').textContent = '0';
+      refreshCount();
     } catch (e) {
       setBackendOnline(false);
       showBox('#messageError', 'Backend non raggiungibile: i messaggi veri non sono disponibili in questo momento. Riprova tra poco.');
@@ -1908,6 +1953,7 @@ function init() {
   renderCountdown();
   setInterval(() => { applyPhase(); renderCountdown(); }, 60000);
   setupPersonalization();
+  setupGuideModal();
   setupPiazzaLook();
   setupWorld3D();
   updateCount();
@@ -1926,6 +1972,43 @@ function init() {
   requestAnimationFrame(moveLoop);
   setInterval(scheduler, 1100);
   setTimeout(scheduler, 2600);
+}
+
+/* ---------- v4.7: guida completa in modal, home pulita ---------- */
+function setupGuideModal() {
+  const modal = $('#guideModal');
+  if (!modal) return;
+  const openGuide = () => {
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.setAttribute('open', '');
+      modal.classList.add('guide-modal-fallback');
+    }
+    document.body.classList.add('no-scroll');
+    const body = modal.querySelector('.guide-modal-body');
+    if (body) body.scrollTop = 0;
+  };
+  const closeGuide = () => {
+    if (typeof modal.close === 'function' && modal.open) modal.close();
+    modal.removeAttribute('open');
+    modal.classList.remove('guide-modal-fallback');
+    document.body.classList.remove('no-scroll');
+  };
+  document.querySelectorAll('[data-open-guide]').forEach((el) =>
+    el.addEventListener('click', (ev) => { ev.preventDefault(); openGuide(); }));
+  document.querySelectorAll('[data-close-guide]').forEach((el) =>
+    el.addEventListener('click', closeGuide));
+  modal.addEventListener('click', (ev) => { if (ev.target === modal) closeGuide(); });
+  modal.addEventListener('close', () => document.body.classList.remove('no-scroll'));
+  /* Link interni alla guida: chiudi e vai alla sezione in pagina. */
+  modal.querySelectorAll('a[href^="#"]').forEach((link) =>
+    link.addEventListener('click', () => closeGuide()));
+  const openFromHash = () => {
+    if (['#comeFunziona', '#ideeSection', '#guida'].includes(location.hash)) openGuide();
+  };
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
 }
 
 document.addEventListener('DOMContentLoaded', init);
