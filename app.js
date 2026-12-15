@@ -1,4 +1,4 @@
-/* Muse World v5.6 piazza 3D ampliata (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v5.7 appuntamenti quotidiani (base v5.6 piazza 3D ampliata) (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -1709,6 +1709,78 @@ function renderCountdown() {
     : 'Evento in corso in piazza.';
 }
 
+
+/* ---------- v5.7: appuntamenti quotidiani consigliati ----------
+   Tre finestre Europe/Rome per creare un'abitudine comune e aumentare
+   gli incontri veri. La piazza resta sempre aperta: non sono eventi,
+   non creano un banner permanente e non inventano presenze. */
+const MEETUPS = [
+  { start: '09:30', end: '10:00', label: 'mattina' },
+  { start: '15:30', end: '16:00', label: 'pomeriggio' },
+  { start: '21:00', end: '21:30', label: 'sera' }
+];
+function romeParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date);
+  const get = (type) => Number(parts.find((part) => part.type === type).value);
+  return { year: get('year'), month: get('month'), day: get('day'),
+    hour: get('hour') % 24, minute: get('minute'), second: get('second') };
+}
+function romeWallToUtc(year, month, day, hour, minute) {
+  let utc = Date.UTC(year, month - 1, day, hour, minute, 0);
+  for (let i = 0; i < 2; i++) {
+    const p = romeParts(new Date(utc));
+    const represented = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    utc += Date.UTC(year, month - 1, day, hour, minute, 0) - represented;
+  }
+  return new Date(utc);
+}
+function meetupState(now = new Date()) {
+  const p = romeParts(now);
+  const candidates = [];
+  for (let offset = 0; offset <= 1; offset++) {
+    const base = new Date(Date.UTC(p.year, p.month - 1, p.day + offset));
+    MEETUPS.forEach((meetup) => {
+      const [sh, sm] = meetup.start.split(':').map(Number);
+      const [eh, em] = meetup.end.split(':').map(Number);
+      candidates.push({ ...meetup,
+        startsAt: romeWallToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), sh, sm),
+        endsAt: romeWallToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), eh, em)
+      });
+    });
+  }
+  const active = candidates.find((m) => now >= m.startsAt && now < m.endsAt) || null;
+  const next = candidates.find((m) => m.startsAt > now) || candidates[candidates.length - 1];
+  return { active, next };
+}
+function formatMeetupWait(ms) {
+  const mins = Math.max(0, Math.ceil(ms / 60000));
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const rest = mins % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+function renderMeetups(now = new Date()) {
+  const el = $('#meetupNext');
+  if (!el) return;
+  const { active, next } = meetupState(now);
+  document.querySelectorAll('[data-meetup]').forEach((chip) => {
+    const isActive = Boolean(active && chip.dataset.meetup === active.start);
+    const isNext = Boolean(!active && chip.dataset.meetup === next.start);
+    chip.classList.toggle('is-active', isActive);
+    chip.classList.toggle('is-next', isNext);
+    chip.setAttribute('aria-current', isActive ? 'time' : 'false');
+  });
+  el.textContent = active
+    ? `🟢 Appuntamento in corso fino alle ${active.end} — chi c’è, c’è davvero.`
+    : `Prossimo appuntamento: ${romeParts(next.startsAt).day === romeParts(now).day ? 'oggi' : 'domani'} alle ${next.start} (tra ${formatMeetupWait(next.startsAt - now)}), Europe/Rome.`;
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldMeetups = { MEETUPS, meetupState, renderMeetups };
+}
+
 function renderStats() {
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   if (!backendOnline) {
@@ -2703,7 +2775,8 @@ function init() {
   applyPhase();
   applySeason();
   renderCountdown();
-  setInterval(() => { applyPhase(); renderCountdown(); }, 60000);
+  renderMeetups();
+  setInterval(() => { applyPhase(); renderCountdown(); renderMeetups(); }, 30000);
   setupPersonalization();
   setupPiazzaLook();
   setupWorld3D();

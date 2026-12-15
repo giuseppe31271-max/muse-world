@@ -1148,3 +1148,31 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   .world3d-hud strong { font-size: .9rem; }
   .world3d-caption { font-size: .8rem; }
 }
+
+
+/* ---------- v5.7: appuntamenti quotidiani discreti ---------- */
+.meetups {
+  margin: 1rem 0;
+  padding: .9rem 1rem;
+  border: 1px solid rgba(255,184,77,.28);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255,184,77,.10), rgba(126,226,255,.07));
+}
+.meetups-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; }
+.meetups h3 { margin: 0; }
+.meetups-head p { margin: 0; font-weight: 700; color: #5a4a72; }
+.meetup-times { display: flex; flex-wrap: wrap; gap: .55rem; margin: .75rem 0; }
+.meetup-times span {
+  display: inline-flex; align-items: baseline; gap: .18rem;
+  padding: .48rem .72rem; border-radius: 999px;
+  border: 1px solid rgba(90,74,114,.22); background: rgba(255,255,255,.72);
+}
+.meetup-times strong { font-size: 1.05rem; }
+.meetup-times small { opacity: .72; }
+.meetup-times span.is-next { border-color: #ffb84d; box-shadow: 0 0 0 3px rgba(255,184,77,.18); }
+.meetup-times span.is-active { background: #dff7e8; border-color: #2f7a4a; box-shadow: 0 0 0 3px rgba(47,122,74,.16); }
+.meetups > p { margin: 0; line-height: 1.5; }
+@media (max-width: 700px) {
+  .meetups { padding: .8rem; }
+  .meetup-times span { flex: 1 1 30%; justify-content: center; }
+}
