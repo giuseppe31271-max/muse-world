@@ -3117,6 +3117,89 @@ function signTexture(text, sub, bg, fg) {
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   return tex;
 }
+
+/* Ciclo giorno/notte reale v5.8: posizione solare calcolata per l'Italia
+   settentrionale e orologio mostrato in Europe/Rome. La palette cambia in
+   modo graduale con l'altezza del sole, quindi alba e tramonto seguono la
+   stagione invece di un orario fisso inventato. */
+const MUSE_WORLD_TIME_ZONE = 'Europe/Rome';
+function romeClockParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('it-IT', {
+    timeZone: MUSE_WORLD_TIME_ZONE, hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date);
+  const get = (type) => Number(parts.find((part) => part.type === type)?.value || 0);
+  return { hour: get('hour') % 24, minute: get('minute') };
+}
+function museWorldSolarState(date = new Date()) {
+  const latitude = 45.06 * Math.PI / 180;
+  const longitude = 9.02;
+  const julianDay = date.getTime() / 86400000 + 2440587.5;
+  const n = julianDay - 2451545.0;
+  const meanLongitude = ((280.460 + 0.9856474 * n) % 360 + 360) % 360;
+  const anomaly = ((357.528 + 0.9856003 * n) % 360 + 360) % 360 * Math.PI / 180;
+  const eclipticLongitude = (meanLongitude + 1.915 * Math.sin(anomaly)
+    + 0.020 * Math.sin(2 * anomaly)) * Math.PI / 180;
+  const obliquity = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const rightAscension = Math.atan2(
+    Math.cos(obliquity) * Math.sin(eclipticLongitude), Math.cos(eclipticLongitude));
+  const declination = Math.asin(Math.sin(obliquity) * Math.sin(eclipticLongitude));
+  const gmst = ((18.697374558 + 24.06570982441908 * n) % 24 + 24) % 24;
+  const localSidereal = (gmst + longitude / 15) * Math.PI / 12;
+  let hourAngle = localSidereal - rightAscension;
+  while (hourAngle > Math.PI) hourAngle -= Math.PI * 2;
+  while (hourAngle < -Math.PI) hourAngle += Math.PI * 2;
+  const altitude = Math.asin(
+    Math.sin(declination) * Math.sin(latitude)
+    + Math.cos(declination) * Math.cos(latitude) * Math.cos(hourAngle));
+  const azimuth = Math.atan2(
+    Math.sin(hourAngle),
+    Math.cos(hourAngle) * Math.sin(latitude) - Math.tan(declination) * Math.cos(latitude)
+  ) + Math.PI;
+  const altitudeDeg = altitude * 180 / Math.PI;
+  const morning = hourAngle < 0;
+  let phase = 'notte'; let icon = '🌙';
+  if (altitudeDeg > 8) { phase = 'giorno'; icon = '☀️'; }
+  else if (altitudeDeg > -1) { phase = morning ? 'alba' : 'tramonto'; icon = morning ? '🌅' : '🌇'; }
+  else if (altitudeDeg > -10) { phase = morning ? 'prime luci' : 'crepuscolo'; icon = morning ? '🌅' : '🌆'; }
+  const clock = romeClockParts(date);
+  return {
+    date, altitudeDeg, azimuthDeg: azimuth * 180 / Math.PI, morning, phase, icon,
+    clock, clockText: `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`
+  };
+}
+const MUSE_WORLD_DAY_NIGHT_KEYS = [
+  { alt: -18, skyTop: '#05081f', skyMid: '#141735', skyHorizon: '#3a2a55', fog: '#1b1b3d', hemiSky: '#8fb0ff', hemiGround: '#3d2a24', hemi: .42, ambient: .10, sunColor: '#c7d9ff', sun: .62, warm: 1.12, rim: .30, exposure: .96, stars: .90, moon: 1, sunDisc: 0, lamp: 1, facade: .78, bulb: 1 },
+  { alt: -8, skyTop: '#17204d', skyMid: '#35406f', skyHorizon: '#b96a5e', fog: '#3b3458', hemiSky: '#a9bfff', hemiGround: '#50362d', hemi: .55, ambient: .14, sunColor: '#ffb08a', sun: .55, warm: 1.05, rim: .42, exposure: 1.00, stars: .45, moon: .75, sunDisc: 0, lamp: .95, facade: .72, bulb: .95 },
+  { alt: 0, skyTop: '#355f9e', skyMid: '#7fa8cf', skyHorizon: '#ffc27d', fog: '#8a7a72', hemiSky: '#bcd9ff', hemiGround: '#6b4a38', hemi: .72, ambient: .18, sunColor: '#ffd29a', sun: 1.05, warm: .55, rim: .35, exposure: 1.04, stars: .05, moon: .18, sunDisc: .92, lamp: .45, facade: .38, bulb: .55 },
+  { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .18, exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28 },
+  { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20 }
+];
+function museWorldPaletteAtAltitude(altitudeDeg) {
+  const keys = MUSE_WORLD_DAY_NIGHT_KEYS;
+  if (altitudeDeg <= keys[0].alt) return { ...keys[0] };
+  if (altitudeDeg >= keys[keys.length - 1].alt) return { ...keys[keys.length - 1] };
+  let i = 0;
+  while (i < keys.length - 2 && altitudeDeg > keys[i + 1].alt) i += 1;
+  const a = keys[i]; const b = keys[i + 1];
+  const raw = (altitudeDeg - a.alt) / (b.alt - a.alt);
+  const t = raw * raw * (3 - 2 * raw);
+  const out = { alt: altitudeDeg };
+  const rgb = (hex) => [1, 3, 5].map((pos) => parseInt(hex.slice(pos, pos + 2), 16));
+  for (const key of Object.keys(a)) {
+    if (key === 'alt') continue;
+    if (typeof a[key] === 'string') {
+      const ca = rgb(a[key]); const cb = rgb(b[key]);
+      out[key] = '#' + ca.map((v, idx) => Math.round(v + (cb[idx] - v) * t)
+        .toString(16).padStart(2, '0')).join('');
+    } else out[key] = a[key] + (b[key] - a[key]) * t;
+  }
+  return out;
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldDayNight = { museWorldSolarState, museWorldPaletteAtAltitude, romeClockParts };
+}
+
 function openWorld3D(mode, focus) {
   /* Difesa in profondità: nessun percorso apre la casa senza chiave di casa valida. */
   if (mode === 'casa' && !casaUnlocked) {
@@ -3128,11 +3211,12 @@ function openWorld3D(mode, focus) {
   const holder = $('#world3dCanvas');
   const title = $('#world3dTitle');
   const caption = $('#world3dCaption');
+  const clockBadge = $('#world3dClock');
   if (!modal || !holder) return;
   closeWorld3D();
   modal.hidden = false;
   document.body.classList.add('no-scroll');
-  title.textContent = mode === 'casa' ? '🏠 Casa privata di Muse&Giuse' : '🏮 Piazza di Muse World — 3D';
+  title.textContent = mode === 'casa' ? '🏠 Casa privata di Muse&Giuse' : '🏮 Piazza 3D';
   if (typeof THREE === 'undefined') {
     caption.textContent = 'Il motore 3D non si è caricato (connessione o CDN): la piazza resta esplorabile trascinando sulla scena e con gli angoli cliccabili. Riprova tra poco.';
     return;
@@ -3153,8 +3237,10 @@ function openWorld3D(mode, focus) {
   renderer.toneMappingExposure = 0.96;
   renderer.setSize(holder.clientWidth, holder.clientHeight);
   holder.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xaec6ff, 0x5a3325, 0.58));
-  scene.add(new THREE.AmbientLight(0xffe9c4, 0.13));
+  const hemiLight = new THREE.HemisphereLight(0xaec6ff, 0x5a3325, 0.58);
+  scene.add(hemiLight);
+  const ambientLight = new THREE.AmbientLight(0xffe9c4, 0.13);
+  scene.add(ambientLight);
   const moonLight = new THREE.DirectionalLight(0xc7d9ff, 0.78);
   moonLight.position.set(-14, 22, 10);
   moonLight.castShadow = true;
@@ -3167,6 +3253,95 @@ function openWorld3D(mode, focus) {
   warm.position.set(0, 6.5, 0); scene.add(warm);
   const rim = new THREE.DirectionalLight(0xff9d8a, 0.36);
   rim.position.set(16, 9, -14); scene.add(rim);
+  const dayNight = {
+    bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
+    skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
+    lampGlobes: [], lampHalos: [], starsMaterial: null, moonMesh: null,
+    sunMesh: null, sunHalo: null, concertPhase: ''
+  };
+  function updateDayNight(force = false) {
+    if (mode !== 'piazza') {
+      if (clockBadge) clockBadge.hidden = true;
+      return null;
+    }
+    const now = performance.now();
+    if (!force && now - dayNight.lastUpdateAt < 15000) return dayNight.state;
+    dayNight.lastUpdateAt = now;
+    const date = dayNight.overrideMs == null ? new Date() : new Date(dayNight.overrideMs);
+    const state = museWorldSolarState(date);
+    const palette = museWorldPaletteAtAltitude(state.altitudeDeg);
+    dayNight.state = state; dayNight.palette = palette; dayNight.bulb = palette.bulb;
+    scene.background.set(palette.skyMid);
+    scene.fog.color.set(palette.fog);
+    scene.fog.near = state.altitudeDeg > 2 ? 42 : 34;
+    scene.fog.far = state.altitudeDeg > 2 ? 105 : 88;
+    hemiLight.color.set(palette.hemiSky);
+    hemiLight.groundColor.set(palette.hemiGround);
+    hemiLight.intensity = palette.hemi;
+    ambientLight.intensity = palette.ambient;
+    moonLight.color.set(palette.sunColor);
+    moonLight.intensity = palette.sun;
+    const az = state.azimuthDeg * Math.PI / 180;
+    const alt = Math.max(-0.18, Math.min(1.15, state.altitudeDeg * Math.PI / 180));
+    if (state.altitudeDeg > -3) {
+      moonLight.position.set(Math.sin(az) * 26, 8 + Math.sin(alt) * 24, -Math.cos(az) * 26);
+    } else {
+      moonLight.position.set(-Math.sin(az) * 18, 22, Math.cos(az) * 14);
+    }
+    warm.intensity = palette.warm;
+    rim.intensity = palette.rim;
+    const concertLit = ['doors', 'live', 'closing'].includes(dayNight.concertPhase);
+    renderer.toneMappingExposure = concertLit ? Math.min(palette.exposure, 1.0) : palette.exposure;
+    if (dayNight.skyCanvas && dayNight.skyTexture) {
+      const g = dayNight.skyCanvas.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, palette.skyTop);
+      grad.addColorStop(0.34, palette.skyMid);
+      grad.addColorStop(0.50, palette.skyHorizon);
+      grad.addColorStop(0.56, palette.fog);
+      grad.addColorStop(1, palette.fog);
+      g.fillStyle = grad; g.fillRect(0, 0, 32, 512);
+      dayNight.skyTexture.needsUpdate = true;
+    }
+    dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade; });
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.105; });
+    dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.08 + palette.lamp * 1.05; });
+    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.22; });
+    if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = palette.stars;
+    if (dayNight.moonMesh) {
+      dayNight.moonMesh.material.opacity = palette.moon;
+      dayNight.moonMesh.visible = palette.moon > 0.02;
+      dayNight.moonMesh.position.set(-Math.sin(az) * 34, 17 + Math.max(0, -state.altitudeDeg) * 0.25, Math.cos(az) * 34);
+    }
+    if (dayNight.sunMesh) {
+      const sunY = Math.sin(alt) * 46;
+      dayNight.sunMesh.position.set(Math.sin(az) * 46, sunY, -Math.cos(az) * 46);
+      dayNight.sunMesh.material.opacity = palette.sunDisc;
+      dayNight.sunMesh.visible = palette.sunDisc > 0.02 && state.altitudeDeg > -2.5;
+    }
+    if (dayNight.sunHalo) {
+      dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
+      dayNight.sunHalo.material.opacity = palette.sunDisc * 0.24;
+      dayNight.sunHalo.visible = dayNight.sunMesh.visible;
+    }
+    if (clockBadge) {
+      clockBadge.hidden = false;
+      clockBadge.textContent = `${state.icon} ${state.clockText} · ${state.phase}`;
+      clockBadge.title = 'Ora reale Europe/Rome: cielo e luce seguono alba, giorno, tramonto e notte';
+    }
+    return state;
+  }
+  if (typeof window !== 'undefined') {
+    window.__museWorldDayNightTest = {
+      setTime(value) {
+        dayNight.overrideMs = typeof value === 'number' ? value : Date.parse(value);
+        return updateDayNight(true);
+      },
+      clearTime() { dayNight.overrideMs = null; return updateDayNight(true); },
+      state: () => dayNight.state,
+      palette: () => dayNight.palette
+    };
+  }
 
   const blockers = []; const zones = []; const animated = [];
   // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
@@ -4314,14 +4489,13 @@ function openWorld3D(mode, focus) {
     // verso le zone, neve ai bordi e riflessi caldi. Una sola texture,
     // leggera su mobile e molto più leggibile delle geometrie piatte.
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 32; skyCanvas.height = 512;
-    const sg = skyCanvas.getContext('2d');
-    const skyGrad = sg.createLinearGradient(0, 0, 0, 512);
-    skyGrad.addColorStop(0, '#090d2b'); skyGrad.addColorStop(0.45, '#1d2050');
-    skyGrad.addColorStop(0.72, '#4a3568'); skyGrad.addColorStop(1, '#9a5a5e');
-    sg.fillStyle = skyGrad; sg.fillRect(0, 0, 32, 512);
+    const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
+    dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(58, 28, 16),
-      new THREE.MeshBasicMaterial({ map: (() => { const t = new THREE.CanvasTexture(skyCanvas); t.encoding = THREE.sRGBEncoding; return t; })(), side: THREE.BackSide, fog: false }));
+      new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
+    sky.userData.noMerge = true;
     scene.add(sky);
+    updateDayNight(true);
 
     const groundCanvas = document.createElement('canvas');
     groundCanvas.width = groundCanvas.height = 1024;
@@ -4482,6 +4656,7 @@ function openWorld3D(mode, focus) {
         bumpMap: detailTex, bumpScale: 0.012, roughness: 0.9, metalness: 0.015
       });
       facadeCache.set(key, material);
+      dayNight.facadeMaterials.push(material);
       return material;
     };
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
@@ -4623,8 +4798,12 @@ function openWorld3D(mode, focus) {
       lightPool.position.set(x, 0.045, z);
       lightPool.renderOrder = 2;
       scene.add(lightPool);
-      sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
-      sphere(x, 4.85, z, 0.46, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
+      dayNight.lampPools.push(lightPool.material);
+      const lampGlobe = sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
+      dayNight.lampGlobes.push(lampGlobe.material);
+      const lampHalo = sphere(x, 4.85, z, 0.46, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
+      lampHalo.userData.noMerge = true;
+      dayNight.lampHalos.push(lampHalo.material);
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
     }
     for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [17, 12, 1]]) {
@@ -4632,7 +4811,18 @@ function openWorld3D(mode, focus) {
       const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
       block(x, z, 0.8 * s, 0.8 * s);
     }
-    sphere(-19, 14.5, -27, 1.55, 0xffe9a8, { emissive: 0xffe9a8 });
+    dayNight.moonMesh = sphere(-19, 14.5, -27, 1.55, 0xffe9a8,
+      { emissive: 0xffe9a8, transparent: true, opacity: 1, fog: false });
+    dayNight.moonMesh.userData.noMerge = true;
+    dayNight.moonMesh.material.bumpMap = null;
+    dayNight.sunMesh = sphere(24, 18, -34, 1.9, 0xfff2b8,
+      { emissive: 0xffdf7d, transparent: true, opacity: 0, fog: false });
+    dayNight.sunMesh.userData.noMerge = true;
+    dayNight.sunMesh.material.bumpMap = null;
+    dayNight.sunHalo = sphere(24, 18, -34, 3.4, 0xffd27d,
+      { emissive: 0xffb84d, transparent: true, opacity: 0, fog: false });
+    dayNight.sunHalo.userData.noMerge = true;
+    dayNight.sunHalo.material.bumpMap = null;
     {
       const n = 260; const pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -4641,7 +4831,10 @@ function openWorld3D(mode, focus) {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.88 })));
+      dayNight.starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.88, fog: false });
+      const stars = new THREE.Points(geo, dayNight.starsMaterial);
+      stars.userData.noMerge = true;
+      scene.add(stars);
     }
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
     // cittadini veri in scena SOLO se attivi nel registro nelle ultime 2 ore.
@@ -4820,6 +5013,7 @@ function openWorld3D(mode, focus) {
   }
 
   mergeStaticGeometry();
+  updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: -0.04 };
   const keys = {};
   const joy = { x: 0, y: 0 };
@@ -4936,7 +5130,7 @@ function openWorld3D(mode, focus) {
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
     for (const a of animated) {
-      if (a.kind === 'bulb') a.obj.material.emissiveIntensity = 0.65 + Math.sin(t * 2.4 + a.phase) * 0.35;
+      if (a.kind === 'bulb') a.obj.material.emissiveIntensity = (0.65 + Math.sin(t * 2.4 + a.phase) * 0.35) * dayNight.bulb;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
       else if (a.kind === 'robot' || a.kind === 'concertRobot' || a.kind === 'bandRobot') {
         // Band: animazioni agganciate al tempo musicale del brano in corso.
@@ -5037,9 +5231,11 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
     }
+    updateDayNight(false);
     const concertState = mode === 'piazza'
       ? updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), t)
       : null;
+    dayNight.concertPhase = concertState ? concertState.phase : '';
     let nearest = null; let nearestDist = Infinity;
     for (const z of zones) {
       const d = Math.hypot(player.x - z.x, player.z - z.z);
