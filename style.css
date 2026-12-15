@@ -1049,3 +1049,102 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   .concert-overlay .btn-primary { min-height:44px; padding:.65rem .8rem; }
   .world3d-caption { bottom:.65rem; max-height:4.6rem; overflow:hidden; }
 }
+
+/* ---------- v5.6.1: controlli mobile liberi + overlay collassabile ---------- */
+.world3d-hud { z-index: 20; pointer-events: none; }
+.world3d-hud button { pointer-events: auto; }
+.world3d-caption {
+  z-index: 5;
+  pointer-events: none;
+  bottom: calc(.75rem + env(safe-area-inset-bottom, 0px));
+}
+.concert-overlay {
+  z-index: 12;
+  pointer-events: auto;
+  bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px));
+}
+.concert-overlay-toggle {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: .55rem .8rem;
+  border: 1px solid rgba(255,233,196,.55);
+  border-radius: 999px;
+  background: rgba(255,184,77,.16);
+  color: #fff3df;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.concert-overlay.is-collapsed {
+  width: auto;
+  padding: .35rem;
+  border-radius: 999px;
+}
+.concert-overlay.is-collapsed > #concertOverlayBody,
+.concert-overlay.is-collapsed > #concertOverlayAudio { display: none !important; }
+.joystick {
+  z-index: 30;
+  pointer-events: auto;
+  left: calc(1rem + env(safe-area-inset-left, 0px));
+  bottom: calc(5.9rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 14px 34px rgba(0,0,0,.34), inset 0 0 0 1px rgba(255,255,255,.12);
+}
+#joystickKnob { pointer-events: none; }
+@media (max-width: 700px) {
+  .concert-overlay {
+    top: calc(5.15rem + env(safe-area-inset-top, 0px));
+    right: calc(.65rem + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    left: .65rem;
+    width: auto;
+    max-height: min(42dvh, 330px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: none;
+    align-items: stretch;
+  }
+  .concert-overlay.is-collapsed {
+    left: auto;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .concert-overlay-toggle { align-self: flex-start; }
+  .concert-overlay.is-collapsed .concert-overlay-toggle { align-self: auto; }
+  .world3d-caption {
+    left: calc(8.9rem + env(safe-area-inset-left, 0px));
+    right: calc(.65rem + env(safe-area-inset-right, 0px));
+    bottom: calc(.65rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    max-height: 4.9rem;
+    margin: 0;
+    padding: .62rem .72rem;
+    transform: none;
+    text-align: left;
+    font-size: .86rem;
+    line-height: 1.35;
+  }
+  .joystick {
+    width: 112px;
+    height: 112px;
+    bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 380px) {
+  .world3d-caption { left: calc(8.65rem + env(safe-area-inset-left, 0px)); font-size: .82rem; }
+  .joystick { left: calc(.8rem + env(safe-area-inset-left, 0px)); }
+}
+@media (max-width: 700px) {
+  .world3d-hud { flex-wrap: nowrap; }
+  .world3d-hud strong {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .98rem;
+  }
+  .world3d-hud .btn-secondary { flex: 0 0 auto; margin-left: auto; }
+  .world3d-caption { max-height: 5.65rem; }
+}
+@media (max-width: 380px) {
+  .world3d-hud strong { font-size: .9rem; }
+  .world3d-caption { font-size: .8rem; }
+}

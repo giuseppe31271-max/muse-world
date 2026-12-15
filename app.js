@@ -2975,6 +2975,20 @@ function setupWorld3D() {
   restoreCasaKey();
   const close = $('#world3dClose');
   if (close) close.addEventListener('click', closeWorld3D);
+  const concertOverlay = $('#concertOverlay');
+  const concertToggle = $('#concertOverlayToggle');
+  if (concertOverlay && concertToggle && !concertToggle.dataset.bound) {
+    concertToggle.dataset.bound = '1';
+    const setConcertCollapsed = (collapsed) => {
+      concertOverlay.classList.toggle('is-collapsed', collapsed);
+      concertToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      concertToggle.innerHTML = collapsed ? '🎄 Concerto <span aria-hidden="true">▸</span>' : '🎄 Concerto <span aria-hidden="true">▾</span>';
+    };
+    if (window.matchMedia('(max-width: 700px)').matches) setConcertCollapsed(true);
+    concertToggle.addEventListener('click', () => {
+      setConcertCollapsed(!concertOverlay.classList.contains('is-collapsed'));
+    });
+  }
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && world3dState) closeWorld3D();
   });
@@ -3048,41 +3062,84 @@ function openWorld3D(mode, focus) {
   }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(mode === 'casa' ? 0x241a3d : 0x141735);
-  scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 30, mode === 'casa' ? 42 : 72);
+  scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 34, mode === 'casa' ? 42 : 88);
   const camera = new THREE.PerspectiveCamera(68, holder.clientWidth / Math.max(1, holder.clientHeight), 0.1, 120);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
-  renderer.setPixelRatio(Math.min(isSmallScreen ? 1.45 : 1.8, window.devicePixelRatio || 1));
+  const maxPixelRatio = Math.min(isSmallScreen ? 1.65 : 2, window.devicePixelRatio || 1);
+  let currentPixelRatio = Math.min(maxPixelRatio, isSmallScreen ? 1.35 : 1.6);
+  renderer.setPixelRatio(currentPixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.88;
+  renderer.toneMappingExposure = 0.96;
   renderer.setSize(holder.clientWidth, holder.clientHeight);
   holder.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0x9fb8ff, 0x4a2c22, 0.46));
-  scene.add(new THREE.AmbientLight(0xffe9c4, 0.16));
-  const moonLight = new THREE.DirectionalLight(0xbfd4ff, 0.62);
+  scene.add(new THREE.HemisphereLight(0xaec6ff, 0x5a3325, 0.58));
+  scene.add(new THREE.AmbientLight(0xffe9c4, 0.13));
+  const moonLight = new THREE.DirectionalLight(0xc7d9ff, 0.78);
   moonLight.position.set(-14, 22, 10);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(isSmallScreen ? 1024 : 2048, isSmallScreen ? 1024 : 2048);
   moonLight.shadow.camera.left = -24; moonLight.shadow.camera.right = 24;
   moonLight.shadow.camera.top = 24; moonLight.shadow.camera.bottom = -24;
-  moonLight.shadow.camera.far = 55; moonLight.shadow.bias = -0.00035;
+  moonLight.shadow.camera.far = 55; moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 3;
   scene.add(moonLight);
-  const warm = new THREE.PointLight(0xffb84d, 0.92, 38, 1.35);
+  const warm = new THREE.PointLight(0xffb84d, 1.12, 42, 1.45);
   warm.position.set(0, 6.5, 0); scene.add(warm);
-  const rim = new THREE.DirectionalLight(0xff9d8a, 0.28);
+  const rim = new THREE.DirectionalLight(0xff9d8a, 0.36);
   rim.position.set(16, 9, -14); scene.add(rim);
 
   const blockers = []; const zones = []; const animated = [];
+  // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
+  // Una sola canvas 256px, ripetuta: dettaglio visivo senza asset esterni pesanti.
+  const detailCanvas = document.createElement('canvas');
+  detailCanvas.width = detailCanvas.height = 256;
+  {
+    const dg = detailCanvas.getContext('2d');
+    dg.fillStyle = '#808080'; dg.fillRect(0, 0, 256, 256);
+    let seed = 1234567;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let i = 0; i < 5200; i++) {
+      const v = 96 + Math.floor(rnd() * 72);
+      dg.fillStyle = `rgb(${v},${v},${v})`;
+      dg.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 1 + rnd() * 2);
+    }
+    dg.globalAlpha = 0.2;
+    for (let y = 0; y < 256; y += 4) {
+      dg.fillStyle = y % 8 ? '#6f6f6f' : '#969696';
+      dg.fillRect(0, y, 256, 1);
+    }
+    dg.globalAlpha = 0.13;
+    for (let i = 0; i < 90; i++) {
+      dg.strokeStyle = i % 2 ? '#5f5f5f' : '#a8a8a8';
+      dg.lineWidth = 1;
+      dg.beginPath();
+      const y = rnd() * 256;
+      dg.moveTo(0, y); dg.bezierCurveTo(70, y + rnd() * 8 - 4, 180, y + rnd() * 8 - 4, 256, y);
+      dg.stroke();
+    }
+  }
+  const detailTex = new THREE.CanvasTexture(detailCanvas);
+  detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
+  detailTex.repeat.set(3, 3);
+  detailTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const matCache = new Map();
   const mat = (color, opts) => {
     if (!opts || (!opts.emissive && !opts.transparent)) {
-      if (!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04 }));
+      if (!matCache.has(color)) {
+        matCache.set(color, new THREE.MeshStandardMaterial({
+          color, roughness: 0.8, metalness: 0.025,
+          bumpMap: detailTex, bumpScale: 0.016
+        }));
+      }
       return matCache.get(color);
     }
-    return new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05, ...(opts || {}) });
+    return new THREE.MeshStandardMaterial({
+      color, roughness: 0.74, metalness: 0.03,
+      bumpMap: detailTex, bumpScale: 0.012, ...(opts || {})
+    });
   };
   function box(x, y, z, w, h, d, color, opts) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
@@ -3116,20 +3173,34 @@ function openWorld3D(mode, focus) {
   }
   function xmasTree(x, z, scale) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
-    const tiers = [[1.25, 1.7, 1.35], [0.95, 1.45, 2.25], [0.62, 1.2, 3.05]];
-    for (const [r, h, y] of tiers) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 18), mat(0x276b3f));
-      cone.position.set(x, y * scale, z); scene.add(cone);
+    const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
+    tiers.forEach(([r, h, y], idx) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 22),
+        mat(idx % 2 ? 0x276b3f : 0x1f5233));
+      cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.72 * scale, h * 0.42 * scale, 22), mat(0xeaf2ff));
+      snowCap.position.set(x, (y + h * 0.28) * scale, z);
+      snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
+    });
+    // Ghirlanda a spirale e palline statiche: ricchezza senza nuove luci dinamiche.
+    const garlandColors = [0xffd93b, 0xff7a6b, 0x9fd8ff, 0xffb3d9, 0xfff3df];
+    for (let i = 0; i < 58; i++) {
+      const t = i / 58; const a = t * Math.PI * 8.5 + 0.6;
+      const r = (1.24 - t * 0.82) * scale;
+      sphere(x + Math.cos(a) * r, (0.78 + t * 3.0) * scale, z + Math.sin(a) * r,
+        (0.045 + (i % 4) * 0.008) * scale, garlandColors[i % garlandColors.length],
+        { emissive: garlandColors[i % garlandColors.length], roughness: 0.32, metalness: 0.18 });
     }
     const colors = [0xffd93b, 0xff7a6b, 0x7ee2a8, 0x9fd8ff, 0xffb3d9];
-    for (let i = 0; i < 42; i++) {
-      const t = i / 42; const a = t * Math.PI * 7;
+    for (let i = 0; i < 54; i++) {
+      const t = i / 54; const a = t * Math.PI * 7.6;
       const r = (1.2 - t * 0.75) * scale;
       const b = sphere(x + Math.cos(a) * r, (0.8 + t * 2.9) * scale, z + Math.sin(a) * r,
         0.055 * scale, colors[i % colors.length], { emissive: colors[i % colors.length] });
       animated.push({ obj: b, kind: 'bulb', phase: i * 0.45 });
     }
-    const star = sphere(x, 3.85 * scale, z, 0.16 * scale, 0xffd93b, { emissive: 0xffd93b });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22 * scale), mat(0xffd93b, { emissive: 0xffd93b, roughness: 0.25, metalness: 0.25 }));
+    star.position.set(x, 4.08 * scale, z); star.scale.y = 1.45; scene.add(star);
     animated.push({ obj: star, kind: 'star', phase: 0 });
     block(x, z, 0.85 * scale, 0.85 * scale);
   }
@@ -3154,7 +3225,7 @@ function openWorld3D(mode, focus) {
     g.fillText(sub || '', 256, 126);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-    spr.scale.set(1.42, 0.47, 1); spr.renderOrder = 4;
+    spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
   }
   /* Robot vero v4.1: felpa col cappuccio, schermo-faccia con occhi
@@ -3190,6 +3261,22 @@ function openWorld3D(mode, focus) {
     const backPack = part(new THREE.SphereGeometry(0.34, 18, 14), dark, 0, 1.12, -0.34);
     backPack.scale.set(1.05, 1.18, 0.48);
     part(new THREE.BoxGeometry(0.42, 0.1, 0.04), light, 0, 1.28, -0.5);
+    // Ombra di contatto morbida: ancora il robot al suolo anche con ombre leggere.
+    const contactShadow = new THREE.Mesh(new THREE.CircleGeometry(0.58, 28),
+      new THREE.MeshBasicMaterial({ color: 0x090716, transparent: true, opacity: 0.34, depthWrite: false }));
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, 0.018, 0.02);
+    contactShadow.scale.set(1, 0.72, 1);
+    contactShadow.renderOrder = 1;
+    g.add(contactShadow);
+    // Cuciture, spallacci e riflettenti: il retro resta leggibile in esplorazione.
+    for (const side of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.09, 0.72, 0.035), dark, side * 0.28, 1.08, -0.545);
+      part(new THREE.BoxGeometry(0.11, 0.045, 0.04), 0xffe9c4, side * 0.28, 1.3, -0.555,
+        { emissive: 0x6b4a1f });
+      part(new THREE.BoxGeometry(0.025, 0.74, 0.025), light, side * 0.39, 1.0, 0.285);
+    }
+    part(new THREE.BoxGeometry(0.68, 0.035, 0.03), light, 0, 1.39, 0.29);
     for (const side of [-1, 1]) part(new THREE.BoxGeometry(0.07, 0.62, 0.035), light, side * 0.34, 1.02, 0.29);
     part(new THREE.BoxGeometry(0.46, 0.26, 0.07), light, 0, 0.78, 0.29);               // tasca a marsupio
     part(new THREE.BoxGeometry(0.045, 0.8, 0.03), 0xffe9c4, 0, 1.02, 0.285);          // zip
@@ -3311,7 +3398,7 @@ function openWorld3D(mode, focus) {
     }
     const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
     if (o.tagScale) tag.scale.multiplyScalar(o.tagScale);
-    tag.position.y = o.tagY || 2.82; g.add(tag);
+    tag.position.y = o.tagY || 2.68; g.add(tag);
     g.position.set(x, o.baseY || 0, z);
     if (Number.isFinite(o.fixedYaw)) g.rotation.y = o.fixedYaw;
     g.userData.arms = arms;
@@ -3325,7 +3412,7 @@ function openWorld3D(mode, focus) {
       role: o.bandRole || '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
       baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, legs, headGroup, eyes,
-      wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
+      tag, tagScale: o.tagScale || 1, wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
     if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
     return g;
   }
@@ -4166,8 +4253,8 @@ function openWorld3D(mode, focus) {
     const worldToCanvas = (x, z) => [center + x * 23.2, center + z * 23.2];
     gg.fillStyle = '#4e302d'; gg.fillRect(0, 0, 1024, 1024);
     const baseGrad = gg.createRadialGradient(center, center, 40, center, center, 512);
-    baseGrad.addColorStop(0, '#96604a'); baseGrad.addColorStop(0.48, '#7c4c3e');
-    baseGrad.addColorStop(0.82, '#5d3a3d'); baseGrad.addColorStop(1, '#352642');
+    baseGrad.addColorStop(0, '#7d4f3c'); baseGrad.addColorStop(0.48, '#684034');
+    baseGrad.addColorStop(0.82, '#4e3038'); baseGrad.addColorStop(1, '#2d2138');
     gg.fillStyle = baseGrad; gg.beginPath(); gg.arc(center, center, 512, 0, Math.PI * 2); gg.fill();
     // Pietre concentriche e giunti radiali
     for (let r = 54; r <= 500; r += 42) {
@@ -4194,7 +4281,7 @@ function openWorld3D(mode, focus) {
       gg.setLineDash([]);
     }
     // Medaglione centrale e neve sparsa
-    gg.fillStyle = '#a86a4c'; gg.beginPath(); gg.arc(center, center, 92, 0, Math.PI * 2); gg.fill();
+    gg.fillStyle = '#8a563e'; gg.beginPath(); gg.arc(center, center, 92, 0, Math.PI * 2); gg.fill();
     gg.strokeStyle = '#ffe2b2'; gg.lineWidth = 7; gg.beginPath(); gg.arc(center, center, 84, 0, Math.PI * 2); gg.stroke();
     gg.fillStyle = '#ffd93b'; gg.font = 'bold 72px Georgia'; gg.textAlign = 'center'; gg.fillText('✦', center, center + 25);
     for (let i = 0; i < 850; i++) {
@@ -4206,10 +4293,10 @@ function openWorld3D(mode, focus) {
     const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
     groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72),
-      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.02 }));
+      new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.035, roughness: 0.82, metalness: 0.025 }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
-      new THREE.MeshStandardMaterial({ color: 0xdceaff, roughness: 0.95 }));
+      new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
     outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
     outerSnow.receiveShadow = true; scene.add(outerSnow);
     // Percorsi 3D leggibili dal centro alle zone (nessun tasto spoiler:
@@ -4217,7 +4304,7 @@ function openWorld3D(mode, focus) {
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
       const len = Math.hypot(tx, tz);
       const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len),
-        new THREE.MeshStandardMaterial({ color: 0xc9a06b, roughness: 0.92, transparent: true, opacity: 0.5 }));
+        new THREE.MeshStandardMaterial({ color: 0xc9a06b, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.9, transparent: true, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -1 }));
       path.rotation.x = -Math.PI / 2;
       path.rotation.z = Math.atan2(tx, tz);
       path.position.set(tx / 2, 0.018, tz / 2);
@@ -4241,8 +4328,87 @@ function openWorld3D(mode, focus) {
       patch.receiveShadow = true; scene.add(patch);
     }
 
+    // Facciate procedurali: intonaco, pietra, finestre con tende, balconi e
+    // cornicioni in due canvas cache-abili per variante. Molto più dettaglio
+    // delle finestre-box, con meno geometrie e una sola draw call per variante.
+    const facadeCache = new Map();
+    const facadeMaterial = (baseColor, variant) => {
+      const key = `${baseColor}|${variant}`;
+      if (facadeCache.has(key)) return facadeCache.get(key);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 768;
+      const e = document.createElement('canvas'); e.width = 512; e.height = 768;
+      const g = c.getContext('2d'); const eg = e.getContext('2d');
+      const base = `#${baseColor.toString(16).padStart(6, '0')}`;
+      const grad = g.createLinearGradient(0, 0, 0, 768);
+      grad.addColorStop(0, base); grad.addColorStop(0.72, base); grad.addColorStop(1, '#211a3d');
+      g.fillStyle = grad; g.fillRect(0, 0, 512, 768);
+      eg.fillStyle = '#000'; eg.fillRect(0, 0, 512, 768);
+      let seed = 9000 + variant * 7919 + baseColor % 10007;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < 2600; i++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)';
+        g.fillRect(rnd() * 512, rnd() * 768, 1 + rnd() * 4, 1 + rnd() * 3);
+      }
+      // Cornicioni e basamento in pietra
+      g.fillStyle = 'rgba(255,233,196,.2)'; g.fillRect(0, 18, 512, 18);
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 42, 512, 10);
+      g.fillStyle = '#4a3550'; g.fillRect(0, 650, 512, 118);
+      g.strokeStyle = 'rgba(255,233,196,.18)'; g.lineWidth = 3;
+      for (let y = 672; y < 768; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+      for (let x = 32; x < 512; x += 74) { g.beginPath(); g.moveTo(x, 650); g.lineTo(x - 18, 768); g.stroke(); }
+      // Finestre: telaio, vetro, tenda, davanzale, balconcino e luce emissiva
+      for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+        const x = 58 + col * 150; const y = 86 + row * 138;
+        const lit = ((variant + row * 2 + col) % 5) !== 0;
+        const cool = ((variant + row + col) % 7) === 0;
+        g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(x - 9, y - 8, 104, 116);
+        g.fillStyle = '#e8dcc8'; g.fillRect(x - 5, y - 5, 96, 108);
+        const glass = g.createLinearGradient(x, y, x + 86, y + 98);
+        if (lit) { glass.addColorStop(0, cool ? '#cfe9ff' : '#ffe6a8'); glass.addColorStop(1, cool ? '#6f9fe8' : '#ff9d3c'); }
+        else { glass.addColorStop(0, '#252b52'); glass.addColorStop(1, '#10142e'); }
+        g.fillStyle = glass; g.fillRect(x, y, 86, 98);
+        if (lit) {
+          eg.fillStyle = cool ? '#8fc4ff' : '#ffb84d'; eg.fillRect(x, y, 86, 98);
+          eg.fillStyle = 'rgba(255,255,255,.55)'; eg.fillRect(x + 8, y + 8, 24, 82);
+        }
+        g.fillStyle = 'rgba(90,45,70,.72)';
+        g.fillRect(x, y, 18 + ((row + col + variant) % 3) * 5, 98);
+        g.fillRect(x + 68 - ((row + variant) % 3) * 4, y, 18, 98);
+        g.strokeStyle = 'rgba(58,42,99,.9)'; g.lineWidth = 5;
+        g.strokeRect(x, y, 86, 98);
+        g.beginPath(); g.moveTo(x + 43, y); g.lineTo(x + 43, y + 98); g.stroke();
+        g.beginPath(); g.moveTo(x, y + 49); g.lineTo(x + 86, y + 49); g.stroke();
+        g.fillStyle = '#f7f1e3'; g.fillRect(x - 10, y + 103, 106, 9);
+        if ((row + col + variant) % 3 === 0) {
+          g.strokeStyle = 'rgba(20,16,48,.92)'; g.lineWidth = 5;
+          g.strokeRect(x - 13, y + 76, 112, 42);
+          for (let bx = x - 4; bx < x + 96; bx += 14) {
+            g.beginPath(); g.moveTo(bx, y + 76); g.lineTo(bx, y + 118); g.stroke();
+          }
+          g.fillStyle = '#2f7a4a'; g.fillRect(x - 8, y + 112, 102, 12);
+          for (let f = 0; f < 7; f++) {
+            g.fillStyle = ['#ff7a6b', '#ffd93b', '#ffb3d9'][f % 3];
+            g.beginPath(); g.arc(x + 4 + f * 14, y + 112, 5, 0, Math.PI * 2); g.fill();
+          }
+        }
+      }
+      // Porta e vetrina al piano terra
+      g.fillStyle = '#2b1d3d'; g.fillRect(206, 646, 100, 122);
+      g.fillStyle = '#ffd27d'; g.fillRect(220, 662, 72, 54);
+      eg.fillStyle = '#ff9d3c'; eg.fillRect(220, 662, 72, 54);
+      g.strokeStyle = '#e8dcc8'; g.lineWidth = 6; g.strokeRect(206, 646, 100, 122);
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
+      const material = new THREE.MeshStandardMaterial({
+        map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
+        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.9, metalness: 0.015
+      });
+      facadeCache.set(key, material);
+      return material;
+    };
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
-    const buildingColors = [0x25204a, 0x30245a, 0x3a2a52, 0x2a2148, 0x3d2b4c];
+    const buildingColors = [0x352a5e, 0x403064, 0x4a3560, 0x382a58, 0x503a5c];
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + 0.08;
       const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
@@ -4258,16 +4424,14 @@ function openWorld3D(mode, focus) {
           0.42, 1.0, 0.42, 0x7a4a3a);
         chimney.castShadow = true;
       }
-      for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
-        if ((i + row * 2 + col) % 4 === 0) continue;
-        const localX = (col - 1) * 1.18;
-        const wx = x * 0.925 - Math.sin(a) * localX;
-        const wz = z * 0.925 + Math.cos(a) * localX;
-        const win = box(wx, 1.25 + row * 1.35, wz, 0.48, 0.64, 0.07,
-          (row + col + i) % 5 ? 0xffd27d : 0x9fd8ff,
-          { emissive: (row + col + i) % 5 ? 0xffc46b : 0x5b8def });
-        win.lookAt(0, win.position.y, 0);
-      }
+      const facade = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.42, h),
+        facadeMaterial(buildingColors[i % buildingColors.length], i % 5)
+      );
+      facade.position.set(x * 0.925, h / 2, z * 0.925);
+      facade.lookAt(0, h / 2, 0);
+      facade.receiveShadow = true;
+      scene.add(facade);
       if (i % 4 === 1) {
         const awning = box(x * 0.895, 1.05, z * 0.895, 2.7, 0.12, 0.85, i % 8 ? 0xd63a2f : 0x2f7a4a);
         awning.lookAt(0, 1.05, 0); awning.rotation.x = -0.28;
@@ -4376,6 +4540,12 @@ function openWorld3D(mode, focus) {
       block(x, z, 1.05, 0.55);
     }
     for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6], [-6, 12.5], [6, 12.5], [-16, -8], [16, -8]]) {
+      const lightPool = new THREE.Mesh(new THREE.CircleGeometry(2.35, 36),
+        new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.11, depthWrite: false }));
+      lightPool.rotation.x = -Math.PI / 2;
+      lightPool.position.set(x, 0.045, z);
+      lightPool.renderOrder = 2;
+      scene.add(lightPool);
       sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
       sphere(x, 4.85, z, 0.46, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
@@ -4538,11 +4708,11 @@ function openWorld3D(mode, focus) {
       if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
           && obj.geometry.attributes.position) {
-        const key = `${obj.material.color.getHex()}|${obj.material.emissive ? obj.material.emissive.getHex() : 0}`;
-        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [] });
+        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness].join('|');
+        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [] });
         const bucket = buckets.get(key);
         const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
-        const pos = geo.attributes.position; const nor = geo.attributes.normal;
+        const pos = geo.attributes.position; const nor = geo.attributes.normal; const uv = geo.attributes.uv;
         const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
         const v = new THREE.Vector3(); const n = new THREE.Vector3();
         for (let i = 0; i < pos.count; i++) {
@@ -4551,6 +4721,8 @@ function openWorld3D(mode, focus) {
           if (nor) { n.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize(); }
           else { n.set(0, 1, 0); }
           bucket.nor.push(n.x, n.y, n.z);
+          if (uv) bucket.uv.push(uv.getX(i), uv.getY(i));
+          else bucket.uv.push(0, 0);
         }
         removable.push(obj);
         return;
@@ -4563,6 +4735,7 @@ function openWorld3D(mode, focus) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bucket.pos), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.nor), 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2));
       const merged = new THREE.Mesh(geo, bucket.material);
       merged.castShadow = true; merged.receiveShadow = true;
       scene.add(merged);
@@ -4630,6 +4803,9 @@ function openWorld3D(mode, focus) {
   };
   world3dState = { renderer, raf: 0, onResize, cleanup };
   const clock = new THREE.Clock();
+  let lastFrameAt = performance.now();
+  let frameTimeEma = 16.7;
+  let framesSinceResize = 0;
   const defaultCaption = caption.textContent;
   function tick() {
     if (!world3dState) {
@@ -4638,6 +4814,21 @@ function openWorld3D(mode, focus) {
       return;
     }
     world3dState.raf = requestAnimationFrame(tick);
+    const frameNow = performance.now();
+    frameTimeEma = frameTimeEma * 0.94 + Math.min(80, frameNow - lastFrameAt) * 0.06;
+    lastFrameAt = frameNow;
+    framesSinceResize += 1;
+    if (framesSinceResize >= 110) {
+      framesSinceResize = 0;
+      let nextPixelRatio = currentPixelRatio;
+      if (frameTimeEma > 23 && currentPixelRatio > 1) nextPixelRatio = Math.max(1, currentPixelRatio - 0.18);
+      else if (frameTimeEma < 14.5 && currentPixelRatio < maxPixelRatio) nextPixelRatio = Math.min(maxPixelRatio, currentPixelRatio + 0.12);
+      if (Math.abs(nextPixelRatio - currentPixelRatio) > 0.01) {
+        currentPixelRatio = nextPixelRatio;
+        renderer.setPixelRatio(currentPixelRatio);
+        renderer.setSize(holder.clientWidth, holder.clientHeight);
+      }
+    }
     const dt = Math.min(0.05, clock.getDelta());
     const t = clock.elapsedTime;
     let fwd = 0; let strafe = 0;
@@ -4682,6 +4873,11 @@ function openWorld3D(mode, focus) {
             ? Math.abs(Math.sin(beat + a.phase)) * (a.role === 'batteria' ? 0.075 : 0.045)
             : Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
         a.obj.position.y = (a.baseY || 0) + concertBounce;
+        if (a.tag) {
+          const tagDist = camera.position.distanceTo(a.obj.position);
+          const tagFactor = Math.max(0.68, Math.min(1.04, tagDist / 7.5)) * (a.tagScale || 1);
+          a.tag.scale.set(1.14 * tagFactor, 0.375 * tagFactor, 1);
+        }
         const moving = Boolean(a.wander && Math.hypot(a.wander.tx - a.obj.position.x, a.wander.tz - a.obj.position.z) >= 0.25);
         if (a.legs) {
           const legSwing = moving ? Math.sin(t * 7.2 + a.phase) * 0.62
