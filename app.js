@@ -4434,15 +4434,11 @@ function openWorld3D(mode, focus) {
       // Durante l'evento lo spettatore parte già rivolto verso il palco.
       start = { x: 4.2, z: -2.2, yaw: -0.72 };
     } else {
-      start = { x: 0, z: 12.6, yaw: 0 };
+      // Ingresso neutro, fuori dalle zone con caption contestuale:
+      // gli angoli della piazza si scoprono camminando, senza spoiler testuali.
+      start = { x: 0, z: 8.15, yaw: 0 };
     }
-    caption.textContent = concertStateAtOpen && concertStateAtOpen.phase === 'doors'
-      ? '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.'
-      : concertStateAtOpen && concertStateAtOpen.phase === 'live'
-        ? `🎶 ${concertStateAtOpen.segment.title} — ${concertStateAtOpen.line}`
-        : presentCitizens.length
-          ? '🏮 Benvenuto in piazza: cittadini veri presenti ora, abitanti simulati etichettati e angoli da scoprire. Esplora!'
-          : '🏮 Benvenuto in piazza: esplora gli angoli, ora ci sono gli abitanti simulati (etichettati); i cittadini veri compaiono solo quando fanno davvero un giro.';
+    caption.textContent = '🏮 Benvenuto in piazza: muoviti con calma e scopri gli angoli camminando.';
   } else {
     bounds = { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), mat(0x9a6a4a));
@@ -4634,7 +4630,7 @@ function openWorld3D(mode, focus) {
   };
   world3dState = { renderer, raf: 0, onResize, cleanup };
   const clock = new THREE.Clock();
-  let lastCaption = caption.textContent;
+  const defaultCaption = caption.textContent;
   function tick() {
     if (!world3dState) {
       document.removeEventListener('keydown', keyDown);
@@ -4776,12 +4772,15 @@ function openWorld3D(mode, focus) {
       const d = Math.hypot(player.x - z.x, player.z - z.z);
       if (d < z.r && d < nearestDist) { nearest = z; nearestDist = d; }
     }
-    let text = nearest ? nearest.text : lastCaption;
-    if (concertState && concertState.phase === 'doors') {
+    let text = nearest ? nearest.text : defaultCaption;
+    // Le caption dell'evento compaiono solo nell'area del palco/platea:
+    // all'ingresso la caption resta neutra finché non ci si avvicina.
+    const nearConcertArea = Math.hypot(player.x - 9.2, player.z + 8.2) <= 8.5;
+    if (nearConcertArea && concertState && concertState.phase === 'doors') {
       text = '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.';
-    } else if (concertState && concertState.phase === 'live') {
+    } else if (nearConcertArea && concertState && concertState.phase === 'live') {
       text = `🎶 ${concertState.segment.title} — ${concertState.line}`;
-    } else if (concertState && concertState.phase === 'closing') {
+    } else if (nearConcertArea && concertState && concertState.phase === 'closing') {
       text = '🎄 Grazie per essere stati in piazza: il palco torna vuoto, Muse World resta aperta.';
     }
     if (caption.textContent !== text) caption.textContent = text;
