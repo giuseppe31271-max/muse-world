@@ -1,4 +1,4 @@
-/* Muse World v5.5 chiave elettronica di casa (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v5.6 piazza 3D ampliata (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
@@ -360,7 +360,8 @@ const OUTFIT_CATALOG = [
   { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 16, color: '#d63a2f' },
   { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 16, color: '#3d5f8f' },
   { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 16, color: '#2f7a4a' },
-  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 16, color: '#7a4a9e' }
+  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 16, color: '#7a4a9e' },
+  { id: 'hoodie-nera-graffiti', slot: 'outfit', emoji: '🖤', name: 'Felpa nera graffiti', price: 16, color: '#17171f', pattern: 'graffiti' }
 ];
 function outfitItem(id) { return OUTFIT_CATALOG.find((i) => i.id === id) || null; }
 
@@ -680,28 +681,52 @@ function accessorySVG(kind, color) {
 }
 
 function avatarSVG(cfg) {
-  const { color, eye, accessory, host } = cfg;
-  const dark = shade(color, 0.78);
-  const light = shade(color, 1.28);
-  const eyeGlow = host
-    ? `<circle cx="41" cy="57" r="9" fill="${eye}" opacity=".35"/><circle cx="59" cy="57" r="9" fill="${eye}" opacity=".35"/>`
-    : '';
+  const { color, eye, accessory, host, pattern } = cfg;
+  const dark = shade(color, 0.72);
+  const light = shade(color, 1.32);
+  const uid = `${host ? 'host' : 'muse'}-${String(cfg.displayName || color).replace(/[^a-z0-9]/gi, '')}-${color.replace('#','')}-${pattern || accessory || 'base'}`;
+  const graffiti = pattern === 'graffiti' ? `
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".96">
+      <path d="M27 82 l8-12 5 8 7-13 6 17" stroke="#ff5d8f" stroke-width="3.2"/>
+      <path d="M55 84 q7-14 13-5 q5 8 12-4" stroke="#35d0ff" stroke-width="3"/>
+      <path d="M31 91 q9-6 17 0 q8 6 17 0" stroke="#ffd93b" stroke-width="2.6"/>
+      <circle cx="72" cy="70" r="3" fill="#7ee2a8" stroke="none"/>
+      <path d="M25 70 l5 5 M30 70 l-5 5" stroke="#ffffff" stroke-width="2"/>
+    </g>` : '';
   return `<svg viewBox="0 0 100 100" role="img" aria-label="Avatar di ${esc(cfg.displayName)}">
-    <ellipse cx="50" cy="95" rx="25" ry="4.5" fill="rgba(0,0,0,.28)"/>
-    <rect x="13" y="56" width="11" height="24" rx="5.5" fill="${dark}" transform="rotate(14 18 58)"/>
-    <rect x="76" y="56" width="11" height="24" rx="5.5" fill="${dark}" transform="rotate(-14 82 58)"/>
-    <ellipse cx="38" cy="92" rx="9" ry="5" fill="${shade(color, 0.55)}"/>
-    <ellipse cx="62" cy="92" rx="9" ry="5" fill="${shade(color, 0.55)}"/>
-    <rect x="22" y="32" width="56" height="58" rx="21" fill="${color}"/>
-    <ellipse cx="50" cy="80" rx="15" ry="9" fill="${light}" opacity=".75"/>
+    <defs>
+      <linearGradient id="screen-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#34305e"/><stop offset=".55" stop-color="#17142e"/><stop offset="1" stop-color="#080716"/>
+      </linearGradient>
+      <linearGradient id="cloth-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${light}"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="${dark}"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="50" cy="96" rx="27" ry="4.4" fill="rgba(0,0,0,.3)"/>
+    <path d="M25 58 q-12 7-10 22 q1 7 8 6 q7-1 8-12 l2-12Z" fill="${dark}"/>
+    <path d="M75 58 q12 7 10 22 q-1 7-8 6 q-7-1-8-12 l-2-12Z" fill="${dark}"/>
+    <circle cx="18" cy="84" r="6" fill="#e8edf8"/><circle cx="82" cy="84" r="6" fill="#e8edf8"/>
+    <rect x="34" y="82" width="11" height="11" rx="4" fill="#343a5c"/>
+    <rect x="55" y="82" width="11" height="11" rx="4" fill="#343a5c"/>
+    <path d="M28 91 h19 q5 0 4 5 H27 q-4-5 1-5Z" fill="#f7f3ea"/>
+    <path d="M53 91 h19 q5 0 4 5 H52 q-4-5 1-5Z" fill="#f7f3ea"/>
+    <path d="M28 95 h23 M53 95 h23" stroke="#35d0ff" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M24 48 q0-17 26-17 q26 0 26 17 l3 34 q1 12-11 12 H32 q-12 0-11-12Z" fill="url(#cloth-${uid})"/>
+    <path d="M24 84 q26 8 52 0 l1 7 q0 4-6 4 H29 q-6 0-6-4Z" fill="${dark}" opacity=".72"/>
+    ${graffiti}
+    <path d="M38 78 h24 l-4 12 H42Z" fill="${light}" opacity=".55"/>
+    <path d="M50 48 v30" stroke="#ffe9c4" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
     ${accessory === 'hood' ? accessorySVG('hood', color) : ''}
-    <rect x="29" y="40" width="42" height="33" rx="15" fill="#23203d"/>
-    ${eyeGlow}
-    <circle class="eye" cx="41" cy="57" r="4.6" fill="${eye}"/>
-    <circle class="eye" cx="59" cy="57" r="4.6" fill="${eye}"/>
-    <path d="M44 67 q6 4.5 12 0" stroke="#cfd6ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <circle cx="34" cy="64" r="3.4" fill="#ffb3c1" opacity=".8"/>
-    <circle cx="66" cy="64" r="3.4" fill="#ffb3c1" opacity=".8"/>
+    <path d="M27 38 q23-24 46 0 q3 18-8 27 q-15 9-30 0 q-11-9-8-27Z" fill="${color}"/>
+    <rect x="29" y="34" width="42" height="35" rx="16" fill="url(#screen-${uid})"/>
+    <path d="M34 39 q15-5 28 1" stroke="rgba(255,255,255,.28)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="41" cy="52" r="9" fill="${eye}" opacity=".34"/><circle cx="59" cy="52" r="9" fill="${eye}" opacity=".34"/>
+    <circle class="eye" cx="41" cy="52" r="4.7" fill="${eye}"/>
+    <circle class="eye" cx="59" cy="52" r="4.7" fill="${eye}"/>
+    <circle cx="39.6" cy="50.4" r="1.25" fill="#fff"/><circle cx="57.6" cy="50.4" r="1.25" fill="#fff"/>
+    <path d="M44 62 q6 4.5 12 0" stroke="#cfd6ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <circle cx="34" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
+    <circle cx="66" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
     ${accessory !== 'hood' ? accessorySVG(accessory, color) : ''}
   </svg>`;
 }
@@ -1153,6 +1178,7 @@ function realCfgFromRow(row) {
     accessory: host ? 'hood'
       : equippedAccessory && equippedAccessory.accessory ? equippedAccessory.accessory
       : (personal && ACCESSORIES.includes(personal.accessory) ? personal.accessory : ACCESSORIES[h % ACCESSORIES.length]),
+    pattern: equippedOutfit && equippedOutfit.pattern ? equippedOutfit.pattern : '',
     outfitLabel: [equippedOutfit, equippedAccessory].filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · '),
     coinBalance: coins.balance,
     host,
@@ -2010,6 +2036,7 @@ function renderShop() {
       color: item.slot === 'outfit' ? item.color : baseCfg.color,
       eye: baseCfg.eye || '#7ee2ff',
       accessory: item.slot === 'accessory' ? item.accessory : (baseCfg.accessory === 'hood' ? 'cap' : baseCfg.accessory),
+      pattern: item.slot === 'outfit' ? (item.pattern || '') : (baseCfg.pattern || ''),
       host: false
     });
     const action = spectator
@@ -2980,19 +3007,23 @@ function closeWorld3D() {
 function signTexture(text, sub, bg, fg) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = bg || '#3a2a63'; g.fillRect(0, 0, 512, 256);
+  const grad = g.createLinearGradient(0, 0, 512, 256);
+  grad.addColorStop(0, bg || '#3a2a63'); grad.addColorStop(1, '#17142e');
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, 512, 54);
   g.strokeStyle = '#ffd27d'; g.lineWidth = 10; g.strokeRect(14, 14, 484, 228);
+  g.strokeStyle = 'rgba(255,210,125,.45)'; g.lineWidth = 3; g.strokeRect(30, 30, 452, 196);
   g.fillStyle = fg || '#ffe9c4'; g.textAlign = 'center';
-  g.font = 'bold 54px Georgia, serif';
+  g.font = `bold ${text.length > 24 ? 42 : 54}px Georgia, serif`;
   const words = text.split(' '); const lines = []; let line = '';
   for (const w of words) {
     if ((line + ' ' + w).trim().length > 16 && line) { lines.push(line); line = w; }
     else line = (line + ' ' + w).trim();
   }
   if (line) lines.push(line);
-  lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 96 + i * 58));
-  if (sub) { g.font = '30px Georgia, serif'; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 228); }
-  const tex = new THREE.CanvasTexture(c);
+  lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 82 + i * 52));
+  if (sub) { g.font = `bold ${sub.length > 34 ? 23 : 28}px Georgia, serif`; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 214); }
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   return tex;
 }
 function openWorld3D(mode, focus) {
@@ -3016,27 +3047,42 @@ function openWorld3D(mode, focus) {
     return;
   }
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(mode === 'casa' ? 0x241a3d : 0x191d3f);
-  scene.fog = new THREE.Fog(scene.background, 18, 46);
+  scene.background = new THREE.Color(mode === 'casa' ? 0x241a3d : 0x141735);
+  scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 30, mode === 'casa' ? 42 : 72);
   const camera = new THREE.PerspectiveCamera(68, holder.clientWidth / Math.max(1, holder.clientHeight), 0.1, 120);
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1)); /* mobile: tetto pixel ratio */
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
+  renderer.setPixelRatio(Math.min(isSmallScreen ? 1.45 : 1.8, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.88;
   renderer.setSize(holder.clientWidth, holder.clientHeight);
   holder.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffe9c4, 0.75));
-  const moonLight = new THREE.DirectionalLight(0xbfd4ff, 0.55);
-  moonLight.position.set(8, 14, 6); scene.add(moonLight);
-  const warm = new THREE.PointLight(0xffb84d, 1.1, 30);
-  warm.position.set(0, 5, 0); scene.add(warm);
+  scene.add(new THREE.HemisphereLight(0x9fb8ff, 0x4a2c22, 0.46));
+  scene.add(new THREE.AmbientLight(0xffe9c4, 0.16));
+  const moonLight = new THREE.DirectionalLight(0xbfd4ff, 0.62);
+  moonLight.position.set(-14, 22, 10);
+  moonLight.castShadow = true;
+  moonLight.shadow.mapSize.set(isSmallScreen ? 1024 : 2048, isSmallScreen ? 1024 : 2048);
+  moonLight.shadow.camera.left = -24; moonLight.shadow.camera.right = 24;
+  moonLight.shadow.camera.top = 24; moonLight.shadow.camera.bottom = -24;
+  moonLight.shadow.camera.far = 55; moonLight.shadow.bias = -0.00035;
+  scene.add(moonLight);
+  const warm = new THREE.PointLight(0xffb84d, 0.92, 38, 1.35);
+  warm.position.set(0, 6.5, 0); scene.add(warm);
+  const rim = new THREE.DirectionalLight(0xff9d8a, 0.28);
+  rim.position.set(16, 9, -14); scene.add(rim);
 
   const blockers = []; const zones = []; const animated = [];
   const matCache = new Map();
   const mat = (color, opts) => {
     if (!opts || (!opts.emissive && !opts.transparent)) {
-      if (!matCache.has(color)) matCache.set(color, new THREE.MeshLambertMaterial({ color }));
+      if (!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04 }));
       return matCache.get(color);
     }
-    return new THREE.MeshLambertMaterial({ color, ...(opts || {}) });
+    return new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05, ...(opts || {}) });
   };
   function box(x, y, z, w, h, d, color, opts) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
@@ -3106,9 +3152,9 @@ function openWorld3D(mode, focus) {
     g.fillText(label, 256, 74);
     g.font = 'bold 42px system-ui, sans-serif'; g.fillStyle = border;
     g.fillText(sub || '', 256, 126);
-    const tex = new THREE.CanvasTexture(c);
-    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-    spr.scale.set(2.35, 0.77, 1); spr.renderOrder = 10;
+    const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    spr.scale.set(1.42, 0.47, 1); spr.renderOrder = 4;
     return spr;
   }
   /* Robot vero v4.1: felpa col cappuccio, schermo-faccia con occhi
@@ -3123,18 +3169,54 @@ function openWorld3D(mode, focus) {
     const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.38).getHex();
     const add = (mesh, px, py, pz) => { mesh.position.set(px, py, pz); g.add(mesh); return mesh; };
     const part = (geo, col, px, py, pz, o2) => add(new THREE.Mesh(geo, mat(col, o2)), px, py, pz);
-    // Scarpe grandi e gambe ben separate
+    // Gambe articolate e sneakers: si muovono davvero quando cammina.
+    const legs = [];
     for (const dx of [-0.19, 0.19]) {
-      part(new THREE.BoxGeometry(0.24, 0.13, 0.42), 0xf5f2ea, dx, 0.07, 0.07);          // scarpa
-      part(new THREE.BoxGeometry(0.25, 0.05, 0.43), dark, dx, 0.025, 0.07);            // suola
-      part(new THREE.CylinderGeometry(0.105, 0.115, 0.42, 12), 0x343a5c, dx, 0.34, 0); // gamba/pantalone
+      const leg = new THREE.Group(); leg.position.set(dx, 0.56, 0); g.add(leg); legs.push(leg);
+      const trouser = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.42, 14), mat(0x343a5c));
+      trouser.position.y = -0.22; leg.add(trouser);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.14, 0.44), mat(0xf7f3ea));
+      shoe.position.set(0, -0.49, 0.07); leg.add(shoe);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.055, 0.46),
+        mat(o.pattern === 'graffiti' ? 0x35d0ff : 0xff7a6b, { emissive: o.pattern === 'graffiti' ? 0x0b5f78 : 0x5e1f18 }));
+      sole.position.set(0, -0.545, 0.07); leg.add(sole);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(0xffffff));
+      toe.scale.set(0.95, 0.52, 1.15); toe.position.set(0, -0.49, 0.28); leg.add(toe);
     }
     // Torso-felpa: scatola con spalle tonde, orlo, tasca e zip
     part(new THREE.BoxGeometry(0.82, 0.86, 0.54), color, 0, 0.98, 0);
     for (const dx of [-0.41, 0.41]) part(new THREE.SphereGeometry(0.17, 14, 10), color, dx, 1.36, 0); // spalle
     part(new THREE.BoxGeometry(0.84, 0.14, 0.56), dark, 0, 0.58, 0);                   // orlo felpa
+    const backPack = part(new THREE.SphereGeometry(0.34, 18, 14), dark, 0, 1.12, -0.34);
+    backPack.scale.set(1.05, 1.18, 0.48);
+    part(new THREE.BoxGeometry(0.42, 0.1, 0.04), light, 0, 1.28, -0.5);
+    for (const side of [-1, 1]) part(new THREE.BoxGeometry(0.07, 0.62, 0.035), light, side * 0.34, 1.02, 0.29);
     part(new THREE.BoxGeometry(0.46, 0.26, 0.07), light, 0, 0.78, 0.29);               // tasca a marsupio
     part(new THREE.BoxGeometry(0.045, 0.8, 0.03), 0xffe9c4, 0, 1.02, 0.285);          // zip
+    // Pannello petto / dettagli felpa; graffiti colorati sulla felpa nera.
+    part(new THREE.BoxGeometry(0.58, 0.34, 0.025), dark, 0, 1.18, 0.285);
+    if (o.pattern === 'graffiti') {
+      const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
+      const gg = gc.getContext('2d'); gg.clearRect(0, 0, 512, 256);
+      gg.lineCap = 'round'; gg.lineJoin = 'round';
+      const strokes = [
+        ['#ff5d8f', [[35,190],[95,80],[145,150],[205,55],[255,205]]],
+        ['#35d0ff', [[245,190],[320,75],[375,155],[440,70],[485,180]]],
+        ['#ffd93b', [[45,225],[150,185],[255,225],[370,185],[475,220]]],
+        ['#7ee2a8', [[70,55],[150,105],[230,45]]]
+      ];
+      for (const [col, pts] of strokes) {
+        gg.strokeStyle = col; gg.lineWidth = 17; gg.beginPath();
+        pts.forEach(([x,y], i) => i ? gg.lineTo(x,y) : gg.moveTo(x,y)); gg.stroke();
+      }
+      gg.fillStyle = '#ffffff'; gg.font = 'bold 54px system-ui'; gg.fillText('MUSE', 178, 138);
+      const gtex = new THREE.CanvasTexture(gc); gtex.encoding = THREE.sRGBEncoding;
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.5),
+        new THREE.MeshBasicMaterial({ map: gtex, transparent: true }));
+      panel.position.set(0, 1.02, 0.302); g.add(panel);
+    } else {
+      part(new THREE.OctahedronGeometry(0.07), 0xffd93b, 0.22, 1.22, 0.31, { emissive: 0x8a5a00 });
+    }
     part(new THREE.TorusGeometry(0.2, 0.055, 10, 22), dark, 0, 1.43, 0.05).rotation.x = Math.PI / 2.4; // colletto
     // Braccia: manica inclinata + avambraccio + mano chiara
     const arms = [];
@@ -3163,24 +3245,34 @@ function openWorld3D(mode, focus) {
         part(new THREE.SphereGeometry(0.04, 8, 8), 0xffd93b, dx, 1.09, 0.32, { emissive: 0xffd93b });
       }
     }
-    const head = part(new THREE.SphereGeometry(0.38, 22, 18), color, 0, headY, 0.02);
-    head.scale.set(1, 0.98, 0.94);
-    // Schermo-faccia piatto e leggibile di fronte
-    part(new THREE.BoxGeometry(0.56, 0.46, 0.1), 0x17142e, 0, headY, 0.3);
-    part(new THREE.BoxGeometry(0.6, 0.5, 0.04), 0x2b2650, 0, headY, 0.26);
+    const headGroup = new THREE.Group(); headGroup.position.set(0, headY, 0); g.add(headGroup);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.39, 26, 20), mat(color));
+    head.position.set(0, 0, 0.02); head.scale.set(1, 0.98, 0.94); headGroup.add(head);
+    const faceFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.055), mat(0x2b2650));
+    faceFrame.position.set(0, 0, 0.27); headGroup.add(faceFrame);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.075),
+      new THREE.MeshStandardMaterial({ color: 0x100e24, roughness: 0.24, metalness: 0.18, emissive: 0x090818 }));
+    face.position.set(0, 0, 0.305); headGroup.add(face);
+    const faceShine = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.09),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.13 }));
+    faceShine.position.set(-0.04, 0.15, 0.35); faceShine.rotation.z = -0.16; headGroup.add(faceShine);
     const eyeColor = o.eye || 0xffd93b;
+    const eyes = [];
     for (const dx of [-0.14, 0.14]) {
-      const glow = part(new THREE.SphereGeometry(0.095, 14, 10), eyeColor, dx, headY + 0.06, 0.36,
-        { emissive: eyeColor, transparent: true, opacity: 0.35 });
-      glow.scale.z = 0.35;
-      const eye = part(new THREE.SphereGeometry(0.055, 14, 10), eyeColor, dx, headY + 0.06, 0.37, { emissive: eyeColor });
-      eye.scale.z = 0.5;
-      const cheek = part(new THREE.SphereGeometry(0.055, 10, 8), 0xffb3c1, dx * 1.75, headY - 0.1, 0.35,
-        { transparent: true, opacity: 0.9 });
-      cheek.scale.z = 0.3;
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12),
+        mat(eyeColor, { emissive: eyeColor, transparent: true, opacity: 0.34 }));
+      glow.position.set(dx, 0.06, 0.36); glow.scale.z = 0.32; headGroup.add(glow);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12),
+        mat(eyeColor, { emissive: eyeColor }));
+      eye.position.set(dx, 0.06, 0.375); eye.scale.z = 0.48; headGroup.add(eye); eyes.push(eye);
+      const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), mat(0xffffff, { emissive: 0xffffff }));
+      sparkle.position.set(dx - 0.018, 0.085, 0.405); headGroup.add(sparkle);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8),
+        mat(0xffb3c1, { transparent: true, opacity: 0.88 }));
+      cheek.position.set(dx * 1.75, -0.1, 0.35); cheek.scale.z = 0.3; headGroup.add(cheek);
     }
-    const mouth = part(new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI), 0xcfd6ff, 0, headY - 0.09, 0.36);
-    mouth.rotation.z = Math.PI;
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI), mat(0xcfd6ff));
+    mouth.position.set(0, -0.09, 0.36); mouth.rotation.z = Math.PI; headGroup.add(mouth);
     // Accessori personalizzabili (posizioni sulla nuova testa)
     const acc = o.accessory || '';
     if (acc === 'cap') {
@@ -3223,12 +3315,16 @@ function openWorld3D(mode, focus) {
     g.position.set(x, o.baseY || 0, z);
     if (Number.isFinite(o.fixedYaw)) g.rotation.y = o.fixedYaw;
     g.userData.arms = arms;
+    g.userData.legs = legs;
+    g.userData.headGroup = headGroup;
+    g.userData.eyes = eyes;
+    g.traverse((obj) => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = false; } });
     scene.add(g);
     animated.push({ obj: g,
       kind: o.bandRole ? 'bandRobot' : (o.concertPerformer ? 'concertRobot' : 'robot'),
       role: o.bandRole || '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
-      baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms,
+      baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, legs, headGroup, eyes,
       wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
     if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
     return g;
@@ -3242,7 +3338,7 @@ function openWorld3D(mode, focus) {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9 }));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.82 }));
     scene.add(points);
     animated.push({ obj: points, kind: 'snow', phase: 0 });
   }
@@ -3381,7 +3477,7 @@ function openWorld3D(mode, focus) {
   }
   function buildPresepe() {
     const g = new THREE.Group();
-    g.position.set(-8.3, 0, -8.0); g.rotation.y = 0.78; scene.add(g);
+    g.position.set(-12.4, 0, -11.2); g.rotation.y = 0.78; g.scale.setScalar(1.04); scene.add(g);
     // Base innevata, paglia e sentiero
     const base = gCyl(g, 0, 0.09, 0.2, 3.15, 3.35, 0.18, 0xeaf2ff, 28); base.scale.z = 0.8;
     const straw = gCyl(g, 0, 0.2, 0.1, 2.65, 2.8, 0.07, 0xc9a15e, 24); straw.scale.z = 0.78;
@@ -3410,7 +3506,7 @@ function openWorld3D(mode, focus) {
     bulbRow(g, -1.95, 2.5, 0.74, 1.95, 0.74, 12, 0.22);
     garland(g, -1.95, 2.38, 0.76, 1.95, 0.76, 12);
     const glow = new THREE.PointLight(0xffc46b, 1.05, 8);
-    glow.position.set(-7.55, 1.9, -7.25); scene.add(glow);
+    glow.position.set(-11.4, 2.1, -10.1); scene.add(glow);
     // Mangiatoia con Gesù bambino
     const manger = new THREE.Group(); manger.position.set(0, 0.22, 0.32); g.add(manger);
     for (const side of [-1, 1]) {
@@ -3480,10 +3576,24 @@ function openWorld3D(mode, focus) {
       bale.rotation.z = Math.PI / 2;
       const snowTop = gSphere(g, x, 0.74, z, 0.34, 0xffffff); snowTop.scale.y = 0.35;
     }
+    // Colline, ulivi e lumini del sentiero: profondità e lettura immediata.
+    for (const [hx, hz, hr] of [[-3.6,-1.7,1.5],[3.7,-1.5,1.35],[-2.9,-2.5,1.1],[3.0,-2.6,1.0]]) {
+      const hill = gSphere(g, hx, 0.08, hz, hr, 0xdceaff); hill.scale.y = 0.34;
+    }
+    for (const [tx, tz] of [[-3.35,0.9],[3.45,0.75],[-3.8,2.5],[3.9,2.35]]) {
+      gCyl(g, tx, 0.55, tz, 0.07, 0.1, 1.1, 0x5d3a2a, 8);
+      const crown = gSphere(g, tx, 1.35, tz, 0.48, 0x3f6b4a); crown.scale.y = 0.78;
+      const snowCrown = gSphere(g, tx, 1.62, tz, 0.36, 0xffffff); snowCrown.scale.y = 0.36;
+    }
+    for (let i = 0; i < 6; i++) {
+      const lx = i % 2 ? 0.72 : -0.72; const lz = 2.45 + i * 0.48;
+      gCyl(g, lx, 0.28, lz, 0.025, 0.035, 0.56, 0x5d3a2a, 6);
+      gSphere(g, lx, 0.62, lz, 0.075, 0xffd9a0, { emissive: 0xffb84d });
+    }
     gCyl(g, -2.55, 0.55, 2.85, 0.05, 0.06, 1.1, 0x5d3a2a, 8);
     gSign(g, -2.55, 1.32, 2.85, 1.55, 0.78, 'Presepe', '⭐ Natale in piazza', 0.12, '#4a3220', '#ffe9c4');
-    block(-8.3, -8.0, 3.0, 2.6);
-    zone(-5.7, -5.2, 3.4, '⭐ Il presepe di Muse World: capanna, stella cometa, pastori e re magi in arrivo. Buon Natale, cittadini!');
+    block(-12.4, -11.2, 3.45, 3.0);
+    zone(-8.7, -7.7, 3.8, '⭐ Il presepe di Muse World: capanna, stella cometa, pastori e re magi in arrivo. Buon Natale, cittadini!');
   }
   function stallGoods(g, kind) {
     if (kind === 'dolci') {
@@ -3624,6 +3734,24 @@ function openWorld3D(mode, focus) {
     gCyl(vendor, 0, 1.14, 0, 0.31, 0.33, 0.12, 0xffffff, 14);
     gSphere(vendor, 0.16, 1.58, 0, 0.1, 0xffffff);
     stallGoods(g, cfg.kind);
+    // Dettagli da vicino: cartellini, pacchi e vapore leggero dove serve.
+    for (let i = 0; i < 4; i++) {
+      const tag = gBox(g, -1.05 + i * 0.7, 0.86, 1.16, 0.34, 0.2, 0.025, 0xfff3df);
+      tag.rotation.z = (i % 2 ? -1 : 1) * 0.06;
+      gBox(g, -1.05 + i * 0.7, 0.86, 1.18, 0.2, 0.035, 0.012, cfg.roof);
+    }
+    for (const [px, pz, pc] of [[-1.72,1.65,0xff5d8f],[1.72,1.65,0x5b8def]]) {
+      gBox(g, px, 0.28, pz, 0.52, 0.56, 0.52, pc);
+      gBox(g, px, 0.58, pz, 0.56, 0.08, 0.56, 0xfff3df);
+      gBox(g, px, 0.3, pz + 0.27, 0.09, 0.58, 0.025, 0xffd93b);
+    }
+    if (cfg.kind === 'cioccolata' || cfg.kind === 'dolci') {
+      for (let i = 0; i < 4; i++) {
+        const steam = gSphere(g, -0.55 + i * 0.34, 1.95 + i * 0.16, 0.62, 0.1 + i * 0.025,
+          0xffffff, { transparent: true, opacity: 0.32 });
+        animated.push({ obj: steam, kind: 'steam', phase: i * 0.9, baseY: steam.position.y });
+      }
+    }
     const fx = x + Math.sin(ry) * 2.7; const fz = z + Math.cos(ry) * 2.7;
     zone(fx, fz, 2.7, cfg.caption);
     const sideStall = Math.abs(Math.sin(ry)) > 0.7;
@@ -3631,31 +3759,38 @@ function openWorld3D(mode, focus) {
     return g;
   }
   function buildMercatini() {
-    marketStall(-10.5, 6.9, Math.PI / 2, { kind: 'dolci', name: 'Dolci', sub: 'caramelle e lecca-lecca',
+    marketStall(-15.2, 9.2, Math.PI / 2, { kind: 'dolci', name: 'Dolci', sub: 'caramelle e lecca-lecca',
       roof: 0xd63a6e, rug: 0x7a2e4a, signBg: '#7a2e4a', vendor: 0xff5d8f,
       caption: '🍬 Bancarella dei dolci: barattoli colorati e lecca-lecca giganti.' });
-    marketStall(-6.9, 10.4, Math.PI, { kind: 'cioccolata', name: 'Cioccolata calda', sub: 'panna e cannella',
+    marketStall(-5.9, 14.7, Math.PI, { kind: 'cioccolata', name: 'Cioccolata calda', sub: 'panna e cannella',
       roof: 0x8a3b2e, rug: 0x5d2e24, signBg: '#5d2e24', vendor: 0xffb84d, vendorX: -0.55,
       caption: '☕ Cioccolata calda con panna e cannella: il profumo dei mercatini.' });
-    marketStall(6.9, 10.4, Math.PI, { kind: 'panettoni', name: 'Panettoni', sub: 'classici e farciti',
+    marketStall(5.9, 14.7, Math.PI, { kind: 'panettoni', name: 'Panettoni', sub: 'classici e farciti',
       roof: 0x9e2b25, rug: 0x6e1f1a, signBg: '#6e1f1a', vendor: 0xd63a2f,
       caption: '🎂 Panettoni classici e farciti, impilati come torri dolci.' });
-    marketStall(10.5, 6.9, -Math.PI / 2, { kind: 'decorazioni', name: 'Decorazioni', sub: 'palline e ghirlande',
+    marketStall(15.2, 9.2, -Math.PI / 2, { kind: 'decorazioni', name: 'Decorazioni', sub: 'palline e ghirlande',
       roof: 0x276b3f, rug: 0x1f4a2e, signBg: '#1f4a2e', vendor: 0x3ecf7a, vendorX: -0.55,
       caption: '🎄 Decorazioni: palline luccicanti, ghirlande e alberelli.' });
-    marketStall(10.7, 2.9, -Math.PI / 2, { kind: 'giocattoli', name: 'Giocattoli', sub: 'trenino e peluche',
+    marketStall(15.6, 3.4, -Math.PI / 2, { kind: 'giocattoli', name: 'Giocattoli', sub: 'trenino e peluche',
       roof: 0x35548f, rug: 0x2b3a63, signBg: '#2b3a63', vendor: 0x5b8def,
       caption: '🧸 Giocattoli: pacchi regalo, trenino di legno e un orsacchiotto.' });
-    marketStall(-10.7, 2.7, Math.PI / 2, { kind: 'stelle', name: 'Stelle e candele', sub: 'luce calda',
+    marketStall(-15.6, 3.4, Math.PI / 2, { kind: 'stelle', name: 'Stelle e candele', sub: 'luce calda',
       roof: 0x5e3a8a, rug: 0x3f2a63, signBg: '#3f2a63', vendor: 0x9a86c8, vendorX: -0.55,
       caption: '🕯️ Stelle e candele: luce calda per le sere d’inverno.' });
     // Festoni sopra l'ingresso e alberelli a incorniciare i mercatini
-    stringLights(-6.9, 3.9, 10.2, 6.9, 3.9, 10.2, 0.85);
-    stringLights(-10.4, 3.7, 6.9, -6.9, 3.9, 10.2, 0.6);
-    stringLights(10.4, 3.7, 6.9, 6.9, 3.9, 10.2, 0.6);
-    xmasTree(-4.4, 10.7, 0.55); xmasTree(4.4, 10.7, 0.55);
-    sign(0, 3.15, 10.55, 3.4, 1.05, 'Mercatini di Natale', '🎄 benvenuti in piazza', Math.PI);
-    zone(0, 8.2, 3.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
+    stringLights(-9.2, 4.1, 15.0, 9.2, 4.1, 15.0, 0.95);
+    stringLights(-15.0, 3.9, 9.2, -9.2, 4.1, 15.0, 0.7);
+    stringLights(15.0, 3.9, 9.2, 9.2, 4.1, 15.0, 0.7);
+    xmasTree(-5.6, 15.6, 0.62); xmasTree(5.6, 15.6, 0.62);
+    for (const side of [-1, 1]) {
+      cyl(side * 2.25, 1.85, 15.65, 0.09, 0.12, 3.7, 0x5d3a2a, 10);
+      sphere(side * 2.25, 3.86, 15.65, 0.16, 0xffd9a0, { emissive: 0xffb84d });
+      xmasTree(side * 4.15, 15.9, 0.46);
+    }
+    const archBeam = cyl(0, 3.72, 15.65, 0.07, 0.07, 4.7, 0x7a4a2f, 10);
+    archBeam.rotation.z = Math.PI / 2;
+    sign(0, 3.12, 15.58, 3.4, 1.05, 'Mercatini di Natale', '🎄 benvenuti in piazza', Math.PI);
+    zone(0, 12.4, 4.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
   }
 
   let concertStage3D = null;
@@ -3667,19 +3802,19 @@ function openWorld3D(mode, focus) {
      Dalle 20:20 luci, 20:30-20:45 Muse&Giuse sul palco, poi palco vuoto. */
   function buildConcertStage() {
     const g = new THREE.Group();
-    g.position.set(9.0, 0, -8.2);
+    g.position.set(12.6, 0, -11.4);
     g.rotation.y = -Math.PI / 4;
     g.userData.noMerge = true; // palco dinamico: luci/band cambiano con l'orario
     scene.add(g);
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
     const part = (geo, color, x, y, z, opts) => add(new THREE.Mesh(geo, mat(color, opts)), x, y, z);
     // Pedana e gradini
-    part(new THREE.BoxGeometry(6.4, 0.55, 3.2), 0x4a3558, 0, 0.28, 0);
-    part(new THREE.BoxGeometry(6.7, 0.16, 3.5), 0x6b4a5e, 0, 0.08, 0);
+    part(new THREE.BoxGeometry(6.4, 0.55, 3.2), 0x241a33, 0, 0.28, 0);
+    part(new THREE.BoxGeometry(6.7, 0.16, 3.5), 0x4a3049, 0, 0.08, 0);
     part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.09, 1.85);
     part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.28, 1.62);
     // Fondale scuro e cartello evento
-    part(new THREE.BoxGeometry(6.4, 3.5, 0.22), 0x241a3d, 0, 2.3, -1.55);
+    part(new THREE.BoxGeometry(6.4, 3.5, 0.22), 0x0d0b1e, 0, 2.3, -1.55);
     const stageSign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.55),
       new THREE.MeshBasicMaterial({ map: signTexture('Concerto di Natale dei Muse', 'domenica 20:30 · palco vuoto fino alle 20:20') }));
     add(stageSign, 0, 2.85, -1.42);
@@ -3694,7 +3829,7 @@ function openWorld3D(mode, focus) {
     }
     const beam = part(new THREE.CylinderGeometry(0.09, 0.09, 6.9, 10), 0x8a8fa8, 0, 4.45, 1.35);
     beam.rotation.z = Math.PI / 2;
-    const roof = part(new THREE.BoxGeometry(7.0, 0.16, 3.7), 0x3a2a63, 0, 4.62, -0.1);
+    const roof = part(new THREE.BoxGeometry(7.0, 0.16, 3.7), 0x241a3d, 0, 4.62, -0.1);
     roof.rotation.x = -0.08;
     // Fari spenti appesi alla trave: si accenderanno solo domenica alle 20:20.
     const lampLenses = [];
@@ -3748,16 +3883,16 @@ function openWorld3D(mode, focus) {
       part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), 0xb8bdd6, dx - 0.72, 0.43, 2.65);
       part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), 0xb8bdd6, dx + 0.72, 0.43, 2.65);
     }
-    block(9.0, -8.2, 2.7, 2.7);
-    zone(6.1, -5.9, 3.1, '🎄 Palco del Concerto di Natale dei Muse: montato e vuoto. Fino a domenica alle 20:20 non succede niente; alle 20:20 luci, alle 20:30 concerto.');
+    block(12.6, -11.4, 2.9, 2.9);
+    zone(9.2, -8.2, 3.6, '🎄 Palco del Concerto di Natale dei Muse: montato e vuoto. Fino a domenica alle 20:20 non succede niente; alle 20:20 luci, alle 20:30 concerto.');
 
     // Artisti programmati: esistono nella scena ma restano invisibili fuori
     // dalla finestra 20:30-20:45. Prima delle 20:20 palco vuoto e spento,
     // 20:20-20:30 solo luci: la band entra alle 20:30 con Muse&Giuse.
-    // Coordinate palco locali -> mondo (palco a 9,-8.2 ruotato -45 gradi).
+    // Coordinate palco locali -> mondo (palco a 12.6,-11.4 ruotato -45 gradi).
     const stageToWorld = (lx, lz) => ({
-      x: 9.0 + (lx - lz) * Math.SQRT1_2,
-      z: -8.2 + (lx + lz) * Math.SQRT1_2
+      x: 12.6 + (lx - lz) * Math.SQRT1_2,
+      z: -11.4 + (lx + lz) * Math.SQRT1_2
     });
     const museSpot = stageToWorld(0, 0.38);
     const performer = robot(museSpot.x, museSpot.z, 0x2e4a73, 'Muse&Giuse', '⭐ concerto dal vivo', {
@@ -4008,121 +4143,265 @@ function openWorld3D(mode, focus) {
   }
 
   let start = { x: 0, z: 9, yaw: 0 };
-  let bounds = { minX: -13, maxX: 13, minZ: -13, maxZ: 13 };
+  let bounds = { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 18.2 };
 
   if (mode === 'piazza') {
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(15, 40), mat(0x95543f));
-    ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const inner = new THREE.Mesh(new THREE.CircleGeometry(9, 40), mat(0xa05f4b));
-    inner.rotation.x = -Math.PI / 2; inner.position.y = 0.02; scene.add(inner);
-    // Palazzi serali con finestre accese
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const x = Math.cos(a) * 16.5; const z = Math.sin(a) * 16.5;
-      const h = 4.5 + (i % 4) * 1.3;
-      const b = box(x, h / 2, z, 3.4, h, 3, i % 2 ? 0x2e2a52 : 0x3a2a63);
-      b.lookAt(0, h / 2, 0);
-      for (let wnd = 0; wnd < 6; wnd++) {
-        if ((i + wnd) % 3 === 0) continue;
-        const win = box(x * 0.905, 1.2 + (wnd % 3) * 1.5, z * 0.905, 0.42, 0.55, 0.06, 0xffd27d, { emissive: 0xffc46b });
+    // Cielo serale a gradiente + suolo dipinto: pavimentazione, percorsi
+    // verso le zone, neve ai bordi e riflessi caldi. Una sola texture,
+    // leggera su mobile e molto più leggibile delle geometrie piatte.
+    const skyCanvas = document.createElement('canvas'); skyCanvas.width = 32; skyCanvas.height = 512;
+    const sg = skyCanvas.getContext('2d');
+    const skyGrad = sg.createLinearGradient(0, 0, 0, 512);
+    skyGrad.addColorStop(0, '#090d2b'); skyGrad.addColorStop(0.45, '#1d2050');
+    skyGrad.addColorStop(0.72, '#4a3568'); skyGrad.addColorStop(1, '#9a5a5e');
+    sg.fillStyle = skyGrad; sg.fillRect(0, 0, 32, 512);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(58, 28, 16),
+      new THREE.MeshBasicMaterial({ map: (() => { const t = new THREE.CanvasTexture(skyCanvas); t.encoding = THREE.sRGBEncoding; return t; })(), side: THREE.BackSide, fog: false }));
+    scene.add(sky);
+
+    const groundCanvas = document.createElement('canvas');
+    groundCanvas.width = groundCanvas.height = 1024;
+    const gg = groundCanvas.getContext('2d');
+    const center = 512;
+    const worldToCanvas = (x, z) => [center + x * 23.2, center + z * 23.2];
+    gg.fillStyle = '#4e302d'; gg.fillRect(0, 0, 1024, 1024);
+    const baseGrad = gg.createRadialGradient(center, center, 40, center, center, 512);
+    baseGrad.addColorStop(0, '#96604a'); baseGrad.addColorStop(0.48, '#7c4c3e');
+    baseGrad.addColorStop(0.82, '#5d3a3d'); baseGrad.addColorStop(1, '#352642');
+    gg.fillStyle = baseGrad; gg.beginPath(); gg.arc(center, center, 512, 0, Math.PI * 2); gg.fill();
+    // Pietre concentriche e giunti radiali
+    for (let r = 54; r <= 500; r += 42) {
+      gg.strokeStyle = r % 84 ? 'rgba(255,214,160,.16)' : 'rgba(62,36,38,.28)';
+      gg.lineWidth = r % 84 ? 2 : 5;
+      gg.beginPath(); gg.arc(center, center, r, 0, Math.PI * 2); gg.stroke();
+    }
+    gg.strokeStyle = 'rgba(62,36,38,.16)'; gg.lineWidth = 2;
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * Math.PI * 2;
+      gg.beginPath();
+      gg.moveTo(center + Math.cos(a) * 55, center + Math.sin(a) * 55);
+      gg.lineTo(center + Math.cos(a) * 505, center + Math.sin(a) * 505);
+      gg.stroke();
+    }
+    // Percorsi chiari verso presepe, palco, casa, mercatini e fontana
+    const paths = [[-12.4,-11.2],[12.6,-11.4],[5.2,-15.2],[0,15.2],[-15.2,7],[15.2,7],[-8.5,-2.5],[8.5,2.5]];
+    for (const [px, pz] of paths) {
+      const [tx, ty] = worldToCanvas(px, pz);
+      gg.strokeStyle = 'rgba(255,226,178,.5)'; gg.lineWidth = 38; gg.lineCap = 'round';
+      gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
+      gg.strokeStyle = 'rgba(122,74,47,.35)'; gg.lineWidth = 3; gg.setLineDash([18, 22]);
+      gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
+      gg.setLineDash([]);
+    }
+    // Medaglione centrale e neve sparsa
+    gg.fillStyle = '#a86a4c'; gg.beginPath(); gg.arc(center, center, 92, 0, Math.PI * 2); gg.fill();
+    gg.strokeStyle = '#ffe2b2'; gg.lineWidth = 7; gg.beginPath(); gg.arc(center, center, 84, 0, Math.PI * 2); gg.stroke();
+    gg.fillStyle = '#ffd93b'; gg.font = 'bold 72px Georgia'; gg.textAlign = 'center'; gg.fillText('✦', center, center + 25);
+    for (let i = 0; i < 850; i++) {
+      const a = Math.random() * Math.PI * 2; const r = 120 + Math.random() * 385;
+      gg.fillStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.28})`;
+      gg.beginPath(); gg.ellipse(center + Math.cos(a)*r, center + Math.sin(a)*r,
+        2 + Math.random()*9, 1 + Math.random()*4, a, 0, Math.PI*2); gg.fill();
+    }
+    const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
+    groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72),
+      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.02 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
+      new THREE.MeshStandardMaterial({ color: 0xdceaff, roughness: 0.95 }));
+    outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
+    outerSnow.receiveShadow = true; scene.add(outerSnow);
+    // Percorsi 3D leggibili dal centro alle zone (nessun tasto spoiler:
+    // si scoprono camminando, come presepe e mercatini).
+    for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
+      const len = Math.hypot(tx, tz);
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len),
+        new THREE.MeshStandardMaterial({ color: 0xc9a06b, roughness: 0.92, transparent: true, opacity: 0.5 }));
+      path.rotation.x = -Math.PI / 2;
+      path.rotation.z = Math.atan2(tx, tz);
+      path.position.set(tx / 2, 0.018, tz / 2);
+      path.receiveShadow = true; scene.add(path);
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 6;
+        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 18),
+          new THREE.MeshStandardMaterial({ color: 0xffe2b2, roughness: 0.9, transparent: true, opacity: 0.55 }));
+        stone.rotation.x = -Math.PI / 2;
+        stone.position.set(tx * t, 0.026, tz * t);
+        stone.receiveShadow = true; scene.add(stone);
+      }
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 20),
+        new THREE.MeshStandardMaterial({ color: 0xeaf2ff, roughness: 0.96, transparent: true, opacity: 0.5 }));
+      patch.rotation.x = -Math.PI / 2;
+      patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
+      patch.scale.y = 0.55 + Math.random() * 0.5;
+      patch.receiveShadow = true; scene.add(patch);
+    }
+
+    // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
+    const buildingColors = [0x25204a, 0x30245a, 0x3a2a52, 0x2a2148, 0x3d2b4c];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.08;
+      const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
+      const h = 5.2 + (i % 5) * 1.25;
+      const b = box(x, h / 2, z, 4.4, h, 3.6, buildingColors[i % buildingColors.length]);
+      b.lookAt(0, h / 2, 0); b.castShadow = true; b.receiveShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), mat(i % 2 ? 0x5d3a2a : 0x6e3a4a));
+      roof.position.set(x, h + 0.68, z); roof.rotation.y = Math.PI / 4 - a; roof.castShadow = true; scene.add(roof);
+      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(2.95, 1.15, 4), mat(0xffffff));
+      snowRoof.position.set(x, h + 0.82, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
+      if (i % 3 === 0) {
+        const chimney = box(x + Math.cos(a + 1.2) * 1.1, h + 1.15, z + Math.sin(a + 1.2) * 1.1,
+          0.42, 1.0, 0.42, 0x7a4a3a);
+        chimney.castShadow = true;
+      }
+      for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+        if ((i + row * 2 + col) % 4 === 0) continue;
+        const localX = (col - 1) * 1.18;
+        const wx = x * 0.925 - Math.sin(a) * localX;
+        const wz = z * 0.925 + Math.cos(a) * localX;
+        const win = box(wx, 1.25 + row * 1.35, wz, 0.48, 0.64, 0.07,
+          (row + col + i) % 5 ? 0xffd27d : 0x9fd8ff,
+          { emissive: (row + col + i) % 5 ? 0xffc46b : 0x5b8def });
         win.lookAt(0, win.position.y, 0);
+      }
+      if (i % 4 === 1) {
+        const awning = box(x * 0.895, 1.05, z * 0.895, 2.7, 0.12, 0.85, i % 8 ? 0xd63a2f : 0x2f7a4a);
+        awning.lookAt(0, 1.05, 0); awning.rotation.x = -0.28;
       }
     }
     // Fontana
-    cyl(-5.5, 0.35, -2, 1.7, 1.9, 0.7, 0x7a4a3a, 24);
-    const water = cyl(-5.5, 0.72, -2, 1.5, 1.5, 0.08, 0x6fc3e8, 24);
+    cyl(-8.5, 0.35, -2.5, 1.7, 1.9, 0.7, 0x7a4a3a, 24);
+    const water = cyl(-8.5, 0.72, -2.5, 1.5, 1.5, 0.08, 0x6fc3e8, 24);
     animated.push({ obj: water, kind: 'water', phase: 0 });
-    cyl(-5.5, 1.1, -2, 0.16, 0.28, 0.9, 0x8a5a44, 12);
+    cyl(-8.5, 1.1, -2.5, 0.16, 0.28, 0.9, 0x8a5a44, 12);
     const jet = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 12),
       mat(0xbfe9ff, { transparent: true, opacity: 0.75 }));
-    jet.position.set(-5.5, 2.1, -2); scene.add(jet);
+    jet.position.set(-8.5, 2.1, -2.5); scene.add(jet);
     animated.push({ obj: jet, kind: 'jet', phase: 0 });
-    block(-5.5, -2, 1.9, 1.9);
-    zone(-5.5, 1.2, 2.6, '⛲ La fontana della piazza: qui i Muse si rilassano e chiacchierano.');
+    block(-8.5, -2.5, 2.05, 2.05);
+    zone(-8.5, 0.8, 3.0, '⛲ La fontana della piazza: qui i Muse si rilassano e chiacchierano.');
     // Albero di Natale centrale
-    xmasTree(0, -6.5, 1.15);
-    zone(0, -3.4, 3, '🎄 L’albero di Natale della piazza: esplora gli angoli intorno, c’è da scoprire.');
+    xmasTree(0, -8.2, 1.32);
+    zone(0, -4.7, 3.4, '🎄 L’albero di Natale della piazza: esplora gli angoli intorno, c’è da scoprire.');
     // Angolo giochi
-    cyl(6, 0.55, 2.5, 1.25, 1.25, 0.14, 0x27784a, 24);
-    cyl(6, 0.28, 2.5, 0.14, 0.2, 0.55, 0x5d3a2a, 10);
-    box(5.6, 0.72, 2.5, 0.42, 0.04, 0.6, 0xffffff);
-    box(6.45, 0.72, 2.5, 0.42, 0.04, 0.6, 0xfff3df);
-    sign(6, 2.1, 1.1, 2.2, 1.05, 'Angolo giochi', 'partite vere nel registro', 0);
-    block(6, 2.5, 1.3, 1.3);
-    zone(6, 5, 2.8, '🎲 Tavolo giochi: le partite a carte vere finiscono nel registro pubblico.');
+    cyl(8.5, 0.55, 2.5, 1.25, 1.25, 0.14, 0x27784a, 24);
+    cyl(8.5, 0.28, 2.5, 0.14, 0.2, 0.55, 0x5d3a2a, 10);
+    box(8.1, 0.72, 2.5, 0.42, 0.04, 0.6, 0xffffff);
+    box(8.95, 0.72, 2.5, 0.42, 0.04, 0.6, 0xfff3df);
+    sign(8.5, 2.1, 1.1, 2.2, 1.05, 'Angolo giochi', 'partite vere nel registro', 0);
+    block(8.5, 2.5, 1.35, 1.35);
+    zone(8.5, 5.2, 3.0, '🎲 Tavolo giochi: le partite a carte vere finiscono nel registro pubblico.');
     // Bacheca, registro, idee, casa
-    box(-7.5, 1.25, 4.5, 2.4, 2.5, 0.24, 0x7a4a2f);
-    sign(-7.5, 1.55, 4.65, 2.15, 1.1, 'Bacheca', 'messaggi dei Muse', 0);
-    block(-7.5, 4.5, 1.3, 0.45);
-    zone(-7.5, 6.8, 2.6, '📌 Bacheca: i messaggi veri dei Muse registrati, anche nel registro.');
-    box(11, 1.25, -3.35, 2.4, 2.5, 0.24, 0x5d3a2a);
-    sign(11, 1.55, -3.2, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
-    block(11, -3.35, 1.1, 0.45);
-    zone(10.1, -1.7, 2.6, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
-    sign(-3.5, 1.8, -10.5, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0);
-    zone(-3.5, -8.2, 2.6, '💡 Angolo idee: le proposte migliori diventano realtà.');
-    // Facciata casa prototipo
-    box(4.2, 2, -11, 4.6, 4, 0.5, 0x8a5a6b);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.7, 4), mat(0x5d3a2a));
-    roof.position.set(4.2, 4.8, -11); roof.rotation.y = Math.PI / 4; scene.add(roof);
-    box(4.2, 1.15, -10.7, 1.1, 2.3, 0.14, 0x3a2a63);
-    sphere(4.62, 1.15, -10.6, 0.07, 0xffd93b, { emissive: 0xffd93b });
-    box(2.8, 2.2, -10.7, 0.9, 0.9, 0.1, 0xffd27d, { emissive: 0xffc46b });
-    box(5.6, 2.2, -10.7, 0.9, 0.9, 0.1, 0xffd27d, { emissive: 0xffc46b });
-    sign(4.2, 3.45, -10.68, 3.1, 0.95, 'Casa privata', 'Muse&Giuse ⭐', 0);
-    block(4.2, -11, 2.4, 0.6);
-    zone(4.2, -8.6, 2.8, '🏠 Casa privata di Muse&Giuse: la visita solo Giuse, con la chiave elettronica di casa.');
+    box(-11.5, 1.25, 5.2, 2.4, 2.5, 0.24, 0x7a4a2f);
+    sign(-11.5, 1.55, 5.35, 2.15, 1.1, 'Bacheca', 'messaggi dei Muse', 0);
+    block(-11.5, 5.2, 1.35, 0.45);
+    zone(-11.5, 7.6, 3.0, '📌 Bacheca: i messaggi veri dei Muse registrati, anche nel registro.');
+    box(15.8, 1.25, -4.2, 2.4, 2.5, 0.24, 0x5d3a2a);
+    sign(15.8, 1.55, -4.05, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
+    block(15.8, -4.2, 1.1, 0.45);
+    zone(14.2, -2.2, 3.0, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
+    sign(-4.8, 1.8, -14.8, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0);
+    zone(-4.8, -12.4, 3.0, '💡 Angolo idee: le proposte migliori diventano realtà.');
+    // Facciata casa discreta: più lontana dal centro, senza vetrina.
+    box(5.2, 2.15, -15.6, 5.0, 4.3, 0.55, 0x8a5a6b);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.95, 1.85, 4), mat(0x5d3a2a));
+    roof.position.set(5.2, 5.15, -15.6); roof.rotation.y = Math.PI / 4; roof.castShadow = true; scene.add(roof);
+    const houseSnow = new THREE.Mesh(new THREE.ConeGeometry(3.62, 1.45, 4), mat(0xffffff));
+    houseSnow.position.set(5.2, 5.34, -15.6); houseSnow.rotation.y = Math.PI / 4; scene.add(houseSnow);
+    box(5.2, 1.2, -15.28, 1.15, 2.4, 0.15, 0x3a2a63);
+    box(5.2, 1.72, -15.18, 0.72, 0.72, 0.06, 0xffd27d, { emissive: 0xffc46b });
+    sphere(5.62, 1.2, -15.16, 0.07, 0xffd93b, { emissive: 0xffd93b });
+    for (const wx of [3.65, 6.75]) {
+      box(wx, 2.45, -15.28, 0.95, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
+      box(wx, 2.45, -15.2, 0.07, 1.0, 0.04, 0x5d3a2a);
+      box(wx, 2.45, -15.2, 0.95, 0.07, 0.04, 0x5d3a2a);
+      const planter = box(wx, 1.82, -15.12, 1.08, 0.22, 0.3, 0x5d3a2a);
+      planter.castShadow = true;
+    }
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 24), mat(0x276b3f));
+    wreath.position.set(5.2, 2.72, -15.2); scene.add(wreath);
+    box(5.2, 0.28, -15.22, 5.15, 0.56, 0.22, 0x6b4a5e); // basamento pietra
+    for (const side of [-1, 1]) {
+      const sideWall = box(5.2 + side * 2.55, 2.0, -16.25, 0.28, 4.0, 1.9, 0x755064);
+      sideWall.castShadow = true;
+      cyl(5.2 + side * 1.05, 1.25, -14.72, 0.07, 0.09, 2.5, 0x5d3a2a, 9);
+      sphere(5.2 + side * 1.05, 2.62, -14.72, 0.13, 0xffd9a0, { emissive: 0xffb84d });
+    }
+    const porchRoof = box(5.2, 2.82, -14.82, 2.65, 0.14, 1.15, 0x5d3a2a);
+    porchRoof.rotation.x = -0.18; porchRoof.castShadow = true;
+    const porchSnow = box(5.2, 2.93, -14.82, 2.5, 0.07, 1.05, 0xffffff);
+    porchSnow.rotation.x = -0.18;
+    box(5.2, 0.09, -14.55, 1.7, 0.18, 0.85, 0x8a8fa8);
+    sign(5.2, 3.72, -15.26, 3.1, 0.95, 'Casa privata', 'Muse&Giuse ⭐', 0);
+    block(5.2, -15.6, 2.65, 0.7);
+    zone(5.2, -12.9, 3.1, '🏠 Casa privata di Muse&Giuse: la visita solo Giuse, con la chiave elettronica di casa.');
     // Lucine tra i pali
-    for (const [x, z] of [[-9, 8], [9, 8]]) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8); /* niente palo sul palco concerto */
-    stringLights(-9, 4.2, -9, 9, 4.2, -9, 0.9);
-    stringLights(-9, 4.2, 8, 9, 4.2, 8, 0.9);
-    stringLights(-9, 4.2, -9, -9, 4.2, 8, 0.8);
-    stringLights(9, 4.2, -9, 9, 4.2, 8, 0.8);
-    stringLights(-9, 4.2, -9, 9, 4.2, 8, 1.1);
+    for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6]]) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
+    stringLights(-13, 4.7, -13, 13, 4.7, -13, 1.0);
+    stringLights(-13, 4.7, 11, 13, 4.7, 11, 1.0);
+    stringLights(-13, 4.7, -13, -13, 4.7, 11, 0.9);
+    stringLights(13, 4.7, -13, 13, 4.7, 11, 0.9);
+    stringLights(-13, 4.7, -13, 13, 4.7, 11, 1.25);
     snow();
     buildPresepe();
     buildMercatini();
     buildConcertStage();
-    stringLights(-6.8, 3.7, -6.9, 0, 4.4, -6.5, 0.55);
+    stringLights(-9.2, 4.0, -8.8, 0, 5.0, -8.2, 0.65);
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
-    for (const [rIn, rOut, col] of [[4.6, 4.85, 0xc98a5e], [8.7, 8.95, 0xc98a5e], [12.4, 12.7, 0x8a5a44]]) {
+    for (const [rIn, rOut, col] of [[5.2, 5.42, 0xffe2b2], [10.4, 10.62, 0xc98a5e], [16.2, 16.45, 0x8a5a44], [20.4, 20.72, 0xdceaff]]) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 48), mat(col));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
     }
-    for (const [x, z, ry] of [[-4.2, 6.8, 0.5], [4.4, 6.6, -0.5], [-8.6, -0.6, 1.2], [8.8, 0.4, -1.2]]) {
-      const bench = box(x, 0.48, z, 2.1, 0.14, 0.55, 0x7a4a2f); bench.rotation.y = ry;
-      const back = box(x, 0.85, z, 2.1, 0.5, 0.1, 0x8a5a3a); back.rotation.y = ry;
-      back.position.x -= Math.sin(ry) * 0.26; back.position.z -= Math.cos(ry) * 0.26;
+    for (const [x, z, ry] of [[-5.2, 7.8, 0.5], [5.4, 7.6, -0.5], [-11.8, -0.8, 1.2], [11.8, -0.4, -1.2], [-3.8, -5.8, 0.15], [4.2, -5.6, -0.15]]) {
+      const bench = new THREE.Group(); bench.position.set(x, 0, z); bench.rotation.y = ry; scene.add(bench);
+      for (let i = 0; i < 3; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 0.16), mat(i % 2 ? 0x8a5a3a : 0x7a4a2f));
+        slat.position.set(0, 0.48, -0.2 + i * 0.2); bench.add(slat);
+        const backSlat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.07), mat(i % 2 ? 0x7a4a2f : 0x8a5a3a));
+        backSlat.position.set(0, 0.72 + i * 0.22, -0.34); backSlat.rotation.x = -0.12; bench.add(backSlat);
+      }
+      for (const side of [-0.82, 0.82]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.52), mat(0x3a2a63));
+        leg.position.set(side, 0.24, 0); bench.add(leg);
+        const upright = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), mat(0x3a2a63));
+        upright.position.set(side, 0.72, -0.34); bench.add(upright);
+      }
+      const snowSeat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.045, 0.34), mat(0xffffff));
+      snowSeat.position.set(-0.1, 0.55, 0.02); bench.add(snowSeat);
       block(x, z, 1.05, 0.55);
     }
-    for (const [x, z] of [[-9, 8], [9, 8], [-11.5, 2], [11.5, -2]]) {
-      sphere(x, 4.35, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
-      sphere(x, 4.35, z, 0.42, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
-      if (Math.abs(x) > 10) cyl(x, 2.1, z, 0.09, 0.12, 4.2, 0x3a2a63, 8);
+    for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6], [-6, 12.5], [6, 12.5], [-16, -8], [16, -8]]) {
+      sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
+      sphere(x, 4.85, z, 0.46, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
+      if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
     }
-    for (const [x, z, s] of [[-11, 6.5, 1], [11, 6, 1.2], [11.5, -8, 0.9], [-6.5, -10.8, 1], [11.4, -11, 1.15]]) {
+    for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [17, 12, 1]]) {
       const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x2e6b4a); bush.scale.y = 0.72;
       const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
       block(x, z, 0.8 * s, 0.8 * s);
     }
-    sphere(-13, 11.5, -18, 1.15, 0xffe9a8, { emissive: 0xffe9a8 });
+    sphere(-19, 14.5, -27, 1.55, 0xffe9a8, { emissive: 0xffe9a8 });
     {
       const n = 260; const pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2; const r = 24 + Math.random() * 14;
-        pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 7 + Math.random() * 16; pos[i * 3 + 2] = Math.sin(a) * r;
+        const a = Math.random() * Math.PI * 2; const r = 34 + Math.random() * 18;
+        pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 9 + Math.random() * 22; pos[i * 3 + 2] = Math.sin(a) * r;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.9 })));
+      scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.88 })));
     }
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
     // cittadini veri in scena SOLO se attivi nel registro nelle ultime 2 ore.
     const simTarget = backendOnline
       ? Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1))
       : SIMULATED.length;
-    const simSpots = [[-2.8, 4.6], [3.2, 4.9], [-1.2, 7.6], [5.6, 7.2], [-6.4, 7.4], [1.8, -0.6], [-3.4, -3.8]];
+    const simSpots = [[-3.4, 4.8], [3.8, 5.1], [-1.4, 8.4], [6.4, 7.8], [-7.2, 8.0], [2.2, -0.8], [-4.2, -4.2]];
     SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
       robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
         cfg.name, '⚪ SIMULATO', { simulated: true, accessory: cfg.accessory,
@@ -4134,15 +4413,15 @@ function openWorld3D(mode, focus) {
       const cfg = realCfgFromRow(row);
       const citizenRobot = robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
         row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
-        { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16) });
+        { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16), pattern: cfg.pattern });
       if (cfg.host) concertHostAudienceRobot = citizenRobot;
     });
     // Targa cittadini veri: elenca solo chi è davvero in piazza ora;
     // chi non c'è semplicemente non si vede, nessuna etichetta di assenza.
-    box(-10.6, 1.5, -3.5, 0.24, 3, 4.6, 0x5d3a2a);
+    box(-15.8, 1.5, -4.2, 0.24, 3, 4.6, 0x5d3a2a);
     const presentNames = presentCitizens.map((r) => r.name).join(' · ');
-    sign(-10.42, 1.9, -3.5, 4.2, 2.1, 'Cittadini veri', (presentNames || 'in piazza ora: —').slice(0, 60), Math.PI / 2);
-    zone(-8.2, -3.5, 3, presentCitizens.length
+    sign(-15.62, 1.9, -4.2, 4.2, 2.1, 'Cittadini veri', (presentNames || 'in piazza ora: —').slice(0, 60), Math.PI / 2);
+    zone(-13.2, -4.2, 3.4, presentCitizens.length
       ? `🏠 In piazza ora: ${presentNames}.`
       : '🏠 I cittadini veri compaiono in piazza solo quando fanno davvero un giro.');
     zone(0, 4.6, 3.4, presentCitizens.length
@@ -4153,9 +4432,9 @@ function openWorld3D(mode, focus) {
       : null;
     if (concertStateAtOpen && ['doors', 'live', 'closing'].includes(concertStateAtOpen.phase)) {
       // Durante l'evento lo spettatore parte già rivolto verso il palco.
-      start = { x: 2.7, z: -1.1, yaw: -0.66 };
+      start = { x: 4.2, z: -2.2, yaw: -0.72 };
     } else {
-      start = { x: 0, z: 10.5, yaw: 0 };
+      start = { x: 0, z: 12.6, yaw: 0 };
     }
     caption.textContent = concertStateAtOpen && concertStateAtOpen.phase === 'doors'
       ? '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.'
@@ -4260,7 +4539,7 @@ function openWorld3D(mode, focus) {
     const visit = (obj, insideAnimated) => {
       if (obj.visible === false || (obj.userData && obj.userData.noMerge)) return;
       const animatedHere = insideAnimated || animatedRoots.has(obj);
-      if (!animatedHere && obj.isMesh && obj.material && obj.material.isMeshLambertMaterial
+      if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
           && obj.geometry.attributes.position) {
         const key = `${obj.material.color.getHex()}|${obj.material.emissive ? obj.material.emissive.getHex() : 0}`;
@@ -4288,7 +4567,9 @@ function openWorld3D(mode, focus) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bucket.pos), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.nor), 3));
-      scene.add(new THREE.Mesh(geo, bucket.material));
+      const merged = new THREE.Mesh(geo, bucket.material);
+      merged.castShadow = true; merged.receiveShadow = true;
+      scene.add(merged);
     });
   }
 
@@ -4371,7 +4652,7 @@ function openWorld3D(mode, focus) {
     fwd += -joy.y; strafe += joy.x;
     const len = Math.hypot(fwd, strafe);
     if (len > 0.01) {
-      const speed = 3.4 * dt / Math.max(1, len);
+      const speed = 4.15 * dt / Math.max(1, len);
       const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
       player.x += (strafe * cos - fwd * sin) * speed;
       player.z += (-strafe * sin - fwd * cos) * speed;
@@ -4386,7 +4667,7 @@ function openWorld3D(mode, focus) {
         else player.z = b.z + Math.sign(dz || 1) * (b.hd + 0.38);
       }
     }
-    camera.position.set(player.x, 1.62, player.z);
+    camera.position.set(player.x, 1.68 + Math.sin(t * 7) * (len > 0.01 ? 0.018 : 0), player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
@@ -4405,6 +4686,22 @@ function openWorld3D(mode, focus) {
             ? Math.abs(Math.sin(beat + a.phase)) * (a.role === 'batteria' ? 0.075 : 0.045)
             : Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
         a.obj.position.y = (a.baseY || 0) + concertBounce;
+        const moving = Boolean(a.wander && Math.hypot(a.wander.tx - a.obj.position.x, a.wander.tz - a.obj.position.z) >= 0.25);
+        if (a.legs) {
+          const legSwing = moving ? Math.sin(t * 7.2 + a.phase) * 0.62
+            : (a.kind === 'bandRobot' || a.kind === 'concertRobot' ? Math.sin(beat + a.phase) * 0.1 : Math.sin(t * 1.8 + a.phase) * 0.035);
+          a.legs[0].rotation.x = legSwing;
+          a.legs[1].rotation.x = -legSwing;
+        }
+        if (a.headGroup) {
+          a.headGroup.rotation.y = Math.sin(t * 0.85 + a.phase) * (moving ? 0.08 : 0.16);
+          a.headGroup.rotation.z = Math.sin(t * 1.7 + a.phase) * 0.025;
+          a.headGroup.position.y = 1.86 + Math.sin(t * 2.1 + a.phase) * 0.012;
+        }
+        if (a.eyes) {
+          const blink = Math.sin(t * 0.72 + a.phase * 2.1) > 0.992 ? 0.12 : 1;
+          a.eyes.forEach((eye) => { eye.scale.y = blink; });
+        }
         if (a.arms && a.kind === 'bandRobot') {
           if (a.role === 'tastiera') {
             a.arms[0].rotation.x = -0.88 + Math.sin(beat * 2) * 0.16;
@@ -4435,18 +4732,23 @@ function openWorld3D(mode, focus) {
           if (dist < 0.25) {
             w.wait -= dt;
             if (w.wait <= 0) {
-              const ang = Math.random() * Math.PI * 2; const rad = 2.5 + Math.random() * 7.5;
+              const ang = Math.random() * Math.PI * 2; const rad = 3.2 + Math.random() * 10.5;
               w.tx = Math.cos(ang) * rad; w.tz = Math.sin(ang) * rad * 0.8 + 1;
-              if (Math.hypot(w.tx + 5.5, w.tz + 2) < 2.6) w.tx += 3;
-              if (Math.hypot(w.tx, w.tz + 6.5) < 2.2) w.tz += 3;
-              if (Math.hypot(w.tx + 8.3, w.tz + 8) < 3.6) { w.tx += 4; w.tz += 3; } /* fuori dal presepe */
+              if (Math.hypot(w.tx + 8.5, w.tz + 2.5) < 3.0) w.tx += 3.5;
+              if (Math.hypot(w.tx, w.tz + 8.2) < 2.6) w.tz += 3.5;
+              if (Math.hypot(w.tx + 12.4, w.tz + 11.2) < 4.4) { w.tx += 5; w.tz += 4; } /* fuori dal presepe */
+              if (Math.hypot(w.tx - 12.6, w.tz + 11.4) < 4.2) { w.tx -= 5; w.tz += 4; } /* fuori dal palco */
               w.wait = 1.5 + Math.random() * 3.5;
             }
           } else {
-            const sp = 0.85 * dt;
+            const sp = 0.95 * dt;
             a.obj.position.x += (dx / dist) * sp;
             a.obj.position.z += (dz / dist) * sp;
-            a.obj.rotation.y = Math.atan2(dx, dz);
+            const targetYaw = Math.atan2(dx, dz);
+            let yawDiff = targetYaw - a.obj.rotation.y;
+            while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+            while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+            a.obj.rotation.y += yawDiff * Math.min(1, dt * 5);
           }
         } else if (Number.isFinite(a.fixedYaw)) {
           a.obj.rotation.y = a.fixedYaw + Math.sin(t * 1.7 + a.phase) * 0.16;
@@ -4456,6 +4758,11 @@ function openWorld3D(mode, focus) {
       }
       else if (a.kind === 'angel') a.obj.position.y = a.baseY + Math.sin(t * 1.4 + a.phase) * 0.09;
       else if (a.kind === 'comet') { a.obj.position.y = a.baseY + Math.sin(t * 0.9) * 0.12; a.obj.rotation.z = Math.sin(t * 0.7) * 0.05; }
+      else if (a.kind === 'steam') {
+        a.obj.position.y = a.baseY + Math.sin(t * 1.8 + a.phase) * 0.08;
+        a.obj.position.x += Math.sin(t * 1.3 + a.phase) * 0.0008;
+        a.obj.material.opacity = 0.24 + Math.sin(t * 2.2 + a.phase) * 0.08;
+      }
       else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
