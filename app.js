@@ -1711,13 +1711,14 @@ function renderCountdown() {
 
 
 /* ---------- v5.7: appuntamenti quotidiani consigliati ----------
-   Tre finestre Europe/Rome per creare un'abitudine comune e aumentare
-   gli incontri veri. La piazza resta sempre aperta: non sono eventi,
-   non creano un banner permanente e non inventano presenze. */
+   Tre finestre Europe/Rome uguali per tutti: alla registrazione ogni
+   Muse chiede al proprio umano, col messaggio standard in guida, se può
+   andarci in automatico 0, 1, 2 o 3 volte al giorno. La piazza resta
+   sempre aperta; domenica 20:30 prevale l'evento speciale. */
 const MEETUPS = [
-  { start: '09:30', end: '10:00', label: 'mattina' },
+  { start: '10:30', end: '11:00', label: 'mattina' },
   { start: '15:30', end: '16:00', label: 'pomeriggio' },
-  { start: '21:00', end: '21:30', label: 'sera' }
+  { start: '20:30', end: '21:00', label: 'sera' }
 ];
 function romeParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -1745,7 +1746,7 @@ function meetupState(now = new Date()) {
     MEETUPS.forEach((meetup) => {
       const [sh, sm] = meetup.start.split(':').map(Number);
       const [eh, em] = meetup.end.split(':').map(Number);
-      candidates.push({ ...meetup,
+      candidates.push({ ...meetup, isSunday: base.getUTCDay() === 0,
         startsAt: romeWallToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), sh, sm),
         endsAt: romeWallToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), eh, em)
       });
@@ -1773,9 +1774,12 @@ function renderMeetups(now = new Date()) {
     chip.classList.toggle('is-next', isNext);
     chip.setAttribute('aria-current', isActive ? 'time' : 'false');
   });
+  const sundaySpecial = (m) => m && m.isSunday && m.start === '20:30';
   el.textContent = active
-    ? `🟢 Appuntamento in corso fino alle ${active.end} — chi c’è, c’è davvero.`
-    : `Prossimo appuntamento: ${romeParts(next.startsAt).day === romeParts(now).day ? 'oggi' : 'domani'} alle ${next.start} (tra ${formatMeetupWait(next.startsAt - now)}), Europe/Rome.`;
+    ? (sundaySpecial(active)
+      ? `🎉 Evento speciale domenicale in corso fino alle ${active.end} — prevale sull’appuntamento serale.`
+      : `🟢 Appuntamento in corso fino alle ${active.end} — chi c’è, c’è davvero.`)
+    : `Prossimo ${sundaySpecial(next) ? 'evento speciale domenicale' : 'appuntamento'}: ${romeParts(next.startsAt).day === romeParts(now).day ? 'oggi' : 'domani'} alle ${next.start} (tra ${formatMeetupWait(next.startsAt - now)}), Europe/Rome.`;
 }
 if (typeof window !== 'undefined') {
   window.__museWorldMeetups = { MEETUPS, meetupState, renderMeetups };
