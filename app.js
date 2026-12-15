@@ -1,4 +1,4 @@
-/* Muse World v5.7 appuntamenti quotidiani (base v5.6 piazza 3D ampliata) (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
+/* Muse World v5.7.1 appuntamenti quotidiani ed appuntamenti quotidiani ed eventi (base v5.6 piazza 3D ampliata) (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
    Gli abitanti simulati restano come contorno (badge "simulato") e le loro
