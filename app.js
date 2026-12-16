@@ -4800,10 +4800,20 @@ const MUSE_WORLD_TIME_ZONE = 'Europe/Rome';
 function romeClockParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('it-IT', {
     timeZone: MUSE_WORLD_TIME_ZONE, hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23'
+    second: '2-digit', hourCycle: 'h23'
   }).formatToParts(date);
   const get = (type) => Number(parts.find((part) => part.type === type)?.value || 0);
-  return { hour: get('hour') % 24, minute: get('minute') };
+  return { hour: get('hour') % 24, minute: get('minute'), second: get('second') };
+}
+function museWorldClockHandAngles(date = new Date()) {
+  const { hour, minute, second } = romeClockParts(date);
+  const minuteValue = minute + second / 60;
+  const hourValue = (hour % 12) + minuteValue / 60;
+  return {
+    hour, minute, second,
+    hourAngle: -(hourValue / 12) * Math.PI * 2,
+    minuteAngle: -(minuteValue / 60) * Math.PI * 2
+  };
 }
 function museWorldSolarState(date = new Date()) {
   const latitude = 45.06 * Math.PI / 180;
@@ -5146,6 +5156,12 @@ function openWorld3D(mode, focus) {
   }
   function sphere(x, y, z, r, color, opts) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, opts));
+    m.position.set(x, y, z); scene.add(m); return m;
+  }
+  // v5.28: micro-dettagli low-poly (icosaedro 80 tri vs sfera 352): stessa
+  // lettura visiva a distanza, frazione dei triangoli.
+  function sphereLow(x, y, z, r, color, opts) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(color, opts));
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function sign(x, y, z, w, h, text, sub, ry) {
@@ -6440,6 +6456,19 @@ function openWorld3D(mode, focus) {
       g.strokeStyle = 'rgba(255,233,196,.18)'; g.lineWidth = 3;
       for (let y = 672; y < 768; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
       for (let x = 32; x < 512; x += 74) { g.beginPath(); g.moveTo(x, 650); g.lineTo(x - 18, 768); g.stroke(); }
+      // v5.28: lesene verticali e fasce marcapiano: la facciata smette di
+      // essere una lastra piatta e prende ritmo architettonico (solo texture,
+      // zero geometrie/draw call in più).
+      for (const px of [14, 176, 326, 472]) {
+        g.fillStyle = 'rgba(255,233,196,.13)'; g.fillRect(px, 52, 26, 598);
+        g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(px + 26, 52, 5, 598);
+        g.fillStyle = 'rgba(255,217,59,.35)'; g.fillRect(px, 52, 26, 7);
+      }
+      for (let row = 0; row < 4; row++) {
+        const fy = 76 + row * 138;
+        g.fillStyle = 'rgba(255,233,196,.16)'; g.fillRect(0, fy, 512, 7);
+        g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, fy + 7, 512, 4);
+      }
       // Finestre: telaio, vetro, tenda, davanzale, balconcino e luce emissiva
       for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
         const x = 58 + col * 150; const y = 86 + row * 138;
@@ -6463,6 +6492,13 @@ function openWorld3D(mode, focus) {
         g.beginPath(); g.moveTo(x + 43, y); g.lineTo(x + 43, y + 98); g.stroke();
         g.beginPath(); g.moveTo(x, y + 49); g.lineTo(x + 86, y + 49); g.stroke();
         g.fillStyle = '#f7f1e3'; g.fillRect(x - 10, y + 103, 106, 9);
+        // v5.28: persiane laterali a stecche, colore per variante.
+        const shutter = ['#2f6b4f', '#7a3a4a', '#33548a', '#8a5a2a', '#4a3a7a'][variant % 5];
+        for (const sx of [x - 24, x + 92]) {
+          g.fillStyle = shutter; g.fillRect(sx, y - 2, 18, 102);
+          g.fillStyle = 'rgba(0,0,0,.28)';
+          for (let sy = y + 6; sy < y + 96; sy += 11) g.fillRect(sx + 2, sy, 14, 3);
+        }
         if ((row + col + variant) % 3 === 0) {
           g.strokeStyle = 'rgba(20,16,48,.92)'; g.lineWidth = 5;
           g.strokeRect(x - 13, y + 76, 112, 42);
@@ -6481,6 +6517,16 @@ function openWorld3D(mode, focus) {
       g.fillStyle = '#ffd27d'; g.fillRect(220, 662, 72, 54);
       eg.fillStyle = '#ff9d3c'; eg.fillRect(220, 662, 72, 54);
       g.strokeStyle = '#e8dcc8'; g.lineWidth = 6; g.strokeRect(206, 646, 100, 122);
+      // v5.28: tenda a righe sulla vetrina e insegna tonda luminosa.
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 ? '#f7f1e3' : ['#d63a2f', '#2f7a4a', '#33548a'][variant % 3];
+        g.beginPath(); g.moveTo(196 + i * 15, 640); g.lineTo(211 + i * 15, 640);
+        g.lineTo(216 + i * 15, 664); g.lineTo(191 + i * 15, 664); g.fill();
+      }
+      g.fillStyle = '#2b1d3d'; g.beginPath(); g.arc(150, 688, 30, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffd93b'; g.lineWidth = 5; g.beginPath(); g.arc(150, 688, 30, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffd27d'; g.beginPath(); g.arc(150, 688, 13, 0, Math.PI * 2); g.fill();
+      eg.fillStyle = '#ffb84d'; eg.beginPath(); eg.arc(150, 688, 13, 0, Math.PI * 2); eg.fill();
       const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
       map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
@@ -6531,6 +6577,52 @@ function openWorld3D(mode, focus) {
       if (i % 4 === 1) {
         const awning = box(x * 0.895, 1.05, z * 0.895, 2.7, 0.12, 0.85, i % 8 ? 0xd63a2f : 0x2f7a4a);
         awning.lookAt(0, 1.05, 0); awning.rotation.x = -0.28;
+      }
+      /* v5.28 architettura 3D: balconi veri con ringhiera, fioriere al
+         davanzale, insegna a bandiera e dormer sul tetto. Tutto statico con
+         materiali condivisi: il merge lo fonde, niente luci reali in più,
+         nessun blocker nuovo (sono sopra/sulla cinta, fuori dai percorsi). */
+      {
+        const tx = -Math.sin(a), tz = Math.cos(a); // tangente
+        const fx = Math.cos(a), fz = Math.sin(a);   // radiale verso fuori
+        const front = (off, side) => [x - fx * off + tx * side, z - fz * off + tz * side];
+        for (const side of [-1.35, 1.35]) {
+          const [bx, bz] = front(2.05, side);
+          const slab = box(bx, 2.55, bz, 1.5, 0.14, 0.72, 0xe8dcc8);
+          slab.lookAt(bx - fx, 2.55, bz - fz);
+          const rail = box(bx - fx * 0.33, 3.02, bz - fz * 0.33, 1.5, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.4 });
+          rail.lookAt(bx - fx * 1.33, 3.02, bz - fz * 1.33);
+          for (let rp = -3; rp <= 3; rp++) {
+            const [rx, rz] = [bx - fx * 0.33 + tx * rp * 0.22, bz - fz * 0.33 + tz * rp * 0.22];
+            cyl(rx, 2.82, rz, 0.025, 0.025, 0.42, 0x2c2145, 6);
+          }
+          const planter = box(bx - fx * 0.18, 2.72, bz - fz * 0.18, 1.3, 0.2, 0.34, 0x5d3a2a);
+          planter.lookAt(bx - fx * 1.18, 2.72, bz - fz * 1.18);
+          for (let fl = 0; fl < 4; fl++) {
+            const [flx, flz] = [bx - fx * 0.18 + tx * (-0.48 + fl * 0.32), bz - fz * 0.18 + tz * (-0.48 + fl * 0.32)];
+            const tuft = sphereLow(flx, 2.9, flz, 0.13, fl % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.75;
+            sphereLow(flx, 3.02, flz, 0.045, [0xff7a6b, 0xffd93b, 0xffb3d9][fl % 3],
+              { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b][fl % 3] });
+          }
+        }
+        // Insegna a bandiera perpendicolare con medaglione luminoso.
+        if (i % 2 === 0) {
+          const [sx, sz] = front(2.3, 2.05);
+          cyl(sx, 3.55, sz, 0.035, 0.035, 1.15, 0x2c2145, 6).rotation.z = Math.PI / 2;
+          const panel = box(sx - fx * 0.45, 3.18, sz - fz * 0.45, 0.08, 0.72, 0.9, 0x2b1d3d);
+          panel.lookAt(sx - fx * 1.45, 3.18, sz - fz * 1.45);
+          sphereLow(sx - fx * 0.45, 3.18, sz - fz * 0.45, 0.17, 0xffd27d, { emissive: 0xffb84d });
+        }
+        // Dormer sul tetto: finestrella calda che rompe la silhouette.
+        if (i % 3 !== 1) {
+          const [dx, dz] = front(1.15, i % 2 ? -0.9 : 0.9);
+          const dormer = box(dx, h + 0.62, dz, 0.78, 0.95, 0.7, buildingColors[i % buildingColors.length]);
+          dormer.lookAt(dx - fx, h + 0.62, dz - fz);
+          const dWin = box(dx - fx * 0.38, h + 0.66, dz - fz * 0.38, 0.44, 0.55, 0.06, 0xffd27d, { emissive: 0xffc46b });
+          dWin.lookAt(dx - fx * 1.38, h + 0.66, dz - fz * 1.38);
+          const dRoof = box(dx, h + 1.18, dz, 0.95, 0.12, 0.85, 0xeaf2ff);
+          dRoof.lookAt(dx - fx, h + 1.18, dz - fz);
+        }
       }
     }
     // Fontana
@@ -6680,6 +6772,65 @@ function openWorld3D(mode, focus) {
       }
       block(px, pz, 0.62, 0.38);
     }
+    /* v5.28 vegetazione densa e micro-props verso il concept: alberi caldi
+       rotondi ai bordi, siepi dietro le fioriere del viale, aiuole ad arco
+       intorno al centro, lanterne a terra e barili/casse. Statico fuso per
+       materiale; viale centrale e percorsi restano liberi, blocker solo
+       sugli alberi ai bordi. */
+    for (const [x, z, s] of [[-7.6, 14.6, 1.05], [7.6, 14.6, 0.95], [-14.6, 2.6, 1.1], [14.6, 2.6, 1.0],
+                             [-14.2, -11.4, 1.05], [14.2, -11.4, 1.15], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) {
+      cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9);
+      const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.scale.y = 0.88;
+      const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.scale.y = 0.85;
+      const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.scale.y = 0.85;
+      const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32;
+      for (let i = 0; i < 6; i++) {
+        const ba = i * 1.7 + x;
+        sphereLow(x + Math.cos(ba) * 1.02 * s, (2.1 + (i % 3) * 0.34) * s, z + Math.sin(ba) * 1.02 * s,
+          0.05 * s, 0xffd27d, { emissive: 0xcc8f1a });
+      }
+      block(x, z, 0.55 * s, 0.55 * s);
+    }
+    for (const side of [-1, 1]) for (const hz of [5.2, 1.8, -1.6, -5.0]) {
+      const hx = side * 5.55;
+      box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38);
+      for (let i = 0; i < 4; i++) {
+        const tuft = sphereLow(hx, 0.78, hz - 0.9 + i * 0.6, 0.3, i % 2 ? 0x276b3f : 0x2f7a4a);
+        tuft.scale.y = 0.62;
+      }
+      const snowTop = box(hx, 0.92, hz, 0.5, 0.07, 2.3, 0xeaf2ff);
+      snowTop.rotation.z = side * 0.04;
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.32;
+      if (Math.abs(Math.sin(a)) > 0.86) continue; // lascia libero il viale nord-sud
+      const bx = Math.cos(a) * 6.35, bz = Math.sin(a) * 6.35;
+      const bed = box(bx, 0.16, bz, 1.7, 0.32, 0.62, 0x4a3226);
+      bed.lookAt(0, 0.16, 0);
+      for (let f = 0; f < 5; f++) {
+        const off = -0.64 + f * 0.32;
+        const fx = bx - Math.sin(a) * off, fz = bz + Math.cos(a) * off;
+        const tuft = sphereLow(fx, 0.42, fz, 0.16, f % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.72;
+        sphereLow(fx, 0.56, fz, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][f % 4],
+          { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][f % 4] });
+      }
+    }
+    for (const side of [-1, 1]) for (const lz of [7.6, 4.2, 0.8, -2.6]) {
+      const lx = side * 3.85;
+      cyl(lx, 0.16, lz, 0.17, 0.21, 0.32, 0x46345e, 8);
+      sphereLow(lx, 0.48, lz, 0.14, 0xffd9a0, { emissive: 0xffb84d });
+      cyl(lx, 0.66, lz, 0.05, 0.19, 0.14, 0x2c2145, 8);
+    }
+    for (const [x, z, ry] of [[-12.6, 9.4, 0.4], [12.6, 9.4, -0.4], [-16.4, -2.2, 0.9], [16.4, -2.2, -0.9]]) {
+      const barrel = cyl(x, 0.42, z, 0.34, 0.38, 0.84, 0x7a4a2f, 12);
+      barrel.rotation.y = ry;
+      cyl(x, 0.62, z, 0.39, 0.39, 0.07, 0x3a2a63, 12);
+      const crate = box(x + 0.72, 0.3, z + 0.25, 0.6, 0.6, 0.6, 0x9a6a44);
+      crate.rotation.y = ry + 0.3;
+      const crate2 = box(x + 0.66, 0.86, z + 0.2, 0.46, 0.46, 0.46, 0x8a5a3a);
+      crate2.rotation.y = ry - 0.2;
+      block(x + 0.35, z + 0.12, 0.85, 0.6);
+    }
     dayNight.moonMesh = sphere(-19, 14.5, -27, 1.55, 0xffe9a8,
       { emissive: 0xffe9a8, transparent: true, opacity: 1, fog: false });
     dayNight.moonMesh.userData.noMerge = true;
@@ -6769,9 +6920,39 @@ function openWorld3D(mode, focus) {
       clockFace.rotation.x = Math.PI / 2;
       const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 8, 32), mat(0xffd93b, { emissive: 0xcc8f1a }));
       clockRim.position.set(0, 9.6, 1.86); tower.add(clockRim);
-      gBox(tower, 0, 9.95, 1.9, 0.09, 0.75, 0.05, 0x3a2a63);
-      const minuteHand = gBox(tower, 0.32, 9.6, 1.9, 0.68, 0.08, 0.05, 0x3a2a63);
-      animated.push({ obj: minuteHand, kind: 'clockHand', phase: 0 });
+      /* v5.28 dettaglio orologio: tacche radiali pulite e lancette su
+         perni esattamente al centro del quadrante. Prima la lancetta dei
+         minuti ruotava intorno al proprio centro geometrico, quindi
+         sembrava storta e fuori asse; ora ore/minuti seguono l'ora vera
+         Europe/Rome, con proporzioni leggibili (ore corte/spesse,
+         minuti lunghi/sottili). */
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const cardinal = i % 3 === 0;
+        const tick = gBox(tower, Math.sin(a) * 0.94, 9.6 + Math.cos(a) * 0.94, 1.895,
+          cardinal ? 0.075 : 0.045, cardinal ? 0.2 : 0.13, 0.035, 0x3a2a63);
+        tick.rotation.z = -a;
+      }
+      const makeClockHand = (z, width, length, tail, color) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(0, 9.6, z);
+        pivot.userData.noMerge = true;
+        tower.add(pivot);
+        gBox(pivot, 0, (length - tail) / 2, 0, width, length + tail, 0.045, color);
+        const tip = gCone(pivot, 0, length + 0.055, 0, width * 0.72, 0.13, color, 4);
+        tip.rotation.y = Math.PI / 4;
+        tip.scale.z = 0.34;
+        return pivot;
+      };
+      const hourHand = makeClockHand(1.915, 0.13, 0.56, 0.09, 0x3a2a63);
+      const minuteHand = makeClockHand(1.95, 0.085, 0.84, 0.12, 0x3a2a63);
+      const clockCenter = gCyl(tower, 0, 9.6, 1.985, 0.105, 0.105, 0.055, 0xffd93b, 20);
+      clockCenter.rotation.x = Math.PI / 2;
+      clockCenter.userData.noMerge = true;
+      const initialClockAngles = museWorldClockHandAngles();
+      hourHand.rotation.z = initialClockAngles.hourAngle;
+      minuteHand.rotation.z = initialClockAngles.minuteAngle;
+      animated.push({ obj: hourHand, kind: 'towerClock', hourHand, minuteHand, phase: 0 });
       const beacon = sphere(0, 17.3, -21.5, 0.55, 0xffe9a8, { emissive: 0xffd93b, transparent: true, opacity: 0.95, fog: false });
       beacon.userData.noMerge = true; animated.push({ obj: beacon, kind: 'star', phase: 2 });
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.5, 26, 16, 1, true),
@@ -8015,6 +8196,24 @@ function openWorld3D(mode, focus) {
       forestSignature: () => forestDistrictSignature,
       carpentrySignature: () => carpentryDistrictSignature,
       rendererInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+      towerClock: () => {
+        const entry = animated.find((a) => a.kind === 'towerClock');
+        if (!entry) return null;
+        const date = dayNight.overrideMs == null ? new Date() : new Date(dayNight.overrideMs);
+        const angles = museWorldClockHandAngles(date);
+        const world = (obj) => {
+          const v = new THREE.Vector3();
+          obj.getWorldPosition(v);
+          return { x: v.x, y: v.y, z: v.z };
+        };
+        return {
+          ...angles,
+          hourRotationZ: entry.hourHand.rotation.z,
+          minuteRotationZ: entry.minuteHand.rotation.z,
+          hourPivot: world(entry.hourHand),
+          minutePivot: world(entry.minuteHand)
+        };
+      },
       sceneChildren: () => scene.children.length
     };
   }
@@ -8311,7 +8510,12 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = 0.05 + 0.07 * (dayNight.palette ? dayNight.palette.lamp : 1); }
       else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
-      else if (a.kind === 'clockHand') a.obj.rotation.z = -t * 0.05;
+      else if (a.kind === 'towerClock') {
+        const clockDate = dayNight.overrideMs == null ? new Date() : new Date(dayNight.overrideMs);
+        const angles = museWorldClockHandAngles(clockDate);
+        a.hourHand.rotation.z = angles.hourAngle;
+        a.minuteHand.rotation.z = angles.minuteAngle;
+      }
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
     }
     updateDayNight(false);
