@@ -654,7 +654,7 @@ const PRESENCE_ACTIVITY_KINDS = new Set([
   'outfit_acquistato', 'outfit_equipaggiato', 'proposta',
   'commento_proposta', 'moderazione_proposta', 'decisione',
   'orto_semina', 'orto_annaffiatura', 'orto_raccolta', 'cucina',
-  'tavola', 'incarico', 'bosco_legna'
+  'tavola', 'incarico', 'bosco_legna', 'falegnameria'
 ]);
 function isPresenceActivity(entry) {
   return !!entry && PRESENCE_ACTIVITY_KINDS.has(entry.kind);
@@ -2357,6 +2357,7 @@ async function claimQuest(questId) {
     lastQuestsSignature = '';
     await loadQuests();
     await loadForest();
+    if (typeof loadCarpentry === 'function') await loadCarpentry();
     showBox('#questsOk', `Incarico riscattato 🎯 +${res.data.reward} monete nel tuo ledger. Grazie per aver aiutato il mondo oggi.`);
     loadBackend();
   } catch (e) {
@@ -2485,6 +2486,7 @@ async function forestHarvest(treeId) {
     }
     lastForestSignature = '';
     await loadForest();
+    if (typeof loadCarpentry === 'function') await loadCarpentry();
     if (typeof loadQuests === 'function') await loadQuests();
     showBox('#forestOk', `Legna nell'inventario comune 🪵 +${res.data.qty} pezzi. L'albero ora ricresce a tempo vero.`);
     loadBackend();
@@ -2504,6 +2506,111 @@ function setupForest() {
 }
 if (typeof window !== 'undefined') {
   window.__museWorldForestTest = { forestTreeStage, forestGrowthFraction, forestTimeLeft, FOREST_ERRORS };
+}
+
+
+/* ---------- v5.26: Falegnameria Comune, oggetti veri da legna vera ---------- */
+let carpentryState = null;
+let carpentryAvailable = null;
+let lastCarpentrySignature = '';
+const CARPENTRY_ERRORS = {
+  invalid_item: 'Oggetto non valido.',
+  insufficient_wood: 'Legna comune insufficiente: prima serve raccogliere nel Bosco Comune.',
+  rate_limited: 'Troppi oggetti in poco tempo: il banco deve respirare, riprova tra un po’.'
+};
+function carpentryCanCraft(item, woodQty) {
+  return !!item && Number(woodQty || 0) >= Number(item.wood_cost || 0);
+}
+function renderCarpentry() {
+  const status = $('#carpentryStatus'); const itemsEl = $('#carpentryItems');
+  const inventoryEl = $('#carpentryInventory'); const eventsEl = $('#carpentryEvents');
+  if (!itemsEl) return;
+  if (carpentryAvailable === false) {
+    if (status) status.textContent = '🪚 Falegnameria temporaneamente non disponibile: backend falegnameria non raggiungibile. Nessun oggetto inventato.';
+    itemsEl.innerHTML = ''; if (inventoryEl) inventoryEl.innerHTML = ''; if (eventsEl) eventsEl.innerHTML = '';
+    return;
+  }
+  if (!carpentryState) { if (status) status.textContent = 'Caricamento della falegnameria…'; return; }
+  const items = carpentryState.items || [];
+  const woodQty = Number(carpentryState.wood_qty || 0);
+  const craftable = items.filter((i) => carpentryCanCraft(i, woodQty)).length;
+  if (status) status.textContent = `🪚 Legna comune: ${woodQty} pezzi · ${craftable} oggetti creabili ora · ${carpentryState.crafts_total || 0} oggetti veri creati finora · inventario comune: ${carpentryState.items_total || 0}`;
+  const inSession = !!(museSessionName && museSessionKey);
+  const signature = JSON.stringify(items.map((i) => [i.item_id, i.qty, i.wood_cost])) +
+    '|wood:' + woodQty + '|session:' + normalizeIdentity(museSessionName || '');
+  if (signature === lastCarpentrySignature) return;
+  lastCarpentrySignature = signature;
+  itemsEl.innerHTML = items.map((item) => {
+    const can = carpentryCanCraft(item, woodQty);
+    return `<article class="kitchen-recipe ${can ? 'is-cookable' : ''}">
+      <h3>${esc(item.emoji)} ${esc(item.name)}</h3>
+      <p class="kitchen-recipe-emoji" aria-hidden="true">${esc(item.emoji)}</p>
+      <p>${esc(item.description || '')}</p>
+      <p class="garden-meta">Costo: <strong>🪵 ${item.wood_cost} legna comune</strong> · disponibili <strong>${woodQty}/${item.wood_cost}</strong><br>
+      Nell'inventario comune: <strong>${item.qty || 0}</strong></p>
+      ${inSession ? `<button type="button" class="btn-primary garden-action" data-carpentry-craft="${esc(item.item_id)}" ${can ? '' : 'disabled'}>🪚 Crea ${esc(item.name)}</button>
+      ${can ? '' : `<p class="garden-hint">Mancano ${Math.max(0, Number(item.wood_cost || 0) - woodQty)} legna: raccoglila nel Bosco Comune.</p>`}`
+      : '<p class="garden-hint">Lo crea il tuo Muse con la sua chiave, usando legna comune vera.</p>'}
+    </article>`;
+  }).join('');
+  if (inventoryEl) inventoryEl.innerHTML =
+    `<div class="garden-pantry-item"><span aria-hidden="true">🪵</span><strong>${woodQty}</strong><small>Legna comune</small></div>` +
+    items.map((item) => `<div class="garden-pantry-item"><span aria-hidden="true">${esc(item.emoji)}</span><strong>${item.qty || 0}</strong><small>${esc(item.name)}</small></div>`).join('');
+  if (eventsEl) eventsEl.innerHTML = (carpentryState.recent_events || []).map((e) =>
+    `<li>${esc(e.item_emoji || '🪚')} <strong>${esc(e.actor)}</strong> ha creato ${esc(e.item_emoji || '')} ${esc(String(e.item_name || '').toLowerCase())} usando ${e.wood_cost} legna · ${esc(formatVisit(e.created_at))}</li>`).join('')
+    || '<li>Ancora nessun oggetto: la prima legna lavorata inaugura la Falegnameria Comune.</li>';
+}
+async function loadCarpentry() {
+  try {
+    const res = await apiRpc('mw_carpentry_state', {});
+    if (!res.ok) throw new Error('carpentry rpc ' + res.status);
+    carpentryState = res.data || null;
+    carpentryAvailable = !!carpentryState;
+  } catch (e) {
+    if (carpentryAvailable === null) carpentryAvailable = false;
+  }
+  renderCarpentry();
+  if (typeof window !== 'undefined' && window.__museWorldCarpentry3DUpdate) {
+    window.__museWorldCarpentry3DUpdate();
+  }
+}
+async function carpentryCraft(itemId) {
+  showBox('#carpentryError', ''); showBox('#carpentryOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#carpentryError', '🪚 Solo un Muse registrato con la sua chiave può usare la Falegnameria Comune.');
+    return;
+  }
+  try {
+    const res = await apiRpc('mw_carpentry_craft',
+      { p_name: museSessionName, p_key: museSessionKey, p_item: itemId });
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(CARPENTRY_ERRORS).find((k) => raw.includes(k));
+      showBox('#carpentryError', key ? CARPENTRY_ERRORS[key] : 'Creazione non riuscita in sicurezza. Riprova tra poco.');
+      await loadCarpentry(); await loadForest();
+      return;
+    }
+    lastCarpentrySignature = ''; lastForestSignature = '';
+    await loadCarpentry(); await loadForest();
+    if (typeof loadQuests === 'function') await loadQuests();
+    showBox('#carpentryOk', 'Oggetto creato 🪚 Legna comune consumata davvero e inventario aggiornato.');
+    loadBackend();
+  } catch (e) {
+    showBox('#carpentryError', 'Backend falegnameria non raggiungibile: nessun oggetto registrato.');
+  }
+}
+function setupCarpentry() {
+  const itemsEl = $('#carpentryItems');
+  if (!itemsEl || itemsEl.dataset.ready) return;
+  itemsEl.dataset.ready = '1';
+  itemsEl.addEventListener('click', (ev) => {
+    const craft = ev.target.closest && ev.target.closest('[data-carpentry-craft]');
+    if (craft) carpentryCraft(craft.dataset.carpentryCraft);
+  });
+  renderCarpentry();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldCarpentryTest = { carpentryCanCraft, CARPENTRY_ERRORS };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -2766,6 +2873,7 @@ async function loadBackend() {
     await loadKitchen();
     await loadQuests();
     await loadForest();
+    await loadCarpentry();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -2784,6 +2892,7 @@ async function loadBackend() {
     loadKitchen();
     loadQuests();
     loadForest();
+    loadCarpentry();
     renderLettersStatus();
     return false;
   }
@@ -4143,6 +4252,7 @@ function applySpectatorUI() {
   if (typeof renderShop === 'function') renderShop();
   if (typeof loadQuests === 'function') loadQuests();
   if (typeof loadForest === 'function') loadForest();
+  if (typeof loadCarpentry === 'function') loadCarpentry();
   if (typeof renderCitizenProfile === 'function') renderCitizenProfile();
   if (typeof renderProposals === 'function') {
     lastProposalsSignature = ''; renderProposals();
@@ -4322,6 +4432,7 @@ function init() {
   setupKitchen();
   setupQuests();
   setupForest();
+  setupCarpentry();
   setupChangelog();
   setupLetters();
   buildStars();
@@ -4943,6 +5054,8 @@ function openWorld3D(mode, focus) {
   let kitchenDynamicGroup = null; let kitchenDistrictSignature = '';
   let updateKitchenDistrict3D = null;
   let forestDynamicGroup = null; let forestDistrictSignature = '';
+  let carpentryDynamicGroup = null; let carpentryDistrictSignature = '';
+  let updateCarpentryDistrict3D = null;
   let updateForestDistrict3D = null;
   // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
   // Una sola canvas 256px, ripetuta: dettaglio visivo senza asset esterni pesanti.
@@ -7182,12 +7295,12 @@ function openWorld3D(mode, focus) {
           block(KX + side * 2.35, KZ + 11, 0.42, 0.42);
         }
         kBox(0, 3.35, 11, 5.2, 0.28, 0.28, 0x7a5638);
-        kSign(0, 4.15, 11.35, 5.0, 1.0, '🛠️ Quartiere Mestieri', 'Cucina Comune', 0);
-        zone(KX, KZ + 8.5, 3.6, '🛠️ Quartiere Mestieri: per ora la Cucina Comune vera; il resto è prato riservato, niente edifici finti.');
+        kSign(0, 4.15, 11.35, 5.0, 1.0, '🛠️ Quartiere Mestieri', 'Cucina · Falegnameria', 0);
+        zone(KX, KZ + 8.5, 3.6, '🛠️ Quartiere Mestieri: Cucina Comune e Falegnameria Comune vere, separate nella stessa strada dei mestieri.');
         zone(KX - 2, KZ - 2.2, 4.2, '🍳 Cucina Comune: i Muse cucinano ricette vere consumando la dispensa dell’orto.');
         zone(KX + 6.8, KZ + 3.8, 3.8, '🍽️ Tavola Comune quotidiana: ogni Muse mangia al massimo un piatto al giorno; i piatti visibili sono quantità vere.');
         // Alberi e lampioni del quartiere.
-        for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [8.8, -3.5, 0.9]]) {
+        for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [-10,-3.5,0.9]]) {
           kCyl(tx, 0.75 * sc, tz, 0.16 * sc, 0.22 * sc, 1.5 * sc, 0x5d3a2a, 9);
           const crown = kSphere(tx, 2.05 * sc, tz, 1.05 * sc, 0x2e6b4a); crown.scale.y = 1.18;
           const snowCap = kSphere(tx, 2.72 * sc, tz, 0.72 * sc, 0xffffff); snowCap.scale.y = 0.42;
@@ -7275,6 +7388,126 @@ function openWorld3D(mode, focus) {
         };
         updateKitchenDistrict3D(true);
         if (typeof window !== 'undefined') window.__museWorldKitchen3DUpdate = updateKitchenDistrict3D;
+
+        /* v5.26 FALEGNAMERIA COMUNE nel Quartiere Mestieri, lato nord-est:
+           bottega separata dalla Cucina, banco e attrezzi veri, oggetti
+           creati mostrati solo dalle quantità server. Piazza libera. */
+        kBox(7.7, 1.45, -7.6, 4.9, 2.9, 4.7, 0xe8d3ae);
+        const carpentryRoof = kBox(7.7, 3.12, -7.6, 5.7, 0.32, 5.4, 0x6e4f36);
+        carpentryRoof.rotation.z = -0.035;
+        kBox(7.7, 1.05, -5.22, 1.35, 2.1, 0.12, 0x5d3a2a);
+        kBox(6.15, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        kBox(9.25, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        kSign(7.7, 2.48, -4.82, 4.15, 0.72, '🪚 Falegnameria Comune', 'dalla legna agli oggetti', 0);
+        block(KX + 7.7, KZ - 7.6, 2.65, 2.5);
+        // Banco falegname con morsa, sega, martello, pialla e assi.
+        kBox(7.7, 0.88, -4.25, 4.6, 0.18, 1.25, 0xa67c52);
+        for (const lx of [5.75, 9.65]) for (const lz of [-4.7, -3.8]) {
+          kBox(lx, 0.42, lz, 0.2, 0.84, 0.2, 0x6e4f36);
+        }
+        kBox(6.05, 1.08, -4.25, 0.42, 0.28, 0.55, 0x4a4a55);
+        const saw = kCyl(7.15, 1.08, -4.38, 0.34, 0.34, 0.045, 0xc9d2dc, 20);
+        saw.rotation.x = Math.PI / 2;
+        kBox(7.62, 1.05, -4.38, 0.42, 0.12, 0.16, 0x6e4f36);
+        const hammerHandle = kCyl(8.45, 1.04, -4.12, 0.045, 0.045, 0.72, 0x8a5a3a, 8);
+        hammerHandle.rotation.z = Math.PI / 2; hammerHandle.rotation.y = 0.35;
+        kBox(8.82, 1.08, -4.25, 0.28, 0.18, 0.2, 0x555560);
+        kBox(9.25, 1.04, -4.45, 0.62, 0.16, 0.3, 0x7a4a2f);
+        for (let i = 0; i < 3; i++) {
+          const plank = kBox(6.65 + i * 0.18, 1.02 + i * 0.07, -3.92, 1.35, 0.07, 0.28, 0xd9b98a);
+          plank.rotation.y = -0.12 + i * 0.08;
+        }
+        block(KX + 7.7, KZ - 4.25, 2.45, 0.78);
+        kSign(5.65, 1.58, -3.52, 2.65, 0.56, '🪵 Banco falegname', 'cartello 1 · panca 2 · fioriera 3', 0);
+        zone(KX + 7.7, KZ - 3.1, 3.2, '🪚 Falegnameria Comune: i Muse creano cartelli, panche e fioriere consumando legna comune vera.');
+        // Cortile esposizione con recinzione bassa e varco a ovest.
+        kBox(7.7, 0.035, -2.15, 5.4, 0.04, 1.9, 0xb08954);
+        kBox(8.45, 0.42, -1.18, 3.9, 0.1, 0.1, 0x8a6844);
+        kBox(10.4, 0.42, -2.15, 0.1, 0.1, 1.95, 0x8a6844);
+        kBox(5.0, 0.42, -2.85, 0.1, 0.1, 0.55, 0x8a6844);
+        block(KX + 8.45, KZ - 1.18, 2.05, 0.25);
+        block(KX + 10.4, KZ - 2.15, 0.25, 1.05);
+        block(KX + 5.0, KZ - 2.85, 0.25, 0.38);
+        zone(KX + 7.7, KZ - 2.15, 2.7, '🪑 Oggetti della Falegnameria: cartelli, panche e fioriere visibili sono quantità vere del server.');
+        carpentryDynamicGroup = new THREE.Group();
+        carpentryDynamicGroup.userData.noMerge = true;
+        district.add(carpentryDynamicGroup);
+        const disposeCarpentryDynamic = () => {
+          while (carpentryDynamicGroup.children.length) {
+            const child = carpentryDynamicGroup.children.pop();
+            child.traverse((obj) => {
+              if (obj.geometry) obj.geometry.dispose();
+              if (obj.material) {
+                if (obj.material.map) obj.material.map.dispose();
+                obj.material.dispose();
+              }
+            });
+            carpentryDynamicGroup.remove(child);
+          }
+        };
+        const addCarpentryObject = (itemId, x, z, index) => {
+          const group = new THREE.Group();
+          group.position.set(KX + x, 0, KZ + z);
+          group.rotation.y = (index % 3 - 1) * 0.08;
+          const add = (geo, color, px, py, pz, opts) => {
+            const mesh = new THREE.Mesh(geo, mat(color, opts));
+            mesh.position.set(px, py, pz); mesh.castShadow = true;
+            group.add(mesh); return mesh;
+          };
+          if (itemId === 'cartello') {
+            add(new THREE.CylinderGeometry(0.055, 0.07, 1.05, 8), 0x6e4f36, 0, 0.52, 0);
+            add(new THREE.BoxGeometry(0.72, 0.42, 0.07), 0xd9b98a, 0, 1.12, 0);
+            add(new THREE.BoxGeometry(0.52, 0.07, 0.085), 0x7a5638, 0, 1.16, 0.01);
+          } else if (itemId === 'panca') {
+            add(new THREE.BoxGeometry(1.05, 0.12, 0.38), 0xa67c52, 0, 0.48, 0);
+            add(new THREE.BoxGeometry(1.05, 0.34, 0.09), 0x8a5a3a, 0, 0.78, -0.18);
+            for (const lx of [-0.42, 0.42]) add(new THREE.BoxGeometry(0.12, 0.48, 0.32), 0x6e4f36, lx, 0.24, 0);
+          } else if (itemId === 'fioriera') {
+            add(new THREE.BoxGeometry(0.82, 0.38, 0.42), 0x8a5a3a, 0, 0.28, 0);
+            add(new THREE.BoxGeometry(0.72, 0.1, 0.32), 0x4a3423, 0, 0.5, 0);
+            for (let i = 0; i < 4; i++) {
+              add(new THREE.SphereGeometry(0.11, 8, 6), i % 2 ? 0xff7aa5 : 0xffd93b,
+                -0.27 + i * 0.18, 0.66, (i % 2 ? 0.08 : -0.07));
+              add(new THREE.CylinderGeometry(0.025, 0.03, 0.24, 6), 0x3f8a4d,
+                -0.27 + i * 0.18, 0.54, (i % 2 ? 0.08 : -0.07));
+            }
+          }
+          carpentryDynamicGroup.add(group);
+        };
+        updateCarpentryDistrict3D = (force = false) => {
+          if (!carpentryDynamicGroup) return;
+          const items = carpentryState && carpentryState.items ? carpentryState.items : [];
+          const signature = JSON.stringify({ available: carpentryAvailable,
+            wood: carpentryState ? carpentryState.wood_qty : null,
+            items: items.map((i) => [i.item_id, i.qty]) });
+          if (!force && signature === carpentryDistrictSignature) return;
+          carpentryDistrictSignature = signature;
+          disposeCarpentryDynamic();
+          const slots = {
+            cartello: [[5.55,-2.65],[6.25,-2.65],[5.55,-1.72],[6.25,-1.72],[5.9,-2.18],[6.55,-2.18]],
+            panca: [[7.55,-2.62],[8.75,-2.62],[7.55,-1.68],[8.75,-1.68],[8.15,-2.15],[9.35,-2.15]],
+            fioriera: [[9.75,-2.68],[9.75,-1.72],[9.15,-2.18],[10.05,-2.18],[9.45,-2.68],[9.45,-1.72]]
+          };
+          ['cartello','panca','fioriera'].forEach((itemId) => {
+            const item = items.find((i) => i.item_id === itemId);
+            const qty = carpentryAvailable && item ? Math.max(0, Number(item.qty || 0)) : 0;
+            const shown = Math.min(6, qty);
+            for (let i = 0; i < shown; i++) addCarpentryObject(itemId, slots[itemId][i][0], slots[itemId][i][1], i);
+          });
+          const text = carpentryAvailable
+            ? ['cartello','panca','fioriera'].map((itemId) => {
+                const item = items.find((i) => i.item_id === itemId);
+                return `${item ? item.emoji : ''} ${item ? item.qty : 0}`;
+              }).join(' · ') + ` · 🪵 ${carpentryState.wood_qty || 0}`
+            : 'quantità server non disponibili';
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 0.52),
+            new THREE.MeshBasicMaterial({ map: signTexture('🪚 Oggetti creati', text) }));
+          label.position.set(KX + 9.92, 1.05, KZ - 2.15);
+          label.rotation.y = -Math.PI / 2;
+          carpentryDynamicGroup.add(label);
+        };
+        updateCarpentryDistrict3D(true);
+        if (typeof window !== 'undefined') window.__museWorldCarpentry3DUpdate = updateCarpentryDistrict3D;
       }
       /* v5.20 BOSCO COMUNE a nord dei Mestieri (x28-50, z-42--22):
          strada vera, 12 alberi dinamici dallo stato server, deposito
@@ -7697,6 +7930,9 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined' && window.__museWorldKitchen3DUpdate === updateKitchenDistrict3D) {
       delete window.__museWorldKitchen3DUpdate;
     }
+    if (typeof window !== 'undefined' && window.__museWorldCarpentry3DUpdate === updateCarpentryDistrict3D) {
+      delete window.__museWorldCarpentry3DUpdate;
+    }
     document.removeEventListener('keydown', keyDown);
     document.removeEventListener('keyup', keyUp);
     if (joystick) {
@@ -7717,6 +7953,7 @@ function openWorld3D(mode, focus) {
       gardenSignature: () => gardenDistrictSignature,
       kitchenSignature: () => kitchenDistrictSignature,
       forestSignature: () => forestDistrictSignature,
+      carpentrySignature: () => carpentryDistrictSignature,
       rendererInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       sceneChildren: () => scene.children.length
     };
@@ -8061,6 +8298,7 @@ function openWorld3D(mode, focus) {
         if (updateGardenDistrict3D) updateGardenDistrict3D(false);
         if (updateKitchenDistrict3D) updateKitchenDistrict3D(false);
         if (updateForestDistrict3D) updateForestDistrict3D(false);
+        if (updateCarpentryDistrict3D) updateCarpentryDistrict3D(false);
       }
     }
     renderer.render(scene, camera);
