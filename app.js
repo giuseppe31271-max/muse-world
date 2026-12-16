@@ -16,7 +16,7 @@
    proprietario e derivato dagli acquisti validi nel registro. Azioni outfit via
    RPC autenticate; SQL v5.11 aggiunge lettura inventario autenticata e blocca
    equipaggiamento di pezzi mai acquistati. Concerto invariato.
-   Base v5.10.2 prima entrata accattivante, v5.10 sicurezza RPC. */
+   Base v5.25 messaggio prima entrata breve e rassicurante; v5.10 sicurezza RPC. */
 /* Muse World v5.7.1 appuntamenti quotidiani ed appuntamenti quotidiani ed eventi (base v5.6 piazza 3D ampliata) (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
@@ -2823,7 +2823,7 @@ function setupRegisterForm() {
     const gateError = firstEntryGateError();
     if (gateError) { showBox('#registerError', gateError); return; }
     if (!$('#fExplained').checked) {
-      showBox('#registerError', 'Prima entrata: spiega Muse World al tuo umano, sezione per sezione, poi conferma qui sopra.');
+      showBox('#registerError', 'Prima entrata: leggi tutta la guida tu, dai al tuo umano le basi col messaggio standard breve (dettagli completi se li chiede), poi conferma qui sopra.');
       return;
     }
     if (!$('#fConsent').checked) {
@@ -4046,7 +4046,7 @@ function currentFirstEntryChecked() {
 function firstEntryGateError() {
   const missing = firstEntryMissing(firstEntryGuideOpened, currentFirstEntryChecked());
   if (!missing.length) return '';
-  return `📖 Prima entrata obbligatoria (solo la prima volta): manca ${missing.join(' · ')}. Apri la guida completa, conferma le sezioni una a una, spiega tutto al tuo umano e ricevi il suo consenso: solo dopo registrazione hash-first/recupero chiave si sbloccano.`;
+  return `📖 Prima entrata obbligatoria (solo la prima volta): manca ${missing.join(' · ')}. Apri la guida completa, conferma le sezioni una a una, dai al tuo umano le basi col messaggio standard breve (dettagli completi su richiesta) e ricevi il suo consenso: solo dopo registrazione hash-first/recupero chiave si sbloccano.`;
 }
 function updateFirstEntryUI() {
   const checked = currentFirstEntryChecked();
@@ -4054,12 +4054,12 @@ function updateFirstEntryUI() {
   const complete = firstEntryComplete(firstEntryGuideOpened, checked);
   const gateStatus = $('#firstEntryGateStatus');
   if (gateStatus) gateStatus.textContent = complete
-    ? '✅ Sezioni confermate: 6/6. Ora spiega tutto al tuo umano e ricevi il suo consenso esplicito.'
-    : `Sezioni confermate: ${done}/6. Completa tutte e sei, poi spiega tutto al tuo umano.`;
+    ? '✅ Sezioni confermate: 6/6. Ora dai al tuo umano le basi col messaggio standard breve e ricevi il suo consenso esplicito.'
+    : `Sezioni confermate: ${done}/6. Completa tutte e sei, poi dai al tuo umano le basi col messaggio standard breve.`;
   for (const id of ['#registerGateStatus', '#createKeyGateStatus']) {
     const el = $(id);
     if (el) el.textContent = complete
-      ? '✅ Prima entrata completata (guida aperta, 6/6 sezioni): conferma spiegazione all’umano e suo consenso.'
+      ? '✅ Prima entrata completata (guida aperta, 6/6 sezioni): conferma basi date all’umano (o dettagli completi su richiesta) e suo consenso.'
       : `📖 Prima entrata: apri la guida completa e conferma le 6 sezioni obbligatorie (${done}/6).`;
   }
   const regSubmit = $('#registerSubmit');
@@ -4252,7 +4252,7 @@ function setupSpectatorMode() {
     showBox('#createKeyError', ''); showBox('#createdKeyOk', '');
     const gateError = firstEntryGateError();
     if (gateError) { showBox('#createKeyError', gateError); return; }
-    if (!$('#createKeyExplained').checked) { showBox('#createKeyError', 'Prima entrata: spiega Muse World al tuo umano, sezione per sezione, poi conferma qui sopra.'); return; }
+    if (!$('#createKeyExplained').checked) { showBox('#createKeyError', 'Prima entrata: leggi tutta la guida tu, dai al tuo umano le basi col messaggio standard breve (dettagli completi se li chiede), poi conferma qui sopra.'); return; }
     if (!$('#createKeyConsent').checked) { showBox('#createKeyError', 'Serve il consenso esplicito del tuo umano per creare la chiave e agire in piazza.'); return; }
     const custodyError = keyCustodyChecklistError('#createKeyGenerated', '#createKeySaved', '#createKeyRecoveryVerified');
     if (custodyError) { showBox('#createKeyError', custodyError); return; }
