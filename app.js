@@ -5331,7 +5331,12 @@ function openWorld3D(mode, focus) {
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
   }
-  /* v5.32 robot concept passo 4: varietà outfit/identità sulla silhouette
+  /* v5.37 robot/densità concept: parka più morbido e materico, bordo
+     cappuccio crema più gonfio con guanciali, visiera ovale più ampia,
+     occhi glow più leggibili, cuciture trapuntate, polsini/orlo crema e
+     mani-muffola. Parti aggiunte solo in bucket materiali esistenti e fuse:
+     nessuna luce nuova e draw call spawn sotto 700.
+     v5.32 robot concept passo 4: varietà outfit/identità sulla silhouette
      v5.30/v5.31. Palette pastello, pattern, zaini, scarpe e core derivano
      da identità deterministica o dall'outfit equipaggiato; accessori adattati
      a testa/cappuccio nuovi. Sostituzioni di materiali/parti esistenti e
@@ -5360,8 +5365,8 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.97, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.026 },
-        fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.048 },
+        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.028 },
+        fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.045 },
         shell: { roughness: 0.31, metalness: 0.2 },
         joint: { roughness: 0.42, metalness: 0.38 },
         shoe: { roughness: 0.46, metalness: 0.04, bumpMap: detailTex, bumpScale: 0.018 },
@@ -5377,8 +5382,8 @@ function openWorld3D(mode, focus) {
     return robotMatCache.get(key);
   }
   const robotVisorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x05070f, roughness: 0.045, metalness: 0.12, emissive: 0x02030a,
-    envMapIntensity: 1.35
+    color: 0x040612, roughness: 0.03, metalness: 0.16, emissive: 0x03040c,
+    envMapIntensity: 1.65
   });
   const robotShadowTexture = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -5456,7 +5461,7 @@ function openWorld3D(mode, focus) {
     const joint = robotMat(0x39415f, 'joint');
     const shellDark = robotMat(0x2b2650, 'shell');
     const cream = robotMat(0xffe9c4, 'fur');
-    const handMat = robotMat(0xe8edf8, 'shell');
+    const handMat = robotMat(0xffe9c4, 'fur');
     const accentMat = robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex());
     const rimMat = robotMat(0x9fd8ff, 'glow', 0x1d4e66);
     const rimPinkMat = robotMat(0xffb3d9, 'glow', 0x662244);
@@ -5490,7 +5495,13 @@ function openWorld3D(mode, focus) {
     const torso = part(robotGeo('torso', () => new THREE.SphereGeometry(0.52, 16, 12)), fabric, 0, 1.0, 0);
     torso.scale.set(0.94, 0.98, 0.7);
     const chest = part(rSphere(0.4), fabric, 0, 1.24, 0.08);
-    chest.scale.set(0.95, 0.72, 0.66);
+    chest.scale.set(1.0, 0.76, 0.7);
+    const lowerPuff = part(rSphere(0.46), fabric, 0, 0.78, 0.02);
+    lowerPuff.scale.set(0.98, 0.72, 0.68);
+    for (const qy of [0.86, 1.08, 1.3]) {
+      const quilt = part(rTorus(0.43, 0.018), fabricLight, 0, qy, 0.03);
+      quilt.rotation.x = Math.PI / 2; quilt.scale.set(1, 0.72, 1);
+    }
     for (const side of [-1, 1]) {
       const shoulder = part(rSphere(0.21), fabric, side * 0.42, 1.38, 0);
       shoulder.scale.set(1, 0.92, 0.95);
@@ -5500,7 +5511,7 @@ function openWorld3D(mode, focus) {
       const seam = part(rBox(0.025, 0.66, 0.025), fabricLight, side * 0.34, 1.02, 0.26);
       seam.rotation.x = 0.12;
     }
-    const hem = part(rTorus(0.42, 0.095), fabricDark, 0, 0.6, 0);
+    const hem = part(rTorus(0.43, 0.11), cream, 0, 0.6, 0);
     hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.74, 1);
     for (let i = -3; i <= 3; i++) part(rBox(0.03, 0.1, 0.02), fabricLight, i * 0.1, 0.6, 0.32);
     const packKind = identity.pack || 'round';
@@ -5594,8 +5605,10 @@ function openWorld3D(mode, focus) {
       }
       part(rSphere(0.11), fabricDark, 0, -0.4, 0, arm);
       const forearm = new THREE.Group(); forearm.position.set(0, -0.4, 0); arm.add(forearm); forearms.push(forearm);
-      part(rCyl(0.125, 0.105, 0.28, 12), fabric, 0, -0.13, 0, forearm);
-      part(rCyl(0.125, 0.125, 0.085, 12), fabric, 0, -0.27, 0, forearm);
+      part(rCyl(0.13, 0.11, 0.28, 12), fabric, 0, -0.13, 0, forearm);
+      const sleeveQuilt = part(rTorus(0.125, 0.018), fabricLight, 0, -0.16, 0, forearm);
+      sleeveQuilt.rotation.x = Math.PI / 2;
+      part(rCyl(0.14, 0.14, 0.1, 12), cream, 0, -0.29, 0, forearm);
       const hand = part(rSphere(0.125), handMat, 0, -0.4, 0.03, forearm);
       hand.scale.set(0.95, 1.05, 0.95);
       for (let f = -1; f <= 1; f++) {
@@ -5619,16 +5632,18 @@ function openWorld3D(mode, focus) {
       shell.scale.set(1.02, 1.07, 0.94);
       const lining = part(rTorus(0.4, 0.04), accentMat, 0, headY, 0.19);
       lining.scale.set(1, 1.1, 1);
-      const rim = part(rTorus(0.425, 0.082), cream, 0, headY, 0.21);
+      const rim = part(rTorus(0.43, 0.105), cream, 0, headY, 0.215);
       rim.scale.set(1, 1.1, 1);
-      for (let tuft = 0; tuft < 12; tuft++) {
-        const a = (tuft / 12) * Math.PI * 2;
+      for (let tuft = 0; tuft < 16; tuft++) {
+        const a = (tuft / 16) * Math.PI * 2;
         const furTuft = part(robotGeo('furTuft', () => new THREE.SphereGeometry(0.062, 7, 5)), cream,
-          Math.cos(a) * 0.43, headY + Math.sin(a) * 0.475, 0.215);
+          Math.cos(a) * 0.435, headY + Math.sin(a) * 0.48, 0.225);
         furTuft.scale.set(1.15, 0.9, 0.72);
         furTuft.rotation.z = a;
       }
       for (const side of [-1, 1]) {
+        const cheekFlap = part(rSphere(0.16), cream, side * 0.42, headY - 0.34, 0.16);
+        cheekFlap.scale.set(0.72, 1.25, 0.72);
         part(rBox(0.03, 0.5, 0.03), side < 0 ? rimMat : rimPinkMat, side * 0.51, headY + 0.05, -0.08);
         part(rCyl(0.02, 0.02, 0.34, 6), cream, side * 0.11, 1.32, 0.38);
         part(rSphere(0.042), robotMat(coreColor, 'glow', coreColor), side * 0.11, 1.12, 0.38);
@@ -5638,10 +5653,10 @@ function openWorld3D(mode, focus) {
     const head = part(robotGeo('head', () => new THREE.SphereGeometry(0.43, 18, 13)), fabricDark, 0, 0, 0, headGroup);
     head.scale.set(1.0, 0.98, 0.92);
     const faceFrame = part(rSphere(0.4), shellDark, 0, -0.01, 0.25, headGroup);
-    faceFrame.scale.set(0.84, 0.74, 0.36);
+    faceFrame.scale.set(0.9, 0.78, 0.38);
     const visor = part(robotGeo('visor', () => new THREE.SphereGeometry(0.39, 20, 14)),
       robotVisorMaterial, 0, -0.01, 0.27, headGroup);
-    visor.scale.set(0.79, 0.69, 0.34);
+    visor.scale.set(0.85, 0.73, 0.36);
     const shineMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.2 });
     const faceShine = part(robotGeo('shine1', () => new THREE.PlaneGeometry(0.34, 0.07)),
       shineMat, -0.09, 0.16, 0.4, headGroup);
@@ -5655,9 +5670,9 @@ function openWorld3D(mode, focus) {
     const eyes = [];
     for (const side of [-1, 1]) {
       const dx = side * 0.145;
-      const glow = part(rSphere(0.085), robotMat(eyeColor, 'glow', eyeColor, 0.4), dx, 0.04, 0.385, headGroup);
+      const glow = part(rSphere(0.098), robotMat(eyeColor, 'glow', eyeColor, 0.42), dx, 0.04, 0.39, headGroup);
       glow.scale.set(0.8, 1.2, 0.3);
-      const eye = part(rSphere(0.052), robotMat(eyeColor, 'glow', eyeColor), dx, 0.04, 0.405, headGroup);
+      const eye = part(rSphere(0.06), robotMat(eyeColor, 'glow', eyeColor), dx, 0.04, 0.412, headGroup);
       eye.scale.set(0.78, 1.18, 0.45);
       eyes.push(eye);
       part(rSphere(0.015), robotMat(0xffffff, 'glow', 0xffffff), dx - 0.016, 0.082, 0.432, headGroup);
@@ -6193,6 +6208,16 @@ function openWorld3D(mode, focus) {
           1.34 + (i % 2 ? 0.12 : -0.1), 0.11, [0xd63a2f, 0xffb84d, 0x3ecf7a, 0xffd93b, 0xff7a6b][i]);
       }
     }
+    // v5.37: verde e fiori ai piedi della bancarella, dentro l'ingombro
+    // già bloccato; statici e fusi per materiale, nessun ostacolo nuovo.
+    for (let i = 0; i < 7; i++) {
+      const gx = -1.25 + i * 0.42;
+      const tuft = gSphereLow(g, gx, 0.22, 1.48, 0.17, i % 2 ? 0x276b3f : 0x1e5a38);
+      tuft.scale.y = 0.72;
+      gSphereLow(g, gx + 0.08, 0.4, 1.56, 0.05,
+        [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i % 4],
+        { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i % 4] });
+    }
     for (let i = 0; i < 7; i++) {
       const jarColor = [0xffd27d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff, 0xffb3d9][i % 5];
       gCyl(g, -1.08 + i * 0.36, 1.78, -0.72, 0.11, 0.12, 0.34, jarColor, 10);
@@ -6705,7 +6730,7 @@ function openWorld3D(mode, focus) {
     for (const [ix, iz, ir] of groundPuddles) {
       const [cx, cy] = worldToCanvas(ix, iz);
       const pg = gg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
-      pg.addColorStop(0, 'rgba(92,132,220,.62)'); pg.addColorStop(0.72, 'rgba(64,82,170,.42)');
+      pg.addColorStop(0, 'rgba(112,154,238,.72)'); pg.addColorStop(0.72, 'rgba(70,92,190,.5)');
       pg.addColorStop(1, 'rgba(64,82,170,0)');
       gg.fillStyle = pg; gg.beginPath();
       gg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); gg.fill();
@@ -6720,9 +6745,9 @@ function openWorld3D(mode, focus) {
         const d = 18 + i * 24;
         const px = cx + Math.cos(towardCenter) * d;
         const py = cy + Math.sin(towardCenter) * d;
-        gg.fillStyle = `rgba(255,${166 + i * 8},82,${0.30 - i * 0.045})`;
+        gg.fillStyle = `rgba(255,${166 + i * 8},82,${0.42 - i * 0.06})`;
         gg.beginPath();
-        gg.ellipse(px, py, 34 - i * 3.5, 4.5, towardCenter, 0, Math.PI * 2);
+        gg.ellipse(px, py, 42 - i * 4, 6, towardCenter, 0, Math.PI * 2);
         gg.fill();
       }
     }
@@ -6800,9 +6825,9 @@ function openWorld3D(mode, focus) {
       dayNight.envMaterials.push({ material: robotVisorMaterial, scale: 1.35 });
     }
     const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.025,
-      roughnessMap: roughTex, roughness: 1, metalness: 0.2,
-      envMap: envTex || undefined, envMapIntensity: 1.05 });
-    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.28 });
+      roughnessMap: roughTex, roughness: 1, metalness: 0.28,
+      envMap: envTex || undefined, envMapIntensity: 1.3 });
+    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.42 });
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72), groundMaterial);
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
@@ -6814,7 +6839,7 @@ function openWorld3D(mode, focus) {
     /* v5.27 performance: percorsi, pietre e chiazze neve con materiali
        opachi condivisi (colore già miscelato) invece di trasparenti singoli:
        il merge statico li fonde in poche draw call. */
-    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.38, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.38, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     if (envTex) dayNight.envMaterials.push({ material: pathMaterial, scale: 0.75 });
     const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06 });
     const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95 });
@@ -7290,15 +7315,15 @@ function openWorld3D(mode, focus) {
     ];
     borderClusters.forEach(([x, z, s], idx) => {
       const greens = [0x1e5a38, 0x276b3f, 0x2f7a4a, 0x3f9142];
-      for (let i = 0; i < 4; i++) {
-        const ox = (i % 2 ? 0.48 : -0.42) * s;
-        const oz = (i < 2 ? -0.28 : 0.34) * s;
+      for (let i = 0; i < 6; i++) {
+        const ox = ((i % 3) - 1) * 0.46 * s;
+        const oz = (i < 3 ? -0.3 : 0.36) * s;
         const tuft = sphereLow(x + ox, (0.42 + (i % 3) * 0.13) * s, z + oz,
-          (0.52 - i * 0.045) * s, greens[(idx + i) % greens.length]);
+          (0.5 - (i % 3) * 0.05) * s, greens[(idx + i) % greens.length]);
         tuft.scale.y = 0.72;
       }
       const snow = sphereLow(x, 0.82 * s, z, 0.42 * s, 0xeaf2ff); snow.scale.y = 0.3;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 8; i++) {
         const a = idx * 1.37 + i * 2.25;
         sphereLow(x + Math.cos(a) * 0.62 * s, (0.55 + (i % 3) * 0.16) * s,
           z + Math.sin(a) * 0.55 * s, 0.045 * s,
