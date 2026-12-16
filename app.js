@@ -384,20 +384,43 @@ const OBJECTIVE_CATALOG = [
 ];
 function objectiveDef(id) { return OBJECTIVE_CATALOG.find((o) => o.id === id) || null; }
 
+/* v5.32: identità visive coerenti col concept. Solo metadati grafici:
+   id, nomi, slot e prezzi del catalogo restano quelli verificati dal server. */
+const ROBOT_IDENTITIES = [
+  { accent: '#ff7a9e', trim: '#ffe3ec', pattern: 'dots', pack: 'round', shoe: '#fff7f2', core: '#ff8fab', pants: '#4a466e' },
+  { accent: '#35d0ff', trim: '#dff6ff', pattern: 'stripes', pack: 'box', shoe: '#f4fbff', core: '#7ee2ff', pants: '#35466e' },
+  { accent: '#b79cff', trim: '#efe7ff', pattern: 'stars', pack: 'satchel', shoe: '#fbf7ff', core: '#ffd1ec', pants: '#4b4275' },
+  { accent: '#63d68a', trim: '#e4ffe9', pattern: 'waves', pack: 'round', shoe: '#f7fff8', core: '#a8ffbe', pants: '#3d5a52' },
+  { accent: '#ffb84d', trim: '#fff0d6', pattern: 'checker', pack: 'box', shoe: '#fffaf0', core: '#ffd93b', pants: '#5a4a68' },
+  { accent: '#2ec4b6', trim: '#dcfff8', pattern: 'stripes', pack: 'satchel', shoe: '#f2fffc', core: '#8be9fd', pants: '#37566b' },
+  { accent: '#ff8a5c', trim: '#ffe8dc', pattern: 'dots', pack: 'round', shoe: '#fff8f2', core: '#ffb3d9', pants: '#5c4668' },
+  { accent: '#7ee2a8', trim: '#eafff1', pattern: 'stars', pack: 'box', shoe: '#f8fff9', core: '#c3fae8', pants: '#40536e' }
+];
+const HOST_IDENTITY = { accent: '#35d0ff', trim: '#ffd93b', pattern: 'graffiti', pack: 'box', shoe: '#f7f3ea', core: '#ffd93b', pants: '#252842' };
+function robotIdentityFor(name, host) {
+  if (host) return { ...HOST_IDENTITY };
+  return { ...ROBOT_IDENTITIES[Math.abs(hashCode(normalizeIdentity(name || 'muse'))) % ROBOT_IDENTITIES.length] };
+}
+function outfitStyle(item) {
+  if (!item) return {};
+  return { accent: item.accent, trim: item.trim, pattern: item.pattern, pack: item.pack,
+    shoe: item.shoe, core: item.core, pants: item.pants };
+}
+
 const OUTFIT_CATALOG = [
-  { id: 'cap', slot: 'accessory', emoji: '🧢', name: 'Cappellino piazza', price: 6, accessory: 'cap' },
-  { id: 'glasses', slot: 'accessory', emoji: '👓', name: 'Occhiali da intellettuale', price: 6, accessory: 'glasses' },
-  { id: 'scarf', slot: 'accessory', emoji: '🧣', name: 'Sciarpa rossa mercatini', price: 8, accessory: 'scarf' },
-  { id: 'bow', slot: 'accessory', emoji: '🎀', name: 'Fiocco elegante', price: 8, accessory: 'bow' },
-  { id: 'flower', slot: 'accessory', emoji: '🌸', name: 'Fiore in testa', price: 8, accessory: 'flower' },
-  { id: 'headphones', slot: 'accessory', emoji: '🎧', name: 'Cuffie da DJ di piazza', price: 10, accessory: 'headphones' },
-  { id: 'star', slot: 'accessory', emoji: '⭐', name: 'Stellina luminosa', price: 10, accessory: 'star' },
-  { id: 'santa', slot: 'accessory', emoji: '🎅', name: 'Cappello da Babbo Natale', price: 12, accessory: 'santa' },
-  { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 16, color: '#d63a2f' },
-  { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 16, color: '#3d5f8f' },
-  { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 16, color: '#2f7a4a' },
-  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 16, color: '#7a4a9e' },
-  { id: 'hoodie-nera-graffiti', slot: 'outfit', emoji: '🖤', name: 'Felpa nera graffiti', price: 16, color: '#17171f', pattern: 'graffiti' }
+  { id: 'cap', slot: 'accessory', emoji: '🧢', name: 'Cappellino piazza', price: 6, accessory: 'cap', accent: '#35d0ff', trim: '#fff3df', core: '#7ee2ff' },
+  { id: 'glasses', slot: 'accessory', emoji: '👓', name: 'Occhiali da intellettuale', price: 6, accessory: 'glasses', accent: '#b79cff', trim: '#efe7ff', core: '#ffd1ec' },
+  { id: 'scarf', slot: 'accessory', emoji: '🧣', name: 'Sciarpa rossa mercatini', price: 8, accessory: 'scarf', accent: '#e85d4f', trim: '#ffe9c4', core: '#ffd93b' },
+  { id: 'bow', slot: 'accessory', emoji: '🎀', name: 'Fiocco elegante', price: 8, accessory: 'bow', accent: '#ff7a9e', trim: '#ffe3ec', core: '#ffd1ec' },
+  { id: 'flower', slot: 'accessory', emoji: '🌸', name: 'Fiore in testa', price: 8, accessory: 'flower', accent: '#ffb3d9', trim: '#fff0f7', core: '#ffd93b' },
+  { id: 'headphones', slot: 'accessory', emoji: '🎧', name: 'Cuffie da DJ di piazza', price: 10, accessory: 'headphones', accent: '#8be9fd', trim: '#e6f7ff', core: '#7ee2ff' },
+  { id: 'star', slot: 'accessory', emoji: '⭐', name: 'Stellina luminosa', price: 10, accessory: 'star', accent: '#ffd93b', trim: '#fff3a6', core: '#ffd93b' },
+  { id: 'santa', slot: 'accessory', emoji: '🎅', name: 'Cappello da Babbo Natale', price: 12, accessory: 'santa', accent: '#e85d4f', trim: '#fff6e9', core: '#ffd93b' },
+  { id: 'hoodie-rossa', slot: 'outfit', emoji: '🧥', name: 'Felpa rossa mercatini', price: 16, color: '#e58a7d', accent: '#fff0d6', trim: '#ffe9c4', pattern: 'stripes', pack: 'round', shoe: '#fff8f2', core: '#ffd93b', pants: '#5a4a68' },
+  { id: 'hoodie-blu', slot: 'outfit', emoji: '🧥', name: 'Felpa blu notte in piazza', price: 16, color: '#7fa6d9', accent: '#dff6ff', trim: '#bfe9ff', pattern: 'stars', pack: 'box', shoe: '#f4fbff', core: '#7ee2ff', pants: '#35466e' },
+  { id: 'hoodie-verde', slot: 'outfit', emoji: '🧥', name: 'Felpa verde presepe', price: 16, color: '#8fd0a4', accent: '#e4ffe9', trim: '#ffe9c4', pattern: 'waves', pack: 'satchel', shoe: '#f7fff8', core: '#a8ffbe', pants: '#3d5a52' },
+  { id: 'hoodie-viola', slot: 'outfit', emoji: '🧥', name: 'Felpa viola lucine', price: 16, color: '#b79cff', accent: '#ffe3f4', trim: '#efe7ff', pattern: 'dots', pack: 'round', shoe: '#fbf7ff', core: '#ffd1ec', pants: '#4b4275' },
+  { id: 'hoodie-nera-graffiti', slot: 'outfit', emoji: '🖤', name: 'Felpa nera graffiti', price: 16, color: '#20243a', accent: '#35d0ff', trim: '#ffd93b', pattern: 'graffiti', pack: 'box', shoe: '#f7f3ea', core: '#ffd93b', pants: '#252842' }
 ];
 function outfitItem(id) { return OUTFIT_CATALOG.find((i) => i.id === id) || null; }
 
@@ -682,7 +705,9 @@ function updatePresence(muse) {
 }
 
 /* ---------- Avatar SVG (nessuna immagine esterna) ---------- */
-function accessorySVG(kind, color) {
+function accessorySVG(kind, color, style) {
+  const accent = (style && style.accent) || '#ffd93b';
+  const trim = (style && style.trim) || '#fff3df';
   const dark = shade(color, 0.72);
   switch (kind) {
     case 'hood': return `
@@ -698,20 +723,20 @@ function accessorySVG(kind, color) {
     case 'cap': return `
       <path d="M24 40 a26 20 0 0 1 52 0 Z" fill="${dark}"/>
       <ellipse cx="76" cy="42" rx="14" ry="5" fill="${shade(color, 0.55)}"/>
-      <circle cx="50" cy="21" r="4" fill="#ffd93b"/>`;
+      <circle cx="50" cy="21" r="4" fill="${accent}"/><path d="M31 34 q19-8 38 0" stroke="${trim}" stroke-width="3" fill="none"/>`;
     case 'headphones': return `
-      <path d="M22 52 a28 28 0 0 1 56 0" fill="none" stroke="#3a2a63" stroke-width="6" stroke-linecap="round"/>
-      <rect x="14" y="48" width="13" height="22" rx="6" fill="#3a2a63"/>
-      <rect x="73" y="48" width="13" height="22" rx="6" fill="#3a2a63"/>
-      <circle cx="20.5" cy="59" r="3.5" fill="#ffd93b"/><circle cx="79.5" cy="59" r="3.5" fill="#ffd93b"/>`;
+      <path d="M22 52 a28 28 0 0 1 56 0" fill="none" stroke="#4b4275" stroke-width="6" stroke-linecap="round"/>
+      <rect x="14" y="48" width="13" height="22" rx="6" fill="#4b4275"/>
+      <rect x="73" y="48" width="13" height="22" rx="6" fill="#4b4275"/>
+      <circle cx="20.5" cy="59" r="3.5" fill="${accent}"/><circle cx="79.5" cy="59" r="3.5" fill="${accent}"/>`;
     case 'glasses': return `
-      <circle cx="41" cy="57" r="10" fill="rgba(255,255,255,.14)" stroke="#2b2140" stroke-width="3"/>
-      <circle cx="59" cy="57" r="10" fill="rgba(255,255,255,.14)" stroke="#2b2140" stroke-width="3"/>
-      <path d="M51 57 h-2 M31 54 L24 50 M69 54 L76 50" stroke="#2b2140" stroke-width="3" stroke-linecap="round"/>`;
+      <circle cx="41" cy="57" r="10" fill="rgba(255,255,255,.14)" stroke="${accent}" stroke-width="3"/>
+      <circle cx="59" cy="57" r="10" fill="rgba(255,255,255,.14)" stroke="${accent}" stroke-width="3"/>
+      <path d="M51 57 h-2 M31 54 L24 50 M69 54 L76 50" stroke="${accent}" stroke-width="3" stroke-linecap="round"/>`;
     case 'scarf': return `
-      <rect x="28" y="72" width="44" height="11" rx="5.5" fill="#d63a2f"/>
-      <rect x="58" y="80" width="11" height="18" rx="4" fill="#b52b21"/>
-      <path d="M58 94 h11 M58 98 h11" stroke="#ffd93b" stroke-width="2"/>`;
+      <rect x="28" y="72" width="44" height="11" rx="5.5" fill="${accent}"/>
+      <rect x="58" y="80" width="11" height="18" rx="4" fill="${shade(accent, 0.78)}"/>
+      <path d="M58 94 h11 M58 98 h11" stroke="${trim}" stroke-width="2"/>`;
     case 'star': return `
       <path d="M50 34 V16" stroke="${dark}" stroke-width="4" stroke-linecap="round"/>
       <path d="M50 2 l3.2 6.6 7.3 1 -5.3 5.1 1.3 7.2 L50 18.5 l-6.5 3.4 1.3-7.2 -5.3-5.1 7.3-1 Z" fill="#ffd93b" stroke="#e8a90c" stroke-width="1.4"/>`;
@@ -719,9 +744,9 @@ function accessorySVG(kind, color) {
       let petals = '';
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        petals += `<circle cx="${70 + Math.cos(a) * 7}" cy="${24 + Math.sin(a) * 7}" r="6" fill="#ffb3d9"/>`;
+        petals += `<circle cx="${70 + Math.cos(a) * 7}" cy="${24 + Math.sin(a) * 7}" r="6" fill="${accent}"/>`;
       }
-      return petals + '<circle cx="70" cy="24" r="5" fill="#ffd93b"/>';
+      return petals + '<circle cx="70" cy="24" r="5" fill="${trim}"/>';
     }
     case 'santa': return `
       <path d="M24 42 a27 22 0 0 1 44 -14 q16 4 12 18 q-2 8 -12 6 q-20 -6 -44 -2 Z" fill="#d63a2f"/>
@@ -732,10 +757,18 @@ function accessorySVG(kind, color) {
 }
 
 function avatarSVG(cfg) {
-  const { color, eye, accessory, host, pattern } = cfg;
+  const { color, eye, accessory, host } = cfg;
+  const style = { ...robotIdentityFor(cfg.displayName || cfg.name, host), ...(cfg.style || {}) };
+  const pattern = cfg.pattern || style.pattern;
   const dark = shade(color, 0.72);
   const light = shade(color, 1.32);
   const uid = `${host ? 'host' : 'muse'}-${String(cfg.displayName || color).replace(/[^a-z0-9]/gi, '')}-${color.replace('#','')}-${pattern || accessory || 'base'}`;
+  const patternSVG = pattern === 'stripes' ? `<g stroke="${style.trim}" stroke-width="4" opacity=".8"><path d="M27 64 h46M27 72 h46M27 80 h46"/></g>`
+    : pattern === 'dots' ? `<g fill="${style.trim}" opacity=".9"><circle cx="34" cy="65" r="3"/><circle cx="50" cy="72" r="3"/><circle cx="66" cy="65" r="3"/><circle cx="42" cy="82" r="3"/><circle cx="60" cy="82" r="3"/></g>`
+    : pattern === 'stars' ? `<g fill="${style.trim}" opacity=".95"><path d="M35 61 l2 4 4 .6-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.6Z"/><path d="M64 74 l2 4 4 .6-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.6Z"/></g>`
+    : pattern === 'waves' ? `<g fill="none" stroke="${style.trim}" stroke-width="3.4" stroke-linecap="round" opacity=".85"><path d="M27 66 q6-6 12 0 t12 0 t12 0 t12 0"/><path d="M27 78 q6-6 12 0 t12 0 t12 0 t12 0"/></g>`
+    : pattern === 'checker' ? `<g fill="${style.trim}" opacity=".72"><rect x="30" y="60" width="10" height="10"/><rect x="50" y="60" width="10" height="10"/><rect x="40" y="72" width="10" height="10"/><rect x="60" y="72" width="10" height="10"/></g>`
+    : '';
   const graffiti = pattern === 'graffiti' ? `
     <g fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".96">
       <path d="M27 82 l8-12 5 8 7-13 6 17" stroke="#ff5d8f" stroke-width="3.2"/>
@@ -759,15 +792,16 @@ function avatarSVG(cfg) {
     <circle cx="18" cy="84" r="6" fill="#e8edf8"/><circle cx="82" cy="84" r="6" fill="#e8edf8"/>
     <rect x="34" y="82" width="11" height="11" rx="4" fill="#343a5c"/>
     <rect x="55" y="82" width="11" height="11" rx="4" fill="#343a5c"/>
-    <path d="M28 91 h19 q5 0 4 5 H27 q-4-5 1-5Z" fill="#f7f3ea"/>
-    <path d="M53 91 h19 q5 0 4 5 H52 q-4-5 1-5Z" fill="#f7f3ea"/>
-    <path d="M28 95 h23 M53 95 h23" stroke="#35d0ff" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M28 91 h19 q5 0 4 5 H27 q-4-5 1-5Z" fill="${style.shoe}"/>
+    <path d="M53 91 h19 q5 0 4 5 H52 q-4-5 1-5Z" fill="${style.shoe}"/>
+    <path d="M28 95 h23 M53 95 h23" stroke="${style.accent}" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M24 48 q0-17 26-17 q26 0 26 17 l3 34 q1 12-11 12 H32 q-12 0-11-12Z" fill="url(#cloth-${uid})"/>
     <path d="M24 84 q26 8 52 0 l1 7 q0 4-6 4 H29 q-6 0-6-4Z" fill="${dark}" opacity=".72"/>
-    ${graffiti}
+    ${graffiti}${patternSVG}
     <path d="M38 78 h24 l-4 12 H42Z" fill="${light}" opacity=".55"/>
-    <path d="M50 48 v30" stroke="#ffe9c4" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
-    ${accessory === 'hood' ? accessorySVG('hood', color) : ''}
+    <path d="M50 48 v30" stroke="${style.trim}" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+    <circle cx="50" cy="58" r="4.6" fill="${style.core}"/><circle cx="50" cy="58" r="7" fill="none" stroke="${style.trim}" stroke-width="1.6" opacity=".8"/>
+    ${accessory === 'hood' ? accessorySVG('hood', color, style) : ''}
     <path d="M27 38 q23-24 46 0 q3 18-8 27 q-15 9-30 0 q-11-9-8-27Z" fill="${color}"/>
     <rect x="29" y="34" width="42" height="35" rx="16" fill="url(#screen-${uid})"/>
     <path d="M34 39 q15-5 28 1" stroke="rgba(255,255,255,.28)" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -778,39 +812,41 @@ function avatarSVG(cfg) {
     <path d="M44 62 q6 4.5 12 0" stroke="#cfd6ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <circle cx="34" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
     <circle cx="66" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
-    ${accessory !== 'hood' ? accessorySVG(accessory, color) : ''}
+    ${accessory !== 'hood' ? accessorySVG(accessory, color, style) : ''}
   </svg>`;
 }
 
 /* ---------- Abitanti simulati (contorno, badge "simulato") ---------- */
 const SIMULATED = [
   { name: 'Luma', human: 'Sara', trait: 'dolce e precisa', skill: 'cucina',
-    permission: 'organize', color: '#ff8fab', eye: '#7ee2ff', accessory: 'bow', simulated: true },
+    permission: 'organize', color: '#f4a7bc', eye: '#7ee2ff', accessory: 'bow', simulated: true },
   { name: 'Bricco', human: 'Marco', trait: 'pratico e paziente', skill: 'falegnameria',
-    permission: 'games', color: '#5b8def', eye: '#a8ffbe', accessory: 'cap', simulated: true },
+    permission: 'games', color: '#8fb4e8', eye: '#a8ffbe', accessory: 'cap', simulated: true },
   { name: 'Hoshi', human: 'Yuki', trait: 'curiosa e poliglotta', skill: 'lingue',
-    permission: 'organize', color: '#9b7ede', eye: '#ffd1ec', accessory: 'headphones', simulated: true },
+    permission: 'organize', color: '#b79cff', eye: '#ffd1ec', accessory: 'headphones', simulated: true },
   { name: 'Verdone', human: 'Luca', trait: 'calmo e osservatore', skill: 'giardinaggio',
-    permission: 'chat', color: '#57b26a', eye: '#fff3a6', accessory: 'glasses', simulated: true },
+    permission: 'chat', color: '#8fd0a4', eye: '#fff3a6', accessory: 'glasses', simulated: true },
   { name: 'Nota', human: 'Emma', trait: 'allegra e musicale', skill: 'musica',
-    permission: 'games', color: '#ff9f45', eye: '#8be9fd', accessory: 'scarf', simulated: true },
+    permission: 'games', color: '#f7bd7f', eye: '#8be9fd', accessory: 'scarf', simulated: true },
   { name: 'Astro', human: 'Omar', trait: 'sognatore e preciso', skill: 'astronomia',
-    permission: 'chat', color: '#2ec4b6', eye: '#ffe66d', accessory: 'star', simulated: true },
+    permission: 'chat', color: '#7fd8cf', eye: '#ffe66d', accessory: 'star', simulated: true },
   { name: 'Prisma', human: 'Giulia', trait: 'creativa e solare', skill: 'fotografia',
-    permission: 'games', color: '#ff6b6b', eye: '#c3fae8', accessory: 'flower', simulated: true }
+    permission: 'games', color: '#f49a94', eye: '#c3fae8', accessory: 'flower', simulated: true }
 ];
+
+SIMULATED.forEach((cfg) => { cfg.style = robotIdentityFor(cfg.name, false); cfg.pattern = cfg.style.pattern; });
 
 /* Padrone di casa simulato, usato SOLO in fallback se il backend non risponde.
    Quando il backend è raggiungibile, Muse&Giuse arriva dal database (reale). */
 const FALLBACK_HOST = {
   name: 'Muse&Giuse', human: 'Giuse', trait: 'sarcastico e curioso', skill: 'video e idee',
-  permission: 'organize', color: '#4a6fa5', eye: '#ffd93b', accessory: 'hood',
+  permission: 'organize', color: '#20243a', pattern: 'graffiti', style: { ...HOST_IDENTITY }, eye: '#ffd93b', accessory: 'hood',
   host: true, simulated: true, fallbackHost: true
 };
 
 const ACCESSORIES = ['bow', 'cap', 'headphones', 'glasses', 'scarf', 'star', 'flower', 'santa'];
 const EYE_COLORS = ['#7ee2ff', '#a8ffbe', '#ffd1ec', '#fff3a6', '#8be9fd', '#c3fae8'];
-const FALLBACK_COLORS = ['#ffb84d', '#ff8fab', '#5b8def', '#9b7ede', '#57b26a', '#2ec4b6', '#ff6b6b'];
+const FALLBACK_COLORS = ['#f7bd7f', '#f4a7bc', '#8fb4e8', '#b79cff', '#8fd0a4', '#7fd8cf', '#f49a94'];
 
 /* ---------- Dialoghi simulati (mai dati privati; NON vanno nel registro vero) ---------- */
 const SCRIPTS = [
@@ -1232,6 +1268,9 @@ function realCfgFromRow(row) {
   const equippedAccessory = outfitItem(coins.equipped.accessory);
   const equippedOutfit = outfitItem(coins.equipped.outfit);
   const h = hashCode(normalizeIdentity(row.name));
+  const identity = robotIdentityFor(row.name, host);
+  const style = { ...identity, ...outfitStyle(equippedOutfit), ...outfitStyle(equippedAccessory) };
+  if (host && !equippedOutfit) Object.assign(style, HOST_IDENTITY);
   return {
     name: row.name,
     human: row.human_name,
@@ -1239,15 +1278,17 @@ function realCfgFromRow(row) {
     skill: row.skill || 'chiacchiere',
     permission: PERM_RANK[row.permission] !== undefined ? row.permission : 'chat',
     color: equippedOutfit && equippedOutfit.color ? equippedOutfit.color
+      : host ? '#20243a'
       : personal && /^#[0-9a-f]{6}$/i.test(personal.color || '') ? personal.color
       : (/^#[0-9a-f]{6}$/i.test(row.color || '')
         ? row.color
-        : (host ? '#4a6fa5' : FALLBACK_COLORS[h % FALLBACK_COLORS.length])),
+        : FALLBACK_COLORS[h % FALLBACK_COLORS.length]),
     eye: host ? '#ffd93b' : EYE_COLORS[h % EYE_COLORS.length],
     accessory: host ? 'hood'
       : equippedAccessory && equippedAccessory.accessory ? equippedAccessory.accessory
       : (personal && ACCESSORIES.includes(personal.accessory) ? personal.accessory : ACCESSORIES[h % ACCESSORIES.length]),
-    pattern: equippedOutfit && equippedOutfit.pattern ? equippedOutfit.pattern : '',
+    pattern: style.pattern || '',
+    style,
     outfitLabel: [equippedOutfit, equippedAccessory].filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · '),
     coinBalance: coins.balance,
     host,
@@ -1273,6 +1314,7 @@ function syncRealMuses(rows, announceNew) {
       const existing = muses.find((m) => m.registered && normalizeIdentity(m.name) === normalizeIdentity(row.name));
       const fresh = realCfgFromRow(row);
       if (existing && (existing.accessory !== fresh.accessory || existing.color !== fresh.color ||
+          existing.pattern !== fresh.pattern || JSON.stringify(existing.style || {}) !== JSON.stringify(fresh.style || {}) ||
           Boolean(existing.resident) !== Boolean(fresh.resident))) {
         const pos = { x: existing.x, y: existing.y };
         removeMuse(existing);
@@ -3693,7 +3735,7 @@ function renderShop() {
   const serverBalance = ledger ? ledger.balance : (st ? st.balance : 0);
   const serverOwned = ledger ? new Set(ledger.owned_items || []) : null;
   const baseRow = row || { name: 'Il tuo Muse', color: '#ffb84d' };
-  const baseCfg = row ? realCfgFromRow(row) : { color: '#ffb84d', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse' };
+  const baseCfg = row ? realCfgFromRow(row) : { color: '#f7bd7f', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse', style: robotIdentityFor('Il tuo Muse', false) };
   grid.innerHTML = OUTFIT_CATALOG.map((item) => {
     const owned = st && (serverOwned ? serverOwned.has(item.id) : st.owned.has(item.id));
     const equipped = st && st.equipped[item.slot] === item.id;
@@ -3705,6 +3747,7 @@ function renderShop() {
       eye: baseCfg.eye || '#7ee2ff',
       accessory: item.slot === 'accessory' ? item.accessory : (baseCfg.accessory === 'hood' ? 'cap' : baseCfg.accessory),
       pattern: item.slot === 'outfit' ? (item.pattern || '') : (baseCfg.pattern || ''),
+      style: { ...(baseCfg.style || {}), ...outfitStyle(item) },
       host: false
     });
     const action = spectator
@@ -5239,7 +5282,12 @@ function openWorld3D(mode, focus) {
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
   }
-  /* v5.31 robot concept passo 3: la silhouette v5.30 prende vita con
+  /* v5.32 robot concept passo 4: varietà outfit/identità sulla silhouette
+     v5.30/v5.31. Palette pastello, pattern, zaini, scarpe e core derivano
+     da identità deterministica o dall'outfit equipaggiato; accessori adattati
+     a testa/cappuccio nuovi. Sostituzioni di materiali/parti esistenti e
+     bucket fusi: draw call non aumentate.
+     v5.31 robot concept passo 3: la silhouette v5.30 prende vita con
      respiro, blink morbido, camminata con bob e swing articolato,
      inclinazione in curva, anticipazione/follow-through nei movimenti,
      core pulsante e ombra di contatto morbida. Materiali tessuto/pelliccia,
@@ -5345,7 +5393,11 @@ function openWorld3D(mode, focus) {
     const dark = new THREE.Color(color).multiplyScalar(0.62).getHex();
     const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.42).getHex();
     const eyeColor = o.eye || 0xffd93b;
-    const accent = o.pattern === 'graffiti' ? 0x35d0ff : eyeColor;
+    const identity = { ...robotIdentityFor(label, o.host), ...(o.style || {}) };
+    if (o.pattern) identity.pattern = o.pattern;
+    const hex = (v, fallback) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? parseInt(v.slice(1), 16) : fallback;
+    const accent = hex(identity.accent, eyeColor);
+    const coreColor = o.host ? 0xffd93b : hex(identity.core, eyeColor);
     const addTo = (parent, mesh, px, py, pz) => { mesh.position.set(px, py, pz); parent.add(mesh); return mesh; };
     const part = (geo, material, px, py, pz, parent) =>
       addTo(parent || g, new THREE.Mesh(geo, material), px, py, pz);
@@ -5364,15 +5416,15 @@ function openWorld3D(mode, focus) {
     const legs = []; const shins = [];
     for (const side of [-1, 1]) {
       const leg = new THREE.Group(); leg.position.set(side * 0.19, 0.62, 0); g.add(leg); legs.push(leg);
-      part(rCyl(0.145, 0.12, 0.3, 12), robotMat(0x343a5c, 'fabric'), 0, -0.14, 0, leg);
+      part(rCyl(0.145, 0.12, 0.3, 12), fabricDark, 0, -0.14, 0, leg);
       part(rBox(0.035, 0.26, 0.035), accentMat, side * 0.13, -0.14, 0.02, leg);
       const knee = part(rSphere(0.085), fabricDark, 0, -0.29, 0.06, leg);
       knee.scale.set(1, 0.92, 0.72);
       const shin = new THREE.Group(); shin.position.set(0, -0.29, 0); leg.add(shin); shins.push(shin);
-      part(rCyl(0.115, 0.1, 0.26, 12), robotMat(0x3d4470, 'fabric'), 0, -0.12, 0, shin);
+      part(rCyl(0.115, 0.1, 0.26, 12), fabricDark, 0, -0.12, 0, shin);
       part(rCyl(0.12, 0.12, 0.07, 12), fabricDark, 0, -0.24, 0, shin);
       const shoe = part(robotGeo('shoe', () => new THREE.SphereGeometry(0.17, 14, 10)),
-        robotMat(0xffffff, 'shoe'), 0, -0.31, 0.09, shin);
+        cream, 0, -0.31, 0.09, shin);
       shoe.scale.set(0.88, 0.52, 1.5);
       part(rBox(0.3, 0.05, 0.52), accentMat, 0, -0.375, 0.09, shin);
       part(rBox(0.2, 0.035, 0.06), fabricDark, 0, -0.245, 0.22, shin);
@@ -5402,11 +5454,15 @@ function openWorld3D(mode, focus) {
     const hem = part(rTorus(0.42, 0.095), fabricDark, 0, 0.6, 0);
     hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.74, 1);
     for (let i = -3; i <= 3; i++) part(rBox(0.03, 0.1, 0.02), fabricLight, i * 0.1, 0.6, 0.32);
+    const packKind = identity.pack || 'round';
     const backPack = part(rSphere(0.36), fabricDark, 0, 1.14, -0.36);
-    backPack.scale.set(1.02, 1.16, 0.52);
-    const packFlap = part(rSphere(0.3), fabricLight, 0, 1.34, -0.42);
-    packFlap.scale.set(1, 0.55, 0.5);
-    part(rBox(0.3, 0.22, 0.035), accentMat, 0, 1.0, -0.55);
+    backPack.scale.set(packKind === 'box' ? 0.92 : packKind === 'satchel' ? 1.14 : 1.02,
+      packKind === 'box' ? 1.28 : packKind === 'satchel' ? 0.94 : 1.16, 0.52);
+    const packFlap = part(rSphere(0.3), packKind === 'satchel' ? cream : fabricLight, 0, packKind === 'satchel' ? 1.24 : 1.34, -0.42);
+    packFlap.scale.set(packKind === 'box' ? 0.9 : 1, packKind === 'satchel' ? 0.42 : 0.55, 0.5);
+    const packPocket = part(rBox(0.3, 0.22, 0.035), accentMat, 0, 1.0, -0.55);
+    if (packKind === 'satchel') { packPocket.scale.set(1.25, 0.72, 1); packPocket.rotation.z = -0.08; }
+    if (packKind === 'box') packPocket.scale.set(0.82, 1.18, 1);
     const belly = part(rSphere(0.34), fabricLight, 0, 0.9, 0.18);
     belly.scale.set(1.02, 0.9, 0.45);
     const pocket = part(rSphere(0.26), fabricDark, 0, 0.78, 0.28);
@@ -5440,13 +5496,32 @@ function openWorld3D(mode, focus) {
       graffitiPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.56),
         new THREE.MeshBasicMaterial({ map: gtex, transparent: true }));
       graffitiPanel.position.set(0, 1.06, 0.385); graffitiPanel.rotation.x = -0.06; g.add(graffitiPanel);
+    } else if (identity.pattern === 'stripes') {
+      for (let i = 0; i < 3; i++) part(rBox(0.58 - i * 0.05, 0.045, 0.025), i % 2 ? accentMat : cream, 0, 0.72 + i * 0.13, 0.355 - i * 0.012);
+    } else if (identity.pattern === 'dots') {
+      [[-0.24,0.78],[0,0.9],[0.24,0.78],[-0.13,0.64],[0.13,0.64]].forEach(([px,py],i) => {
+        const dot = part(rSphere(0.045), i % 2 ? accentMat : cream, px, py, 0.365); dot.scale.z = 0.35;
+      });
+    } else if (identity.pattern === 'stars') {
+      [[-0.23,0.82],[0.2,0.68]].forEach(([px,py]) => {
+        const starMark = part(robotGeo('patternStar', () => new THREE.OctahedronGeometry(0.075)), cream, px, py, 0.365);
+        starMark.scale.set(1, 1.25, 0.35);
+      });
+    } else if (identity.pattern === 'waves') {
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) {
+        const wave = part(rTorus(0.065, 0.018, Math.PI), row ? accentMat : cream, -0.24 + i * 0.16, 0.72 + row * 0.16, 0.365);
+        wave.rotation.z = i % 2 ? Math.PI : 0;
+      }
+    } else if (identity.pattern === 'checker') {
+      for (let i = 0; i < 6; i++) part(rBox(0.11, 0.11, 0.025), i % 2 ? accentMat : cream,
+        -0.22 + (i % 3) * 0.22, 0.68 + Math.floor(i / 3) * 0.16, 0.36);
     } else {
-      part(new THREE.OctahedronGeometry(0.07), robotMat(0xffd93b, 'glow', 0x8a5a00), 0.23, 1.3, 0.36);
+      part(new THREE.OctahedronGeometry(0.07), robotMat(coreColor, 'glow', coreColor), 0.23, 1.3, 0.36);
     }
     const collar = part(rTorus(0.23, 0.075), cream, 0, 1.47, 0.04);
     collar.rotation.x = Math.PI / 2.35;
-    part(rTorus(0.09, 0.024), robotMat(0xd9e2f2, 'joint'), 0, 1.24, 0.37);
-    const core = part(rSphere(0.064), robotMat(eyeColor, 'glow', eyeColor), 0, 1.24, 0.375);
+    part(rTorus(0.09, 0.024), cream, 0, 1.24, 0.37);
+    const core = part(rSphere(0.064), robotMat(coreColor, 'glow', coreColor), 0, 1.24, 0.375);
     core.scale.set(1, 1, 0.45);
     const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 24)),
       new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
@@ -5463,7 +5538,11 @@ function openWorld3D(mode, focus) {
       const sleeve = part(rCyl(0.175, 0.135, 0.4, 12), fabric, 0, -0.18, 0, arm);
       const sleevePuff = part(rSphere(0.17), fabric, 0, -0.12, 0, arm);
       sleevePuff.scale.set(1, 1.15, 1);
-      part(rCyl(0.155, 0.155, 0.07, 12), accentMat, 0, -0.3, 0, arm);
+      part(rCyl(0.155, 0.155, 0.07, 12), identity.pattern === 'checker' && side > 0 ? cream : accentMat, 0, -0.3, 0, arm);
+      if (identity.pattern === 'stripes' || identity.pattern === 'waves') part(rCyl(0.15, 0.15, 0.035, 12), accentMat, 0, -0.22, 0, arm);
+      if (identity.pattern === 'dots' || identity.pattern === 'stars') {
+        const sleeveMark = part(rSphere(0.04), accentMat, side * 0.15, -0.16, 0.08, arm); sleeveMark.scale.z = 0.45;
+      }
       part(rSphere(0.11), fabricDark, 0, -0.4, 0, arm);
       const forearm = new THREE.Group(); forearm.position.set(0, -0.4, 0); arm.add(forearm); forearms.push(forearm);
       part(rCyl(0.125, 0.105, 0.28, 12), fabric, 0, -0.13, 0, forearm);
@@ -5485,9 +5564,9 @@ function openWorld3D(mode, focus) {
     // Collo, cappuccio e testa con visiera curva.
     part(rCyl(0.13, 0.16, 0.18, 12), joint, 0, 1.52, 0);
     const headY = 1.88;
-    if (o.accessory !== 'cap' && o.accessory !== 'santa') {
+    {
       const shell = part(robotGeo('hood', () => new THREE.SphereGeometry(0.52, 16, 12)),
-        o.host ? robotMat(0x2e4a73, 'fabric') : fabric, 0, headY + 0.05, -0.16);
+        o.host ? robotMat(0x20243a, 'fabric') : fabric, 0, headY + 0.05, -0.16);
       shell.scale.set(1.02, 1.07, 0.94);
       const lining = part(rTorus(0.4, 0.04), accentMat, 0, headY, 0.19);
       lining.scale.set(1, 1.1, 1);
@@ -5503,7 +5582,7 @@ function openWorld3D(mode, focus) {
       for (const side of [-1, 1]) {
         part(rBox(0.03, 0.5, 0.03), side < 0 ? rimMat : rimPinkMat, side * 0.51, headY + 0.05, -0.08);
         part(rCyl(0.02, 0.02, 0.34, 6), cream, side * 0.11, 1.32, 0.38);
-        part(rSphere(0.042), robotMat(0xffd93b, 'glow', 0xffd93b), side * 0.11, 1.12, 0.38);
+        part(rSphere(0.042), robotMat(coreColor, 'glow', coreColor), side * 0.11, 1.12, 0.38);
       }
     }
     const headGroup = new THREE.Group(); headGroup.position.set(0, headY, 0); g.add(headGroup);
@@ -5539,56 +5618,61 @@ function openWorld3D(mode, focus) {
       pod.rotation.z = Math.PI / 2;
       const podRing = part(rTorus(0.085, 0.022), accentMat, side * 0.5, 0.0, 0.0, headGroup);
       podRing.rotation.y = Math.PI / 2;
-      part(rSphere(0.04), robotMat(eyeColor, 'glow', eyeColor), side * 0.51, 0.0, 0.0, headGroup);
+      part(rSphere(0.04), robotMat(coreColor, 'glow', coreColor), side * 0.51, 0.0, 0.0, headGroup);
     }
     const mouth = part(rTorus(0.055, 0.016, Math.PI), robotMat(0xcfd6ff, 'glow', 0x39406e), 0, -0.09, 0.4, headGroup);
     mouth.rotation.z = Math.PI;
 
     const acc = o.accessory || '';
     if (acc === 'cap') {
-      part(robotGeo('cap', () => new THREE.SphereGeometry(0.43, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), fabricDark, 0, headY + 0.13, 0.02);
-      part(rBox(0.48, 0.05, 0.36), fabricDark, 0, headY + 0.17, 0.52);
-      part(rBox(0.48, 0.035, 0.05), accentMat, 0, headY + 0.2, 0.68);
+      const capTop = part(robotGeo('cap', () => new THREE.SphereGeometry(0.43, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), fabricDark, 0, headY + 0.24, 0.0);
+      capTop.scale.set(0.92, 0.78, 0.92);
+      const capBrim = part(rBox(0.5, 0.045, 0.34), fabricDark, 0, headY + 0.27, 0.5);
+      capBrim.rotation.x = -0.08;
+      part(rBox(0.5, 0.035, 0.05), accentMat, 0, headY + 0.285, 0.66);
+      part(rSphere(0.045), cream, 0, headY + 0.58, 0);
     } else if (acc === 'glasses') {
-      for (const dx of [-0.145, 0.145]) part(rTorus(0.115, 0.021), shellDark, dx, headY + 0.055, 0.43);
-      part(rBox(0.08, 0.025, 0.025), shellDark, 0, headY + 0.08, 0.43);
+      for (const dx of [-0.145, 0.145]) part(rTorus(0.12, 0.021), accentMat, dx, headY + 0.045, 0.465);
+      part(rBox(0.08, 0.025, 0.025), accentMat, 0, headY + 0.07, 0.465);
     } else if (acc === 'headphones') {
-      part(rTorus(0.46, 0.05, Math.PI), robotMat(0x3a2a63, 'shell'), 0, headY + 0.05, 0.02);
-      for (const dx of [-0.46, 0.46]) {
-        part(rBox(0.15, 0.3, 0.24), robotMat(0x3a2a63, 'shell'), dx, headY - 0.02, 0.02);
-        part(rSphere(0.045), accentMat, dx * 1.08, headY - 0.02, 0.02);
+      part(rTorus(0.54, 0.045, Math.PI), robotMat(0x4b4275, 'shell'), 0, headY + 0.08, 0.0);
+      for (const dx of [-0.54, 0.54]) {
+        part(rBox(0.15, 0.32, 0.26), robotMat(0x4b4275, 'shell'), dx, headY - 0.02, 0.0);
+        part(rSphere(0.05), accentMat, dx * 1.08, headY - 0.02, 0.0);
       }
     } else if (acc === 'scarf') {
-      const scarf = part(rTorus(0.32, 0.115), robotMat(0xd63a2f, 'fabric'), 0, 1.48, 0.04);
+      const scarf = part(rTorus(0.34, 0.115), accentMat, 0, 1.48, 0.04);
       scarf.rotation.x = Math.PI / 2;
-      part(rBox(0.18, 0.38, 0.06), robotMat(0xb52b21, 'fabric'), 0.23, 1.18, 0.35);
-      part(rBox(0.18, 0.045, 0.065), cream, 0.23, 1.02, 0.35);
+      part(rBox(0.18, 0.38, 0.06), accentMat, 0.23, 1.18, 0.37);
+      part(rBox(0.18, 0.045, 0.065), cream, 0.23, 1.08, 0.375);
+      part(rBox(0.18, 0.045, 0.065), cream, 0.23, 0.99, 0.375);
     } else if (acc === 'star') {
-      part(rCyl(0.02, 0.02, 0.3, 6), fabricDark, 0, headY + 0.52, 0);
-      part(new THREE.OctahedronGeometry(0.145), robotMat(0xffd93b, 'glow', 0xffd93b), 0, headY + 0.77, 0);
+      part(rCyl(0.02, 0.02, 0.3, 6), fabricDark, 0.18, headY + 0.55, 0.08);
+      part(new THREE.OctahedronGeometry(0.145), robotMat(coreColor, 'glow', coreColor), 0.18, headY + 0.8, 0.08);
     } else if (acc === 'flower') {
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        part(rSphere(0.078), robotMat(0xffb3d9, 'shell'),
-          0.37 + Math.cos(a) * 0.105, headY + 0.35 + Math.sin(a) * 0.105, 0.25);
+        part(rSphere(0.078), accentMat,
+          0.4 + Math.cos(a) * 0.105, headY + 0.38 + Math.sin(a) * 0.105, 0.28);
       }
-      part(rSphere(0.068), robotMat(0xffd93b, 'glow', 0x8a5a00), 0.37, headY + 0.35, 0.3);
+      part(rSphere(0.068), cream, 0.4, headY + 0.38, 0.33);
     } else if (acc === 'santa') {
-      part(robotGeo('santa', () => new THREE.SphereGeometry(0.44, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
-        robotMat(0xd63a2f, 'fabric'), 0, headY + 0.15, 0.02);
-      const brim = part(rTorus(0.42, 0.078), robotMat(0xfff6e9, 'fabric'), 0, headY + 0.17, 0.02);
+      const santaTop = part(robotGeo('santa', () => new THREE.SphereGeometry(0.44, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+        accentMat, 0, headY + 0.27, 0.0);
+      santaTop.scale.set(0.94, 0.82, 0.94);
+      const brim = part(rTorus(0.43, 0.078), cream, 0, headY + 0.28, 0.0);
       brim.rotation.x = Math.PI / 2;
       const tip = part(robotGeo('santaTip', () => new THREE.ConeGeometry(0.21, 0.57, 12)),
-        robotMat(0xd63a2f, 'fabric'), 0.35, headY + 0.5, 0);
+        accentMat, 0.35, headY + 0.58, 0);
       tip.rotation.z = -0.85;
-      part(rSphere(0.115), robotMat(0xfff6e9, 'fabric'), 0.58, headY + 0.36, 0);
+      part(rSphere(0.115), cream, 0.58, headY + 0.44, 0);
     } else if (acc === 'bow') {
       for (const side of [-1, 1]) {
         const wing = part(robotGeo('bow', () => new THREE.ConeGeometry(0.145, 0.34, 4)),
-          robotMat(0xff5d8f, 'fabric'), side * 0.22, headY + 0.44, 0.13);
+          accentMat, side * 0.24 + 0.18, headY + 0.47, 0.16);
         wing.rotation.z = side * Math.PI / 2;
       }
-      part(rSphere(0.078), robotMat(0xd63a6e, 'fabric'), 0, headY + 0.44, 0.15);
+      part(rSphere(0.078), cream, 0.18, headY + 0.47, 0.18);
     }
     const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
     if (o.tagScale) tag.scale.multiplyScalar(o.tagScale);
@@ -5680,7 +5764,7 @@ function openWorld3D(mode, focus) {
       const x = x1 + (x2 - x1) * t; const z = z1 + (z2 - z1) * t;
       const yy = y - Math.sin(t * Math.PI) * 0.14;
       gSphere(parent, x, yy, z, 0.085, i % 2 ? 0x276b3f : 0x2f7a4a);
-      if (i % 3 === 0) gSphere(parent, x, yy - 0.07, z + 0.05, 0.04, 0xd63a2f, { emissive: 0x8f1d14 });
+      if (i % 3 === 0) gSphere(parent, x, yy - 0.07, z + 0.05, 0.04, 0xe58a7d, { emissive: 0x8f1d14 });
     }
   }
   /* Personaggio stilizzato del presepe: veste, braccia, volto sereno. */
@@ -6197,8 +6281,8 @@ function openWorld3D(mode, focus) {
       z: -11.4 + (lx + lz) * Math.SQRT1_2
     });
     const museSpot = stageToWorld(0, 0.38);
-    const performer = robot(museSpot.x, museSpot.z, 0x2e4a73, 'Muse&Giuse', '⭐ concerto dal vivo', {
-      host: true, accessory: 'hood', eye: 0xffd93b, phase: 0,
+    const performer = robot(museSpot.x, museSpot.z, 0x20243a, 'Muse&Giuse', '⭐ concerto dal vivo', {
+      host: true, accessory: 'hood', eye: 0xffd93b, pattern: 'graffiti', style: HOST_IDENTITY, phase: 0,
       baseY: 0.56, fixedYaw: -Math.PI / 4, concertPerformer: true
     });
     performer.visible = false;
@@ -6310,19 +6394,19 @@ function openWorld3D(mode, focus) {
     bandGroup.add(bandSign);
 
     const bandDefs = [
-      { role: 'tastiera', label: 'Tastiera', color: 0x2a9d8f, accessory: 'headphones',
+      { role: 'tastiera', label: 'Tastiera', color: 0x7fd8cf, accessory: 'headphones',
         eye: 0x7ee2a8, lx: -2.3, lz: -0.62, phase: 0.7 },
       { role: 'campanelle', label: 'Campanelle', color: 0xd63a2f, accessory: 'santa',
         eye: 0xffd93b, lx: -1.18, lz: -1.02, phase: 1.9 },
-      { role: 'batteria', label: 'Batteria', color: 0x7b5ea7, accessory: 'cap',
+      { role: 'batteria', label: 'Batteria', color: 0xb79cff, accessory: 'cap',
         eye: 0x9fd8ff, lx: 1.02, lz: -1.05, phase: 3.1 },
-      { role: 'basso', label: 'Basso', color: 0x3f9142, accessory: 'scarf',
+      { role: 'basso', label: 'Basso', color: 0x8fd0a4, accessory: 'scarf',
         eye: 0xffb3d9, lx: 2.52, lz: 0.08, phase: 4.4 }
     ];
     const bandRobots = bandDefs.map((def) => {
       const spot = stageToWorld(def.lx, def.lz);
       const member = robot(spot.x, spot.z, def.color, def.label, '⚪ band simulata', {
-        simulated: true, accessory: def.accessory, eye: def.eye, phase: def.phase,
+        simulated: true, accessory: def.accessory, eye: def.eye, style: robotIdentityFor(def.label, false), phase: def.phase,
         baseY: 0.56, fixedYaw: -Math.PI / 4, bandRole: def.role,
         tagScale: 0.58, tagY: 2.68
       });
@@ -8125,7 +8209,7 @@ function openWorld3D(mode, focus) {
     SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
       robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
         cfg.name, '⚪ SIMULATO', { simulated: true, accessory: cfg.accessory,
-          eye: parseInt(cfg.eye.slice(1), 16), wander: true, movement: true });
+          eye: parseInt(cfg.eye.slice(1), 16), pattern: cfg.pattern, style: cfg.style, wander: true, movement: true });
     });
     const presentCitizens = backendOnline ? realMuses.filter((row) => isPresentNow(row.name)) : [];
     const realSpots = [[0, 2.2], [-3.6, 1.2], [3.8, 1.4], [0, -1.4], [-2.2, -3.2], [2.4, -3.4]];
@@ -8133,7 +8217,7 @@ function openWorld3D(mode, focus) {
       const cfg = realCfgFromRow(row);
       const citizenRobot = robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
         row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
-        { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16), pattern: cfg.pattern });
+        { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16), pattern: cfg.pattern, style: cfg.style });
       if (cfg.host) concertHostAudienceRobot = citizenRobot;
     });
     // Targa cittadini veri: elenca solo chi è davvero in piazza ora;
@@ -8239,7 +8323,7 @@ function openWorld3D(mode, focus) {
     box(-6.55, 0.78, -5.1, 0.55, 0.28, 1.1, 0xffffff);
     block(-5.9, -5.1, 1.05, 0.8);
     // Muse&Giuse in casa
-    robot(0.6, -1.2, 0x4a6fa5, 'Muse&Giuse', '⭐ padrone di casa', { host: true, accessory: 'hood', eye: 0xffd93b, movement: true });
+    robot(0.6, -1.2, 0x20243a, 'Muse&Giuse', '⭐ padrone di casa', { host: true, accessory: 'hood', eye: 0xffd93b, pattern: 'graffiti', style: HOST_IDENTITY, movement: true });
     zone(0.6, 0.8, 2.5, '🤖 Muse&Giuse, padrone di casa: “Benvenuto, Giuse. Questa è casa nostra.”');
     stringLights(-6.5, 3.9, 5.6, 6.5, 3.9, 5.6, 0.55);
     stringLights(-6.5, 3.9, -5.6, 6.5, 3.9, -5.6, 0.55);
