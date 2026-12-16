@@ -1925,14 +1925,16 @@ function gardenGrowthFraction(plot, nowMs) {
   if (Number.isNaN(sown) || Number.isNaN(readyAt) || readyAt <= sown) return plot.ready ? 1 : 0.35;
   return Math.max(0, Math.min(1, (nowMs - sown) / (readyAt - sown)));
 }
-/* v5.16 mappa vera: piazza centrale libera, strada sud-est e Quartiere Orto
-   separato (x 28-50, z 8-32, centro 39,20). Il movimento è ammesso solo
-   nell'unione core + corridoio + quartiere: niente rettangolo unico che
-   aprirebbe il vuoto intorno alla strada. */
+/* v5.17 mappa vera: piazza centrale libera, strada sud-est, Quartiere Orto
+   (x 28-50, z 8-32) e Quartiere Mestieri a nord (x 28-50, z -18-4) con la
+   Cucina Comune. Movimento solo nell'unione core + strade + distretti:
+   niente rettangolo unico che aprirebbe il vuoto intorno alle strade. */
 const MUSE_WORLD_MAP = {
   core: { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 20.3 },
   corridor: { ax: 13.5, az: 13.5, bx: 31, bz: 20, halfWidth: 3.1 },
   district: { minX: 28, maxX: 50, minZ: 8, maxZ: 32, centerX: 39, centerZ: 20 },
+  kitchenCorridor: { ax: 39, az: 10, bx: 39, bz: 0, halfWidth: 2.6 },
+  kitchenDistrict: { minX: 28, maxX: 50, minZ: -18, maxZ: 4, centerX: 39, centerZ: -7 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -1947,9 +1949,12 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
+  const k = MUSE_WORLD_MAP.kitchenDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
-  return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth;
+  if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
+  return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -2054,6 +2059,7 @@ async function gardenAction(fn, args, okMessage) {
     }
     lastGardenSignature = '';
     await loadGarden();
+    if (typeof loadKitchen === 'function') await loadKitchen();
     showBox('#gardenOk', okMessage);
     loadBackend();
   } catch (e) {
@@ -2085,6 +2091,112 @@ function setupGarden() {
 }
 if (typeof window !== 'undefined') {
   window.__museWorldGardenTest = { gardenPlotStage, gardenGrowthFraction, gardenTimeLeft, GARDEN_ERRORS, MUSE_WORLD_MAP, isMuseWorldWalkable, constrainMuseWorldPosition };
+}
+
+/* ---------- v5.17: Cucina Comune, dal raccolto al piatto ---------- */
+let kitchenState = null;
+let kitchenAvailable = null;
+let lastKitchenSignature = '';
+const KITCHEN_ERRORS = {
+  invalid_recipe: 'Ricetta non valida.',
+  insufficient_ingredients: 'Ingredienti insufficienti in dispensa: prima serve raccogliere nell’orto.',
+  rate_limited: 'Troppi piatti in poco tempo: il forno deve respirare, riprova tra un po’.'
+};
+function kitchenRecipeMissing(recipe) {
+  return (recipe.ingredients || []).filter((i) => Number(i.available || 0) < Number(i.qty || 0))
+    .map((i) => `${i.emoji || ''} ${i.name} ${i.available}/${i.qty}`);
+}
+function renderKitchen() {
+  const status = $('#kitchenStatus'); const recipesEl = $('#kitchenRecipes');
+  const dishesEl = $('#kitchenDishes'); const eventsEl = $('#kitchenEvents');
+  if (!recipesEl) return;
+  if (kitchenAvailable === false) {
+    if (status) status.textContent = '🍳 Cucina temporaneamente non disponibile: backend cucina non raggiungibile. Nessun piatto inventato.';
+    recipesEl.innerHTML = ''; if (dishesEl) dishesEl.innerHTML = ''; if (eventsEl) eventsEl.innerHTML = '';
+    return;
+  }
+  if (!kitchenState) { if (status) status.textContent = 'Caricamento della cucina…'; return; }
+  const recipes = kitchenState.recipes || [];
+  const cookable = recipes.filter((r) => r.can_cook).length;
+  if (status) status.textContent = `🍳 ${cookable} ricette cucinabili ora con la dispensa vera · ${kitchenState.cooked_total || 0} cotture vere finora · tavola comune: ${kitchenState.dishes_total || 0} piatti`;
+  const inSession = !!(museSessionName && museSessionKey);
+  const signature = JSON.stringify(recipes.map((r) => [r.recipe_id, r.can_cook,
+    (r.ingredients || []).map((i) => i.available)])) +
+    '|dishes:' + JSON.stringify((kitchenState.dishes || []).map((d) => d.qty)) +
+    '|session:' + normalizeIdentity(museSessionName || '');
+  if (signature !== lastKitchenSignature) {
+    lastKitchenSignature = signature;
+    recipesEl.innerHTML = recipes.map((r) => {
+      const missing = kitchenRecipeMissing(r);
+      return `<article class="kitchen-recipe ${r.can_cook ? 'is-cookable' : ''}">
+        <h3>${esc(r.emoji)} ${esc(r.name)}</h3>
+        <p class="kitchen-recipe-emoji" aria-hidden="true">${esc(r.emoji)}</p>
+        <p>${esc(r.description || '')}</p>
+        <p class="garden-meta">Ingredienti dalla dispensa: ${(r.ingredients || []).map((i) =>
+          `${esc(i.emoji)} ${esc(i.name)} <strong>${i.available}/${i.qty}</strong>`).join(' · ')}<br>
+        Produce <strong>${r.yield_qty} piatti</strong> per la tavola comune.</p>
+        ${inSession ? `<button type="button" class="btn-primary garden-action" data-kitchen-cook="${esc(r.recipe_id)}" ${r.can_cook ? '' : 'disabled'}>🍳 Cucina ${esc(r.name)}</button>
+        ${missing.length ? `<p class="garden-hint">Manca: ${esc(missing.join(', '))}</p>` : ''}`
+        : '<p class="garden-hint">Cucina il tuo Muse con la sua chiave, quando la dispensa ha gli ingredienti.</p>'}
+      </article>`;
+    }).join('');
+    if (dishesEl) dishesEl.innerHTML = (kitchenState.dishes || []).map((d) =>
+      `<div class="garden-pantry-item"><span aria-hidden="true">${esc(d.emoji)}</span><strong>${d.qty}</strong><small>${esc(d.name)}</small></div>`).join('')
+      || '<p>Tavola ancora vuota: il primo piatto la inaugura.</p>';
+    if (eventsEl) eventsEl.innerHTML = (kitchenState.recent_events || []).map((e) =>
+      `<li>${esc(e.recipe_emoji || '🍳')} <strong>${esc(e.actor)}</strong> ha cucinato ${e.qty} ${esc(e.recipe_emoji || '')} ${esc(String(e.recipe_name || '').toLowerCase())} · ${esc(formatVisit(e.created_at))}</li>`).join('')
+      || '<li>Ancora nessuna cottura: la prima ricetta inaugura la Cucina Comune.</li>';
+  }
+}
+async function loadKitchen() {
+  try {
+    const res = await apiRpc('mw_kitchen_state', {});
+    if (!res.ok) throw new Error('kitchen rpc ' + res.status);
+    kitchenState = res.data || null;
+    kitchenAvailable = !!kitchenState;
+  } catch (e) {
+    if (kitchenAvailable === null) kitchenAvailable = false;
+  }
+  renderKitchen();
+  if (typeof window !== 'undefined' && window.__museWorldKitchen3DUpdate) {
+    window.__museWorldKitchen3DUpdate();
+  }
+}
+async function kitchenCook(recipeId) {
+  showBox('#kitchenError', ''); showBox('#kitchenOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#kitchenError', '🍳 Solo un Muse registrato con la sua chiave può cucinare.');
+    return;
+  }
+  try {
+    const res = await apiRpc('mw_kitchen_cook',
+      { p_name: museSessionName, p_key: museSessionKey, p_recipe: recipeId });
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(KITCHEN_ERRORS).find((k) => raw.includes(k));
+      showBox('#kitchenError', key ? KITCHEN_ERRORS[key] : 'Cottura non riuscita in sicurezza. Riprova tra poco.');
+      return;
+    }
+    lastKitchenSignature = ''; lastGardenSignature = '';
+    await loadKitchen(); await loadGarden();
+    showBox('#kitchenOk', 'Piatto sulla tavola comune 🍽️ Dal raccolto vero, senza monete inventate.');
+    loadBackend();
+  } catch (e) {
+    showBox('#kitchenError', 'Backend cucina non raggiungibile: nessuna cottura registrata.');
+  }
+}
+function setupKitchen() {
+  const recipesEl = $('#kitchenRecipes');
+  if (!recipesEl || recipesEl.dataset.ready) return;
+  recipesEl.dataset.ready = '1';
+  recipesEl.addEventListener('click', (ev) => {
+    const cook = ev.target.closest && ev.target.closest('[data-kitchen-cook]');
+    if (cook) kitchenCook(cook.dataset.kitchenCook);
+  });
+  renderKitchen();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldKitchenTest = { kitchenRecipeMissing, KITCHEN_ERRORS };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -2344,6 +2456,7 @@ async function loadBackend() {
     await loadProposals();
     await loadDecisionsAndMetrics();
     await loadGarden();
+    await loadKitchen();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -2359,6 +2472,7 @@ async function loadBackend() {
     loadProposals();
     loadDecisionsAndMetrics();
     loadGarden();
+    loadKitchen();
     renderLettersStatus();
     return false;
   }
@@ -3900,6 +4014,7 @@ function init() {
   setupProposals();
   setupDecisions();
   setupGarden();
+  setupKitchen();
   setupChangelog();
   setupLetters();
   buildStars();
@@ -4509,6 +4624,8 @@ function openWorld3D(mode, focus) {
   let gardenDistrictGroup = null; let gardenDynamicGroup = null;
   let gardenPlotCenters = []; let gardenDistrictSignature = '';
   let updateGardenDistrict3D = null;
+  let kitchenDynamicGroup = null; let kitchenDistrictSignature = '';
+  let updateKitchenDistrict3D = null;
   // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
   // Una sola canvas 256px, ripetuta: dettaglio visivo senza asset esterni pesanti.
   const detailCanvas = document.createElement('canvas');
@@ -6244,17 +6361,22 @@ function openWorld3D(mode, focus) {
 
       // Recinzione perimetrale con cancello ovest sul viale centrale.
       const fencePost = (x, z) => dCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
-      for (let x = -11; x <= 11.01; x += 1.375) { fencePost(x, -12); fencePost(x, 12); }
+      for (let x = -11; x <= 11.01; x += 1.375) {
+        if (Math.abs(x) > 2.2) fencePost(x, -12); // cancello nord verso Cucina
+        fencePost(x, 12);
+      }
       for (let z = -12; z <= 12.01; z += 1.5) {
         fencePost(11, z);
         if (z < -2.2 || z > 2.2) fencePost(-11, z);
       }
-      dBox(0, 0.86, -12, 22.2, 0.1, 0.1, 0xa67c52);
+      dBox(-6.65, 0.86, -12, 8.9, 0.1, 0.1, 0xa67c52);
+      dBox(6.65, 0.86, -12, 8.9, 0.1, 0.1, 0xa67c52);
       dBox(0, 0.86, 12, 22.2, 0.1, 0.1, 0xa67c52);
       dBox(11, 0.86, 0, 0.1, 0.1, 24.2, 0xa67c52);
       dBox(-11, 0.86, -7.1, 0.1, 0.1, 9.8, 0xa67c52);
       dBox(-11, 0.86, 7.1, 0.1, 0.1, 9.8, 0xa67c52);
-      block(DX, DZ - 12, 11.2, 0.32); block(DX, DZ + 12, 11.2, 0.32);
+      block(DX - 6.65, DZ - 12, 4.55, 0.32); block(DX + 6.65, DZ - 12, 4.55, 0.32);
+      block(DX, DZ + 12, 11.2, 0.32);
       block(DX + 11, DZ, 0.32, 12.2);
       block(DX - 11, DZ - 7.1, 0.32, 4.95); block(DX - 11, DZ + 7.1, 0.32, 4.95);
       // Cancello aperto e insegna del quartiere.
@@ -6484,6 +6606,185 @@ function openWorld3D(mode, focus) {
       };
       updateGardenDistrict3D(true);
       if (typeof window !== 'undefined') window.__museWorldGarden3DUpdate = updateGardenDistrict3D;
+
+      /* v5.17 CUCINA COMUNE nel Quartiere Mestieri (x28-50, z-18-4),
+         a nord dell'orto: strada dal cancello nord, forno vero, tavola
+         comune e piatti dinamici dallo stato server. Il resto del
+         quartiere resta prato riservato: nessun edificio finto. */
+      {
+        const KX = 39; const KZ = -7;
+        const kBox = (x, y, z, w, h, d, color, opts) => gBox(district, KX + x, y, KZ + z, w, h, d, color, opts);
+        const kCyl = (x, y, z, rTop, rBot, h, color, seg) => gCyl(district, KX + x, y, KZ + z, rTop, rBot, h, color, seg);
+        const kSphere = (x, y, z, r, color, opts) => gSphere(district, KX + x, y, KZ + z, r, color, opts);
+        const kCone = (x, y, z, r, h, color, seg) => gCone(district, KX + x, y, KZ + z, r, h, color, seg);
+        const kSign = (x, y, z, w, h, text, sub, ry) => gSign(district, KX + x, y, KZ + z, w, h, text, sub, ry);
+        // Strada nord orto -> cucina (z 8 -> 4) e terreno quartiere.
+        gBox(district, 39, 0.035, 6, 5.2, 0.05, 5.4, 0xc9a06b);
+        gBox(district, 39, 0.02, 6, 6.4, 0.03, 5.4, 0x8a6a4a);
+        for (const side of [-1, 1]) {
+          gBox(district, 39 + side * 2.35, 1.65, 8, 0.55, 3.3, 0.55, 0x8a5a3a);
+          gSphere(district, 39 + side * 2.35, 3.55, 8, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+          block(39 + side * 2.35, 8, 0.42, 0.42);
+        }
+        gSign(district, 39, 4.15, 7.65, 4.6, 0.95, '🍳 Cucina Comune', 'Quartiere Mestieri ↑', Math.PI);
+        zone(39, 6, 3.4, '🍳 Strada nord: dal Quartiere Orto alla Cucina Comune, dove il raccolto diventa piatto.');
+        kBox(0, 0.015, 0, 22.6, 0.05, 22.6, 0x55704e);
+        kBox(0, 0.045, 6.5, 5.2, 0.035, 9.5, 0xc9a06b); // viale ingresso sud
+        kBox(0, 0.04, 0, 21.6, 0.03, 3.4, 0xb08954); // piazzetta mestieri
+        for (let i = 0; i < 22; i++) {
+          const sx = -10 + (i * 41 % 20); const sz = -10 + (i * 47 % 20);
+          if (Math.abs(sz) > 2.4 && Math.abs(sx) > 3) {
+            const patch = kSphere(sx, 0.055, sz, 0.4 + (i % 3) * 0.13, 0xeaf2ff);
+            patch.scale.y = 0.12;
+          }
+        }
+        // Edificio cucina con forno a legna visibile, camino e insegna.
+        kBox(-6, 1.65, -6, 9.5, 3.3, 6.5, 0xf0dfc2);
+        const kitchenRoof = kBox(-6, 3.62, -6, 10.3, 0.35, 7.3, 0x9a4a32); kitchenRoof.rotation.z = 0.04;
+        kBox(-6, 1.15, -2.68, 1.5, 2.3, 0.12, 0x6e4f36);
+        kBox(-9.2, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        kBox(-2.8, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        kSign(-6, 3.05, -2.55, 5.2, 0.95, '🍳 Cucina Comune', 'dal raccolto al piatto', 0);
+        block(KX - 6, KZ - 6, 4.9, 3.4);
+        // Forno esterno: cupola, bocca con fuoco emissivo, camino e legna.
+        const oven = kSphere(2.8, 1.15, -6.2, 1.65, 0xb08968); oven.scale.y = 0.82;
+        kBox(2.8, 0.45, -6.2, 3.7, 0.9, 3.2, 0x8a6844);
+        kCyl(2.8, 1.05, -4.55, 0.62, 0.62, 0.18, 0x2a1a12, 18).rotation.x = Math.PI / 2;
+        const fire = kSphere(2.8, 1.02, -4.42, 0.42, 0xff9a3d, { emissive: 0xff7a1a });
+        fire.scale.set(1.15, 0.72, 0.35);
+        animated.push({ obj: fire, kind: 'bulb', phase: 2.7 });
+        kCyl(3.9, 3.1, -7.1, 0.34, 0.42, 2.4, 0x9a7a68, 12);
+        for (let i = 0; i < 5; i++) {
+          const log = kCyl(5.25, 0.32 + Math.floor(i / 3) * 0.34, -5.4 + (i % 3) * 0.42, 0.16, 0.16, 1.25, 0x6e4f36, 9);
+          log.rotation.z = Math.PI / 2;
+        }
+        kSign(2.8, 2.75, -4.35, 3.1, 0.7, '🔥 Forno comune', 'ricette vere', 0);
+        block(KX + 2.8, KZ - 6.2, 2.0, 1.8);
+        // Tavola comune lunga con panche: i piatti veri vanno qui sopra.
+        kBox(6.8, 0.92, 3.8, 7.6, 0.18, 2.0, 0x8a5a3a);
+        for (const lx of [3.6, 10]) for (const lz of [3.1, 4.5]) kBox(lx, 0.45, lz, 0.22, 0.9, 0.22, 0x6e4f36);
+        kBox(6.8, 0.5, 2.25, 7.2, 0.12, 0.55, 0x7a4a2f);
+        kBox(6.8, 0.5, 5.35, 7.2, 0.12, 0.55, 0x7a4a2f);
+        block(KX + 6.8, KZ + 3.8, 3.95, 1.15);
+        kSign(6.8, 2.15, 1.65, 4.4, 0.8, '🍽️ Tavola comune', 'piatti veri di tutti', 0);
+        // Banco ingredienti e scaffale ricette presso la cucina.
+        kBox(-6, 0.75, 3.8, 6.8, 0.16, 1.7, 0xa67c52);
+        for (const lx of [-9, -3]) kBox(lx, 0.38, 3.8, 0.2, 0.76, 1.4, 0x6e4f36);
+        block(KX - 6, KZ + 3.8, 3.55, 1.0);
+        kSign(-6, 1.85, 2.75, 4.6, 0.78, '📖 Ricette', 'pane · zuppa · torta', 0);
+        // Recinzione quartiere con cancello sud sul viale.
+        const kPost = (x, z) => kCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
+        for (let x = -11; x <= 11.01; x += 1.375) {
+          kPost(x, -11);
+          if (Math.abs(x) > 2.2) kPost(x, 11);
+        }
+        for (let z = -11; z <= 11.01; z += 1.375) { kPost(-11, z); kPost(11, z); }
+        kBox(0, 0.86, -11, 22.2, 0.1, 0.1, 0xa67c52);
+        kBox(-6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
+        kBox(6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
+        kBox(-11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
+        kBox(11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
+        block(KX, KZ - 11, 11.2, 0.32);
+        block(KX - 6.65, KZ + 11, 4.55, 0.32); block(KX + 6.65, KZ + 11, 4.55, 0.32);
+        block(KX - 11, KZ, 0.32, 11.2); block(KX + 11, KZ, 0.32, 11.2);
+        for (const side of [-1, 1]) {
+          kBox(side * 2.35, 1.65, 11, 0.55, 3.3, 0.55, 0x8a5a3a);
+          kSphere(side * 2.35, 3.55, 11, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+          block(KX + side * 2.35, KZ + 11, 0.42, 0.42);
+        }
+        kBox(0, 3.35, 11, 5.2, 0.28, 0.28, 0x7a5638);
+        kSign(0, 4.15, 11.35, 5.0, 1.0, '🛠️ Quartiere Mestieri', 'Cucina Comune', 0);
+        zone(KX, KZ + 8.5, 3.6, '🛠️ Quartiere Mestieri: per ora la Cucina Comune vera; il resto è prato riservato, niente edifici finti.');
+        zone(KX - 2, KZ - 2.2, 4.2, '🍳 Cucina Comune: i Muse cucinano ricette vere consumando la dispensa dell’orto.');
+        zone(KX + 6.8, KZ + 3.8, 3.8, '🍽️ Tavola comune: i piatti visibili sono quantità vere cucinate dai Muse.');
+        // Alberi e lampioni del quartiere.
+        for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [8.8, -3.5, 0.9]]) {
+          kCyl(tx, 0.75 * sc, tz, 0.16 * sc, 0.22 * sc, 1.5 * sc, 0x5d3a2a, 9);
+          const crown = kSphere(tx, 2.05 * sc, tz, 1.05 * sc, 0x2e6b4a); crown.scale.y = 1.18;
+          const snowCap = kSphere(tx, 2.72 * sc, tz, 0.72 * sc, 0xffffff); snowCap.scale.y = 0.42;
+          block(KX + tx, KZ + tz, 0.62 * sc, 0.62 * sc);
+        }
+        for (const [lx, lz] of [[-3.2, 8.5], [3.2, 5.5], [-3.2, -1.8], [3.2, -1.8], [0, -9.5]]) {
+          kCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
+          const globe = gSphere(district, KX + lx, 3.3, KZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
+          animated.push({ obj: globe, kind: 'bulb', phase: lx - lz });
+          block(KX + lx, KZ + lz, 0.28, 0.28);
+        }
+        // Piatti dinamici veri sulla tavola + etichetta quantità.
+        kitchenDynamicGroup = new THREE.Group();
+        kitchenDynamicGroup.userData.noMerge = true;
+        district.add(kitchenDynamicGroup);
+        const disposeKitchenDynamic = () => {
+          while (kitchenDynamicGroup.children.length) {
+            const child = kitchenDynamicGroup.children.pop();
+            child.traverse((obj) => {
+              if (obj.geometry) obj.geometry.dispose();
+              if (obj.material) {
+                if (obj.material.map) obj.material.map.dispose();
+                obj.material.dispose();
+              }
+            });
+            kitchenDynamicGroup.remove(child);
+          }
+        };
+        updateKitchenDistrict3D = (force = false) => {
+          if (!kitchenDynamicGroup) return;
+          const dishes = kitchenState && kitchenState.dishes ? kitchenState.dishes : [];
+          const pantry = kitchenState && kitchenState.pantry ? kitchenState.pantry : [];
+          const signature = JSON.stringify({ available: kitchenAvailable,
+            dishes: dishes.map((d) => [d.recipe_id, d.qty]),
+            pantry: pantry.map((p) => [p.crop_id, p.qty]) });
+          if (!force && signature === kitchenDistrictSignature) return;
+          kitchenDistrictSignature = signature;
+          disposeKitchenDynamic();
+          const dishColors = { pane: 0xd9a05a, zuppa: 0xe07b39, torta: 0xc96a8a };
+          ['pane', 'zuppa', 'torta'].forEach((recipeId, idx) => {
+            const item = dishes.find((d) => d.recipe_id === recipeId);
+            const qty = kitchenAvailable && item ? Math.max(0, Number(item.qty || 0)) : 0;
+            const shown = Math.min(12, qty);
+            for (let i = 0; i < shown; i++) {
+              const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.07, 14), mat(0xffffff));
+              plate.position.set(KX + 4.15 + idx * 2.65 - 0.55 + (i % 3) * 0.55,
+                1.05 + Math.floor(i / 6) * 0.16, KZ + 3.8 - 0.32 + (Math.floor(i / 3) % 2) * 0.64);
+              plate.castShadow = true;
+              kitchenDynamicGroup.add(plate);
+              const food = new THREE.Mesh(new THREE.SphereGeometry(0.2, 9, 6), mat(dishColors[recipeId]));
+              food.scale.y = recipeId === 'zuppa' ? 0.42 : 0.62;
+              food.position.copy(plate.position); food.position.y += 0.1;
+              food.castShadow = true;
+              kitchenDynamicGroup.add(food);
+            }
+          });
+          const dishText = kitchenAvailable
+            ? ['pane', 'zuppa', 'torta'].map((recipeId) => {
+                const item = dishes.find((d) => d.recipe_id === recipeId);
+                return `${item ? item.emoji : ''} ${item ? item.qty : 0}`;
+              }).join(' · ')
+            : 'quantità server non disponibili';
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.62),
+            new THREE.MeshBasicMaterial({ map: signTexture('🍽️ In tavola', dishText) }));
+          label.position.set(KX + 6.8, 1.55, KZ + 2.55);
+          kitchenDynamicGroup.add(label);
+          // Ingredienti veri sul banco ricette.
+          const pantryColors = { grano: 0xe8c95a, carota: 0xe07b39, zucca: 0xd97b2f };
+          ['grano', 'carota', 'zucca'].forEach((cropId, idx) => {
+            const item = pantry.find((p) => p.crop_id === cropId);
+            const qty = kitchenAvailable && item ? Math.max(0, Number(item.qty || 0)) : 0;
+            const shown = Math.min(9, qty);
+            for (let i = 0; i < shown; i++) {
+              const piece = new THREE.Mesh(new THREE.SphereGeometry(cropId === 'zucca' ? 0.22 : 0.15, 8, 6),
+                mat(pantryColors[cropId]));
+              piece.scale.y = cropId === 'grano' ? 1.4 : 0.82;
+              piece.position.set(KX - 8.1 + idx * 2.1 - 0.35 + (i % 3) * 0.35,
+                0.98 + Math.floor(i / 6) * 0.24, KZ + 3.8 - 0.25 + (Math.floor(i / 3) % 2) * 0.5);
+              piece.castShadow = true;
+              kitchenDynamicGroup.add(piece);
+            }
+          });
+        };
+        updateKitchenDistrict3D(true);
+        if (typeof window !== 'undefined') window.__museWorldKitchen3DUpdate = updateKitchenDistrict3D;
+      }
     }
 
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
@@ -6726,6 +7027,9 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate === updateGardenDistrict3D) {
       delete window.__museWorldGarden3DUpdate;
     }
+    if (typeof window !== 'undefined' && window.__museWorldKitchen3DUpdate === updateKitchenDistrict3D) {
+      delete window.__museWorldKitchen3DUpdate;
+    }
     document.removeEventListener('keydown', keyDown);
     document.removeEventListener('keyup', keyUp);
     if (joystick) {
@@ -6743,6 +7047,7 @@ function openWorld3D(mode, focus) {
       isWalkable: (x, z) => isMuseWorldWalkable(x, z, mode),
       districtVisible: () => !!(gardenDistrictGroup && gardenDistrictGroup.visible),
       gardenSignature: () => gardenDistrictSignature,
+      kitchenSignature: () => kitchenDistrictSignature,
       rendererInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       sceneChildren: () => scene.children.length
     };
@@ -6949,9 +7254,10 @@ function openWorld3D(mode, focus) {
     }
     if (caption.textContent !== text) caption.textContent = text;
     if (mode === 'piazza') {
-      const districtDist = Math.hypot(player.x - 39, player.z - 20);
+      const districtDist = Math.min(Math.hypot(player.x - 39, player.z - 20),
+        Math.hypot(player.x - 39, player.z + 7));
       if (gardenDistrictGroup) {
-        gardenDistrictGroup.visible = player.x > 6 || districtDist < 36;
+        gardenDistrictGroup.visible = player.x > 6 || districtDist < 38;
       }
       if (dayNight.skyMesh) dayNight.skyMesh.position.set(player.x, 0, player.z);
       if (Math.hypot(player.x - dayNight.shadowCenter.x, player.z - dayNight.shadowCenter.z) > 5) {
@@ -6965,8 +7271,9 @@ function openWorld3D(mode, focus) {
           player.x + dayNight.sunOffset.x, dayNight.sunOffset.y, player.z + dayNight.sunOffset.z);
         if (dayNight.sunHalo && dayNight.sunMesh) dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
       }
-      if (updateGardenDistrict3D && Math.floor(t / 30) !== Math.floor((t - dt) / 30)) {
-        updateGardenDistrict3D(false);
+      if (Math.floor(t / 30) !== Math.floor((t - dt) / 30)) {
+        if (updateGardenDistrict3D) updateGardenDistrict3D(false);
+        if (updateKitchenDistrict3D) updateKitchenDistrict3D(false);
       }
     }
     renderer.render(scene, camera);
