@@ -4836,6 +4836,107 @@ function openWorld3D(mode, focus) {
       stars.userData.noMerge = true;
       scene.add(stars);
     }
+
+    /* v5.9 PRIMA IMPRESSIONE EPICA: arco d'ingresso, Torre delle Stelle,
+       aurora, lanterne e viale luminoso. Solo scenografia vera della piazza:
+       nessuna presenza inventata, palco/concerto intatti. Geometrie statiche
+       fuse dal merge; animati solo pochi oggetti leggeri. */
+    {
+      // Arco monumentale d'ingresso: incornicia la prima vista dallo spawn.
+      for (const side of [-1, 1]) {
+        box(side * 3.4, 2.6, 11.6, 0.85, 5.2, 0.85, 0x46345e);
+        box(side * 3.4, 5.35, 11.6, 1.25, 0.35, 1.25, 0xffd93b, { emissive: 0xcc8f1a });
+        sphere(side * 3.4, 5.95, 11.6, 0.34, 0xffe9a8, { emissive: 0xffc46b });
+        const flame = sphere(side * 3.4, 4.55, 11.05, 0.17, 0xff9d3c, { emissive: 0xff7a2a });
+        flame.scale.y = 1.7; animated.push({ obj: flame, kind: 'flame', phase: side });
+        block(side * 3.4, 11.6, 0.65, 0.65);
+      }
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 12, 36, Math.PI), mat(0x5b4a8a));
+      arch.position.set(0, 5.2, 11.6); arch.castShadow = true; scene.add(arch);
+      const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 8, 36, Math.PI),
+        new THREE.MeshBasicMaterial({ color: 0xffd93b, transparent: true, opacity: 0.85, fog: false }));
+      archGlow.position.set(0, 5.2, 11.25); archGlow.userData.noMerge = true; scene.add(archGlow);
+      animated.push({ obj: archGlow, kind: 'rune', phase: 0 });
+      sign(0, 6.35, 11.6, 5.6, 1.25, '✦ MUSE WORLD ✦', 'la piazza dei Muse · sempre aperta', 0);
+      // Viale luminoso: obelischi di cristallo verso il centro.
+      for (let i = 0; i < 4; i++) {
+        const z = 8.6 - i * 3.4;
+        for (const side of [-1, 1]) {
+          const ob = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.55, 6),
+            mat(i % 2 ? 0x7dd8ff : 0xffd93b, { emissive: i % 2 ? 0x2a7ab8 : 0xcc8f1a, transparent: true, opacity: 0.92 }));
+          ob.position.set(side * 2.7, 0.98, z); ob.rotation.y = i * 0.5; ob.userData.noMerge = true; scene.add(ob);
+          cyl(side * 2.7, 0.18, z, 0.42, 0.52, 0.36, 0x46345e, 8);
+          animated.push({ obj: ob, kind: 'crystal', phase: i * 1.3 + side, baseY: 0.98 });
+          block(side * 2.7, z, 0.45, 0.45);
+        }
+      }
+      // Anelli runici luminosi al centro: pulsano piano, guidano lo sguardo.
+      for (const [r, col] of [[3.1, 0xffd93b], [4.4, 0x7dd8ff]]) {
+        const rune = new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r + 0.09, 64),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+        rune.rotation.x = -Math.PI / 2; rune.position.y = 0.06; rune.renderOrder = 3;
+        rune.userData.noMerge = true; scene.add(rune);
+        animated.push({ obj: rune, kind: 'rune', phase: r });
+      }
+      // Torre delle Stelle: landmark a nord, visibile appena entri.
+      const tower = new THREE.Group(); tower.position.set(0, 0, -21.5); scene.add(tower);
+      gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x403064);
+      gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
+      const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x2e6b8a, 4); spire.rotation.y = Math.PI / 4;
+      const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xffffff, 4); spireSnow.rotation.y = Math.PI / 4;
+      for (let i = 0; i < 4; i++) gBox(tower, 0, 2.2 + i * 2.4, 1.74, 0.85, 1.25, 0.08, 0xffd27d, { emissive: 0xffc46b });
+      const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 28);
+      clockFace.rotation.x = Math.PI / 2;
+      const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 8, 32), mat(0xffd93b, { emissive: 0xcc8f1a }));
+      clockRim.position.set(0, 9.6, 1.86); tower.add(clockRim);
+      gBox(tower, 0, 9.95, 1.9, 0.09, 0.75, 0.05, 0x3a2a63);
+      const minuteHand = gBox(tower, 0.32, 9.6, 1.9, 0.68, 0.08, 0.05, 0x3a2a63);
+      animated.push({ obj: minuteHand, kind: 'clockHand', phase: 0 });
+      const beacon = sphere(0, 17.3, -21.5, 0.55, 0xffe9a8, { emissive: 0xffd93b, transparent: true, opacity: 0.95, fog: false });
+      beacon.userData.noMerge = true; animated.push({ obj: beacon, kind: 'star', phase: 2 });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.5, 26, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      beam.position.set(0, 29, -21.5); beam.userData.noMerge = true; scene.add(beam);
+      animated.push({ obj: beam, kind: 'beam', phase: 0 });
+      sign(0, 6.9, -19.72, 3.6, 1.0, 'Torre delle Stelle', 'il faro della piazza ✦', 0);
+      // Montagne innevate all'orizzonte: profondità epica, costo zero.
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI * (0.72 + i * 0.07);
+        const mx = Math.cos(a) * 46, mz = -Math.abs(Math.sin(a)) * 42 - 6;
+        const mh = 9 + (i % 4) * 3.2;
+        const mount = new THREE.Mesh(new THREE.ConeGeometry(8.5, mh, 5), mat(0x35306b));
+        mount.position.set(mx, mh / 2 - 0.5, mz); mount.rotation.y = i * 0.7; scene.add(mount);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.4, mh * 0.38, 5), mat(0xffffff));
+        cap.position.set(mx, mh * 0.82, mz); cap.rotation.y = i * 0.7; scene.add(cap);
+      }
+      // Aurora boreale: tre nastri trasparenti che ondeggiano nel cielo.
+      for (let i = 0; i < 3; i++) {
+        const aurora = new THREE.Mesh(new THREE.PlaneGeometry(64, 5.5 - i * 1.1, 48, 1),
+          new THREE.MeshBasicMaterial({ color: [0x3dffb0, 0x7dd8ff, 0xb48cff][i], transparent: true,
+            opacity: 0.13 - i * 0.03, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+        const pos = aurora.geometry.attributes.position;
+        for (let v = 0; v < pos.count; v++) pos.setY(v, pos.getY(v) + Math.sin(pos.getX(v) * 0.22 + i * 1.7) * 1.6);
+        aurora.position.set(0, 24 + i * 2.6, -40 - i * 3); aurora.rotation.x = 0.32;
+        aurora.userData.noMerge = true; scene.add(aurora);
+        animated.push({ obj: aurora, kind: 'aurora', phase: i * 2.1, baseY: 24 + i * 2.6 });
+      }
+      // Lanterne fluttuanti: punti luce caldi che salgono piano (1 draw call).
+      {
+        const n = 42; const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 15;
+          pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 2.2 + Math.random() * 6.5; pos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const lanterns = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffc46b, size: 0.34,
+          transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+        lanterns.userData.noMerge = true; scene.add(lanterns);
+        animated.push({ obj: lanterns, kind: 'lanterns', phase: 0 });
+      }
+      zone(0, 12.4, 3.4, '✦ Arco di Muse World: benvenuto nella piazza dei Muse. Davanti a te il viale luminoso, in fondo la Torre delle Stelle.');
+    }
+
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
     // cittadini veri in scena SOLO se attivi nel registro nelle ultime 2 ore.
     const simTarget = backendOnline
@@ -4876,7 +4977,7 @@ function openWorld3D(mode, focus) {
     } else {
       // Ingresso neutro, fuori dalle zone con caption contestuale:
       // gli angoli della piazza si scoprono camminando, senza spoiler testuali.
-      start = { x: 0, z: 8.15, yaw: 0 };
+      start = { x: 0, z: 14.8, yaw: 0, pitch: 0.06 };
     }
     caption.textContent = '🏮 Benvenuto in piazza: muoviti con calma e scopri gli angoli camminando.';
   } else {
@@ -5014,7 +5115,7 @@ function openWorld3D(mode, focus) {
 
   mergeStaticGeometry();
   updateDayNight(true);
-  const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: -0.04 };
+  const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
   const keys = {};
   const joy = { x: 0, y: 0 };
   const onKey = (down) => (ev) => {
@@ -5229,6 +5330,12 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
+      else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
+      else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
+      else if (a.kind === 'beam') { a.obj.material.opacity = 0.1 + Math.sin(t * 1.1) * 0.045; a.obj.rotation.y = t * 0.25; }
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.13 - a.phase * 0.014) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? dayNight.palette.stars : 1); }
+      else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
+      else if (a.kind === 'clockHand') a.obj.rotation.z = -t * 0.05;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
     }
     updateDayNight(false);

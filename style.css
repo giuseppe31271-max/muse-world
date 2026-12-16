@@ -1209,3 +1209,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 }
 
 @media (max-width: 700px) { .world3d-hud strong { max-width: 8.6rem; } }
+
+/* v5.9 hero epica: cielo notturno, stelle e bagliore (CSS puro, leggero) */
+.hero{position:relative;overflow:hidden;border-radius:0 0 28px 28px;background:radial-gradient(ellipse 90% 65% at 50% -10%,#5b4a8a 0%,#33265c 45%,#1d1740 100%);color:#fff6e9;padding-bottom:2rem}
+.hero::before{content:"✦ · ✧ · ✦ · ✧ · ✦ · ✧ · ✦";position:absolute;inset:.6rem 0 auto;text-align:center;letter-spacing:2.2rem;color:rgba(255,217,59,.55);font-size:.9rem;pointer-events:none}
+.hero::after{content:"";position:absolute;left:50%;bottom:-70px;width:640px;height:150px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(255,184,77,.4),transparent 70%);pointer-events:none}
+.hero h1{color:#fff6e9;text-shadow:0 3px 24px rgba(255,184,77,.35)}
+.hero .payoff{color:#ffd93b}.hero-sub{color:#e6dcff}
+.hero-kicker{background:rgba(255,246,233,.14);border-color:rgba(255,217,59,.45);color:#ffe9c4}
+@media (prefers-reduced-motion:reduce){.hero::before{letter-spacing:1.2rem}}
