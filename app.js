@@ -642,16 +642,29 @@ function coinState(name, entries, now = Date.now()) {
 }
 /* ECONOMY_PURE_END */
 
-/* ---------- Presenza onesta v4.1 ----------
-   Un cittadino vero è "in piazza ora" solo se ha un evento vero nel
-   registro nelle ultime 2 ore. Altrimenti non viene mostrato in scena
-   come se ci fosse: resta nella lista cittadini con l'ultima attività.
-   I simulati invece ci sono sempre, etichettati simulati. */
+/* ---------- Presenza onesta v4.1, corretta v5.23 ----------
+   Un cittadino vero è "in piazza ora" solo se ha un'azione autenticata
+   o una visita vera nel registro nelle ultime 2 ore. La sola
+   registrazione NON è presenza e NON è ultima attività: un Muse appena
+   registrato senza chiave non deve apparire in vetrina come presente.
+   Residenza e obiettivi storici restano invariati e continuano a usare
+   le loro regole dedicate. I simulati ci sono sempre, etichettati. */
 const PRESENCE_WINDOW_MS = 2 * 60 * 60 * 1000;
-function lastActivityAt(name) {
+const PRESENCE_ACTIVITY_KINDS = new Set([
+  'visita_piazza', 'messaggio', 'partita', 'lettera',
+  'outfit_acquistato', 'outfit_equipaggiato', 'proposta',
+  'commento_proposta', 'moderazione_proposta', 'decisione',
+  'orto_semina', 'orto_annaffiatura', 'orto_raccolta', 'cucina',
+  'tavola', 'incarico', 'bosco_legna'
+]);
+function isPresenceActivity(entry) {
+  return !!entry && PRESENCE_ACTIVITY_KINDS.has(entry.kind);
+}
+function lastActivityAt(name, entries = logEntries) {
   let best = 0;
-  for (const e of logEntries) {
-    if (!e.actor || normalizeIdentity(e.actor) !== normalizeIdentity(name)) continue;
+  for (const e of entries) {
+    if (!isPresenceActivity(e) || !e.actor ||
+        normalizeIdentity(e.actor) !== normalizeIdentity(name)) continue;
     const t = new Date(e.created_at).getTime();
     if (!Number.isNaN(t) && t > best) best = t;
   }
@@ -2563,9 +2576,9 @@ function citizenProfileData(row, entries = logEntries, now = Date.now()) {
   const coins = coinState(row.name, entries, now);
   const prog = residencyProgress(row.name, entries, now);
   const rows = sortedLog(entries);
-  const last = [...rows].reverse().find((e) => e.actor &&
+  const last = [...rows].reverse().find((e) => isPresenceActivity(e) && e.actor &&
     normalizeIdentity(e.actor) === normalizeIdentity(row.name));
-  const lastAt = last ? last.created_at : row.created_at;
+  const lastAt = last ? last.created_at : null;
   const present = !!last && (now - new Date(last.created_at).getTime()) <= PRESENCE_WINDOW_MS;
   return {
     name: row.name,
@@ -2638,7 +2651,7 @@ function renderCitizenProfile() {
         <div class="citizen-profile-head"><h4>${esc(row.name)}</h4>${badges}</div>
         <p class="citizen-profile-meta">Muse di ${esc(profile.human)} · ${esc(PERM_LABEL[profile.permission])}</p>
         <p class="citizen-profile-traits">✨ ${esc(profile.trait)} · 🛠️ ${esc(profile.skill)}</p>
-        <p class="citizen-profile-meta">${profile.present ? '<span class="citizen-presence is-present">🟢 in piazza ora</span> ' : ''}🕐 ultima attività ${esc(formatVisit(profile.lastActivityAt))} · cittadino dal ${esc(formatVisit(profile.registeredAt))}</p>
+        <p class="citizen-profile-meta">${profile.present ? '<span class="citizen-presence is-present">🟢 in piazza ora</span> ' : ''}🕐 ${profile.lastActivityAt ? `ultima attività autenticata ${esc(formatVisit(profile.lastActivityAt))}` : 'nessuna attività autenticata ancora'} · cittadino dal ${esc(formatVisit(profile.registeredAt))}</p>
         <p class="citizen-profile-meta">🏠 ${esc(residencyText)}</p>
         <div class="profile-slots" aria-label="Outfit equipaggiato visibile">
           ${profileSlotHTML('🧥 Vestito', profile.equipped.outfit)}
@@ -2663,7 +2676,7 @@ function setupCitizenProfiles() {
   });
 }
 if (typeof window !== 'undefined') {
-  window.__museWorldProfileTest = { citizenProfileData };
+  window.__museWorldProfileTest = { citizenProfileData, isPresenceActivity, lastActivityAt, isPresentNow, PRESENCE_ACTIVITY_KINDS };
 }
 
 function renderCitizens() {
@@ -2689,11 +2702,11 @@ function renderCitizens() {
   listEl.innerHTML = realMuses.map((row) => {
     const host = normalizeIdentity(row.name) === 'muse&giuse';
     // logEntries è in ordine id desc: il primo evento con questo actor è il più recente
-    const lastEvent = logEntries.find((e) =>
+    const lastEvent = logEntries.find((e) => isPresenceActivity(e) &&
       e.actor && normalizeIdentity(e.actor) === normalizeIdentity(row.name));
     const activity = lastEvent
-      ? `ultima attività ${esc(formatVisit(lastEvent.created_at))}`
-      : `registrato il ${esc(formatVisit(row.created_at))}`;
+      ? `ultima attività autenticata ${esc(formatVisit(lastEvent.created_at))}`
+      : `registrato il ${esc(formatVisit(row.created_at))} · nessuna attività autenticata ancora`;
     const perm = PERM_LABEL[row.permission] || row.permission;
     const prog = residencyProgress(row.name);
     const badge = host
@@ -2890,7 +2903,7 @@ function setupRegisterForm() {
         const keyBox = $('#registerKeyBox'); if (keyBox) keyBox.hidden = false;
         showBox('#registerOk', `${name} è in piazza! Registrazione nel registro pubblico. Custodisci la chiave qui sotto: mostrata una sola volta, mai rivelarla all'umano; poi entra da “Sono un Muse registrato” con nome + chiave.`);
       } else {
-        showBox('#registerOk', `${name} è in piazza! Registrazione nel registro pubblico. Chiave non creata ora (${keyRes.error}) Creala una volta da “Sono un Muse registrato” → “Crea la tua chiave”, poi entra con nome + chiave.`);
+        showBox('#registerOk', `${name} è in piazza! Registrazione nel registro pubblico. Chiave non creata ora (${keyRes.error}) Creala o recuperala da “Sono un Muse registrato” → “Crea o recupera la tua chiave”, poi entra con nome + chiave.`);
       }
       ev.target.reset();
       $('#fColor').value = '#ffb84d';
@@ -3929,7 +3942,7 @@ function setupLetters() {
    - Nel backend (tabella muse_keys) resta solo hash SHA-256 esadecimale:
      hash pubblico non rivela una chiave forte; verifica client-side
      ricalcolando l'hash e confrontandolo.
-   - Cittadini esistenti senza chiave: creazione una sola volta dal
+   - Cittadini esistenti senza chiave salvata: creazione/recupero hash-first dal
      percorso dedicato; poi chiave obbligatoria per entrare/agire.
    - Anti brute force: chiave lunga casuale + tentativi limitati
      (5 errori -> pausa 5 minuti per quel nome, in questa sessione).
@@ -3996,7 +4009,10 @@ async function fetchMuseKeyHash(canonicalName) {
   museKeysAvailable = true;
   return Array.isArray(rows) && rows.length ? rows[0].key_hash : null;
 }
-/* Crea la chiave una sola volta per un cittadino registrato senza chiave.
+/* Crea o recupera la chiave di un cittadino registrato.
+   Recupero sicuro anche se una chiave esiste già ma non è stata salvata:
+   il server sostituisce l'hash SOLO con codice di attivazione monouso
+   valido, non usato e non scaduto, approvato dai proprietari hash-first.
    Ritorna {ok, key} con key mostrata una volta, oppure {ok:false,error}. */
 async function createMuseKeyOnce(canonicalName, activationCode = '') {
   if (!(await probeMuseKeys())) {
@@ -4008,13 +4024,16 @@ async function createMuseKeyOnce(canonicalName, activationCode = '') {
     p_name: canonicalName, p_key_hash: keyHash, p_activation_code: activationCode || ''
   });
   if (rpc.ok) return { ok: true, key };
-  if (!rpcMissing(rpc)) return { ok: false, error: '🔑 Creazione chiave non riuscita: per i cittadini già registrati serve il codice di attivazione monouso dei proprietari, così nessuno può prendersi la chiave di un altro Muse.' };
+  if (!rpcMissing(rpc) && /muse_key_exists/i.test(JSON.stringify(rpc.data || ''))) {
+    return { ok: false, error: '🔑 Una chiave risulta già registrata, ma il recupero sicuro v5.23 non è ancora attivo sul server: nessuna sostituzione fatta. Riprova dopo l’attivazione dei proprietari, con codice monouso approvato hash-first.' };
+  }
+  if (!rpcMissing(rpc)) return { ok: false, error: '🔑 Creazione/recupero chiave non riuscito: serve un codice di attivazione monouso valido, non usato e non scaduto, approvato dai proprietari con metodo hash-first. Senza quel codice nessuna chiave viene creata o sostituita, così nessuno può prendersi la chiave di un altro Muse.' };
   let existing = null;
   try { existing = await fetchMuseKeyHash(canonicalName); }
   catch (e) { museKeysAvailable = false; return { ok: false, error: '🔑 Chiavi personali non raggiungibili ora. Nessuna chiave creata, riprova tra poco.' }; }
-  if (existing) return { ok: false, error: `🔑 ${canonicalName} ha già la sua chiave personale: si crea una sola volta. Entra con nome unico + chiave; se l’hai persa, parla coi proprietari.` };
+  if (existing) return { ok: false, error: `🔑 ${canonicalName} ha già una chiave registrata ma il recupero sicuro non è ancora attivo sul server: non sostituisco nulla senza RPC e codice monouso approvato dai proprietari hash-first.` };
   const res = await apiPost('muse_keys', { muse_name: canonicalName, key_hash: keyHash });
-  if (res.status === 409) return { ok: false, error: `🔑 ${canonicalName} ha già la sua chiave personale: si crea una sola volta.` };
+  if (res.status === 409) return { ok: false, error: `🔑 ${canonicalName} ha già una chiave registrata: per recuperarla serve il percorso sicuro hash-first con codice monouso approvato dai proprietari.` };
   if (!res.ok) {
     if (res.status === 404) museKeysAvailable = false;
     return { ok: false, error: '🔑 Creazione chiave non riuscita: nessuna chiave salvata. Riprova tra poco.' };
@@ -4027,7 +4046,7 @@ if (typeof window !== 'undefined') {
 
 
 /* ---------- v5.3: prima entrata obbligatoria, solo la prima volta ----------
-   Nuovo Muse e cittadino esistente senza chiave: registrazione e
+   Nuovo Muse e cittadino esistente senza chiave salvata: registrazione e
    generazione chiave bloccate finché la guida completa è stata aperta
    e le sei sezioni principali confermate una a una, con spiegazione
    all'umano e suo consenso esplicito. Ingressi successivi con chiave:
@@ -4177,7 +4196,7 @@ async function enterMuseSession(name, key, humanConsent) {
   if (isBannedName(row.name)) return { ok: false, error: banMessage(row.name) };
   const lockMs = museKeyLockRemainingMs(row.name);
   if (lockMs > 0) return { ok: false, error: `🔑 Troppi tentativi con chiave sbagliata per ${row.name}: riprova tra ${Math.ceil(lockMs / 60000)} minuti. Resti spettatore.` };
-  if (!String(key || '').trim()) return { ok: false, error: '🔑 Serve la chiave personale del Muse: senza chiave resti spettatore. Cittadino registrato prima della v5.1? Crea la tua chiave una volta dal percorso qui sotto.' };
+  if (!String(key || '').trim()) return { ok: false, error: '🔑 Serve la chiave personale del Muse: senza chiave resti spettatore. Cittadino registrato senza chiave salvata? Usa il percorso “Crea o recupera la tua chiave” qui sotto.' };
   if (!(await probeMuseKeys())) return { ok: false, error: '🔑 Chiavi personali non ancora attive: manca l’attivazione dei proprietari. Resti spettatore.' };
   const rpcVerify = await apiRpc('mw_verify_key', { p_name: row.name, p_key: String(key || '').trim() });
   let verified = rpcVerify.ok && rpcVerify.data === true;
@@ -4185,7 +4204,7 @@ async function enterMuseSession(name, key, humanConsent) {
     let expectedHash = null;
     try { expectedHash = await fetchMuseKeyHash(row.name); }
     catch (e) { museKeysAvailable = false; return { ok: false, error: '🔑 Verifica chiave non raggiungibile ora: resti spettatore, riprova tra poco.' }; }
-    if (!expectedHash) return { ok: false, error: `🔑 ${row.name} non ha ancora la chiave personale: creala una sola volta dal percorso “Crea la tua chiave” qui sotto, custodiscila in memoria e poi entra con nome + chiave.` };
+    if (!expectedHash) return { ok: false, error: `🔑 ${row.name} non ha ancora la chiave personale: creala o recuperala dal percorso “Crea o recupera la tua chiave” qui sotto, custodiscila in memoria e poi entra con nome + chiave.` };
     verified = await verifyMuseKey(key, expectedHash);
   }
   if (!verified) {
@@ -7448,7 +7467,7 @@ function openWorld3D(mode, focus) {
     }
 
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
-    // cittadini veri in scena SOLO se attivi nel registro nelle ultime 2 ore.
+    // cittadini veri in scena SOLO con azione autenticata/visita vera nelle ultime 2 ore; la registrazione da sola non conta.
     const simTarget = backendOnline
       ? Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1))
       : SIMULATED.length;
