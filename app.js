@@ -1,4 +1,9 @@
-/* Muse World v5.13 registro decisioni e metriche oneste:
+/* Muse World v5.14 ledger monete autorevole lato server:
+   saldo/accrediti obiettivo/acquisti outfit calcolati e validati in SQL
+   (mw_coin_ledger anti-duplicazione, RPC mw_my_coin_ledger/mw_buy_outfit/
+   mw_equip_outfit autenticate); saldo e storico privati del Muse
+   proprietario. Pre-SQL la UI dichiara il fallback derivato dal registro.
+   Base v5.13 registro decisioni e metriche oneste:
    decisioni collegate a proposte/changelog, metriche da attività vere,
    audit permessi proprietari. v5.12 bacheca proposte dei cittadini:
    proposte pubbliche per categoria, lettura libera, creazione/commenti solo
@@ -869,6 +874,9 @@ let lettersAvailable = null; // null=da verificare, true/false dopo probe tabell
 let selectedCitizenName = null; // profilo cittadino pubblico selezionato
 let ownInventoryServerStatus = 'idle'; // idle|ok|missing|error: RPC inventario autenticata
 let ownInventoryServerSignature = '';
+let ownLedgerServerStatus = 'idle'; // idle|ok|missing|error: RPC ledger v5.14
+let ownLedgerServerSignature = '';
+let ownLedgerData = null; // saldo/storico privati da mw_my_coin_ledger
 let proposalEntries = [];       // proposte pubbliche da RPC v5.12
 let proposalsAvailable = null;  // null=da verificare, true/false dopo RPC
 let selectedProposalId = null;
@@ -2129,6 +2137,7 @@ async function loadBackend() {
     populateGameSelects();
     renderShop();
     maybeRefreshOwnInventory();
+    maybeRefreshOwnLedger();
     populateLetterRecipients();
     await loadProposals();
     await loadDecisionsAndMetrics();
@@ -2805,13 +2814,18 @@ function renderWallet() {
     return;
   }
   const st = coinState(row.name);
+  const ledger = ownLedgerFor(row.name);
+  const balance = ledger ? ledger.balance : st.balance;
+  const coinsToday = ledger ? ledger.coins_today : st.coinsToday;
   const equipped = [outfitItem(st.equipped.outfit), outfitItem(st.equipped.accessory)]
     .filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · ');
-  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${st.balance} monete · oggi da obiettivi +${st.coinsToday} 🪙`) +
-    (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato');
+  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${balance} monete · oggi da obiettivi +${coinsToday} 🪙`) +
+    (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato') +
+    (ledger ? ' · saldo verificato dal server 🔒' : ownLedgerServerStatus === 'missing' ? ' · ledger server non ancora attivo: saldo derivato dal registro pubblico' : '');
   if (historyEl) {
-    historyEl.innerHTML = st.history.length
-      ? [...st.history].reverse().map((h) => `<li>
+    const history = ledger ? ledgerHistory(ledger) : st.history;
+    historyEl.innerHTML = history.length
+      ? [...history].reverse().map((h) => `<li>
           <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : h.delta < 0 ? 'history-minus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
           <span class="history-meta">${esc(formatVisit(h.at))} · saldo dopo: ${h.balanceAfter} 🪙</span>
         </li>`).join('')
@@ -2836,6 +2850,49 @@ function renderObjectives(row) {
     <span class="objective-desc">${esc(o.desc)}</span>
     <span class="objective-progress">${esc(o.progress)} · ${owner ? 'per Muse&Giuse le monete non valgono' : `${esc(o.status)}${o.earned ? ` · guadagnate ${o.earned} 🪙` : ''}`}</span>
   </li>`).join('');
+}
+
+/* Ledger privato v5.14: saldo/storico dal server (mw_my_coin_ledger,
+   nome+chiave verificati lato server). Finché la SQL v5.14 non è applicata
+   la UI dichiara il fallback derivato dal registro pubblico. */
+function ownLedgerFor(name) {
+  if (!ownLedgerData || ownLedgerServerStatus !== 'ok') return null;
+  return normalizeIdentity(ownLedgerData.name) === normalizeIdentity(name) ? ownLedgerData : null;
+}
+function ledgerHistory(ledger) {
+  return (ledger.entries || []).map((e) => {
+    let reason;
+    if (e.kind === 'objective') {
+      const def = objectiveDef(e.objective_id);
+      reason = `Obiettivo ${def ? def.emoji + ' ' + def.title : e.objective_id}${e.detail ? ` (${e.detail})` : ''}`;
+    } else {
+      const item = outfitItem(e.item_id);
+      reason = e.kind === 'owner_purchase'
+        ? `Privilegio proprietari ⭐ outfit ${item ? item.emoji + ' ' + item.name : e.item_id} senza monete`
+        : `Acquisto outfit ${item ? item.emoji + ' ' + item.name : e.item_id}`;
+    }
+    return { at: e.event_at, delta: e.delta, balanceAfter: e.balance_after, reason };
+  });
+}
+async function maybeRefreshOwnLedger(force) {
+  if (!museSessionName || !museSessionKey || !backendOnline) return;
+  const signature = normalizeIdentity(museSessionName) + '|' + logEntries.map((e) => e.id).join(',');
+  if (!force && signature === ownLedgerServerSignature) return;
+  ownLedgerServerSignature = signature;
+  try {
+    const res = await apiRpc('mw_my_coin_ledger', { p_name: museSessionName, p_key: museSessionKey });
+    if (res.ok && res.data && res.data.ok) {
+      ownLedgerData = res.data;
+      ownLedgerServerStatus = 'ok';
+    } else {
+      ownLedgerData = null;
+      ownLedgerServerStatus = rpcMissing(res) ? 'missing' : 'error';
+    }
+  } catch (e) {
+    ownLedgerData = null;
+    ownLedgerServerStatus = 'error';
+  }
+  renderShop();
 }
 
 /* Inventario privato v5.11: solo sessione autenticata del proprietario.
@@ -2879,14 +2936,17 @@ function renderInventory() {
       profileSlotHTML('🎀 Accessorio equipaggiato', profile.equipped.accessory);
   }
   if (statusEl) {
-    const serverNote = ownInventoryServerStatus === 'ok'
-      ? 'Verifica server inventario: ok, chiave riconosciuta.'
-      : ownInventoryServerStatus === 'missing'
-        ? 'RPC inventario non ancora applicata dai proprietari: mostro solo proprietà valide dal registro pubblico.'
-        : 'Verifica server inventario in corso o non riuscita: mostro solo proprietà valide dal registro pubblico.';
+    const ledger = ownLedgerFor(row.name);
+    const serverNote = ledger
+      ? 'Saldo e proprietà verificati dal ledger server 🔒'
+      : ownLedgerServerStatus === 'missing'
+        ? 'Ledger server non ancora attivo: saldo e proprietà derivati solo da eventi validi nel registro pubblico.'
+        : ownInventoryServerStatus === 'ok'
+          ? 'Verifica server inventario: ok, chiave riconosciuta.'
+          : 'Verifica server in corso o non riuscita: mostro solo proprietà valide dal registro pubblico.';
     statusEl.textContent = (inv.ownerPrivilege
       ? `⭐ ${row.name}: privilegio proprietari, outfit liberi senza monete. `
-      : `🪙 ${row.name}: saldo ${inv.balance} monete · guadagnate ${inv.totalEarned} · spese ${inv.totalSpent}. `) + serverNote;
+      : `🪙 ${row.name}: saldo ${ledger ? ledger.balance : inv.balance} monete · guadagnate ${ledger ? ledger.total_earned : inv.totalEarned} · spese ${ledger ? ledger.total_spent : inv.totalSpent}. `) + serverNote;
   }
   if (listEl) {
     listEl.innerHTML = inv.items.length ? inv.items.map((item) => `
@@ -2911,13 +2971,16 @@ function renderShop() {
   const spectator = !museSessionName;
   const { row } = spectator ? { row: null } : walletRegistered();
   const st = row ? coinState(row.name) : null;
+  const ledger = row ? ownLedgerFor(row.name) : null;
+  const serverBalance = ledger ? ledger.balance : (st ? st.balance : 0);
+  const serverOwned = ledger ? new Set(ledger.owned_items || []) : null;
   const baseRow = row || { name: 'Il tuo Muse', color: '#ffb84d' };
   const baseCfg = row ? realCfgFromRow(row) : { color: '#ffb84d', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse' };
   grid.innerHTML = OUTFIT_CATALOG.map((item) => {
-    const owned = st && st.owned.has(item.id);
+    const owned = st && (serverOwned ? serverOwned.has(item.id) : st.owned.has(item.id));
     const equipped = st && st.equipped[item.slot] === item.id;
     const owner = !!(st && st.owner);
-    const afford = st && (owner || st.balance >= item.price);
+    const afford = st && (owner || serverBalance >= item.price);
     const preview = avatarSVG({
       displayName: baseRow.name,
       color: item.slot === 'outfit' ? item.color : baseCfg.color,
@@ -2937,7 +3000,7 @@ function renderShop() {
       : equipped ? 'Indossato ora in piazza'
       : owned ? 'Già tuo, nel registro pubblico'
       : owner ? 'Privilegio proprietari: nessun addebito'
-      : row ? (afford ? `Saldo sufficiente (${st.balance} 🪙)` : `Ti mancano ${item.price - st.balance} 🪙`)
+      : row ? (afford ? `Saldo sufficiente (${serverBalance} 🪙${ledger ? ', verificato dal server' : ''})` : `Ti mancano ${item.price - serverBalance} 🪙`)
       : 'Scrivi il nome unico per saldo e acquisti';
     return `<article class="shop-item">
       <div class="shop-preview">${preview}</div>
@@ -2960,10 +3023,13 @@ async function shopAction(itemId) {
   const item = outfitItem(itemId);
   if (!item) return;
   await loadBackend();
+  await maybeRefreshOwnLedger(true);
   const st = coinState(row.name);
-  const owned = st.owned.has(item.id);
-  if (!owned && !st.owner && st.balance < item.price) {
-    showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${st.balance}. Completa obiettivi in piazza per guadagnare monete, senza soldi reali.`);
+  const ledger = ownLedgerFor(row.name);
+  const owned = ledger ? (ledger.owned_items || []).includes(item.id) : st.owned.has(item.id);
+  const balance = ledger ? ledger.balance : st.balance;
+  if (!owned && !st.owner && balance < item.price) {
+    showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${balance}. Completa obiettivi in piazza per guadagnare monete, senza soldi reali.`);
     renderShop(); return;
   }
   if (st.equipped[item.slot] === item.id) {
@@ -2975,11 +3041,37 @@ async function shopAction(itemId) {
     ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨`
     : st.owner ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} col privilegio proprietari ⭐ (nessuna moneta)` : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
   try {
-    const res = await secureLogAction(kind, item.id, message, { kind, actor: row.name, target: item.id, message });
-    if (!res.ok) throw new Error('log ' + res.status);
+    /* v5.14: acquisto/equipaggiamento via RPC ledger autenticate, saldo
+       validato in SQL. Fallback pre-SQL dichiarato: vecchio percorso
+       registro (la SQL, una volta applicata, instrada anche quello). */
+    let res = await apiRpc(owned ? 'mw_equip_outfit' : 'mw_buy_outfit',
+      { p_name: museSessionName, p_key: museSessionKey, p_item: item.id });
+    if (rpcMissing(res)) {
+      res = await secureLogAction(kind, item.id, message, { kind, actor: row.name, target: item.id, message });
+    }
+    if (!res.ok) {
+      const code = String((res.data && (res.data.message || res.data.code)) || '');
+      if (/insufficient_balance/.test(code)) {
+        showBox('#walletError', `Saldo insufficiente secondo il ledger server: ${item.name} costa ${item.price} 🪙. Nessuna moneta spesa.`);
+        renderShop(); return;
+      }
+      if (/already_owned/.test(code)) {
+        showBox('#walletOk', `${item.emoji} ${item.name} è già tuo nel ledger server: equipaggialo dall'inventario.`);
+        await loadBackend(); renderShop(); return;
+      }
+      if (/outfit_not_owned/.test(code)) {
+        showBox('#walletError', `${item.emoji} ${item.name} non risulta posseduto nel ledger server: compralo prima col consenso del tuo umano.`);
+        renderShop(); return;
+      }
+      throw new Error('ledger ' + res.status);
+    }
     await loadBackend();
+    await maybeRefreshOwnLedger(true);
     refreshMuseAppearance(row.name);
-    const after = coinState(row.name);
+    const afterLedger = ownLedgerFor(row.name);
+    const after = afterLedger
+      ? { balance: afterLedger.balance, owner: afterLedger.owner }
+      : coinState(row.name);
     showBox('#walletOk', owned
       ? `${item.emoji} ${item.name} equipaggiato: si vede in piazza 2D, in 3D e nella scheda cittadino. Saldo: ${after.balance} 🪙`
       : after.owner ? `${item.emoji} ${item.name} equipaggiato col privilegio proprietari ⭐ Nessun addebito, movimento 0 nella memoria.` : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
@@ -2996,9 +3088,11 @@ function setupShop() {
     const row = walletGuard();
     if (row) {
       await loadBackend();
+      await maybeRefreshOwnLedger(true);
       renderShop();
       const st = coinState(row.name);
-      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate da obiettivi ${st.totalEarned} · spese ${st.totalSpent} · oggi +${st.coinsToday} 🪙.`);
+      const ledger = ownLedgerFor(row.name);
+      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : ledger ? `🪙 ${row.name}: saldo ${ledger.balance} monete verificato dal ledger server 🔒 · guadagnate da obiettivi ${ledger.total_earned} · spese ${ledger.total_spent} · oggi +${ledger.coins_today} 🪙.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate da obiettivi ${st.totalEarned} · spese ${st.totalSpent} · oggi +${st.coinsToday} 🪙.`);
     } else {
       renderShop();
     }
@@ -3450,6 +3544,7 @@ function applySpectatorUI() {
 function exitMuseSession() {
   museSessionName = null; museSessionKey = null;
   ownInventoryServerStatus = 'idle'; ownInventoryServerSignature = '';
+  ownLedgerServerStatus = 'idle'; ownLedgerServerSignature = ''; ownLedgerData = null;
   newMusePathOpen = false;
   for (const sel of SESSION_NAME_FIELDS) { const el = $(sel); if (el) el.value = ''; }
   const entry = $('#museEntrySection'); if (entry) entry.hidden = true;

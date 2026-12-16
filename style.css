@@ -764,7 +764,9 @@ body {
 .wallet-row { display: grid; gap: .55rem; margin-top: .4rem; }
 .wallet-balance {
   margin: 0; padding: .7rem .85rem; border-radius: 14px;
-  background: #fff3d6; border: 1px solid #f0cf8a; font-weight: 800; color: #6b4a1f;
+  background: linear-gradient(180deg, #fff8e6, #fff3d6);
+  border: 1px solid #f0cf8a; border-left: 5px solid #e8a91c;
+  font-weight: 800; color: #6b4a1f;
 }
 .wallet-history { margin-top: 1rem; }
 .wallet-history h3, .shop-title { margin: .2rem 0 .5rem; }
