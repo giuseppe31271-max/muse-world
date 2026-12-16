@@ -7188,7 +7188,7 @@ function openWorld3D(mode, focus) {
       dayNight.lampHalos.push(lampHalo.material);
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
     }
-    for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [17, 12, 1]]) {
+    for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [19.6, 8.6, 1]]) {
       // v5.22: cespuglio a grappolo (3 volumi) con bacche, non una sfera sola.
       const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.scale.y = 0.72;
       const bush2 = sphere(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.scale.y = 0.7;
@@ -7274,14 +7274,18 @@ function openWorld3D(mode, focus) {
       crate2.rotation.y = ry - 0.2;
       block(x + 0.35, z + 0.12, 0.85, 0.6);
     }
-    /* v5.34 vegetazione fitta ai bordi concept: grappoli bassi lungo cinta,
-       arco e bancarelle, fuori da viale/percorsi/palco. Low-poly statico
-       fuso per materiale; blocker solo sui grappoli perimetrali grandi. */
+    /* v5.34 vegetazione fitta ai bordi concept, corretta in v5.36 su
+       segnalazione di Giuseppe: i grappoli che invadevano la strada
+       sud-est verso il Quartiere Orto sono stati spostati sui bordi
+       (margine libero oltre il corridoio camminabile) o sul perimetro
+       est; anche il vecchio cespuglio a (17,12) è fuori carreggiata.
+       Low-poly statico fuso per materiale; blocker coerenti con le
+       nuove posizioni, solo sui grappoli perimetrali grandi. */
     const borderClusters = [
-      [-18.2,12.8,1.15],[-16.8,15.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.8,17.4,1.1],[16.8,15.6,1.0],[18.2,12.8,1.15],
+      [-18.2,12.8,1.15],[-16.8,15.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.61,17.92,1.1],[17.11,19.86,1.0],[21.73,11.71,1.15],
       [-18.6,6.4,1.05],[-18.8,0.2,1.15],[-18.4,-5.8,1.0],[-17.6,-12.4,1.1],[-15.2,-16.8,1.0],[-10.8,-18.4,1.05],
       [18.6,6.4,1.05],[18.8,0.2,1.15],[18.4,-5.8,1.0],
-      [-5.9,12.9,1.08],[5.9,12.9,1.08],[-12.9,11.8,0.85],[12.9,11.8,0.85],
+      [-5.9,12.9,1.08],[5.9,12.9,1.08],[-12.9,11.8,0.85],[18.9,-12.6,0.85],
       [-17.8,10.2,0.9],[17.8,10.2,0.9],[-17.2,-8.8,0.9]
     ];
     borderClusters.forEach(([x, z, s], idx) => {
@@ -8085,7 +8089,7 @@ function openWorld3D(mode, focus) {
           const snowCap = kSphere(tx, 2.72 * sc, tz, 0.72 * sc, 0xffffff); snowCap.scale.y = 0.42;
           block(KX + tx, KZ + tz, 0.62 * sc, 0.62 * sc);
         }
-        for (const [lx, lz] of [[-3.2, 8.5], [3.2, 5.5], [-3.2, -1.8], [3.2, -1.8], [0, -9.5]]) {
+        for (const [lx, lz] of [[-3.2, 8.5], [3.2, 5.5], [-3.2, -1.8], [3.2, -1.8], [3.2, -9.5]]) {
           kCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
           const globe = gSphere(district, KX + lx, 3.3, KZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
           globe.material = bulbMaterial(0xffd9a0, Math.round(lx - lz), 0xffc46b);
