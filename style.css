@@ -1475,3 +1475,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 .quest-card h3{margin:0 0 6px;font-size:1rem}
 .quest-card .garden-action{width:100%;margin-top:8px}
 @media (max-width:760px){.quests-list{grid-template-columns:1fr}}
+
+/* v5.20 Bosco Comune */
+.bosco-card{background:linear-gradient(160deg,#f2f8ec,#e3efdc);border:1px solid #b9d9a8}
+.forest-trees{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.forest-tree{background:#fffdf4;border:2px solid #cfe3bd;border-radius:16px;padding:14px;text-align:center}
+.forest-tree.is-ready{border-color:#58a05c;background:#f4fbef;box-shadow:0 0 0 3px rgba(88,160,92,.2)}
+.forest-tree.is-regrowing{opacity:.82;border-color:#d8c9a3}
+.forest-tree h3{margin:0 0 6px;font-size:1rem}
+.forest-tree-emoji{font-size:2.2rem;margin:4px 0}
+.forest-tree .garden-action{width:100%;margin-top:8px}
+@media (max-width:900px){.forest-trees{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.forest-trees{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:430px){.forest-trees{grid-template-columns:1fr}}

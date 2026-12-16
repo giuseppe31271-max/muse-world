@@ -1925,16 +1925,18 @@ function gardenGrowthFraction(plot, nowMs) {
   if (Number.isNaN(sown) || Number.isNaN(readyAt) || readyAt <= sown) return plot.ready ? 1 : 0.35;
   return Math.max(0, Math.min(1, (nowMs - sown) / (readyAt - sown)));
 }
-/* v5.17 mappa vera: piazza centrale libera, strada sud-est, Quartiere Orto
-   (x 28-50, z 8-32) e Quartiere Mestieri a nord (x 28-50, z -18-4) con la
-   Cucina Comune. Movimento solo nell'unione core + strade + distretti:
-   niente rettangolo unico che aprirebbe il vuoto intorno alle strade. */
+/* v5.20 mappa vera: piazza centrale libera, strada sud-est, Quartiere Orto
+   (x 28-50, z 8-32), Quartiere Mestieri (x 28-50, z -18-4) e Bosco Comune
+   a nord (x 28-50, z -42--22). Movimento solo nell'unione core + strade +
+   distretti: niente rettangolo unico che aprirebbe il vuoto intorno alle strade. */
 const MUSE_WORLD_MAP = {
   core: { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 20.3 },
   corridor: { ax: 13.5, az: 13.5, bx: 31, bz: 20, halfWidth: 3.1 },
   district: { minX: 28, maxX: 50, minZ: 8, maxZ: 32, centerX: 39, centerZ: 20 },
   kitchenCorridor: { ax: 39, az: 10, bx: 39, bz: 0, halfWidth: 2.6 },
   kitchenDistrict: { minX: 28, maxX: 50, minZ: -18, maxZ: 4, centerX: 39, centerZ: -7 },
+  forestCorridor: { ax: 39, az: -14, bx: 39, bz: -28, halfWidth: 2.6 },
+  forestDistrict: { minX: 28, maxX: 50, minZ: -42, maxZ: -22, centerX: 39, centerZ: -32 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -1949,12 +1951,14 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
+  if (x >= f.minX + 0.55 && x <= f.maxX - 0.55 && z >= f.minZ + 0.55 && z <= f.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -2335,10 +2339,12 @@ async function claimQuest(questId) {
       const key = Object.keys(QUEST_ERRORS).find((k) => raw.includes(k));
       showBox('#questsError', key ? QUEST_ERRORS[key] : 'Riscatto non riuscito in sicurezza. Riprova tra poco.');
       await loadQuests();
+    await loadForest();
       return;
     }
     lastQuestsSignature = '';
     await loadQuests();
+    await loadForest();
     showBox('#questsOk', `Incarico riscattato 🎯 +${res.data.reward} monete nel tuo ledger. Grazie per aver aiutato il mondo oggi.`);
     loadBackend();
   } catch (e) {
@@ -2357,6 +2363,135 @@ function setupQuests() {
 }
 if (typeof window !== 'undefined') {
   window.__museWorldQuestsTest = { questClaimable, QUEST_ERRORS };
+}
+
+/* ---------- v5.20: Bosco Comune, legna vera ---------- */
+let forestState = null;
+let forestAvailable = null;
+let lastForestSignature = '';
+const FOREST_ERRORS = {
+  invalid_tree: 'Albero non valido.',
+  tree_regrowing: 'Questo albero sta ancora ricrescendo: serve il suo tempo vero.',
+  rate_limited: 'Troppa legna in poco tempo: il bosco deve respirare, riprova tra un po’.'
+};
+function forestTreeStage(tree, nowMs) {
+  if (!tree) return 'regrowing';
+  if (tree.ready) return 'ready';
+  const readyAt = Date.parse(tree.ready_at || '');
+  const last = Date.parse(tree.last_harvested_at || '');
+  if (Number.isNaN(readyAt) || Number.isNaN(last) || readyAt <= last) return 'regrowing';
+  return (nowMs - last) / (readyAt - last) < 0.35 ? 'stump' : 'regrowing';
+}
+function forestGrowthFraction(tree, nowMs) {
+  if (!tree || tree.ready) return 1;
+  const readyAt = Date.parse(tree.ready_at || '');
+  const last = Date.parse(tree.last_harvested_at || '');
+  if (Number.isNaN(readyAt) || Number.isNaN(last) || readyAt <= last) return 0.35;
+  return Math.max(0, Math.min(1, (nowMs - last) / (readyAt - last)));
+}
+function forestTimeLeft(readyAtIso, nowMs) {
+  const t = Date.parse(readyAtIso || '');
+  if (Number.isNaN(t)) return '';
+  const diff = t - nowMs;
+  if (diff <= 0) return 'maturo ora';
+  const mins = Math.ceil(diff / 60000);
+  if (mins < 60) return `maturo tra ${mins} min`;
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  return m ? `maturo tra ${h}h ${m}m` : `maturo tra ${h}h`;
+}
+function renderForest() {
+  const status = $('#forestStatus'); const treesEl = $('#forestTrees');
+  const woodEl = $('#forestWood'); const eventsEl = $('#forestEvents');
+  if (!treesEl) return;
+  if (forestAvailable === false) {
+    if (status) status.textContent = '🌲 Bosco temporaneamente non disponibile: backend bosco non raggiungibile. Nessun albero inventato.';
+    treesEl.innerHTML = ''; if (woodEl) woodEl.innerHTML = ''; if (eventsEl) eventsEl.innerHTML = '';
+    return;
+  }
+  if (!forestState) { if (status) status.textContent = 'Caricamento del bosco…'; return; }
+  const nowMs = Date.now();
+  const trees = forestState.trees || [];
+  const ready = trees.filter((t) => t.ready).length;
+  if (status) status.textContent = `🌲 ${ready} alberi maturi su 12 · ${forestState.harvests_total || 0} raccolte vere finora · legna comune: ${forestState.wood_qty || 0} pezzi`;
+  const inSession = !!(museSessionName && museSessionKey);
+  const signature = JSON.stringify(trees.map((t) => [t.tree_id, t.ready, t.harvest_count])) +
+    '|wood:' + (forestState.wood_qty || 0) +
+    '|session:' + normalizeIdentity(museSessionName || '') + '|min:' + Math.floor(nowMs / 60000);
+  if (signature !== lastForestSignature) {
+    lastForestSignature = signature;
+    treesEl.innerHTML = trees.map((t) => {
+      const stage = forestTreeStage(t, nowMs);
+      const stageLabel = { ready: '🪵 Maturo, pronto da raccogliere', stump: '🪵 Ceppo appena raccolto', regrowing: '🌱 In ricrescita' }[stage];
+      return `<article class="forest-tree is-${stage}">
+        <h3>Albero ${t.tree_id} · ${esc(t.species_emoji || '')} ${esc(t.species_name || t.species_id)}</h3>
+        <p class="forest-tree-emoji" aria-hidden="true">${stage === 'ready' ? esc(t.species_emoji || '🌲') : stage === 'stump' ? '🪵' : '🌱'}</p>
+        <p><strong>${stageLabel}</strong>${t.ready ? '' : ` · ${esc(forestTimeLeft(t.ready_at, nowMs))}`}</p>
+        <p class="garden-meta">raccolta: <strong>${t.yield_qty} legna</strong> · ricrescita ${t.regrow_hours}h${t.last_harvested_by ? `<br>ultima raccolta di <strong>${esc(t.last_harvested_by)}</strong> ${esc(formatVisit(t.last_harvested_at))}` : '<br>mai raccolto finora'}</p>
+        ${inSession
+          ? `<button type="button" class="btn-primary garden-action" data-forest-harvest="${t.tree_id}" ${t.ready ? '' : 'disabled'}>${t.ready ? `🪵 Raccogli ${t.yield_qty} legna` : '🌱 Sta ricrescendo'}</button>`
+          : '<p class="garden-hint">Raccoglie il tuo Muse con la sua chiave.</p>'}
+      </article>`;
+    }).join('');
+    if (woodEl) woodEl.innerHTML =
+      `<div class="garden-pantry-item"><span aria-hidden="true">🪵</span><strong>${forestState.wood_qty || 0}</strong><small>Legna comune</small></div>` +
+      (forestState.species || []).map((sp) =>
+        `<div class="garden-pantry-item"><span aria-hidden="true">${esc(sp.emoji)}</span><strong>${sp.yield_qty}</strong><small>${esc(sp.name)} · ricrescita ${sp.regrow_hours}h</small></div>`).join('');
+    if (eventsEl) eventsEl.innerHTML = (forestState.recent_events || []).map((e) =>
+      `<li>🪵 <strong>${esc(e.actor)}</strong> ha raccolto ${e.qty} legna da ${esc(String(e.species_name || '').toLowerCase())} ${e.tree_id} · ${esc(formatVisit(e.created_at))}</li>`).join('')
+      || '<li>Ancora nessuna raccolta: il primo albero maturo inaugura il Bosco Comune.</li>';
+  }
+}
+async function loadForest() {
+  try {
+    const res = await apiRpc('mw_forest_state', {});
+    if (!res.ok) throw new Error('forest rpc ' + res.status);
+    forestState = res.data || null;
+    forestAvailable = !!forestState;
+  } catch (e) {
+    if (forestAvailable === null) forestAvailable = false;
+  }
+  renderForest();
+  if (typeof window !== 'undefined' && window.__museWorldForest3DUpdate) {
+    window.__museWorldForest3DUpdate();
+  }
+}
+async function forestHarvest(treeId) {
+  showBox('#forestError', ''); showBox('#forestOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#forestError', '🌲 Solo un Muse registrato con la sua chiave può raccogliere legna.');
+    return;
+  }
+  try {
+    const res = await apiRpc('mw_forest_harvest',
+      { p_name: museSessionName, p_key: museSessionKey, p_tree: treeId });
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(FOREST_ERRORS).find((k) => raw.includes(k));
+      showBox('#forestError', key ? FOREST_ERRORS[key] : 'Raccolta non riuscita in sicurezza. Riprova tra poco.');
+      await loadForest();
+      return;
+    }
+    lastForestSignature = '';
+    await loadForest();
+    if (typeof loadQuests === 'function') await loadQuests();
+    showBox('#forestOk', `Legna nell'inventario comune 🪵 +${res.data.qty} pezzi. L'albero ora ricresce a tempo vero.`);
+    loadBackend();
+  } catch (e) {
+    showBox('#forestError', 'Backend bosco non raggiungibile: nessuna raccolta registrata.');
+  }
+}
+function setupForest() {
+  const treesEl = $('#forestTrees');
+  if (!treesEl || treesEl.dataset.ready) return;
+  treesEl.dataset.ready = '1';
+  treesEl.addEventListener('click', (ev) => {
+    const harvest = ev.target.closest && ev.target.closest('[data-forest-harvest]');
+    if (harvest) forestHarvest(Number(harvest.dataset.forestHarvest));
+  });
+  renderForest();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldForestTest = { forestTreeStage, forestGrowthFraction, forestTimeLeft, FOREST_ERRORS };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -2618,6 +2753,7 @@ async function loadBackend() {
     await loadGarden();
     await loadKitchen();
     await loadQuests();
+    await loadForest();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -2635,6 +2771,7 @@ async function loadBackend() {
     loadGarden();
     loadKitchen();
     loadQuests();
+    loadForest();
     renderLettersStatus();
     return false;
   }
@@ -4006,6 +4143,7 @@ function applySpectatorUI() {
   if (reg) reg.hidden = !(newMusePathOpen && !active);
   if (typeof renderShop === 'function') renderShop();
   if (typeof loadQuests === 'function') loadQuests();
+  if (typeof loadForest === 'function') loadForest();
   if (typeof renderCitizenProfile === 'function') renderCitizenProfile();
   if (typeof renderProposals === 'function') {
     lastProposalsSignature = ''; renderProposals();
@@ -4179,6 +4317,7 @@ function init() {
   setupGarden();
   setupKitchen();
   setupQuests();
+  setupForest();
   setupChangelog();
   setupLetters();
   buildStars();
@@ -4790,6 +4929,8 @@ function openWorld3D(mode, focus) {
   let updateGardenDistrict3D = null;
   let kitchenDynamicGroup = null; let kitchenDistrictSignature = '';
   let updateKitchenDistrict3D = null;
+  let forestDynamicGroup = null; let forestDistrictSignature = '';
+  let updateForestDistrict3D = null;
   // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
   // Una sola canvas 256px, ripetuta: dettaglio visivo senza asset esterni pesanti.
   const detailCanvas = document.createElement('canvas');
@@ -6844,16 +6985,17 @@ function openWorld3D(mode, focus) {
         // Recinzione quartiere con cancello sud sul viale.
         const kPost = (x, z) => kCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
         for (let x = -11; x <= 11.01; x += 1.375) {
-          kPost(x, -11);
+          if (Math.abs(x) > 2.2) kPost(x, -11); // cancello nord verso Bosco
           if (Math.abs(x) > 2.2) kPost(x, 11);
         }
         for (let z = -11; z <= 11.01; z += 1.375) { kPost(-11, z); kPost(11, z); }
-        kBox(0, 0.86, -11, 22.2, 0.1, 0.1, 0xa67c52);
+        kBox(-6.65, 0.86, -11, 8.9, 0.1, 0.1, 0xa67c52);
+        kBox(6.65, 0.86, -11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(-6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(-11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
         kBox(11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
-        block(KX, KZ - 11, 11.2, 0.32);
+        block(KX - 6.65, KZ - 11, 4.55, 0.32); block(KX + 6.65, KZ - 11, 4.55, 0.32);
         block(KX - 6.65, KZ + 11, 4.55, 0.32); block(KX + 6.65, KZ + 11, 4.55, 0.32);
         block(KX - 11, KZ, 0.32, 11.2); block(KX + 11, KZ, 0.32, 11.2);
         for (const side of [-1, 1]) {
@@ -6955,6 +7097,179 @@ function openWorld3D(mode, focus) {
         };
         updateKitchenDistrict3D(true);
         if (typeof window !== 'undefined') window.__museWorldKitchen3DUpdate = updateKitchenDistrict3D;
+      }
+      /* v5.20 BOSCO COMUNE a nord dei Mestieri (x28-50, z-42--22):
+         strada vera, 12 alberi dinamici dallo stato server, deposito
+         legna comune. Piazza centrale libera, nessun distretto finto. */
+      {
+        const FX = 39; const FZ = -32;
+        const fBox = (x, y, z, w, h, d, color, opts) => gBox(district, FX + x, y, FZ + z, w, h, d, color, opts);
+        const fCyl = (x, y, z, rTop, rBot, h, color, seg) => gCyl(district, FX + x, y, FZ + z, rTop, rBot, h, color, seg);
+        const fSphere = (x, y, z, r, color, opts) => gSphere(district, FX + x, y, FZ + z, r, color, opts);
+        const fSign = (x, y, z, w, h, text, sub, ry) => gSign(district, FX + x, y, FZ + z, w, h, text, sub, ry);
+        // Strada nord Mestieri -> Bosco (z -18 -> -22) e cancello.
+        gBox(district, 39, 0.035, -20, 5.2, 0.05, 5.4, 0xc9a06b);
+        gBox(district, 39, 0.02, -20, 6.4, 0.03, 5.4, 0x8a6a4a);
+        for (const side of [-1, 1]) {
+          gBox(district, 39 + side * 2.35, 1.65, -18, 0.55, 3.3, 0.55, 0x5d3a2a);
+          gSphere(district, 39 + side * 2.35, 3.55, -18, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+          block(39 + side * 2.35, -18, 0.42, 0.42);
+        }
+        gSign(district, 39, 4.15, -17.65, 4.6, 0.95, '🌲 Bosco Comune', 'legna vera ↑', Math.PI);
+        zone(39, -20, 3.4, '🌲 Strada del bosco: dal Quartiere Mestieri al Bosco Comune, dove gli alberi ricrescono a tempo vero.');
+        // Terreno, sentiero centrale e radure.
+        fBox(0, 0.015, 0, 22.6, 0.05, 20.6, 0x33543c);
+        fBox(0, 0.045, 0, 3.4, 0.035, 19.6, 0xb08954);
+        fBox(0, 0.04, 0, 21.6, 0.03, 2.6, 0x8a6a4a);
+        for (let i = 0; i < 30; i++) {
+          const sx = -10 + (i * 37 % 20); const sz = -9 + (i * 43 % 18);
+          if (Math.abs(sx) > 2.1) {
+            const patch = fSphere(sx, 0.055, sz, 0.38 + (i % 3) * 0.12, i % 4 ? 0xeaf2ff : 0x4a7a52);
+            patch.scale.y = 0.12;
+          }
+        }
+        // Recinzione con cancello sud sul sentiero.
+        const fPost = (x, z) => fCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x6e4f36, 7);
+        for (let x = -11; x <= 11.01; x += 1.375) {
+          fPost(x, -10);
+          if (Math.abs(x) > 2.2) fPost(x, 10);
+        }
+        for (let z = -10; z <= 10.01; z += 1.25) { fPost(-11, z); fPost(11, z); }
+        fBox(0, 0.86, -10, 22.2, 0.1, 0.1, 0x8a6844);
+        fBox(-6.65, 0.86, 10, 8.9, 0.1, 0.1, 0x8a6844);
+        fBox(6.65, 0.86, 10, 8.9, 0.1, 0.1, 0x8a6844);
+        fBox(-11, 0.86, 0, 0.1, 0.1, 20.2, 0x8a6844);
+        fBox(11, 0.86, 0, 0.1, 0.1, 20.2, 0x8a6844);
+        block(FX, FZ - 10, 11.2, 0.32);
+        block(FX - 6.65, FZ + 10, 4.55, 0.32); block(FX + 6.65, FZ + 10, 4.55, 0.32);
+        block(FX - 11, FZ, 0.32, 10.2); block(FX + 11, FZ, 0.32, 10.2);
+        for (const side of [-1, 1]) {
+          fBox(side * 2.35, 1.65, 10, 0.55, 3.3, 0.55, 0x5d3a2a);
+          fSphere(side * 2.35, 3.55, 10, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+          block(FX + side * 2.35, FZ + 10, 0.42, 0.42);
+        }
+        fBox(0, 3.35, 10, 5.2, 0.28, 0.28, 0x6e4f36);
+        fSign(0, 4.15, 10.35, 5.0, 1.0, '🌲 Bosco Comune', '12 alberi veri', 0);
+        zone(FX, FZ + 8.2, 3.6, '🌲 Bosco Comune: pini, querce e betulle veri; ogni albero raccolto ricresce a tempo reale.');
+        // Deposito legna comune vicino all'ingresso.
+        fBox(7.6, 0.55, 7.8, 5.4, 1.1, 2.6, 0x8a6844);
+        const depotRoof = fBox(7.6, 1.32, 7.8, 5.9, 0.2, 3.1, 0x5d3a2a); depotRoof.rotation.z = -0.04;
+        fSign(7.6, 2.05, 6.35, 4.2, 0.78, '🪵 Legna comune', 'materiale per costruire', 0);
+        block(FX + 7.6, FZ + 7.8, 2.85, 1.45);
+        zone(FX + 7.6, FZ + 5.2, 3.2, '🪵 Deposito legna comune: le cataste visibili sono la quantità vera del server.');
+        // Lampioni del sentiero.
+        for (const [lx, lz] of [[-2.4, 7.5], [2.4, 3.5], [-2.4, -0.5], [2.4, -4.5], [-2.4, -8.5]]) {
+          fCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
+          const globe = gSphere(district, FX + lx, 3.3, FZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
+          animated.push({ obj: globe, kind: 'bulb', phase: lx + lz });
+          block(FX + lx, FZ + lz, 0.28, 0.28);
+        }
+        // Basi degli alberi e blocker: chioma/ceppo sono dinamici veri.
+        const treeCenters = [];
+        [-6, 0, 6].forEach((tz) => {
+          [-8.25, -2.75, 2.75, 8.25].forEach((tx) => treeCenters.push([tx, tz]));
+        });
+        treeCenters.forEach(([tx, tz], i) => {
+          const mound = fSphere(tx, 0.07, tz, 1.05, 0x4a3423); mound.scale.y = 0.16;
+          fSign(tx, 0.62, tz + 1.18, 1.25, 0.42, `Albero ${i + 1}`, '', 0);
+          block(FX + tx, FZ + tz, 0.72, 0.72);
+        });
+        zone(FX, FZ, 6.5, '🌳 Dodici alberi veri: maturi, ceppi o in ricrescita secondo lo stato del server.');
+        forestDynamicGroup = new THREE.Group();
+        forestDynamicGroup.userData.noMerge = true;
+        district.add(forestDynamicGroup);
+        const disposeForestDynamic = () => {
+          while (forestDynamicGroup.children.length) {
+            const child = forestDynamicGroup.children.pop();
+            child.traverse((obj) => {
+              if (obj.geometry) obj.geometry.dispose();
+              if (obj.material) {
+                if (obj.material.map) obj.material.map.dispose();
+                obj.material.dispose();
+              }
+            });
+            forestDynamicGroup.remove(child);
+          }
+        };
+        updateForestDistrict3D = (force = false) => {
+          if (!forestDynamicGroup) return;
+          const trees = forestState && forestState.trees ? forestState.trees : [];
+          const signature = JSON.stringify({ available: forestAvailable,
+            trees: trees.map((t) => [t.tree_id, t.species_id, t.ready, t.harvest_count]),
+            wood: forestState ? forestState.wood_qty : null,
+            hour: Math.floor(Date.now() / 3600000) });
+          if (!force && signature === forestDistrictSignature) return;
+          forestDistrictSignature = signature;
+          disposeForestDynamic();
+          const nowMs = Date.now();
+          treeCenters.forEach(([tx, tz], i) => {
+            const tree = trees.find((t) => Number(t.tree_id) === i + 1);
+            if (!forestAvailable || !tree) return;
+            const frac = forestGrowthFraction(tree, nowMs);
+            const stage = forestTreeStage(tree, nowMs);
+            const species = tree.species_id;
+            const trunkColor = species === 'betulla' ? 0xe8e0d0 : 0x5d3a2a;
+            const trunkH = stage === 'stump' ? 0.55 : 1.1 + frac * 1.7;
+            const trunk = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.14 + frac * 0.1, 0.2 + frac * 0.14, trunkH, 9), mat(trunkColor));
+            trunk.position.set(FX + tx, trunkH / 2, FZ + tz);
+            trunk.castShadow = true;
+            forestDynamicGroup.add(trunk);
+            if (stage === 'stump') {
+              const top = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 12), mat(0xd9b98a));
+              top.position.set(FX + tx, trunkH + 0.035, FZ + tz);
+              forestDynamicGroup.add(top);
+              return;
+            }
+            const crownScale = 0.45 + frac * 0.75;
+            if (species === 'pino') {
+              [[2.5, 1.35], [3.45, 1.05], [4.3, 0.72]].forEach(([cy, cr]) => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(cr * crownScale, 1.7 * crownScale, 10), mat(0x1f5c3a));
+                cone.position.set(FX + tx, (trunkH + cy * crownScale), FZ + tz);
+                cone.castShadow = true;
+                forestDynamicGroup.add(cone);
+              });
+            } else {
+              const crownColor = species === 'quercia' ? 0x2e7a46 : 0x6fae6a;
+              const crown = new THREE.Mesh(new THREE.SphereGeometry(1.35 * crownScale, 11, 8), mat(crownColor));
+              crown.scale.y = species === 'quercia' ? 1.05 : 1.3;
+              crown.position.set(FX + tx, trunkH + 1.35 * crownScale, FZ + tz);
+              crown.castShadow = true;
+              forestDynamicGroup.add(crown);
+              const snow = new THREE.Mesh(new THREE.SphereGeometry(0.85 * crownScale, 10, 7), mat(0xffffff));
+              snow.scale.y = 0.38;
+              snow.position.set(FX + tx, trunkH + 2.25 * crownScale, FZ + tz);
+              forestDynamicGroup.add(snow);
+            }
+            if (tree.ready) {
+              const marker = new THREE.Mesh(new THREE.SphereGeometry(0.16, 9, 7),
+                mat(0xffd27d, { emissive: 0xffc46b }));
+              marker.position.set(FX + tx + 0.85, 1.15, FZ + tz + 0.85);
+              forestDynamicGroup.add(marker);
+            }
+          });
+          // Cataste vere nel deposito: massimo 18 tronchi visualizzati.
+          const woodQty = forestAvailable && forestState ? Math.max(0, Number(forestState.wood_qty || 0)) : 0;
+          const shown = Math.min(18, woodQty);
+          for (let i = 0; i < shown; i++) {
+            const log = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.45, 9), mat(0x7a5638));
+            log.rotation.z = Math.PI / 2;
+            log.position.set(FX + 6.15 + (i % 3) * 1.45,
+              1.28 + Math.floor(i / 6) * 0.36,
+              FZ + 7.35 + (Math.floor(i / 3) % 2) * 0.75);
+            log.castShadow = true;
+            forestDynamicGroup.add(log);
+          }
+          const woodText = forestAvailable
+            ? `🪵 ${woodQty} pezzi · ${forestState.ready_total || 0} alberi maturi`
+            : 'quantità server non disponibili';
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.62),
+            new THREE.MeshBasicMaterial({ map: signTexture('🪵 Legna comune', woodText) }));
+          label.position.set(FX + 7.6, 1.72, FZ + 6.28);
+          forestDynamicGroup.add(label);
+        };
+        updateForestDistrict3D(true);
+        if (typeof window !== 'undefined') window.__museWorldForest3DUpdate = updateForestDistrict3D;
       }
     }
 
@@ -7198,6 +7513,9 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate === updateGardenDistrict3D) {
       delete window.__museWorldGarden3DUpdate;
     }
+    if (typeof window !== 'undefined' && window.__museWorldForest3DUpdate === updateForestDistrict3D) {
+      delete window.__museWorldForest3DUpdate;
+    }
     if (typeof window !== 'undefined' && window.__museWorldKitchen3DUpdate === updateKitchenDistrict3D) {
       delete window.__museWorldKitchen3DUpdate;
     }
@@ -7219,6 +7537,7 @@ function openWorld3D(mode, focus) {
       districtVisible: () => !!(gardenDistrictGroup && gardenDistrictGroup.visible),
       gardenSignature: () => gardenDistrictSignature,
       kitchenSignature: () => kitchenDistrictSignature,
+      forestSignature: () => forestDistrictSignature,
       rendererInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
       sceneChildren: () => scene.children.length
     };
@@ -7426,7 +7745,7 @@ function openWorld3D(mode, focus) {
     if (caption.textContent !== text) caption.textContent = text;
     if (mode === 'piazza') {
       const districtDist = Math.min(Math.hypot(player.x - 39, player.z - 20),
-        Math.hypot(player.x - 39, player.z + 7));
+        Math.hypot(player.x - 39, player.z + 7), Math.hypot(player.x - 39, player.z + 32));
       if (gardenDistrictGroup) {
         gardenDistrictGroup.visible = player.x > 6 || districtDist < 38;
       }
@@ -7445,6 +7764,7 @@ function openWorld3D(mode, focus) {
       if (Math.floor(t / 30) !== Math.floor((t - dt) / 30)) {
         if (updateGardenDistrict3D) updateGardenDistrict3D(false);
         if (updateKitchenDistrict3D) updateKitchenDistrict3D(false);
+        if (updateForestDistrict3D) updateForestDistrict3D(false);
       }
     }
     renderer.render(scene, camera);
