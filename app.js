@@ -1918,6 +1918,45 @@ function gardenPlotStage(plot, nowMs) {
   if (frac >= 1) return 'thirsty';
   return frac < 0.34 ? 'sprout' : 'growing';
 }
+function gardenGrowthFraction(plot, nowMs) {
+  if (!plot || !plot.crop_id) return 0;
+  const sown = Date.parse(plot.sown_at || '');
+  const readyAt = Date.parse(plot.ready_at || '');
+  if (Number.isNaN(sown) || Number.isNaN(readyAt) || readyAt <= sown) return plot.ready ? 1 : 0.35;
+  return Math.max(0, Math.min(1, (nowMs - sown) / (readyAt - sown)));
+}
+/* v5.16 mappa vera: piazza centrale libera, strada sud-est e Quartiere Orto
+   separato (x 28-50, z 8-32, centro 39,20). Il movimento è ammesso solo
+   nell'unione core + corridoio + quartiere: niente rettangolo unico che
+   aprirebbe il vuoto intorno alla strada. */
+const MUSE_WORLD_MAP = {
+  core: { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 20.3 },
+  corridor: { ax: 13.5, az: 13.5, bx: 31, bz: 20, halfWidth: 3.1 },
+  district: { minX: 28, maxX: 50, minZ: 8, maxZ: 32, centerX: 39, centerZ: 20 },
+  casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
+};
+function museWorldPointSegmentDistance(x, z, a) {
+  const dx = a.bx - a.ax; const dz = a.bz - a.az;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 ? Math.max(0, Math.min(1, ((x - a.ax) * dx + (z - a.az) * dz) / len2)) : 0;
+  return Math.hypot(x - (a.ax + dx * t), z - (a.az + dz * t));
+}
+function isMuseWorldWalkable(x, z, mode) {
+  if (mode === 'casa') {
+    const b = MUSE_WORLD_MAP.casa;
+    return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+  }
+  const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
+  if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
+  if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
+  return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth;
+}
+function constrainMuseWorldPosition(prev, next, mode) {
+  if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
+  if (isMuseWorldWalkable(next.x, prev.z, mode)) return { x: next.x, z: prev.z };
+  if (isMuseWorldWalkable(prev.x, next.z, mode)) return { x: prev.x, z: next.z };
+  return prev;
+}
 function gardenTimeLeft(readyAtIso, nowMs) {
   const t = Date.parse(readyAtIso || '');
   if (Number.isNaN(t)) return '';
@@ -1995,6 +2034,9 @@ async function loadGarden() {
     if (gardenAvailable === null) gardenAvailable = false;
   }
   renderGarden();
+  if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate) {
+    window.__museWorldGarden3DUpdate();
+  }
 }
 async function gardenAction(fn, args, okMessage) {
   showBox('#gardenError', ''); showBox('#gardenOk', '');
@@ -2042,7 +2084,7 @@ function setupGarden() {
   renderGarden();
 }
 if (typeof window !== 'undefined') {
-  window.__museWorldGardenTest = { gardenPlotStage, gardenTimeLeft, GARDEN_ERRORS };
+  window.__museWorldGardenTest = { gardenPlotStage, gardenGrowthFraction, gardenTimeLeft, GARDEN_ERRORS, MUSE_WORLD_MAP, isMuseWorldWalkable, constrainMuseWorldPosition };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -4322,7 +4364,7 @@ function openWorld3D(mode, focus) {
   }
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(mode === 'casa' ? 0x241a3d : 0x141735);
-  scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 34, mode === 'casa' ? 42 : 88);
+  scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 38, mode === 'casa' ? 42 : 112);
   /* v5.9.1 camera ampia: il FOV verticale fisso stringeva troppo la vista
      orizzontale su mobile verticale (cose "addosso"). Ora il FOV si adatta
      all'aspect ratio: desktop resta naturale, portrait si allarga. */
@@ -4331,7 +4373,7 @@ function openWorld3D(mode, focus) {
     return aspect >= 1.25 ? 70 : aspect >= 0.9 ? 76 : aspect >= 0.65 ? 84 : 90;
   };
   const initialAspect = holder.clientWidth / Math.max(1, holder.clientHeight);
-  const camera = new THREE.PerspectiveCamera(cameraFovForAspect(initialAspect), initialAspect, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(cameraFovForAspect(initialAspect), initialAspect, 0.1, 220);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
   const maxPixelRatio = Math.min(isSmallScreen ? 1.65 : 2, window.devicePixelRatio || 1);
@@ -4352,19 +4394,24 @@ function openWorld3D(mode, focus) {
   moonLight.position.set(-14, 22, 10);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(isSmallScreen ? 1024 : 2048, isSmallScreen ? 1024 : 2048);
-  moonLight.shadow.camera.left = -24; moonLight.shadow.camera.right = 24;
-  moonLight.shadow.camera.top = 24; moonLight.shadow.camera.bottom = -24;
-  moonLight.shadow.camera.far = 55; moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 3;
+  moonLight.shadow.camera.left = -30; moonLight.shadow.camera.right = 30;
+  moonLight.shadow.camera.top = 30; moonLight.shadow.camera.bottom = -30;
+  moonLight.shadow.camera.far = 95;
+  scene.add(moonLight.target); moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 3;
   scene.add(moonLight);
   const warm = new THREE.PointLight(0xffb84d, 1.12, 42, 1.45);
   warm.position.set(0, 6.5, 0); scene.add(warm);
   const rim = new THREE.DirectionalLight(0xff9d8a, 0.36);
   rim.position.set(16, 9, -14); scene.add(rim);
+  const districtLight = new THREE.PointLight(0xffc98a, 0.72, 38, 1.5);
+  districtLight.position.set(39, 7, 20); scene.add(districtLight);
   const dayNight = {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
     lampGlobes: [], lampHalos: [], starsMaterial: null, moonMesh: null,
-    sunMesh: null, sunHalo: null, concertPhase: ''
+    sunMesh: null, sunHalo: null, concertPhase: '', skyMesh: null,
+    shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
+    moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
   };
   function updateDayNight(force = false) {
     if (mode !== 'piazza') {
@@ -4380,8 +4427,8 @@ function openWorld3D(mode, focus) {
     dayNight.state = state; dayNight.palette = palette; dayNight.bulb = palette.bulb;
     scene.background.set(palette.skyMid);
     scene.fog.color.set(palette.fog);
-    scene.fog.near = state.altitudeDeg > 2 ? 42 : 34;
-    scene.fog.far = state.altitudeDeg > 2 ? 105 : 88;
+    scene.fog.near = state.altitudeDeg > 2 ? 48 : 38;
+    scene.fog.far = state.altitudeDeg > 2 ? 138 : 112;
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
     hemiLight.intensity = palette.hemi;
@@ -4391,11 +4438,15 @@ function openWorld3D(mode, focus) {
     const az = state.azimuthDeg * Math.PI / 180;
     const alt = Math.max(-0.18, Math.min(1.15, state.altitudeDeg * Math.PI / 180));
     if (state.altitudeDeg > -3) {
-      moonLight.position.set(Math.sin(az) * 26, 8 + Math.sin(alt) * 24, -Math.cos(az) * 26);
+      dayNight.lightOffset = { x: Math.sin(az) * 26, y: 8 + Math.sin(alt) * 24, z: -Math.cos(az) * 26 };
     } else {
-      moonLight.position.set(-Math.sin(az) * 18, 22, Math.cos(az) * 14);
+      dayNight.lightOffset = { x: -Math.sin(az) * 18, y: 22, z: Math.cos(az) * 14 };
     }
+    moonLight.position.set(dayNight.shadowCenter.x + dayNight.lightOffset.x,
+      dayNight.lightOffset.y, dayNight.shadowCenter.z + dayNight.lightOffset.z);
+    moonLight.target.position.set(dayNight.shadowCenter.x, 0, dayNight.shadowCenter.z);
     warm.intensity = palette.warm;
+    districtLight.intensity = 0.05 + palette.lamp * 0.62;
     rim.intensity = palette.rim;
     const concertLit = ['doors', 'live', 'closing'].includes(dayNight.concertPhase);
     renderer.toneMappingExposure = concertLit ? Math.min(palette.exposure, 1.0) : palette.exposure;
@@ -4418,11 +4469,15 @@ function openWorld3D(mode, focus) {
     if (dayNight.moonMesh) {
       dayNight.moonMesh.material.opacity = palette.moon;
       dayNight.moonMesh.visible = palette.moon > 0.02;
-      dayNight.moonMesh.position.set(-Math.sin(az) * 34, 17 + Math.max(0, -state.altitudeDeg) * 0.25, Math.cos(az) * 34);
+      dayNight.moonOffset = { x: -Math.sin(az) * 62, y: 24 + Math.max(0, -state.altitudeDeg) * 0.35, z: Math.cos(az) * 62 };
+      dayNight.moonMesh.position.set(dayNight.shadowCenter.x + dayNight.moonOffset.x,
+        dayNight.moonOffset.y, dayNight.shadowCenter.z + dayNight.moonOffset.z);
     }
     if (dayNight.sunMesh) {
-      const sunY = Math.sin(alt) * 46;
-      dayNight.sunMesh.position.set(Math.sin(az) * 46, sunY, -Math.cos(az) * 46);
+      const sunY = Math.max(4, Math.sin(alt) * 78);
+      dayNight.sunOffset = { x: Math.sin(az) * 78, y: sunY, z: -Math.cos(az) * 78 };
+      dayNight.sunMesh.position.set(dayNight.shadowCenter.x + dayNight.sunOffset.x,
+        dayNight.sunOffset.y, dayNight.shadowCenter.z + dayNight.sunOffset.z);
       dayNight.sunMesh.material.opacity = palette.sunDisc;
       dayNight.sunMesh.visible = palette.sunDisc > 0.02 && state.altitudeDeg > -2.5;
     }
@@ -4451,6 +4506,9 @@ function openWorld3D(mode, focus) {
   }
 
   const blockers = []; const zones = []; const animated = [];
+  let gardenDistrictGroup = null; let gardenDynamicGroup = null;
+  let gardenPlotCenters = []; let gardenDistrictSignature = '';
+  let updateGardenDistrict3D = null;
   // Texture procedurale condivisa: micro-rilievo per tessuto, legno, pietra e neve.
   // Una sola canvas 256px, ripetuta: dettaglio visivo senza asset esterni pesanti.
   const detailCanvas = document.createElement('canvas');
@@ -4778,9 +4836,9 @@ function openWorld3D(mode, focus) {
   function snow() {
     const count = 420; const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 34;
+      pos[i * 3] = 14 + (Math.random() - 0.5) * 76;
       pos[i * 3 + 1] = Math.random() * 12;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 34;
+      pos[i * 3 + 2] = 6 + (Math.random() - 0.5) * 58;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -5598,9 +5656,10 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 32; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(58, 28, 16),
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 28, 16),
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
+    dayNight.skyMesh = sky;
     scene.add(sky);
     updateDayNight(true);
 
@@ -5769,6 +5828,7 @@ function openWorld3D(mode, focus) {
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
     const buildingColors = [0x352a5e, 0x403064, 0x4a3560, 0x382a58, 0x503a5c];
     for (let i = 0; i < 18; i++) {
+      if (i === 2) continue; /* v5.16: varco vero nella cinta per la strada sud-est */
       const a = (i / 18) * Math.PI * 2 + 0.08;
       const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
       const h = 5.2 + (i % 5) * 1.25;
@@ -5933,8 +5993,8 @@ function openWorld3D(mode, focus) {
     {
       const n = 260; const pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2; const r = 34 + Math.random() * 18;
-        pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 9 + Math.random() * 22; pos[i * 3 + 2] = Math.sin(a) * r;
+        const a = Math.random() * Math.PI * 2; const r = 62 + Math.random() * 34;
+        pos[i * 3] = 14 + Math.cos(a) * r; pos[i * 3 + 1] = 13 + Math.random() * 34; pos[i * 3 + 2] = 6 + Math.sin(a) * r;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -6044,65 +6104,386 @@ function openWorld3D(mode, focus) {
       zone(0, 12.4, 3.4, '✦ Arco di Muse World: benvenuto nella piazza dei Muse. Davanti a te il viale luminoso, in fondo la Torre delle Stelle.');
     }
 
-    /* v5.15 ORTO COMUNE: 6 aiuole vere a sud-est, dispensa e cartello.
-       Lo stato vero (colture, crescita) vive nella sezione Orto e nel
-       registro: qui la zona si scopre camminando, come presepe e mercatini. */
+    /* v5.16 QUARTIERE ORTO E STRADA SUD-EST.
+       La piazza centrale resta libera: l'orto non è più ammassato nel core.
+       Strada vera dal varco sud-est al distretto x28-50/z8-32 (centro 39,20).
+       Aiuole, colture, annaffiature e dispensa in 3D leggono lo stesso stato
+       server della sezione Orto: nessuna pianta o quantità inventata. */
     {
-      const gx = 12.6, gz = 11.4;
-      // Terreno coltivato e sentiero
-      const soil = box(gx, 0.06, gz, 6.4, 0.12, 5.2, 0x5d4230);
-      soil.receiveShadow = true;
-      box(gx, 0.13, gz, 6.0, 0.03, 0.7, 0xc9a06b);
-      // Sei aiuole rialzate con solchi e germogli
-      const sproutColors = [0x7ee2a8, 0x4caf50, 0xa8e063];
-      for (let i = 0; i < 6; i++) {
-        const px = gx - 2.0 + (i % 3) * 2.0;
-        const pz = gz - 1.45 + Math.floor(i / 3) * 2.9;
-        box(px, 0.22, pz, 1.7, 0.24, 2.2, 0x6e4f36);
-        box(px, 0.36, pz, 1.5, 0.06, 2.0, 0x4a3423);
-        for (let r = 0; r < 3; r++) {
-          box(px - 0.45 + r * 0.45, 0.42, pz, 0.14, 0.08, 1.85, 0x3a281a);
-          for (let s = 0; s < 4; s++) {
-            const sprout = sphere(px - 0.45 + r * 0.45, 0.55, pz - 0.72 + s * 0.48,
-              0.11, sproutColors[(i + r + s) % 3]);
-            sprout.scale.y = 1.5;
+      const roadA = { x: 13.5, z: 13.5 }; const roadB = { x: 31, z: 20 };
+      const roadDx = roadB.x - roadA.x; const roadDz = roadB.z - roadA.z;
+      const roadLen = Math.hypot(roadDx, roadDz);
+      const roadYaw = Math.atan2(roadDx, roadDz);
+      const roadMid = { x: (roadA.x + roadB.x) / 2, z: (roadA.z + roadB.z) / 2 };
+      const roadNormal = { x: -roadDz / roadLen, z: roadDx / roadLen };
+      // Terreno esterno continuo: strada e quartiere non galleggiano nel vuoto.
+      const outerTerrain = new THREE.Mesh(new THREE.PlaneGeometry(190, 150),
+        new THREE.MeshStandardMaterial({ color: 0xcfe0d8, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.96 }));
+      outerTerrain.rotation.x = -Math.PI / 2;
+      outerTerrain.position.set(16, -0.075, 8);
+      outerTerrain.receiveShadow = true; scene.add(outerTerrain);
+      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [18, 52, 17, 8], [-24, 42, 15, 7]]) {
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x516a72));
+        hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xffffff));
+        cap.position.set(hx, hh * 0.82, hz); cap.rotation.y = hill.rotation.y; scene.add(cap);
+      }
+      // Fondo stradale, carreggiata in ciottoli e bordi leggibili.
+      for (const [width, y, color, opacity] of [[7.4, 0.018, 0x3d4a43, 1], [6.2, 0.032, 0x8a6a4a, 1], [5.2, 0.044, 0xc9a06b, 0.92]]) {
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(width, roadLen + 2.4),
+          new THREE.MeshStandardMaterial({ color, bumpMap: detailTex, bumpScale: 0.025,
+            roughness: 0.94, transparent: opacity < 1, opacity, polygonOffset: true, polygonOffsetFactor: -1 }));
+        road.rotation.x = -Math.PI / 2; road.rotation.z = roadYaw;
+        road.position.set(roadMid.x, y, roadMid.z); road.receiveShadow = true; scene.add(road);
+      }
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        const cx = roadA.x + roadDx * t; const cz = roadA.z + roadDz * t;
+        for (const side of [-1, 1]) {
+          const edge = box(cx + roadNormal.x * side * 2.85, 0.1, cz + roadNormal.z * side * 2.85,
+            0.34, 0.2, 0.72, i % 2 ? 0xe8dcc8 : 0x9a7a5c);
+          edge.rotation.y = roadYaw;
+        }
+        if (i % 3 === 0) {
+          const stone = cyl(cx, 0.055, cz, 0.34, 0.4, 0.07, 0xffe2b2, 14);
+          stone.scale.z = 0.72;
+        }
+      }
+      // Lampioni della strada: emissivi leggeri, nessuna nuova luce dinamica.
+      for (const [t, side] of [[0.08, -1], [0.34, 1], [0.62, -1], [0.88, 1]]) {
+        const lx = roadA.x + roadDx * t + roadNormal.x * side * 3.45;
+        const lz = roadA.z + roadDz * t + roadNormal.z * side * 3.45;
+        cyl(lx, 1.65, lz, 0.07, 0.1, 3.3, 0x3a2a63, 8);
+        const globe = sphere(lx, 3.45, lz, 0.24, 0xffd9a0, { emissive: 0xffc46b });
+        animated.push({ obj: globe, kind: 'bulb', phase: t * 7 });
+        block(lx, lz, 0.28, 0.28);
+      }
+      // Varco nella cinta e cartello direzionale dal core.
+      for (const side of [-1, 1]) {
+        const px = 17.7 + roadNormal.x * side * 3.35;
+        const pz = 15.05 + roadNormal.z * side * 3.35;
+        box(px, 1.65, pz, 0.72, 3.3, 0.72, 0x46345e);
+        sphere(px, 3.55, pz, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+        block(px, pz, 0.5, 0.5);
+      }
+      sign(15.2, 2.35, 11.7, 3.4, 1.05, '🌱 Quartiere Orto', 'strada sud-est →', 0.35);
+      zone(15.8, 14.8, 3.6, '🌱 Strada sud-est: da qui si lascia la piazza centrale e si raggiunge il Quartiere Orto.');
+      zone(22.3, 16.8, 3.8, '🛣️ Strada sud-est di Muse World: collega la piazza al Quartiere Orto, senza ammassare tutto al centro.');
+
+      const district = new THREE.Group();
+      district.userData.noMerge = true;
+      scene.add(district);
+      gardenDistrictGroup = district;
+      const DX = 39; const DZ = 20;
+      const dBox = (x, y, z, w, h, d, color, opts) => gBox(district, DX + x, y, DZ + z, w, h, d, color, opts);
+      const dCyl = (x, y, z, rTop, rBot, h, color, seg) => gCyl(district, DX + x, y, DZ + z, rTop, rBot, h, color, seg);
+      const dSphere = (x, y, z, r, color, opts) => gSphere(district, DX + x, y, DZ + z, r, color, opts);
+      const dCone = (x, y, z, r, h, color, seg) => gCone(district, DX + x, y, DZ + z, r, h, color, seg);
+      const dSign = (x, y, z, w, h, text, sub, ry) => gSign(district, DX + x, y, DZ + z, w, h, text, sub, ry);
+
+      // Terreno del distretto, prato innevato, viale centrale e sentieri.
+      dBox(0, 0.015, 0, 22.6, 0.05, 24.6, 0x3f6244);
+      dBox(0, 0.045, 0, 21.6, 0.035, 3.5, 0xc9a06b);
+      dBox(0, 0.04, -9.35, 21.6, 0.03, 1.25, 0xb08954);
+      dBox(0, 0.04, 10.35, 21.6, 0.03, 2.1, 0x8fae7a);
+      for (const px of [-3.55, 3.55]) dBox(px, 0.04, 0.4, 1.25, 0.03, 19.2, 0xb08954);
+      for (let i = 0; i < 26; i++) {
+        const sx = -10 + (i * 37 % 20); const sz = -11 + (i * 53 % 22);
+        if (Math.abs(sz) > 2.2) {
+          const patch = dSphere(sx, 0.055, sz, 0.42 + (i % 3) * 0.14, 0xeaf2ff);
+          patch.scale.y = 0.12;
+        }
+      }
+      // Canali di irrigazione veri ai bordi delle file di aiuole.
+      for (const cz of [-2.45, 2.75]) {
+        dBox(0, 0.09, cz, 20.4, 0.1, 0.34, 0x4a90b8);
+        dBox(0, 0.15, cz, 20.4, 0.035, 0.2, 0x9fd8ff, { emissive: 0x2a6a9a });
+      }
+
+      // Sei aiuole grandi: basi statiche; piante/stato nel gruppo dinamico.
+      const plotCenters = [
+        [-7, -5.8], [0, -5.8], [7, -5.8],
+        [-7, 6.2], [0, 6.2], [7, 6.2]
+      ];
+      gardenPlotCenters = plotCenters.map(([x, z], i) => ({ id: i + 1, x: DX + x, z: DZ + z, localX: x, localZ: z }));
+      plotCenters.forEach(([px, pz], i) => {
+        dBox(px, 0.24, pz, 5.8, 0.34, 5.9, 0x6e4f36);
+        dBox(px, 0.43, pz, 5.35, 0.1, 5.45, 0x4a3423);
+        for (let r = 0; r < 5; r++) {
+          dBox(px - 2 + r, 0.5, pz, 0.28, 0.09, 5.05, 0x241812);
+        }
+        for (const side of [-1, 1]) {
+          dBox(px + side * 2.82, 0.55, pz, 0.16, 0.62, 5.9, 0x7a5638);
+          dBox(px, 0.55, pz + side * 2.87, 5.8, 0.62, 0.16, 0x7a5638);
+        }
+        block(DX + px, DZ + pz, 2.98, 3.03);
+      });
+
+      // Infrastrutture funzionali a nord: acqua, attrezzi, dispensa.
+      dCyl(-7, 1.25, -10.45, 1.25, 1.35, 2.5, 0x4a90b8, 18);
+      dCone(-7, 2.85, -10.45, 1.55, 0.8, 0x5d3a2a, 18);
+      dSign(-7, 1.55, -9.08, 2.7, 0.72, '💧 Acqua', 'irrigazione comune', 0);
+      block(DX - 7, DZ - 10.45, 1.45, 1.45);
+      dBox(0, 1.05, -10.45, 4.6, 2.1, 2.5, 0x8a6844);
+      const toolRoof = dBox(0, 2.32, -10.45, 5.0, 0.22, 2.9, 0x7a4a2f); toolRoof.rotation.z = 0.05;
+      dBox(0, 0.9, -9.16, 1.15, 1.8, 0.1, 0x5d3a2a);
+      dSign(0, 1.95, -8.9, 2.7, 0.62, '🧰 Attrezzi', 'cura comune', 0);
+      block(DX, DZ - 10.45, 2.4, 1.35);
+      dBox(7, 1.2, -10.45, 5.2, 2.4, 2.7, 0x966f45);
+      const pantryRoof = dBox(7, 2.68, -10.45, 5.65, 0.24, 3.15, 0x7a4a2f); pantryRoof.rotation.z = -0.05;
+      dBox(7, 1.0, -9.05, 1.35, 2.0, 0.1, 0x5d3a2a);
+      dBox(5.25, 1.55, -9.04, 0.95, 0.95, 0.08, 0xffd27d, { emissive: 0xffc46b });
+      dBox(8.75, 1.55, -9.04, 0.95, 0.95, 0.08, 0xffd27d, { emissive: 0xffc46b });
+      dSign(7, 2.05, -8.76, 3.3, 0.72, '🧺 Dispensa comune', 'il raccolto è di tutti', 0);
+      block(DX + 7, DZ - 10.45, 2.7, 1.45);
+      // Cassette statiche davanti alla dispensa; contenuto dinamico vero.
+      for (let i = 0; i < 3; i++) {
+        dBox(5.35 + i * 1.65, 0.32, -8.15, 1.35, 0.55, 0.95, 0xb08954);
+        dBox(5.35 + i * 1.65, 0.63, -8.15, 1.45, 0.1, 1.02, 0x8a6844);
+      }
+
+      // Recinzione perimetrale con cancello ovest sul viale centrale.
+      const fencePost = (x, z) => dCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
+      for (let x = -11; x <= 11.01; x += 1.375) { fencePost(x, -12); fencePost(x, 12); }
+      for (let z = -12; z <= 12.01; z += 1.5) {
+        fencePost(11, z);
+        if (z < -2.2 || z > 2.2) fencePost(-11, z);
+      }
+      dBox(0, 0.86, -12, 22.2, 0.1, 0.1, 0xa67c52);
+      dBox(0, 0.86, 12, 22.2, 0.1, 0.1, 0xa67c52);
+      dBox(11, 0.86, 0, 0.1, 0.1, 24.2, 0xa67c52);
+      dBox(-11, 0.86, -7.1, 0.1, 0.1, 9.8, 0xa67c52);
+      dBox(-11, 0.86, 7.1, 0.1, 0.1, 9.8, 0xa67c52);
+      block(DX, DZ - 12, 11.2, 0.32); block(DX, DZ + 12, 11.2, 0.32);
+      block(DX + 11, DZ, 0.32, 12.2);
+      block(DX - 11, DZ - 7.1, 0.32, 4.95); block(DX - 11, DZ + 7.1, 0.32, 4.95);
+      // Cancello aperto e insegna del quartiere.
+      for (const side of [-1, 1]) {
+        dBox(-11, 1.65, side * 2.35, 0.55, 3.3, 0.55, 0x5d7a4a);
+        dSphere(-11, 3.55, side * 2.35, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+        block(DX - 11, DZ + side * 2.35, 0.42, 0.42);
+      }
+      dBox(-11, 3.35, 0, 0.28, 0.28, 5.2, 0x7a5638);
+      dSign(-11.35, 4.15, 0, 4.8, 1.0, '🌱 Quartiere Orto', 'sei aiuole · dispensa comune', -Math.PI / 2);
+      zone(DX - 9.5, DZ, 3.6, '🌱 Quartiere Orto: sei aiuole grandi, acqua, attrezzi e dispensa comune. Lo stato delle colture è quello vero del server.');
+      zone(DX, DZ, 4.6, '🌿 Viale dell’Orto Comune: a nord le aiuole 1–3, a sud le aiuole 4–6. Ogni pianta visibile corrisponde a una semina vera.');
+      zone(DX + 7, DZ - 7.4, 3.4, '🧺 Dispensa comune: le cassette mostrano le quantità vere raccolte dai Muse.');
+
+      // Alberi, lampioni, panchine e compost: arredo funzionale del quartiere.
+      for (const [tx, tz, s] of [[-10, -10.6, 1], [10, -10.6, 1.1], [-10, 10.7, 1.05], [10, 10.7, 0.95], [-3.55, 10.6, 0.85], [3.55, 10.6, 0.9]]) {
+        dCyl(tx, 0.75 * s, tz, 0.16 * s, 0.22 * s, 1.5 * s, 0x5d3a2a, 9);
+        const crown = dSphere(tx, 2.05 * s, tz, 1.05 * s, 0x2e6b4a); crown.scale.y = 1.18;
+        const snowCap = dSphere(tx, 2.72 * s, tz, 0.72 * s, 0xffffff); snowCap.scale.y = 0.42;
+        block(DX + tx, DZ + tz, 0.62 * s, 0.62 * s);
+      }
+      for (const [lx, lz] of [[-9.5, -2.1], [-3.55, 2.1], [3.55, -2.1], [9.5, 2.1], [0, 10.5]]) {
+        dCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
+        const globe = gSphere(district, DX + lx, 3.3, DZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
+        animated.push({ obj: globe, kind: 'bulb', phase: lx + lz });
+        block(DX + lx, DZ + lz, 0.28, 0.28);
+      }
+      for (const [bx, bz] of [[-7, 10.55], [7, 10.55]]) {
+        dBox(bx, 0.48, bz, 2.4, 0.12, 0.62, 0x8a5a3a);
+        dBox(bx, 0.92, bz + 0.34, 2.4, 0.55, 0.1, 0x7a4a2f);
+        block(DX + bx, DZ + bz, 1.25, 0.5);
+      }
+      dBox(-10.1, 0.55, 5.8, 1.25, 1.1, 2.2, 0x6e4f36);
+      dSign(-9.42, 1.45, 5.8, 1.65, 0.55, '♻️ Compost', '', Math.PI / 2);
+      block(DX - 10.1, DZ + 5.8, 0.72, 1.15);
+      // Annaffiatoio grande presso l'acqua.
+      dCyl(-4.7, 0.38, -8.25, 0.36, 0.44, 0.76, 0x4a90b8, 14);
+      const spout = dCyl(-5.25, 0.52, -8.25, 0.06, 0.11, 0.85, 0x4a90b8, 8);
+      spout.rotation.z = 1.05;
+
+      gardenDynamicGroup = new THREE.Group();
+      gardenDynamicGroup.userData.noMerge = true;
+      district.add(gardenDynamicGroup);
+
+      const mergeParts = (parts) => {
+        const pos = []; const nor = []; const uv = [];
+        for (const part of parts) {
+          const geo = part.geo.index ? part.geo.toNonIndexed() : part.geo;
+          const matrix = new THREE.Matrix4().compose(
+            new THREE.Vector3(part.x || 0, part.y || 0, part.z || 0),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(part.rx || 0, part.ry || 0, part.rz || 0)),
+            new THREE.Vector3(part.sx || 1, part.sy || 1, part.sz || 1));
+          const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
+          const p = geo.attributes.position; const n = geo.attributes.normal; const u = geo.attributes.uv;
+          const v = new THREE.Vector3(); const nv = new THREE.Vector3();
+          for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).applyMatrix4(matrix); pos.push(v.x, v.y, v.z);
+            if (n) { nv.fromBufferAttribute(n, i).applyMatrix3(normalMatrix).normalize(); nor.push(nv.x, nv.y, nv.z); }
+            else nor.push(0, 1, 0);
+            if (u) uv.push(u.getX(i), u.getY(i)); else uv.push(0, 0);
           }
         }
-        // Paletto numerato dell'aiuola
-        cyl(px - 0.95, 0.5, pz - 1.05, 0.045, 0.045, 1.0, 0x8a6844, 8);
-        sign(px - 0.95, 1.08, pz - 1.12, 0.62, 0.34, 'Aiuola ' + (i + 1), '', Math.PI);
-      }
-      // Recinzione bassa con cancelletto verso la piazza
-      for (let i = 0; i <= 8; i++) {
-        cyl(gx - 3.4 + i * 0.85, 0.45, gz - 2.85, 0.05, 0.05, 0.9, 0x8a6844, 8);
-        cyl(gx - 3.4 + i * 0.85, 0.45, gz + 2.85, 0.05, 0.05, 0.9, 0x8a6844, 8);
-      }
-      for (let i = 0; i <= 6; i++) {
-        cyl(gx + 3.4, 0.45, gz - 2.85 + i * 0.95, 0.05, 0.05, 0.9, 0x8a6844, 8);
-        if (i !== 3) cyl(gx - 3.4, 0.45, gz - 2.85 + i * 0.95, 0.05, 0.05, 0.9, 0x8a6844, 8);
-      }
-      box(gx, 0.72, gz - 2.85, 6.9, 0.09, 0.09, 0xa67c52);
-      box(gx, 0.72, gz + 2.85, 6.9, 0.09, 0.09, 0xa67c52);
-      box(gx + 3.4, 0.72, gz, 0.09, 0.09, 5.8, 0xa67c52);
-      // Dispensa comune: casetta con tetto e cassette del raccolto
-      box(gx + 2.45, 0.85, gz + 3.85, 1.9, 1.7, 1.3, 0x9c7248);
-      const pantryRoof = box(gx + 2.45, 1.95, gz + 3.85, 2.2, 0.18, 1.6, 0x7a4a2f);
-      pantryRoof.rotation.z = 0.08;
-      box(gx + 2.45, 0.75, gz + 3.16, 0.8, 1.3, 0.08, 0x5d3a2a);
-      sign(gx + 2.45, 2.35, gz + 3.1, 2.0, 0.55, '🧺 Dispensa comune', 'il raccolto è di tutti', Math.PI);
-      for (let i = 0; i < 3; i++) {
-        box(gx + 1.15 + i * 0.72, 0.28, gz + 2.95, 0.62, 0.4, 0.62, 0xb08954);
-        sphere(gx + 1.15 + i * 0.72, 0.58, gz + 2.95, 0.2,
-          [0xe8c95a, 0xe07b39, 0xd97b2f][i]);
-      }
-      // Annaffiatoio e cartello principale
-      cyl(gx - 3.9, 0.32, gz - 1.2, 0.3, 0.36, 0.64, 0x4a90b8, 14);
-      const spout = cyl(gx - 4.35, 0.42, gz - 1.2, 0.05, 0.09, 0.7, 0x4a90b8, 8);
-      spout.rotation.z = 1.05;
-      cyl(gx - 4.1, 0.9, gz - 3.3, 0.07, 0.07, 1.8, 0x8a6844, 8);
-      sign(gx - 4.1, 1.95, gz - 3.42, 2.6, 0.8, '🌱 Orto Comune', 'semina · annaffia · raccogli', Math.PI + 0.5);
-      block(gx + 2.45, gz + 3.85, 1.05, 0.75);
-      zone(gx - 1.5, gz, 4.2, '🌱 Orto Comune: sei aiuole condivise e tre colture a tempi reali. I Muse seminano, annaffiano e raccolgono per la dispensa comune: lo stato vero è nella sezione Orto.');
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+        out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+        return out;
+      };
+      const disposeDynamic = () => {
+        while (gardenDynamicGroup.children.length) {
+          const child = gardenDynamicGroup.children.pop();
+          child.traverse((obj) => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+              if (obj.material.map) obj.material.map.dispose();
+              obj.material.dispose();
+            }
+          });
+          gardenDynamicGroup.remove(child);
+        }
+      };
+      const cropMesh = (parts, color, opts) => {
+        if (!parts.length) return null;
+        const mesh = new THREE.Mesh(mergeParts(parts), mat(color, opts));
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        gardenDynamicGroup.add(mesh);
+        return mesh;
+      };
+      updateGardenDistrict3D = (force = false) => {
+        if (!gardenDynamicGroup) return;
+        const nowMs = Date.now();
+        const plots = gardenState && gardenState.plots ? gardenState.plots : [];
+        const pantry = gardenState && gardenState.pantry ? gardenState.pantry : [];
+        const signature = JSON.stringify({
+          available: gardenAvailable,
+          plots: plots.map((p) => [p.plot_id, p.crop_id, p.water_count, p.ready,
+            gardenPlotStage(p, nowMs), Math.round(gardenGrowthFraction(p, nowMs) * 10)]),
+          pantry: pantry.map((p) => [p.crop_id, p.qty])
+        });
+        if (!force && signature === gardenDistrictSignature) return;
+        gardenDistrictSignature = signature;
+        disposeDynamic();
+        const byId = new Map(plots.map((p) => [Number(p.plot_id), p]));
+        gardenPlotCenters.forEach((center) => {
+          const plot = byId.get(center.id) || null;
+          const stage = gardenAvailable && plot ? gardenPlotStage(plot, nowMs) : 'unknown';
+          const frac = plot ? gardenGrowthFraction(plot, nowMs) : 0;
+          const water = plot ? Number(plot.water_count || 0) : 0;
+          const wet = water > 0;
+          // Terra bagnata solo se il server registra almeno un'annaffiatura.
+          const soilTop = new THREE.Mesh(new THREE.BoxGeometry(5.28, 0.055, 5.38),
+            mat(wet ? 0x241812 : 0x46301f));
+          soilTop.position.set(center.x, 0.505, center.z);
+          soilTop.receiveShadow = true;
+          gardenDynamicGroup.add(soilTop);
+          if (plot && plot.crop_id) {
+            const thirsty = stage === 'thirsty';
+            const scale = (0.28 + frac * 0.92) * (thirsty ? 0.78 : 1);
+            const greenParts = []; const fruitParts = []; const accentParts = [];
+            const positions = [];
+            for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 5; iz++) {
+              positions.push([center.x - 1.8 + ix * 1.2, center.z - 2 + iz]);
+            }
+            if (plot.crop_id === 'grano') {
+              positions.forEach(([x, z], idx) => {
+                for (let k = -1; k <= 1; k++) {
+                  greenParts.push({ geo: new THREE.ConeGeometry(0.075, 1.45 * scale, 5),
+                    x: x + k * 0.13, y: 0.52 + 0.72 * scale, z, rz: k * (thirsty ? 0.22 : 0.1), ry: idx * 0.3 });
+                }
+                if (frac >= 0.42) fruitParts.push({ geo: new THREE.SphereGeometry(0.16, 7, 5),
+                  x, y: 0.62 + 1.42 * scale, z, sy: 1.65, sx: 0.72, sz: 0.72 });
+              });
+              cropMesh(greenParts, thirsty ? 0x8a9a4a : (frac > 0.55 ? 0xc9a83a : 0x5da653));
+              cropMesh(fruitParts, 0xe8c95a);
+            } else if (plot.crop_id === 'carota') {
+              positions.forEach(([x, z], idx) => {
+                for (let k = 0; k < 3; k++) {
+                  greenParts.push({ geo: new THREE.ConeGeometry(0.13, 0.82 * scale, 6),
+                    x: x + (k - 1) * 0.12, y: 0.52 + 0.4 * scale, z,
+                    rz: (k - 1) * (thirsty ? 0.38 : 0.2), ry: idx * 0.4 + k });
+                }
+                if (frac >= 0.32) fruitParts.push({ geo: new THREE.SphereGeometry(0.19, 8, 6),
+                  x, y: 0.58, z, sy: 0.55 });
+              });
+              cropMesh(greenParts, thirsty ? 0x7a9a52 : 0x3f9e4d);
+              cropMesh(fruitParts, 0xe07b39);
+            } else if (plot.crop_id === 'zucca') {
+              positions.filter((_, idx) => idx % 2 === 0).forEach(([x, z], idx) => {
+                greenParts.push({ geo: new THREE.SphereGeometry(0.48 * scale, 8, 6),
+                  x, y: 0.62, z, sy: 0.38, sx: 1.25, sz: 1.05, ry: idx * 0.7 });
+                if (frac >= 0.38 && idx % 2 === 0) {
+                  fruitParts.push({ geo: new THREE.SphereGeometry(0.34 + frac * 0.18, 10, 7),
+                    x: x + 0.28, y: 0.72, z: z + 0.18, sy: 0.78 });
+                  accentParts.push({ geo: new THREE.CylinderGeometry(0.045, 0.06, 0.24, 6),
+                    x: x + 0.28, y: 1.02 + frac * 0.1, z: z + 0.18, rz: 0.25 });
+                }
+              });
+              cropMesh(greenParts, thirsty ? 0x718f4e : 0x357a43);
+              cropMesh(fruitParts, 0xd97b2f);
+              cropMesh(accentParts, 0x5d7a35);
+            }
+            if (wet) {
+              const drops = positions.filter((_, idx) => idx % 3 === 0).map(([x, z]) => ({
+                geo: new THREE.SphereGeometry(0.075, 6, 5), x: x + 0.22, y: 0.62, z: z + 0.2, sy: 1.45
+              }));
+              cropMesh(drops, 0x7dd8ff, { emissive: 0x2a7ab8, transparent: true, opacity: 0.82 });
+            }
+            if (stage === 'ready') {
+              const ring = new THREE.Mesh(new THREE.RingGeometry(3.05, 3.28, 40),
+                new THREE.MeshBasicMaterial({ color: 0xffd93b, transparent: true, opacity: 0.78, depthWrite: false }));
+              ring.rotation.x = -Math.PI / 2;
+              ring.position.set(center.x, 0.09, center.z);
+              gardenDynamicGroup.add(ring);
+              const basket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), mat(0xb08954));
+              basket.position.set(center.x + 2.25, 0.42, center.z + (center.localZ < 0 ? 2.35 : -2.35));
+              basket.castShadow = true;
+              gardenDynamicGroup.add(basket);
+            }
+          }
+          const labelZ = center.z + (center.localZ < 0 ? 3.45 : -3.45);
+          const labelRy = center.localZ < 0 ? 0 : Math.PI;
+          let title = `Aiuola ${center.id}`;
+          let sub = 'stato server non disponibile';
+          if (gardenAvailable && plot) {
+            if (!plot.crop_id) sub = 'libera · pronta da seminare';
+            else {
+              title = `Aiuola ${center.id} · ${plot.crop_emoji || ''} ${plot.crop_name || plot.crop_id}`;
+              const stageText = { sprout: 'germoglio', growing: 'in crescita', thirsty: 'ha sete', ready: 'pronta!' }[stage] || 'in crescita';
+              sub = `${stageText} · 💧 ${water}/${plot.waterings_needed || '?'}`;
+            }
+          }
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(2.25, 0.64),
+            new THREE.MeshBasicMaterial({ map: signTexture(title, sub) }));
+          label.position.set(center.x, 0.98, labelZ);
+          label.rotation.y = labelRy;
+          gardenDynamicGroup.add(label);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.15, 7), mat(0x8a6844));
+          post.position.set(center.x, 0.58, labelZ + (center.localZ < 0 ? 0.08 : -0.08));
+          gardenDynamicGroup.add(post);
+        });
+        // Dispensa: quantità vere, visualizzate fino a 18 pezzi per cassetta.
+        const pantryColors = { grano: 0xe8c95a, carota: 0xe07b39, zucca: 0xd97b2f };
+        ['grano', 'carota', 'zucca'].forEach((cropId, idx) => {
+          const item = pantry.find((p) => p.crop_id === cropId);
+          const qty = gardenAvailable && item ? Math.max(0, Number(item.qty || 0)) : 0;
+          const shown = Math.min(18, qty);
+          const parts = [];
+          for (let i = 0; i < shown; i++) {
+            parts.push({ geo: new THREE.SphereGeometry(cropId === 'zucca' ? 0.24 : 0.17, 8, 6),
+              x: DX + 5.35 + idx * 1.65 - 0.42 + (i % 3) * 0.42,
+              y: 0.78 + Math.floor(i / 6) * 0.28,
+              z: DZ - 8.15 - 0.25 + (Math.floor(i / 3) % 2) * 0.5,
+              sy: cropId === 'grano' ? 1.45 : 0.82 });
+          }
+          cropMesh(parts, pantryColors[cropId]);
+        });
+        const pantryText = gardenAvailable
+          ? ['grano', 'carota', 'zucca'].map((cropId) => {
+              const item = pantry.find((p) => p.crop_id === cropId);
+              return `${item ? item.emoji : ''} ${item ? item.qty : 0}`;
+            }).join(' · ')
+          : 'quantità server non disponibili';
+        const pantryLabel = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.58),
+          new THREE.MeshBasicMaterial({ map: signTexture('🧺 In dispensa', pantryText) }));
+        pantryLabel.position.set(DX + 7, 1.05, DZ - 7.35);
+        gardenDynamicGroup.add(pantryLabel);
+      };
+      updateGardenDistrict3D(true);
+      if (typeof window !== 'undefined') window.__museWorldGarden3DUpdate = updateGardenDistrict3D;
     }
 
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
@@ -6240,12 +6621,12 @@ function openWorld3D(mode, focus) {
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
      animato (robot, lucine, angelo, cometa, fiamme) e le insegne testuali. */
-  function mergeStaticGeometry() {
+  function mergeStaticGeometry(root = scene, ignoreRootNoMerge = false) {
     const animatedRoots = new Set(animated.map((a) => a.obj));
     const buckets = new Map(); const removable = [];
     scene.updateMatrixWorld(true);
     const visit = (obj, insideAnimated) => {
-      if (obj.visible === false || (obj.userData && obj.userData.noMerge)) return;
+      if (obj.visible === false || (!ignoreRootNoMerge || obj !== root) && obj.userData && obj.userData.noMerge) return;
       const animatedHere = insideAnimated || animatedRoots.has(obj);
       if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
@@ -6271,7 +6652,7 @@ function openWorld3D(mode, focus) {
       }
       (obj.children || []).slice().forEach((child) => visit(child, animatedHere));
     };
-    visit(scene, false);
+    visit(root, false);
     removable.forEach((obj) => { if (obj.parent) obj.parent.remove(obj); });
     buckets.forEach((bucket) => {
       const geo = new THREE.BufferGeometry();
@@ -6280,10 +6661,13 @@ function openWorld3D(mode, focus) {
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2));
       const merged = new THREE.Mesh(geo, bucket.material);
       merged.castShadow = true; merged.receiveShadow = true;
-      scene.add(merged);
+      root.add(merged);
     });
   }
 
+  if (mode === 'piazza' && gardenDistrictGroup) {
+    mergeStaticGeometry(gardenDistrictGroup, true);
+  }
   mergeStaticGeometry();
   updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
@@ -6339,6 +6723,9 @@ function openWorld3D(mode, focus) {
   };
   window.addEventListener('resize', onResize);
   const cleanup = () => {
+    if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate === updateGardenDistrict3D) {
+      delete window.__museWorldGarden3DUpdate;
+    }
     document.removeEventListener('keydown', keyDown);
     document.removeEventListener('keyup', keyUp);
     if (joystick) {
@@ -6346,6 +6733,20 @@ function openWorld3D(mode, focus) {
     }
   };
   world3dState = { renderer, raf: 0, onResize, cleanup };
+  if (typeof window !== 'undefined') {
+    window.__museWorld3DTest = {
+      player,
+      setPlayer(x, z, yaw = player.yaw, pitch = player.pitch) {
+        player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch;
+        return { ...player };
+      },
+      isWalkable: (x, z) => isMuseWorldWalkable(x, z, mode),
+      districtVisible: () => !!(gardenDistrictGroup && gardenDistrictGroup.visible),
+      gardenSignature: () => gardenDistrictSignature,
+      rendererInfo: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+      sceneChildren: () => scene.children.length
+    };
+  }
   const clock = new THREE.Clock();
   let lastFrameAt = performance.now();
   let frameTimeEma = 16.7;
@@ -6382,21 +6783,32 @@ function openWorld3D(mode, focus) {
     if (keys.d || keys.arrowright) strafe += 1;
     fwd += -joy.y; strafe += joy.x;
     const len = Math.hypot(fwd, strafe);
+    const prevPlayer = { x: player.x, z: player.z };
     if (len > 0.01) {
       const speed = 4.15 * dt / Math.max(1, len);
       const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
-      player.x += (strafe * cos - fwd * sin) * speed;
-      player.z += (-strafe * sin - fwd * cos) * speed;
+      const next = {
+        x: player.x + (strafe * cos - fwd * sin) * speed,
+        z: player.z + (-strafe * sin - fwd * cos) * speed
+      };
+      const constrained = constrainMuseWorldPosition(prevPlayer, next, mode);
+      player.x = constrained.x; player.z = constrained.z;
     }
-    player.x = Math.max(bounds.minX, Math.min(bounds.maxX, player.x));
-    player.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, player.z));
     for (const b of blockers) {
       const dx = player.x - b.x; const dz = player.z - b.z;
       const px = b.hw + 0.38 - Math.abs(dx); const pz = b.hd + 0.38 - Math.abs(dz);
       if (px > 0 && pz > 0) {
+        const beforeBlocker = { x: player.x, z: player.z };
         if (px < pz) player.x = b.x + Math.sign(dx || 1) * (b.hw + 0.38);
         else player.z = b.z + Math.sign(dz || 1) * (b.hd + 0.38);
+        if (!isMuseWorldWalkable(player.x, player.z, mode)) {
+          const fallback = constrainMuseWorldPosition(prevPlayer, beforeBlocker, mode);
+          player.x = fallback.x; player.z = fallback.z;
+        }
       }
+    }
+    if (!isMuseWorldWalkable(player.x, player.z, mode)) {
+      player.x = prevPlayer.x; player.z = prevPlayer.z;
     }
     /* v5.9.1: in piazza occhi più alti (2,55) per una vista ampia e
        leggibile; in casa resta l'altezza naturale 1,68. Movimento e
@@ -6536,6 +6948,27 @@ function openWorld3D(mode, focus) {
       text = '🎄 Grazie per essere stati in piazza: il palco torna vuoto, Muse World resta aperta.';
     }
     if (caption.textContent !== text) caption.textContent = text;
+    if (mode === 'piazza') {
+      const districtDist = Math.hypot(player.x - 39, player.z - 20);
+      if (gardenDistrictGroup) {
+        gardenDistrictGroup.visible = player.x > 6 || districtDist < 36;
+      }
+      if (dayNight.skyMesh) dayNight.skyMesh.position.set(player.x, 0, player.z);
+      if (Math.hypot(player.x - dayNight.shadowCenter.x, player.z - dayNight.shadowCenter.z) > 5) {
+        dayNight.shadowCenter = { x: player.x, z: player.z };
+        moonLight.position.set(player.x + dayNight.lightOffset.x, dayNight.lightOffset.y,
+          player.z + dayNight.lightOffset.z);
+        moonLight.target.position.set(player.x, 0, player.z);
+        if (dayNight.moonMesh) dayNight.moonMesh.position.set(
+          player.x + dayNight.moonOffset.x, dayNight.moonOffset.y, player.z + dayNight.moonOffset.z);
+        if (dayNight.sunMesh) dayNight.sunMesh.position.set(
+          player.x + dayNight.sunOffset.x, dayNight.sunOffset.y, player.z + dayNight.sunOffset.z);
+        if (dayNight.sunHalo && dayNight.sunMesh) dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
+      }
+      if (updateGardenDistrict3D && Math.floor(t / 30) !== Math.floor((t - dt) / 30)) {
+        updateGardenDistrict3D(false);
+      }
+    }
     renderer.render(scene, camera);
   }
   tick();
