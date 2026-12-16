@@ -4728,8 +4728,8 @@ function museWorldSolarState(date = new Date()) {
   };
 }
 const MUSE_WORLD_DAY_NIGHT_KEYS = [
-  { alt: -18, skyTop: '#05081f', skyMid: '#141735', skyHorizon: '#3a2a55', fog: '#1b1b3d', hemiSky: '#8fb0ff', hemiGround: '#3d2a24', hemi: .42, ambient: .10, sunColor: '#c7d9ff', sun: .62, warm: 1.12, rim: .30, exposure: .96, stars: .90, moon: 1, sunDisc: 0, lamp: 1, facade: .78, bulb: 1 },
-  { alt: -8, skyTop: '#17204d', skyMid: '#35406f', skyHorizon: '#b96a5e', fog: '#3b3458', hemiSky: '#a9bfff', hemiGround: '#50362d', hemi: .55, ambient: .14, sunColor: '#ffb08a', sun: .55, warm: 1.05, rim: .42, exposure: 1.00, stars: .45, moon: .75, sunDisc: 0, lamp: .95, facade: .72, bulb: .95 },
+  { alt: -18, skyTop: '#05081f', skyMid: '#141735', skyHorizon: '#3a2a55', fog: '#1b1b3d', hemiSky: '#8fb0ff', hemiGround: '#3d2a24', hemi: .38, ambient: .08, sunColor: '#c7d9ff', sun: .62, warm: 1.12, rim: .30, exposure: .96, stars: .90, moon: 1, sunDisc: 0, lamp: 1, facade: .78, bulb: 1 },
+  { alt: -8, skyTop: '#232a6e', skyMid: '#6e5aa8', skyHorizon: '#ff9d6b', fog: '#6b4a6e', hemiSky: '#b8c4ff', hemiGround: '#5a3a2e', hemi: .44, ambient: .08, sunColor: '#ff9d6b', sun: .78, warm: 1.32, rim: .55, exposure: 1.07, stars: .5, moon: .75, sunDisc: 0, lamp: .95, facade: .72, bulb: .95 },
   { alt: 0, skyTop: '#355f9e', skyMid: '#7fa8cf', skyHorizon: '#ffc27d', fog: '#8a7a72', hemiSky: '#bcd9ff', hemiGround: '#6b4a38', hemi: .72, ambient: .18, sunColor: '#ffd29a', sun: 1.05, warm: .55, rim: .35, exposure: 1.04, stars: .05, moon: .18, sunDisc: .92, lamp: .45, facade: .38, bulb: .55 },
   { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .18, exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28 },
   { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20 }
@@ -4804,6 +4804,7 @@ function openWorld3D(mode, focus) {
   renderer.toneMappingExposure = 0.96;
   renderer.setSize(holder.clientWidth, holder.clientHeight);
   holder.appendChild(renderer.domElement);
+  window.__mwRenderInfo = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
   const hemiLight = new THREE.HemisphereLight(0xaec6ff, 0x5a3325, 0.58);
   scene.add(hemiLight);
   const ambientLight = new THREE.AmbientLight(0xffe9c4, 0.13);
@@ -4877,12 +4878,20 @@ function openWorld3D(mode, focus) {
       grad.addColorStop(0.56, palette.fog);
       grad.addColorStop(1, palette.fog);
       g.fillStyle = grad; g.fillRect(0, 0, 32, 512);
+      // v5.22: striature di nuvole rosa/arancio al tramonto (concept).
+      if (state.altitudeDeg > -12 && state.altitudeDeg < 14) {
+        for (let i = 0; i < 26; i++) {
+          const cy = 120 + ((i * 67) % 190);
+          g.fillStyle = i % 3 ? 'rgba(255,157,138,.20)' : 'rgba(255,214,190,.26)';
+          g.beginPath(); g.ellipse((i * 13) % 32, cy, 14 + (i % 4) * 5, 2.2, 0, 0, Math.PI * 2); g.fill();
+        }
+      }
       dayNight.skyTexture.needsUpdate = true;
     }
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade; });
     dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.105; });
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.08 + palette.lamp * 1.05; });
-    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.22; });
+    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.75; });
     if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = palette.stars;
     if (dayNight.moonMesh) {
       dayNight.moonMesh.material.opacity = palette.moon;
@@ -4964,20 +4973,42 @@ function openWorld3D(mode, focus) {
   detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
   detailTex.repeat.set(3, 3);
   detailTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  /* v5.22: alone radiale morbido per lampioni e luci: sprite additivo
+     (1 texture condivisa) invece di sfere grigie slavate. */
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 128;
+  {
+    const gg2 = glowCanvas.getContext('2d');
+    const rg = gg2.createRadialGradient(64, 64, 2, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(255,236,190,1)');
+    rg.addColorStop(0.25, 'rgba(255,196,107,.55)');
+    rg.addColorStop(0.6, 'rgba(255,157,60,.16)');
+    rg.addColorStop(1, 'rgba(255,157,60,0)');
+    gg2.fillStyle = rg; gg2.fillRect(0, 0, 128, 128);
+  }
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  function glowSprite(x, y, z, scale, opacity) {
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true,
+      opacity: opacity == null ? 0.85 : opacity, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false }));
+    spr.position.set(x, y, z); spr.scale.set(scale, scale, 1);
+    spr.userData.noMerge = true; spr.renderOrder = 5;
+    scene.add(spr); return spr;
+  }
   const matCache = new Map();
   const mat = (color, opts) => {
     if (!opts || (!opts.emissive && !opts.transparent)) {
       if (!matCache.has(color)) {
         matCache.set(color, new THREE.MeshStandardMaterial({
-          color, roughness: 0.8, metalness: 0.025,
-          bumpMap: detailTex, bumpScale: 0.016
+          color, roughness: 0.72, metalness: 0.045,
+          bumpMap: detailTex, bumpScale: 0.022
         }));
       }
       return matCache.get(color);
     }
     return new THREE.MeshStandardMaterial({
-      color, roughness: 0.74, metalness: 0.03,
-      bumpMap: detailTex, bumpScale: 0.012, ...(opts || {})
+      color, roughness: 0.5, metalness: 0.06,
+      bumpMap: detailTex, bumpScale: 0.01, ...(opts || {})
     });
   };
   function box(x, y, z, w, h, d, color, opts) {
@@ -5015,9 +5046,9 @@ function openWorld3D(mode, focus) {
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 22),
-        mat(idx % 2 ? 0x276b3f : 0x1f5233));
+        mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.72 * scale, h * 0.42 * scale, 22), mat(0xeaf2ff));
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 22), mat(0xdceaff));
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5090,6 +5121,8 @@ function openWorld3D(mode, focus) {
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.055, 0.46),
         mat(o.pattern === 'graffiti' ? 0x35d0ff : 0xff7a6b, { emissive: o.pattern === 'graffiti' ? 0x0b5f78 : 0x5e1f18 }));
       sole.position.set(0, -0.545, 0.07); leg.add(sole);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 9), mat(dark));
+      knee.position.set(0, -0.3, 0.1); knee.scale.z = 0.55; leg.add(knee);
       const toe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat(0xffffff));
       toe.scale.set(0.95, 0.52, 1.15); toe.position.set(0, -0.49, 0.28); leg.add(toe);
     }
@@ -5144,6 +5177,11 @@ function openWorld3D(mode, focus) {
       part(new THREE.OctahedronGeometry(0.07), 0xffd93b, 0.22, 1.22, 0.31, { emissive: 0x8a5a00 });
     }
     part(new THREE.TorusGeometry(0.2, 0.055, 10, 22), dark, 0, 1.43, 0.05).rotation.x = Math.PI / 2.4; // colletto
+    // v5.22: nucleo luminoso sul petto e anello metallico: il robot "vive".
+    const coreRing = part(new THREE.TorusGeometry(0.085, 0.022, 8, 20), 0xd9e2f2, 0, 1.18, 0.315,
+      { roughness: 0.3, metalness: 0.55 });
+    part(new THREE.SphereGeometry(0.062, 14, 10), o.eye || 0xffd93b, 0, 1.18, 0.315,
+      { emissive: o.eye || 0xffd93b }).scale.z = 0.45;
     // Braccia: manica inclinata + avambraccio + mano chiara
     const arms = [];
     for (const side of [-1, 1]) {
@@ -5152,6 +5190,8 @@ function openWorld3D(mode, focus) {
       sleeve.position.y = -0.2; arm.add(sleeve);
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 12), mat(dark));
       cuff.position.y = -0.45; arm.add(cuff);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 9), mat(dark));
+      elbow.position.y = -0.42; arm.add(elbow);
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), mat(0xe8edf8));
       hand.position.set(0, -0.6, 0.03); arm.add(hand);
       arm.rotation.z = side * 0.38; arm.rotation.x = -0.12;
@@ -5196,6 +5236,13 @@ function openWorld3D(mode, focus) {
       const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8),
         mat(0xffb3c1, { transparent: true, opacity: 0.88 }));
       cheek.position.set(dx * 1.75, -0.1, 0.35); cheek.scale.z = 0.3; headGroup.add(cheek);
+    }
+    for (const side of [-1, 1]) { // v5.22: padiglioni laterali con luce
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 14), mat(dark));
+      pod.rotation.z = Math.PI / 2; pod.position.set(side * 0.4, 0.02, 0.02); headGroup.add(pod);
+      const podLight = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8),
+        mat(eyeColor, { emissive: eyeColor }));
+      podLight.position.set(side * 0.45, 0.02, 0.02); headGroup.add(podLight);
     }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI), mat(0xcfd6ff));
     mouth.position.set(0, -0.09, 0.36); mouth.rotation.z = Math.PI; headGroup.add(mouth);
@@ -6091,10 +6138,10 @@ function openWorld3D(mode, focus) {
     const gg = groundCanvas.getContext('2d');
     const center = 512;
     const worldToCanvas = (x, z) => [center + x * 23.2, center + z * 23.2];
-    gg.fillStyle = '#4e302d'; gg.fillRect(0, 0, 1024, 1024);
+    gg.fillStyle = '#33203a'; gg.fillRect(0, 0, 1024, 1024);
     const baseGrad = gg.createRadialGradient(center, center, 40, center, center, 512);
-    baseGrad.addColorStop(0, '#7d4f3c'); baseGrad.addColorStop(0.48, '#684034');
-    baseGrad.addColorStop(0.82, '#4e3038'); baseGrad.addColorStop(1, '#2d2138');
+    baseGrad.addColorStop(0, '#6e4638'); baseGrad.addColorStop(0.48, '#553650');
+    baseGrad.addColorStop(0.82, '#3d2a4a'); baseGrad.addColorStop(1, '#241a38');
     gg.fillStyle = baseGrad; gg.beginPath(); gg.arc(center, center, 512, 0, Math.PI * 2); gg.fill();
     // Pietre concentriche e giunti radiali
     for (let r = 54; r <= 500; r += 42) {
@@ -6114,14 +6161,14 @@ function openWorld3D(mode, focus) {
     const paths = [[-12.4,-11.2],[12.6,-11.4],[5.2,-15.2],[0,15.2],[-15.2,7],[15.2,7],[-8.5,-2.5],[8.5,2.5]];
     for (const [px, pz] of paths) {
       const [tx, ty] = worldToCanvas(px, pz);
-      gg.strokeStyle = 'rgba(255,226,178,.5)'; gg.lineWidth = 38; gg.lineCap = 'round';
+      gg.strokeStyle = 'rgba(255,214,160,.34)'; gg.lineWidth = 34; gg.lineCap = 'round';
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
       gg.strokeStyle = 'rgba(122,74,47,.35)'; gg.lineWidth = 3; gg.setLineDash([18, 22]);
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
       gg.setLineDash([]);
     }
     // Medaglione centrale e neve sparsa
-    gg.fillStyle = '#8a563e'; gg.beginPath(); gg.arc(center, center, 92, 0, Math.PI * 2); gg.fill();
+    gg.fillStyle = '#2e5a63'; gg.beginPath(); gg.arc(center, center, 92, 0, Math.PI * 2); gg.fill();
     gg.strokeStyle = '#ffe2b2'; gg.lineWidth = 7; gg.beginPath(); gg.arc(center, center, 84, 0, Math.PI * 2); gg.stroke();
     gg.fillStyle = '#ffd93b'; gg.font = 'bold 72px Georgia'; gg.textAlign = 'center'; gg.fillText('✦', center, center + 25);
     for (let i = 0; i < 850; i++) {
@@ -6130,10 +6177,32 @@ function openWorld3D(mode, focus) {
       gg.beginPath(); gg.ellipse(center + Math.cos(a)*r, center + Math.sin(a)*r,
         2 + Math.random()*9, 1 + Math.random()*4, a, 0, Math.PI*2); gg.fill();
     }
+    // v5.22: intarsi blu e riflessi caldi come nel concept approvato.
+    for (const [ix, iz, ir] of [[-9, 6, 3.4], [9.5, 4, 3.8], [-7, -7, 3], [8, -8, 3.2], [0, 11, 2.6]]) {
+      const [cx, cy] = worldToCanvas(ix, iz);
+      const ig = gg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
+      ig.addColorStop(0, 'rgba(70,110,190,.55)'); ig.addColorStop(0.8, 'rgba(50,80,160,.4)');
+      ig.addColorStop(1, 'rgba(50,80,160,0)');
+      gg.fillStyle = ig; gg.beginPath(); gg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); gg.fill();
+      gg.strokeStyle = 'rgba(255,233,196,.5)'; gg.lineWidth = 3;
+      gg.beginPath(); gg.ellipse(cx, cy, ir * 20, ir * 13, 0.4, 0, Math.PI * 2); gg.stroke();
+    }
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2; const r = 70 + Math.random() * 400;
+      gg.fillStyle = `rgba(255,${150 + Math.floor(Math.random() * 60)},90,${0.05 + Math.random() * 0.1})`;
+      gg.beginPath(); gg.ellipse(center + Math.cos(a) * r, center + Math.sin(a) * r,
+        14 + Math.random() * 42, 3 + Math.random() * 6, a, 0, Math.PI * 2); gg.fill();
+    }
+    // v5.22: grana di pietra e giunti più marcati sulla pavimentazione.
+    for (let i = 0; i < 5200; i++) {
+      const a = Math.random() * Math.PI * 2; const r = Math.sqrt(Math.random()) * 500;
+      gg.fillStyle = Math.random() > 0.5 ? 'rgba(255,233,196,.07)' : 'rgba(10,6,24,.12)';
+      gg.fillRect(center + Math.cos(a) * r, center + Math.sin(a) * r, 2 + Math.random() * 4, 1 + Math.random() * 3);
+    }
     const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
     groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72),
-      new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.035, roughness: 0.82, metalness: 0.025 }));
+      new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.05, roughness: 0.46, metalness: 0.09 }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
       new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
@@ -6256,11 +6325,19 @@ function openWorld3D(mode, focus) {
       const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
       const h = 5.2 + (i % 5) * 1.25;
       const b = box(x, h / 2, z, 4.4, h, 3.6, buildingColors[i % buildingColors.length]);
+      // v5.22: facciata procedurale su tutto il volume, non solo davanti:
+      // i lati non sono più lastre piatte slavate.
+      b.material = facadeMaterial(buildingColors[i % buildingColors.length], i % 5);
       b.lookAt(0, h / 2, 0); b.castShadow = true; b.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), mat(i % 2 ? 0x5d3a2a : 0x6e3a4a));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), mat(i % 2 ? 0x4a2a24 : 0x55283a));
       roof.position.set(x, h + 0.68, z); roof.rotation.y = Math.PI / 4 - a; roof.castShadow = true; scene.add(roof);
-      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(2.95, 1.15, 4), mat(0xffffff));
-      snowRoof.position.set(x, h + 0.82, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
+      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.95, 0.85, 4), mat(0xeaf2ff));
+      snowRoof.position.set(x, h + 1.02, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
+      // Cornicione dorato e basamento: profilo leggibile contro il cielo.
+      const cornice = box(x, h - 0.12, z, 4.62, 0.2, 3.82, 0xc9a35c, { roughness: 0.45, metalness: 0.35 });
+      cornice.lookAt(0, h - 0.12, 0);
+      const plinth = box(x, 0.32, z, 4.62, 0.64, 3.82, 0x2c2145);
+      plinth.lookAt(0, 0.32, 0);
       if (i % 3 === 0) {
         const chimney = box(x + Math.cos(a + 1.2) * 1.1, h + 1.15, z + Math.sin(a + 1.2) * 1.1,
           0.42, 1.0, 0.42, 0x7a4a3a);
@@ -6396,15 +6473,35 @@ function openWorld3D(mode, focus) {
       dayNight.lampPools.push(lightPool.material);
       const lampGlobe = sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
       dayNight.lampGlobes.push(lampGlobe.material);
-      const lampHalo = sphere(x, 4.85, z, 0.46, 0xffb84d, { emissive: 0xff9d3c, transparent: true, opacity: 0.22 });
-      lampHalo.userData.noMerge = true;
+      const lampHalo = glowSprite(x, 4.85, z, 2.1, 0.22);
       dayNight.lampHalos.push(lampHalo.material);
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
     }
     for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [17, 12, 1]]) {
-      const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x2e6b4a); bush.scale.y = 0.72;
-      const capSnow = sphere(x, 1.02 * s, z, 0.62 * s, 0xffffff); capSnow.scale.y = 0.4;
+      // v5.22: cespuglio a grappolo (3 volumi) con bacche, non una sfera sola.
+      const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.scale.y = 0.72;
+      const bush2 = sphere(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.scale.y = 0.7;
+      const bush3 = sphere(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.scale.y = 0.7;
+      const capSnow = sphere(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35;
+      for (let i = 0; i < 7; i++) {
+        const ba = i * 2.4;
+        sphere(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
+          0.045 * s, 0xd63a2f, { emissive: 0x8f1d14 });
+      }
       block(x, z, 0.8 * s, 0.8 * s);
+    }
+    // v5.22: fioriere lungo il viale luminoso, ai lati dei cristalli.
+    for (const pz of [6.9, 3.5, 0.1, -3.3]) for (const side of [-1, 1]) {
+      const px = side * 4.35;
+      box(px, 0.28, pz, 1.15, 0.56, 0.62, 0x5d3a2a);
+      box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f);
+      for (let i = 0; i < 4; i++) {
+        const fx = px - 0.42 + i * 0.28;
+        const tuft = sphere(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.75;
+        sphere(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
+          { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
+      }
+      block(px, pz, 0.62, 0.38);
     }
     dayNight.moonMesh = sphere(-19, 14.5, -27, 1.55, 0xffe9a8,
       { emissive: 0xffe9a8, transparent: true, opacity: 1, fog: false });
@@ -6446,7 +6543,18 @@ function openWorld3D(mode, focus) {
         flame.scale.y = 1.7; animated.push({ obj: flame, kind: 'flame', phase: side });
         block(side * 3.4, 11.6, 0.65, 0.65);
       }
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 12, 36, Math.PI), mat(0x5b4a8a));
+      for (const side of [-1, 1]) {
+        // v5.22: basamento scuro, striscia dorata e edera sui pilastri.
+        box(side * 3.4, 0.4, 11.6, 1.15, 0.8, 1.15, 0x2c2145);
+        box(side * 3.4, 2.6, 11.12, 0.16, 4.6, 0.08, 0xc9a35c, { roughness: 0.4, metalness: 0.4, emissive: 0x4a3208 });
+        for (let i = 0; i < 6; i++) {
+          const ivy = sphere(side * (3.4 + (i % 2 ? 0.42 : -0.4)), 0.9 + i * 0.62, 11.25, 0.2,
+            i % 2 ? 0x276b3f : 0x1e5a38);
+          ivy.scale.y = 1.25;
+        }
+        glowSprite(side * 3.4, 4.62, 11.05, 1.15, 0.55);
+      }
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 12, 36, Math.PI), mat(0x4a3875));
       arch.position.set(0, 5.2, 11.6); arch.castShadow = true; scene.add(arch);
       const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 8, 36, Math.PI),
         new THREE.MeshBasicMaterial({ color: 0xffd93b, transparent: true, opacity: 0.85, fog: false }));
@@ -6475,9 +6583,9 @@ function openWorld3D(mode, focus) {
       }
       // Torre delle Stelle: landmark a nord, visibile appena entri.
       const tower = new THREE.Group(); tower.position.set(0, 0, -21.5); scene.add(tower);
-      gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x403064);
+      gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x7a5588);
       gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
-      const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x2e6b8a, 4); spire.rotation.y = Math.PI / 4;
+      const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x3a4a9e, 4); spire.rotation.y = Math.PI / 4;
       const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xffffff, 4); spireSnow.rotation.y = Math.PI / 4;
       for (let i = 0; i < 4; i++) gBox(tower, 0, 2.2 + i * 2.4, 1.74, 0.85, 1.25, 0.08, 0xffd27d, { emissive: 0xffc46b });
       const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 28);
@@ -6497,11 +6605,11 @@ function openWorld3D(mode, focus) {
       // Montagne innevate all'orizzonte: profondità epica, costo zero.
       for (let i = 0; i < 9; i++) {
         const a = Math.PI * (0.72 + i * 0.07);
-        const mx = Math.cos(a) * 46, mz = -Math.abs(Math.sin(a)) * 42 - 6;
-        const mh = 9 + (i % 4) * 3.2;
-        const mount = new THREE.Mesh(new THREE.ConeGeometry(8.5, mh, 5), mat(0x35306b));
+        const mx = Math.cos(a) * 52, mz = -Math.abs(Math.sin(a)) * 44 - 8;
+        const mh = 15 + (i % 4) * 4.5;
+        const mount = new THREE.Mesh(new THREE.ConeGeometry(12, mh, 5), mat(0x45457f));
         mount.position.set(mx, mh / 2 - 0.5, mz); mount.rotation.y = i * 0.7; scene.add(mount);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.4, mh * 0.38, 5), mat(0xffffff));
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, mh * 0.4, 5), mat(0xf2e9ff));
         cap.position.set(mx, mh * 0.82, mz); cap.rotation.y = i * 0.7; scene.add(cap);
       }
       // Aurora boreale: tre nastri trasparenti che ondeggiano nel cielo.
@@ -6528,6 +6636,65 @@ function openWorld3D(mode, focus) {
           transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
         lanterns.userData.noMerge = true; scene.add(lanterns);
         animated.push({ obj: lanterns, kind: 'lanterns', phase: 0 });
+      }
+      // v5.22: nuvole morbide in quota (sprite con alone radiale tinto) e
+      // scintillii sulla neve: profondità con due draw call.
+      for (let i = 0; i < 7; i++) {
+        const cloud = glowSprite(-46 + i * 15, 21 + (i % 3) * 3.2, -52 - (i % 2) * 9, 17 + (i % 3) * 5, 0.1);
+        cloud.material.color.set(0xcfd8ff);
+        cloud.scale.y = cloud.scale.x * 0.32;
+        animated.push({ obj: cloud, kind: 'cloud', phase: i * 1.7, baseX: cloud.position.x });
+      }
+      {
+        const n = 260; const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 17;
+          pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 0.07; pos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const sparkles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6e9, size: 0.07,
+          transparent: true, opacity: 0.75, depthWrite: false }));
+        sparkles.userData.noMerge = true; scene.add(sparkles);
+        animated.push({ obj: sparkles, kind: 'sparkles', phase: 0 });
+      }
+      // v5.22 concept: lanterne a terra lungo il viale, grappoli di cristalli
+      // ai piedi dell'arco e alberi tondi caldi ai lati della piazza.
+      for (const lz of [9.2, 5.4, 1.6, -2.2]) for (const side of [-1, 1]) {
+        const lx = side * 2.25;
+        box(lx, 0.16, lz, 0.34, 0.32, 0.34, 0x2c2145);
+        box(lx, 0.52, lz, 0.26, 0.4, 0.26, 0xffd9a0, { emissive: 0xffb84d });
+        const capL = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.24, 4), mat(0x3a2a63));
+        capL.position.set(lx, 0.84, lz); capL.rotation.y = Math.PI / 4; scene.add(capL);
+        glowSprite(lx, 0.55, lz, 1.25, 0.5);
+        block(lx, lz, 0.24, 0.24);
+      }
+      for (const side of [-1, 1]) {
+        const cx = side * 4.75; const cz = 12.9;
+        for (const [dx, dz, h, col, em] of [[0, 0, 1.25, 0xb48cff, 0x6b3ab8], [0.42, 0.25, 0.85, 0x7dd8ff, 0x2a7ab8],
+            [-0.4, 0.3, 0.7, 0xffd93b, 0xcc8f1a], [0.15, -0.4, 0.55, 0xffb3d9, 0x8f4a6b]]) {
+          const cry = new THREE.Mesh(new THREE.ConeGeometry(0.2, h, 6),
+            mat(col, { emissive: em, transparent: true, opacity: 0.94, roughness: 0.25, metalness: 0.15 }));
+          cry.position.set(cx + side * dx, h / 2, cz + dz);
+          cry.rotation.z = side * dx * 0.35; cry.userData.noMerge = true; scene.add(cry);
+          animated.push({ obj: cry, kind: 'crystal', phase: dx * 4 + side, baseY: h / 2 });
+        }
+        const rock = sphere(cx, 0.14, cz + 0.45, 0.34, 0x4a4468); rock.scale.y = 0.55;
+        glowSprite(cx, 0.6, cz, 1.7, 0.45);
+        block(cx, cz, 0.55, 0.55);
+      }
+      for (const [tx, tz, ts] of [[-10.5, -6.5, 1.15], [10.5, -6.5, 1.05], [-14.5, 1.5, 0.95], [14.5, 1.5, 1.1]]) {
+        cyl(tx, 1.1 * ts, tz, 0.16 * ts, 0.24 * ts, 2.2 * ts, 0x5d3a2a, 9);
+        const crown = sphere(tx, 3.1 * ts, tz, 1.45 * ts, 0x2f7a3a); crown.scale.y = 0.88;
+        const crown2 = sphere(tx + 0.9 * ts, 2.6 * ts, tz + 0.4 * ts, 0.95 * ts, 0x3f9142); crown2.scale.y = 0.85;
+        const crown3 = sphere(tx - 0.85 * ts, 2.7 * ts, tz - 0.3 * ts, 0.9 * ts, 0x276b3f); crown3.scale.y = 0.85;
+        for (let i = 0; i < 6; i++) {
+          const la = i * 2.2;
+          sphere(tx + Math.cos(la) * 1.35 * ts, (2.7 + (i % 3) * 0.35) * ts, tz + Math.sin(la) * 1.35 * ts,
+            0.05, 0xffd9a0, { emissive: 0xffb84d });
+        }
+        glowSprite(tx, 2.9 * ts, tz, 3.4 * ts, 0.28);
+        block(tx, tz, 0.5, 0.5);
       }
       zone(0, 12.4, 3.4, '✦ Arco di Muse World: benvenuto nella piazza dei Muse. Davanti a te il viale luminoso, in fondo la Torre delle Stelle.');
     }
@@ -7839,7 +8006,9 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
       else if (a.kind === 'beam') { a.obj.material.opacity = 0.1 + Math.sin(t * 1.1) * 0.045; a.obj.rotation.y = t * 0.25; }
-      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.13 - a.phase * 0.014) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? dayNight.palette.stars : 1); }
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.22 - a.phase * 0.024) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? dayNight.palette.stars : 1); }
+      else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = 0.05 + 0.07 * (dayNight.palette ? dayNight.palette.lamp : 1); }
+      else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
       else if (a.kind === 'clockHand') a.obj.rotation.z = -t * 0.05;
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
