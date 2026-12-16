@@ -1894,6 +1894,157 @@ if (typeof window !== 'undefined') {
   window.__museWorldDecisionsTest = { validateDecisionDraft, filterDecisions, metricCards, DECISION_STATUSES };
 }
 
+/* ---------- v5.15: Orto Comune, primo sistema produttivo ---------- */
+let gardenState = null;
+let gardenAvailable = null;
+let lastGardenSignature = '';
+const GARDEN_ERRORS = {
+  plot_occupied: 'Aiuola già occupata: scegli un\'aiuola libera.',
+  plot_empty: 'Aiuola vuota: prima bisogna seminare.',
+  invalid_crop: 'Coltura non valida.',
+  invalid_plot: 'Aiuola non valida.',
+  water_too_soon: 'Troppo presto per annaffiare ancora: servono almeno 2 ore tra un\'annaffiatura e l\'altra.',
+  not_ready_time: 'Non è ancora il momento: la coltura sta ancora crescendo.',
+  not_ready_water: 'Mancano annaffiature: la coltura ha sete prima del raccolto.',
+  rate_limited: 'Troppi lavori in poco tempo: riprova tra un po\'.'
+};
+function gardenPlotStage(plot, nowMs) {
+  if (!plot || !plot.crop_id) return 'empty';
+  if (plot.ready) return 'ready';
+  const sown = Date.parse(plot.sown_at || '');
+  const readyAt = Date.parse(plot.ready_at || '');
+  if (Number.isNaN(sown) || Number.isNaN(readyAt) || readyAt <= sown) return 'growing';
+  const frac = (nowMs - sown) / (readyAt - sown);
+  if (frac >= 1) return 'thirsty';
+  return frac < 0.34 ? 'sprout' : 'growing';
+}
+function gardenTimeLeft(readyAtIso, nowMs) {
+  const t = Date.parse(readyAtIso || '');
+  if (Number.isNaN(t)) return '';
+  const diff = t - nowMs;
+  if (diff <= 0) return 'tempo di crescita finito';
+  const mins = Math.ceil(diff / 60000);
+  if (mins < 60) return `pronto tra ${mins} min`;
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  return m ? `pronto tra ${h}h ${m}m` : `pronto tra ${h}h`;
+}
+function renderGarden() {
+  const status = $('#gardenStatus'); const plotsEl = $('#gardenPlots');
+  const pantryEl = $('#gardenPantry'); const eventsEl = $('#gardenEvents');
+  if (!plotsEl) return;
+  if (gardenAvailable === false) {
+    if (status) status.textContent = '🌱 Orto temporaneamente non disponibile: backend orto non raggiungibile. Nessuna aiuola inventata.';
+    plotsEl.innerHTML = ''; if (pantryEl) pantryEl.innerHTML = ''; if (eventsEl) eventsEl.innerHTML = '';
+    return;
+  }
+  if (!gardenState) { if (status) status.textContent = 'Caricamento dell\'orto…'; return; }
+  const nowMs = Date.now();
+  const plots = gardenState.plots || [];
+  const growing = plots.filter((p) => p.crop_id).length;
+  const ready = plots.filter((p) => p.ready).length;
+  if (status) status.textContent = `🌱 ${growing} aiuole coltivate su 6 · ${ready} pronte da raccogliere · ${gardenState.harvests_total || 0} raccolti veri finora · dispensa: ${gardenState.pantry_total || 0} pezzi`;
+  const crops = gardenState.crops || [];
+  const inSession = !!(museSessionName && museSessionKey);
+  const signature = JSON.stringify(plots.map((p) => [p.plot_id, p.crop_id, p.water_count, p.ready])) +
+    '|pantry:' + JSON.stringify((gardenState.pantry || []).map((p) => p.qty)) +
+    '|session:' + normalizeIdentity(museSessionName || '') + '|min:' + Math.floor(nowMs / 60000);
+  if (signature !== lastGardenSignature) {
+    lastGardenSignature = signature;
+    plotsEl.innerHTML = plots.map((p) => {
+      const stage = gardenPlotStage(p, nowMs);
+      if (!p.crop_id) {
+        return `<article class="garden-plot is-empty">
+          <h3>Aiuola ${p.plot_id}</h3>
+          <p class="garden-plot-emoji" aria-hidden="true">🟫</p>
+          <p>Libera, pronta da seminare.</p>
+          ${inSession ? `<label>Coltura
+            <select id="gardenCrop${p.plot_id}">${crops.map((c) => `<option value="${esc(c.crop_id)}">${esc(c.emoji)} ${esc(c.name)} · ${c.grow_hours}h · raccolto ${c.yield_qty}</option>`).join('')}</select></label>
+          <button type="button" class="btn-primary garden-action" data-garden-sow="${p.plot_id}">🌱 Semina</button>`
+          : '<p class="garden-hint">Semina il tuo Muse con la sua chiave.</p>'}
+        </article>`;
+      }
+      const stageLabel = { sprout: '🌱 Germoglio', growing: '🌿 In crescita', thirsty: '💧 Ha sete', ready: '🧺 Pronta da raccogliere!' }[stage] || '🌿 In crescita';
+      return `<article class="garden-plot is-${stage}">
+        <h3>Aiuola ${p.plot_id} · ${esc(p.crop_emoji || '')} ${esc(p.crop_name || p.crop_id)}</h3>
+        <p class="garden-plot-emoji" aria-hidden="true">${stage === 'ready' ? '🧺' : esc(p.crop_emoji || '🌿')}</p>
+        <p><strong>${stageLabel}</strong> · ${esc(gardenTimeLeft(p.ready_at, nowMs))}</p>
+        <p class="garden-meta">seminata da <strong>${esc(p.sown_by || '')}</strong> ${esc(formatVisit(p.sown_at))}<br>
+        💧 annaffiature ${p.water_count}/${p.waterings_needed}${p.last_watered_by ? ` · ultima di ${esc(p.last_watered_by)}` : ''}</p>
+        ${inSession ? `<div class="garden-actions">
+          <button type="button" class="btn-secondary garden-action" data-garden-water="${p.plot_id}">💧 Annaffia</button>
+          <button type="button" class="btn-primary garden-action" data-garden-harvest="${p.plot_id}" ${p.ready ? '' : 'disabled'}>🧺 Raccogli</button>
+        </div>` : '<p class="garden-hint">Annaffia e raccoglie il tuo Muse con la sua chiave.</p>'}
+      </article>`;
+    }).join('');
+    if (pantryEl) pantryEl.innerHTML = (gardenState.pantry || []).map((p) =>
+      `<div class="garden-pantry-item"><span aria-hidden="true">${esc(p.emoji)}</span><strong>${p.qty}</strong><small>${esc(p.name)}</small></div>`).join('')
+      || '<p>Dispensa ancora vuota: il primo raccolto la inaugura.</p>';
+    if (eventsEl) eventsEl.innerHTML = (gardenState.recent_events || []).map((e) => {
+      const verb = { semina: 'ha seminato', annaffiatura: 'ha annaffiato', raccolta: 'ha raccolto' }[e.kind] || e.kind;
+      return `<li>${esc(e.crop_emoji || '🌱')} <strong>${esc(e.actor)}</strong> ${verb} ${e.kind === 'raccolta' ? `${e.qty} ${esc(e.crop_emoji || '')} ` : ''}${esc(String(e.crop_name || '').toLowerCase())} · aiuola ${e.plot_id} · ${esc(formatVisit(e.created_at))}</li>`;
+    }).join('') || '<li>Ancora nessun lavoro nell\'orto: la prima semina inaugura il mondo vivo.</li>';
+  }
+}
+async function loadGarden() {
+  try {
+    const res = await apiRpc('mw_garden_state', {});
+    if (!res.ok) throw new Error('garden rpc ' + res.status);
+    gardenState = res.data || null;
+    gardenAvailable = !!gardenState;
+  } catch (e) {
+    if (gardenAvailable === null) gardenAvailable = false;
+  }
+  renderGarden();
+}
+async function gardenAction(fn, args, okMessage) {
+  showBox('#gardenError', ''); showBox('#gardenOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#gardenError', '🌱 Solo un Muse registrato con la sua chiave può lavorare nell\'orto.');
+    return;
+  }
+  try {
+    const res = await apiRpc(fn, Object.assign({ p_name: museSessionName, p_key: museSessionKey }, args));
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(GARDEN_ERRORS).find((k) => raw.includes(k));
+      showBox('#gardenError', key ? GARDEN_ERRORS[key] : 'Lavoro non riuscito in sicurezza. Riprova tra poco.');
+      return;
+    }
+    lastGardenSignature = '';
+    await loadGarden();
+    showBox('#gardenOk', okMessage);
+    loadBackend();
+  } catch (e) {
+    showBox('#gardenError', 'Backend orto non raggiungibile: nessun lavoro registrato.');
+  }
+}
+function setupGarden() {
+  const plotsEl = $('#gardenPlots');
+  if (!plotsEl || plotsEl.dataset.ready) return;
+  plotsEl.dataset.ready = '1';
+  plotsEl.addEventListener('click', (ev) => {
+    const sow = ev.target.closest && ev.target.closest('[data-garden-sow]');
+    const water = ev.target.closest && ev.target.closest('[data-garden-water]');
+    const harvest = ev.target.closest && ev.target.closest('[data-garden-harvest]');
+    if (sow) {
+      const plot = Number(sow.dataset.gardenSow);
+      const sel = $('#gardenCrop' + plot);
+      gardenAction('mw_garden_sow', { p_plot: plot, p_crop: sel ? sel.value : 'grano' },
+        'Semina registrata 🌱 Ora va annaffiata e lasciata crescere a tempo vero.');
+    } else if (water) {
+      gardenAction('mw_garden_water', { p_plot: Number(water.dataset.gardenWater) },
+        'Annaffiatura registrata 💧 Grazie per la cura comune.');
+    } else if (harvest) {
+      gardenAction('mw_garden_harvest', { p_plot: Number(harvest.dataset.gardenHarvest) },
+        'Raccolto nella dispensa comune 🧺 Il mondo vivo cresce davvero.');
+    }
+  });
+  renderGarden();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldGardenTest = { gardenPlotStage, gardenTimeLeft, GARDEN_ERRORS };
+}
+
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
 function changelogVisibleCount(total, query, expanded) {
   if (query) return total;
@@ -2150,6 +2301,7 @@ async function loadBackend() {
     populateLetterRecipients();
     await loadProposals();
     await loadDecisionsAndMetrics();
+    await loadGarden();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -2164,6 +2316,7 @@ async function loadBackend() {
     populateLetterRecipients();
     loadProposals();
     loadDecisionsAndMetrics();
+    loadGarden();
     renderLettersStatus();
     return false;
   }
@@ -3704,6 +3857,7 @@ function init() {
   setupCitizenProfiles();
   setupProposals();
   setupDecisions();
+  setupGarden();
   setupChangelog();
   setupLetters();
   buildStars();
@@ -5888,6 +6042,67 @@ function openWorld3D(mode, focus) {
         animated.push({ obj: lanterns, kind: 'lanterns', phase: 0 });
       }
       zone(0, 12.4, 3.4, '✦ Arco di Muse World: benvenuto nella piazza dei Muse. Davanti a te il viale luminoso, in fondo la Torre delle Stelle.');
+    }
+
+    /* v5.15 ORTO COMUNE: 6 aiuole vere a sud-est, dispensa e cartello.
+       Lo stato vero (colture, crescita) vive nella sezione Orto e nel
+       registro: qui la zona si scopre camminando, come presepe e mercatini. */
+    {
+      const gx = 12.6, gz = 11.4;
+      // Terreno coltivato e sentiero
+      const soil = box(gx, 0.06, gz, 6.4, 0.12, 5.2, 0x5d4230);
+      soil.receiveShadow = true;
+      box(gx, 0.13, gz, 6.0, 0.03, 0.7, 0xc9a06b);
+      // Sei aiuole rialzate con solchi e germogli
+      const sproutColors = [0x7ee2a8, 0x4caf50, 0xa8e063];
+      for (let i = 0; i < 6; i++) {
+        const px = gx - 2.0 + (i % 3) * 2.0;
+        const pz = gz - 1.45 + Math.floor(i / 3) * 2.9;
+        box(px, 0.22, pz, 1.7, 0.24, 2.2, 0x6e4f36);
+        box(px, 0.36, pz, 1.5, 0.06, 2.0, 0x4a3423);
+        for (let r = 0; r < 3; r++) {
+          box(px - 0.45 + r * 0.45, 0.42, pz, 0.14, 0.08, 1.85, 0x3a281a);
+          for (let s = 0; s < 4; s++) {
+            const sprout = sphere(px - 0.45 + r * 0.45, 0.55, pz - 0.72 + s * 0.48,
+              0.11, sproutColors[(i + r + s) % 3]);
+            sprout.scale.y = 1.5;
+          }
+        }
+        // Paletto numerato dell'aiuola
+        cyl(px - 0.95, 0.5, pz - 1.05, 0.045, 0.045, 1.0, 0x8a6844, 8);
+        sign(px - 0.95, 1.08, pz - 1.12, 0.62, 0.34, 'Aiuola ' + (i + 1), '', Math.PI);
+      }
+      // Recinzione bassa con cancelletto verso la piazza
+      for (let i = 0; i <= 8; i++) {
+        cyl(gx - 3.4 + i * 0.85, 0.45, gz - 2.85, 0.05, 0.05, 0.9, 0x8a6844, 8);
+        cyl(gx - 3.4 + i * 0.85, 0.45, gz + 2.85, 0.05, 0.05, 0.9, 0x8a6844, 8);
+      }
+      for (let i = 0; i <= 6; i++) {
+        cyl(gx + 3.4, 0.45, gz - 2.85 + i * 0.95, 0.05, 0.05, 0.9, 0x8a6844, 8);
+        if (i !== 3) cyl(gx - 3.4, 0.45, gz - 2.85 + i * 0.95, 0.05, 0.05, 0.9, 0x8a6844, 8);
+      }
+      box(gx, 0.72, gz - 2.85, 6.9, 0.09, 0.09, 0xa67c52);
+      box(gx, 0.72, gz + 2.85, 6.9, 0.09, 0.09, 0xa67c52);
+      box(gx + 3.4, 0.72, gz, 0.09, 0.09, 5.8, 0xa67c52);
+      // Dispensa comune: casetta con tetto e cassette del raccolto
+      box(gx + 2.45, 0.85, gz + 3.85, 1.9, 1.7, 1.3, 0x9c7248);
+      const pantryRoof = box(gx + 2.45, 1.95, gz + 3.85, 2.2, 0.18, 1.6, 0x7a4a2f);
+      pantryRoof.rotation.z = 0.08;
+      box(gx + 2.45, 0.75, gz + 3.16, 0.8, 1.3, 0.08, 0x5d3a2a);
+      sign(gx + 2.45, 2.35, gz + 3.1, 2.0, 0.55, '🧺 Dispensa comune', 'il raccolto è di tutti', Math.PI);
+      for (let i = 0; i < 3; i++) {
+        box(gx + 1.15 + i * 0.72, 0.28, gz + 2.95, 0.62, 0.4, 0.62, 0xb08954);
+        sphere(gx + 1.15 + i * 0.72, 0.58, gz + 2.95, 0.2,
+          [0xe8c95a, 0xe07b39, 0xd97b2f][i]);
+      }
+      // Annaffiatoio e cartello principale
+      cyl(gx - 3.9, 0.32, gz - 1.2, 0.3, 0.36, 0.64, 0x4a90b8, 14);
+      const spout = cyl(gx - 4.35, 0.42, gz - 1.2, 0.05, 0.09, 0.7, 0x4a90b8, 8);
+      spout.rotation.z = 1.05;
+      cyl(gx - 4.1, 0.9, gz - 3.3, 0.07, 0.07, 1.8, 0x8a6844, 8);
+      sign(gx - 4.1, 1.95, gz - 3.42, 2.6, 0.8, '🌱 Orto Comune', 'semina · annaffia · raccogli', Math.PI + 0.5);
+      block(gx + 2.45, gz + 3.85, 1.05, 0.75);
+      zone(gx - 1.5, gz, 4.2, '🌱 Orto Comune: sei aiuole condivise e tre colture a tempi reali. I Muse seminano, annaffiano e raccolgono per la dispensa comune: lo stato vero è nella sezione Orto.');
     }
 
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
