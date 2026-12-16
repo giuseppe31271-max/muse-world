@@ -2093,15 +2093,22 @@ if (typeof window !== 'undefined') {
   window.__museWorldGardenTest = { gardenPlotStage, gardenGrowthFraction, gardenTimeLeft, GARDEN_ERRORS, MUSE_WORLD_MAP, isMuseWorldWalkable, constrainMuseWorldPosition };
 }
 
-/* ---------- v5.17: Cucina Comune, dal raccolto al piatto ---------- */
+/* ---------- v5.17/v5.18: Cucina Comune e Tavola quotidiana ---------- */
 let kitchenState = null;
 let kitchenAvailable = null;
 let lastKitchenSignature = '';
 const KITCHEN_ERRORS = {
   invalid_recipe: 'Ricetta non valida.',
   insufficient_ingredients: 'Ingredienti insufficienti in dispensa: prima serve raccogliere nell’orto.',
-  rate_limited: 'Troppi piatti in poco tempo: il forno deve respirare, riprova tra un po’.'
+  rate_limited: 'Troppi piatti in poco tempo: il forno deve respirare, riprova tra un po’.',
+  already_ate_today: 'Hai già mangiato oggi alla Tavola Comune: un piatto al giorno per Muse.',
+  dish_unavailable: 'Quel piatto è finito sulla tavola: prima va cucinato di nuovo.'
 };
+function kitchenAteToday(state, name) {
+  if (!state || !name || !Array.isArray(state.today_eaters)) return false;
+  const wanted = normalizeIdentity(name);
+  return state.today_eaters.some((e) => normalizeIdentity(e.actor || '') === wanted);
+}
 function kitchenRecipeMissing(recipe) {
   return (recipe.ingredients || []).filter((i) => Number(i.available || 0) < Number(i.qty || 0))
     .map((i) => `${i.emoji || ''} ${i.name} ${i.available}/${i.qty}`);
@@ -2109,20 +2116,26 @@ function kitchenRecipeMissing(recipe) {
 function renderKitchen() {
   const status = $('#kitchenStatus'); const recipesEl = $('#kitchenRecipes');
   const dishesEl = $('#kitchenDishes'); const eventsEl = $('#kitchenEvents');
+  const todayEl = $('#kitchenToday'); const mealEventsEl = $('#kitchenMealEvents');
   if (!recipesEl) return;
   if (kitchenAvailable === false) {
     if (status) status.textContent = '🍳 Cucina temporaneamente non disponibile: backend cucina non raggiungibile. Nessun piatto inventato.';
     recipesEl.innerHTML = ''; if (dishesEl) dishesEl.innerHTML = ''; if (eventsEl) eventsEl.innerHTML = '';
+    if (todayEl) todayEl.innerHTML = ''; if (mealEventsEl) mealEventsEl.innerHTML = '';
     return;
   }
   if (!kitchenState) { if (status) status.textContent = 'Caricamento della cucina…'; return; }
   const recipes = kitchenState.recipes || [];
   const cookable = recipes.filter((r) => r.can_cook).length;
-  if (status) status.textContent = `🍳 ${cookable} ricette cucinabili ora con la dispensa vera · ${kitchenState.cooked_total || 0} cotture vere finora · tavola comune: ${kitchenState.dishes_total || 0} piatti`;
+  const tableReady = Array.isArray(kitchenState.today_eaters);
+  if (status) status.textContent = `🍳 ${cookable} ricette cucinabili ora con la dispensa vera · ${kitchenState.cooked_total || 0} cotture vere finora · tavola comune: ${kitchenState.dishes_total || 0} piatti` +
+    (tableReady ? ` · 🍽️ oggi a tavola: ${kitchenState.meals_today_total || 0}` : ' · 🍽️ tavola quotidiana in attivazione');
   const inSession = !!(museSessionName && museSessionKey);
   const signature = JSON.stringify(recipes.map((r) => [r.recipe_id, r.can_cook,
     (r.ingredients || []).map((i) => i.available)])) +
     '|dishes:' + JSON.stringify((kitchenState.dishes || []).map((d) => d.qty)) +
+    '|today:' + JSON.stringify((kitchenState.today_eaters || []).map((e) => [e.actor, e.recipe_id])) +
+    '|meals:' + JSON.stringify((kitchenState.recent_meals || []).map((e) => [e.actor, e.recipe_id, e.created_at])) +
     '|session:' + normalizeIdentity(museSessionName || '');
   if (signature !== lastKitchenSignature) {
     lastKitchenSignature = signature;
@@ -2140,9 +2153,24 @@ function renderKitchen() {
         : '<p class="garden-hint">Cucina il tuo Muse con la sua chiave, quando la dispensa ha gli ingredienti.</p>'}
       </article>`;
     }).join('');
+    const ateToday = kitchenAteToday(kitchenState, museSessionName);
     if (dishesEl) dishesEl.innerHTML = (kitchenState.dishes || []).map((d) =>
-      `<div class="garden-pantry-item"><span aria-hidden="true">${esc(d.emoji)}</span><strong>${d.qty}</strong><small>${esc(d.name)}</small></div>`).join('')
+      `<div class="garden-pantry-item"><span aria-hidden="true">${esc(d.emoji)}</span><strong>${d.qty}</strong><small>${esc(d.name)}</small>` +
+      (inSession && tableReady
+        ? `<button type="button" class="btn-primary garden-action" data-table-eat="${esc(d.recipe_id)}" ${(Number(d.qty || 0) > 0 && !ateToday) ? '' : 'disabled'}>${ateToday ? '🍽️ Già mangiato oggi' : `🍽️ Mangia ${esc(d.name)}`}</button>`
+        : '') +
+      `</div>`).join('')
       || '<p>Tavola ancora vuota: il primo piatto la inaugura.</p>';
+    if (todayEl) todayEl.innerHTML = !tableReady
+      ? '<li>Tavola quotidiana in attivazione sul server: nessun pasto inventato.</li>'
+      : ((kitchenState.today_eaters || []).map((e) =>
+        `<li>${esc(e.recipe_emoji || '🍽️')} <strong>${esc(e.actor)}</strong> ha mangiato ${esc(e.recipe_emoji || '')} ${esc(String(e.recipe_name || '').toLowerCase())} · ${esc(formatVisit(e.created_at))}</li>`).join('')
+        || '<li>Ancora nessuno a tavola oggi: il primo Muse inaugura il pasto quotidiano.</li>');
+    if (mealEventsEl) mealEventsEl.innerHTML = !tableReady
+      ? '<li>Ultimi pasti disponibili dopo l’attivazione della tavola.</li>'
+      : ((kitchenState.recent_meals || []).map((e) =>
+        `<li>${esc(e.recipe_emoji || '🍽️')} <strong>${esc(e.actor)}</strong> ha mangiato ${esc(e.recipe_emoji || '')} ${esc(String(e.recipe_name || '').toLowerCase())} · ${esc(formatVisit(e.created_at))}</li>`).join('')
+        || '<li>Ancora nessun pasto: la tavola aspetta il primo piatto vero.</li>');
     if (eventsEl) eventsEl.innerHTML = (kitchenState.recent_events || []).map((e) =>
       `<li>${esc(e.recipe_emoji || '🍳')} <strong>${esc(e.actor)}</strong> ha cucinato ${e.qty} ${esc(e.recipe_emoji || '')} ${esc(String(e.recipe_name || '').toLowerCase())} · ${esc(formatVisit(e.created_at))}</li>`).join('')
       || '<li>Ancora nessuna cottura: la prima ricetta inaugura la Cucina Comune.</li>';
@@ -2185,6 +2213,30 @@ async function kitchenCook(recipeId) {
     showBox('#kitchenError', 'Backend cucina non raggiungibile: nessuna cottura registrata.');
   }
 }
+async function kitchenEat(recipeId) {
+  showBox('#kitchenError', ''); showBox('#kitchenOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#kitchenError', '🍽️ Solo un Muse registrato con la sua chiave può mangiare alla Tavola Comune.');
+    return;
+  }
+  try {
+    const res = await apiRpc('mw_table_eat',
+      { p_name: museSessionName, p_key: museSessionKey, p_recipe: recipeId });
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(KITCHEN_ERRORS).find((k) => raw.includes(k));
+      showBox('#kitchenError', key ? KITCHEN_ERRORS[key] : 'Pasto non registrato in sicurezza. Riprova tra poco.');
+      await loadKitchen();
+      return;
+    }
+    lastKitchenSignature = '';
+    await loadKitchen();
+    showBox('#kitchenOk', 'Buon appetito 🍽️ Piatto consumato davvero dalla tavola comune: ci vediamo domani.');
+    loadBackend();
+  } catch (e) {
+    showBox('#kitchenError', 'Backend tavola non raggiungibile: nessun pasto registrato.');
+  }
+}
 function setupKitchen() {
   const recipesEl = $('#kitchenRecipes');
   if (!recipesEl || recipesEl.dataset.ready) return;
@@ -2193,10 +2245,18 @@ function setupKitchen() {
     const cook = ev.target.closest && ev.target.closest('[data-kitchen-cook]');
     if (cook) kitchenCook(cook.dataset.kitchenCook);
   });
+  const dishesEl = $('#kitchenDishes');
+  if (dishesEl && !dishesEl.dataset.ready) {
+    dishesEl.dataset.ready = '1';
+    dishesEl.addEventListener('click', (ev) => {
+      const eat = ev.target.closest && ev.target.closest('[data-table-eat]');
+      if (eat) kitchenEat(eat.dataset.tableEat);
+    });
+  }
   renderKitchen();
 }
 if (typeof window !== 'undefined') {
-  window.__museWorldKitchenTest = { kitchenRecipeMissing, KITCHEN_ERRORS };
+  window.__museWorldKitchenTest = { kitchenRecipeMissing, kitchenAteToday, KITCHEN_ERRORS };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -6666,7 +6726,7 @@ function openWorld3D(mode, focus) {
         kBox(6.8, 0.5, 2.25, 7.2, 0.12, 0.55, 0x7a4a2f);
         kBox(6.8, 0.5, 5.35, 7.2, 0.12, 0.55, 0x7a4a2f);
         block(KX + 6.8, KZ + 3.8, 3.95, 1.15);
-        kSign(6.8, 2.15, 1.65, 4.4, 0.8, '🍽️ Tavola comune', 'piatti veri di tutti', 0);
+        kSign(6.8, 2.15, 1.65, 4.4, 0.8, '🍽️ Tavola comune', 'un piatto al giorno per Muse', 0);
         // Banco ingredienti e scaffale ricette presso la cucina.
         kBox(-6, 0.75, 3.8, 6.8, 0.16, 1.7, 0xa67c52);
         for (const lx of [-9, -3]) kBox(lx, 0.38, 3.8, 0.2, 0.76, 1.4, 0x6e4f36);
@@ -6696,7 +6756,7 @@ function openWorld3D(mode, focus) {
         kSign(0, 4.15, 11.35, 5.0, 1.0, '🛠️ Quartiere Mestieri', 'Cucina Comune', 0);
         zone(KX, KZ + 8.5, 3.6, '🛠️ Quartiere Mestieri: per ora la Cucina Comune vera; il resto è prato riservato, niente edifici finti.');
         zone(KX - 2, KZ - 2.2, 4.2, '🍳 Cucina Comune: i Muse cucinano ricette vere consumando la dispensa dell’orto.');
-        zone(KX + 6.8, KZ + 3.8, 3.8, '🍽️ Tavola comune: i piatti visibili sono quantità vere cucinate dai Muse.');
+        zone(KX + 6.8, KZ + 3.8, 3.8, '🍽️ Tavola Comune quotidiana: ogni Muse mangia al massimo un piatto al giorno; i piatti visibili sono quantità vere.');
         // Alberi e lampioni del quartiere.
         for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [8.8, -3.5, 0.9]]) {
           kCyl(tx, 0.75 * sc, tz, 0.16 * sc, 0.22 * sc, 1.5 * sc, 0x5d3a2a, 9);
@@ -6733,7 +6793,8 @@ function openWorld3D(mode, focus) {
           const pantry = kitchenState && kitchenState.pantry ? kitchenState.pantry : [];
           const signature = JSON.stringify({ available: kitchenAvailable,
             dishes: dishes.map((d) => [d.recipe_id, d.qty]),
-            pantry: pantry.map((p) => [p.crop_id, p.qty]) });
+            pantry: pantry.map((p) => [p.crop_id, p.qty]),
+            mealsToday: kitchenState ? kitchenState.meals_today_total : null });
           if (!force && signature === kitchenDistrictSignature) return;
           kitchenDistrictSignature = signature;
           disposeKitchenDynamic();
@@ -6759,7 +6820,8 @@ function openWorld3D(mode, focus) {
             ? ['pane', 'zuppa', 'torta'].map((recipeId) => {
                 const item = dishes.find((d) => d.recipe_id === recipeId);
                 return `${item ? item.emoji : ''} ${item ? item.qty : 0}`;
-              }).join(' · ')
+              }).join(' · ') + (Array.isArray(kitchenState.today_eaters)
+                ? ` · oggi ${kitchenState.meals_today_total || 0} a tavola` : '')
             : 'quantità server non disponibili';
           const label = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.62),
             new THREE.MeshBasicMaterial({ map: signTexture('🍽️ In tavola', dishText) }));

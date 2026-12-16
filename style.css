@@ -1461,3 +1461,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 .kitchen-recipe h3{margin:0 0 6px;font-size:1rem}
 .kitchen-recipe-emoji{font-size:2.2rem;margin:4px 0}
 @media (max-width:760px){.kitchen-recipes{grid-template-columns:1fr}}
+
+/* v5.18 Tavola Comune quotidiana */
+.kitchen-today-title{margin:16px 0 6px;font-size:1rem}
+.garden-pantry-item .garden-action{margin-top:8px;width:100%}
