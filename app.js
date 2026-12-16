@@ -3061,7 +3061,11 @@ function setupWorld3D() {
       concertToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       concertToggle.innerHTML = collapsed ? '🎄 Concerto <span aria-hidden="true">▸</span>' : '🎄 Concerto <span aria-hidden="true">▾</span>';
     };
-    if (window.matchMedia('(max-width: 700px)').matches) setConcertCollapsed(true);
+    /* v5.9.1: overlay concerto collassato di default (espandibile) così
+         non copre la prima vista; durante porte/live resta aperto. */
+      const concertPhaseNow = window.MuseWorldConcert
+        ? window.MuseWorldConcert.stateAt(window.MuseWorldConcert.nowMs()).phase : 'before';
+      setConcertCollapsed(!['doors', 'live', 'closing'].includes(concertPhaseNow));
     concertToggle.addEventListener('click', () => {
       setConcertCollapsed(!concertOverlay.classList.contains('is-collapsed'));
     });
@@ -3224,7 +3228,15 @@ function openWorld3D(mode, focus) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(mode === 'casa' ? 0x241a3d : 0x141735);
   scene.fog = new THREE.Fog(mode === 'casa' ? 0x241a3d : 0x23204d, mode === 'casa' ? 16 : 34, mode === 'casa' ? 42 : 88);
-  const camera = new THREE.PerspectiveCamera(68, holder.clientWidth / Math.max(1, holder.clientHeight), 0.1, 120);
+  /* v5.9.1 camera ampia: il FOV verticale fisso stringeva troppo la vista
+     orizzontale su mobile verticale (cose "addosso"). Ora il FOV si adatta
+     all'aspect ratio: desktop resta naturale, portrait si allarga. */
+  const cameraFovForAspect = (aspect) => {
+    if (mode === 'casa') return aspect >= 1.25 ? 64 : aspect >= 0.9 ? 70 : aspect >= 0.65 ? 76 : 82;
+    return aspect >= 1.25 ? 70 : aspect >= 0.9 ? 76 : aspect >= 0.65 ? 84 : 90;
+  };
+  const initialAspect = holder.clientWidth / Math.max(1, holder.clientHeight);
+  const camera = new THREE.PerspectiveCamera(cameraFovForAspect(initialAspect), initialAspect, 0.1, 140);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 700;
   const maxPixelRatio = Math.min(isSmallScreen ? 1.65 : 2, window.devicePixelRatio || 1);
@@ -4482,7 +4494,7 @@ function openWorld3D(mode, focus) {
   }
 
   let start = { x: 0, z: 9, yaw: 0 };
-  let bounds = { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 18.2 };
+  let bounds = { minX: -18.2, maxX: 18.2, minZ: -18.2, maxZ: 20.3 };
 
   if (mode === 'piazza') {
     // Cielo serale a gradiente + suolo dipinto: pavimentazione, percorsi
@@ -4864,10 +4876,10 @@ function openWorld3D(mode, focus) {
         for (const side of [-1, 1]) {
           const ob = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.55, 6),
             mat(i % 2 ? 0x7dd8ff : 0xffd93b, { emissive: i % 2 ? 0x2a7ab8 : 0xcc8f1a, transparent: true, opacity: 0.92 }));
-          ob.position.set(side * 2.7, 0.98, z); ob.rotation.y = i * 0.5; ob.userData.noMerge = true; scene.add(ob);
-          cyl(side * 2.7, 0.18, z, 0.42, 0.52, 0.36, 0x46345e, 8);
+          ob.position.set(side * 3.15, 0.98, z); ob.rotation.y = i * 0.5; ob.userData.noMerge = true; scene.add(ob);
+          cyl(side * 3.15, 0.18, z, 0.42, 0.52, 0.36, 0x46345e, 8);
           animated.push({ obj: ob, kind: 'crystal', phase: i * 1.3 + side, baseY: 0.98 });
-          block(side * 2.7, z, 0.45, 0.45);
+          block(side * 3.15, z, 0.45, 0.45);
         }
       }
       // Anelli runici luminosi al centro: pulsano piano, guidano lo sguardo.
@@ -4977,7 +4989,10 @@ function openWorld3D(mode, focus) {
     } else {
       // Ingresso neutro, fuori dalle zone con caption contestuale:
       // gli angoli della piazza si scoprono camminando, senza spoiler testuali.
-      start = { x: 0, z: 14.8, yaw: 0, pitch: 0.06 };
+      /* v5.9.1: spawn arretrato quasi al bordo sud, così arco, viale,
+         centro e Torre delle Stelle entrano insieme nella prima vista
+         invece di avere le cose troppo vicine. */
+      start = { x: 0, z: 19.6, yaw: 0, pitch: 0.01 };
     }
     caption.textContent = '🏮 Benvenuto in piazza: muoviti con calma e scopri gli angoli camminando.';
   } else {
@@ -5162,6 +5177,7 @@ function openWorld3D(mode, focus) {
   const onResize = () => {
     if (!world3dState) return;
     camera.aspect = holder.clientWidth / Math.max(1, holder.clientHeight);
+    camera.fov = cameraFovForAspect(camera.aspect);
     camera.updateProjectionMatrix();
     renderer.setSize(holder.clientWidth, holder.clientHeight);
   };
@@ -5226,7 +5242,11 @@ function openWorld3D(mode, focus) {
         else player.z = b.z + Math.sign(dz || 1) * (b.hd + 0.38);
       }
     }
-    camera.position.set(player.x, 1.68 + Math.sin(t * 7) * (len > 0.01 ? 0.018 : 0), player.z);
+    /* v5.9.1: in piazza occhi più alti (2,55) per una vista ampia e
+       leggibile; in casa resta l'altezza naturale 1,68. Movimento e
+       joystick invariati. */
+    const eyeHeight = mode === 'piazza' ? 2.55 : 1.68;
+    camera.position.set(player.x, eyeHeight + Math.sin(t * 7) * (len > 0.01 ? 0.018 : 0), player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
     camera.rotation.x = player.pitch;
