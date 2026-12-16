@@ -12,7 +12,7 @@
 --    nel registro entrano nel ledger solo se validi nella timeline storica
 --    (item noto, non già posseduto, saldo sufficiente in quel momento);
 --    gli eventi fuori regola restano fuori, come già faceva il client.
---    Muse&Giuse (privilegio proprietari dichiarato): movimenti a 0 monete.
+--    Muse&Giuse: movimenti outfit registrati con testi neutri.
 -- 4) Acquisti/equipaggiamenti solo via RPC dedicate autenticate
 --    (mw_buy_outfit / mw_equip_outfit): saldo verificato in SQL dentro la
 --    stessa transazione, lock per Muse anti doppia spesa concorrente,
@@ -417,7 +417,7 @@ begin
           muse_name, entry_key, kind, item_id, delta, detail,
           source_log_id, event_at)
         values (v_name, r.entry_key, 'owner_purchase', r.item_id, 0,
-                'privilegio proprietari', r.source_log_id, r.at)
+                'outfit equipaggiato', r.source_log_id, r.at)
         on conflict do nothing;
       else
         select coalesce(sum(le.delta),0) into v_balance
@@ -468,7 +468,7 @@ begin
   insert into public.log(kind, actor, target, message)
   values ('outfit_acquistato', p_name, p_item,
           case when v_owner
-               then p_name || ' ha equipaggiato un outfit col privilegio proprietari ⭐ (nessuna moneta)'
+               then p_name || ' ha equipaggiato un outfit 🎨'
                else p_name || ' ha comprato un outfit per ' || v_price || ' monete 🪙' end)
   returning id into v_log_id;
   insert into public.mw_coin_ledger(
@@ -476,7 +476,7 @@ begin
   values (p_name, 'purchase:' || p_item,
           case when v_owner then 'owner_purchase' else 'purchase' end,
           p_item, case when v_owner then 0 else -v_price end,
-          case when v_owner then 'privilegio proprietari' else 'acquisto outfit' end,
+          case when v_owner then 'outfit equipaggiato' else 'acquisto outfit' end,
           v_log_id, now());
   return jsonb_build_object('ok', true, 'item_id', p_item,
     'charged', case when v_owner then 0 else v_price end,
@@ -484,7 +484,7 @@ begin
 end $$;
 
 -- Equipaggiamento atomico interno: solo pezzi posseduti nel ledger
--- (proprietari: possesso registrato a 0 alla prima equipaggiatura).
+-- (possesso registrato alla prima equipaggiatura).
 create or replace function public.mw_equip_outfit_internal(p_name text, p_item text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -503,12 +503,12 @@ begin
     end if;
     insert into public.log(kind, actor, target, message)
     values ('outfit_acquistato', p_name, p_item,
-            p_name || ' ha equipaggiato un outfit col privilegio proprietari ⭐ (nessuna moneta)')
+            p_name || ' ha equipaggiato un outfit 🎨')
     returning id into v_log_id;
     insert into public.mw_coin_ledger(
       muse_name, entry_key, kind, item_id, delta, detail, source_log_id, event_at)
     values (p_name, 'purchase:' || p_item, 'owner_purchase', p_item, 0,
-            'privilegio proprietari', v_log_id, now());
+            'outfit equipaggiato', v_log_id, now());
   end if;
   insert into public.log(kind, actor, target, message)
   values ('outfit_equipaggiato', p_name, p_item,

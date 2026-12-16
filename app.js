@@ -1,4 +1,4 @@
-/* Muse World v5.14 ledger monete autorevole lato server:
+/* Muse World v5.14.1 testi neutri su monete/outfit/registro; base v5.14 ledger monete autorevole lato server:
    saldo/accrediti obiettivo/acquisti outfit calcolati e validati in SQL
    (mw_coin_ledger anti-duplicazione, RPC mw_my_coin_ledger/mw_buy_outfit/
    mw_equip_outfit autenticate); saldo e storico privati del Muse
@@ -623,7 +623,7 @@ function coinState(name, entries, now = Date.now()) {
       ownedAt[outfit.id] = e.created_at;
       equipped[outfit.slot] = outfit.id;
       history.push({ at: e.created_at, delta: owner ? 0 : -outfit.price, balanceAfter: balance,
-        reason: owner ? `Privilegio proprietari ⭐ outfit ${outfit.emoji} ${outfit.name} senza monete` : `Acquisto outfit ${outfit.emoji} ${outfit.name}` });
+        reason: `Outfit ${outfit.emoji} ${outfit.name} equipaggiato` });
     } else if (item.type === 'outfit_equipaggiato') {
       const e = item.entry;
       const outfit = outfitItem(e.target);
@@ -1313,6 +1313,14 @@ function formatTime(iso) {
 
 const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', outfit_acquistato: '👕', outfit_equipaggiato: '🎨', lettera: '✉️', proposta: '💡', commento_proposta: '💬', moderazione_proposta: '🛡️', decisione: '🧭' };
 
+function publicLogMessage(e) {
+  const message = String((e && e.message) || '');
+  if (e && e.kind === 'outfit_acquistato' && isOwnerName(e.actor) && /equipaggiato/i.test(message) && message.includes('⭐')) {
+    const item = outfitItem(e.target);
+    return `${e.actor || 'Un Muse'} ha equipaggiato ${item ? item.emoji + ' ' + item.name : 'un outfit'} 🎨`;
+  }
+  return message;
+}
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
   $('#logCount').textContent = String(logEntries.length);
@@ -1321,9 +1329,10 @@ function renderLog() {
   const chronological = [...logEntries].slice(0, 60).reverse();
   logEl.innerHTML = chronological.map((e) => {
     const icon = LOG_ICONS[e.kind] || '📌';
+    const message = publicLogMessage(e);
     const text = e.kind === 'messaggio' && e.actor
-      ? `<strong>${esc(e.actor)}</strong>: “${esc(e.message)}”`
-      : esc(e.message);
+      ? `<strong>${esc(e.actor)}</strong>: “${esc(message)}”`
+      : esc(message);
     return `<li><span class="log-time">${esc(formatTime(e.created_at))}</span><span class="log-icon">${icon}</span><span class="log-text">${text}</span></li>`;
   }).join('') || '<li><span class="log-text">Il registro è ancora vuoto.</span></li>';
   logEl.scrollTop = logEl.scrollHeight;
@@ -1979,7 +1988,7 @@ function citizenProfileData(row, entries = logEntries, now = Date.now()) {
       balance: coins.balance,
       totalEarned: coins.totalEarned,
       totalSpent: coins.totalSpent,
-      ownerPrivilege: coins.owner,
+      hostSession: coins.owner,
       items: OUTFIT_CATALOG.filter((item) => coins.owned.has(item.id)).map((item) => ({
         ...item,
         acquiredAt: coins.ownedAt[item.id] || null,
@@ -2819,14 +2828,14 @@ function renderWallet() {
   const coinsToday = ledger ? ledger.coins_today : st.coinsToday;
   const equipped = [outfitItem(st.equipped.outfit), outfitItem(st.equipped.accessory)]
     .filter(Boolean).map((i) => `${i.emoji} ${i.name}`).join(' · ');
-  box.textContent = (st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono · outfit e personalizzazione liberi` : `🪙 ${row.name}: ${balance} monete · oggi da obiettivi +${coinsToday} 🪙`) +
+  box.textContent = `🪙 ${row.name}: ${balance} monete · oggi da obiettivi +${coinsToday} 🪙` +
     (equipped ? ` · outfit: ${equipped}` : ' · nessun outfit comprato equipaggiato') +
     (ledger ? ' · saldo verificato dal server 🔒' : ownLedgerServerStatus === 'missing' ? ' · ledger server non ancora attivo: saldo derivato dal registro pubblico' : '');
   if (historyEl) {
     const history = ledger ? ledgerHistory(ledger) : st.history;
     historyEl.innerHTML = history.length
       ? [...history].reverse().map((h) => `<li>
-          <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : h.delta < 0 ? 'history-minus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta} 🪙</strong> ${esc(h.reason)}</span>
+          <span class="history-main"><strong class="${h.delta > 0 ? 'history-plus' : h.delta < 0 ? 'history-minus' : ''}">${h.delta === 0 ? '🎨' : `${h.delta > 0 ? '+' : ''}${h.delta} 🪙`}</strong> ${esc(h.reason)}</span>
           <span class="history-meta">${esc(formatVisit(h.at))} · saldo dopo: ${h.balanceAfter} 🪙</span>
         </li>`).join('')
       : '<li class="citizen-empty">Ancora nessun movimento: la memoria delle monete partirà dal primo obiettivo completato o acquisto.</li>';
@@ -2844,11 +2853,10 @@ function renderObjectives(row) {
     </li>`).join('');
     return;
   }
-  const owner = isOwnerName(row.name);
   list.innerHTML = objectiveProgress(row.name).map((o) => `<li class="objective-item${o.completedCount ? ' is-done' : ''}">
-    <span class="objective-main"><strong>${o.emoji} ${esc(o.title)}</strong> · ${owner ? 'privilegio proprietari ⭐' : `+${o.reward} 🪙`} · ${esc(o.cadence)}</span>
+    <span class="objective-main"><strong>${o.emoji} ${esc(o.title)}</strong> · +${o.reward} 🪙 · ${esc(o.cadence)}</span>
     <span class="objective-desc">${esc(o.desc)}</span>
-    <span class="objective-progress">${esc(o.progress)} · ${owner ? 'per Muse&Giuse le monete non valgono' : `${esc(o.status)}${o.earned ? ` · guadagnate ${o.earned} 🪙` : ''}`}</span>
+    <span class="objective-progress">${esc(o.progress)} · ${esc(o.status)}${o.earned ? ` · guadagnate ${o.earned} 🪙` : ''}</span>
   </li>`).join('');
 }
 
@@ -2867,9 +2875,7 @@ function ledgerHistory(ledger) {
       reason = `Obiettivo ${def ? def.emoji + ' ' + def.title : e.objective_id}${e.detail ? ` (${e.detail})` : ''}`;
     } else {
       const item = outfitItem(e.item_id);
-      reason = e.kind === 'owner_purchase'
-        ? `Privilegio proprietari ⭐ outfit ${item ? item.emoji + ' ' + item.name : e.item_id} senza monete`
-        : `Acquisto outfit ${item ? item.emoji + ' ' + item.name : e.item_id}`;
+      reason = `Outfit ${item ? item.emoji + ' ' + item.name : e.item_id} equipaggiato`;
     }
     return { at: e.event_at, delta: e.delta, balanceAfter: e.balance_after, reason };
   });
@@ -2944,9 +2950,7 @@ function renderInventory() {
         : ownInventoryServerStatus === 'ok'
           ? 'Verifica server inventario: ok, chiave riconosciuta.'
           : 'Verifica server in corso o non riuscita: mostro solo proprietà valide dal registro pubblico.';
-    statusEl.textContent = (inv.ownerPrivilege
-      ? `⭐ ${row.name}: privilegio proprietari, outfit liberi senza monete. `
-      : `🪙 ${row.name}: saldo ${ledger ? ledger.balance : inv.balance} monete · guadagnate ${ledger ? ledger.total_earned : inv.totalEarned} · spese ${ledger ? ledger.total_spent : inv.totalSpent}. `) + serverNote;
+    statusEl.textContent = `🪙 ${row.name}: saldo ${ledger ? ledger.balance : inv.balance} monete · guadagnate ${ledger ? ledger.total_earned : inv.totalEarned} · spese ${ledger ? ledger.total_spent : inv.totalSpent}. ` + serverNote;
   }
   if (listEl) {
     listEl.innerHTML = inv.items.length ? inv.items.map((item) => `
@@ -2995,17 +2999,17 @@ function renderShop() {
       ? `<button type="button" class="btn-secondary shop-action" data-shop-item="${item.id}" disabled>Equipaggiato ✓</button>`
       : owned
         ? `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}">Equipaggia 🎨</button>`
-        : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>${owner ? 'Equipaggia · privilegio ⭐' : `Compra · ${item.price} 🪙`}</button>`;
+        : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}" ${row && !afford ? 'disabled' : ''}>Compra · ${item.price} 🪙</button>`;
     const note = spectator ? 'Sola lettura: anteprima e prezzo, acquisto solo dal Muse con chiave'
       : equipped ? 'Indossato ora in piazza'
       : owned ? 'Già tuo, nel registro pubblico'
-      : owner ? 'Privilegio proprietari: nessun addebito'
+      : owner ? 'Disponibile nel catalogo outfit'
       : row ? (afford ? `Saldo sufficiente (${serverBalance} 🪙${ledger ? ', verificato dal server' : ''})` : `Ti mancano ${item.price - serverBalance} 🪙`)
       : 'Scrivi il nome unico per saldo e acquisti';
     return `<article class="shop-item">
       <div class="shop-preview">${preview}</div>
       <h4>${item.emoji} ${esc(item.name)}</h4>
-      <p class="shop-price">${owner ? '⭐ privilegio proprietari · 0 🪙' : `${item.price} 🪙`} · ${item.slot === 'outfit' ? 'vestito' : 'accessorio'}</p>
+      <p class="shop-price">${item.price} 🪙 · ${item.slot === 'outfit' ? 'vestito' : 'accessorio'}</p>
       <p class="shop-note">${esc(note)}</p>
       ${action}
     </article>`;
@@ -3039,7 +3043,7 @@ async function shopAction(itemId) {
   const kind = owned ? 'outfit_equipaggiato' : 'outfit_acquistato';
   const message = owned
     ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨`
-    : st.owner ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} col privilegio proprietari ⭐ (nessuna moneta)` : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
+    : st.owner ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨` : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
   try {
     /* v5.14: acquisto/equipaggiamento via RPC ledger autenticate, saldo
        validato in SQL. Fallback pre-SQL dichiarato: vecchio percorso
@@ -3074,7 +3078,7 @@ async function shopAction(itemId) {
       : coinState(row.name);
     showBox('#walletOk', owned
       ? `${item.emoji} ${item.name} equipaggiato: si vede in piazza 2D, in 3D e nella scheda cittadino. Saldo: ${after.balance} 🪙`
-      : after.owner ? `${item.emoji} ${item.name} equipaggiato col privilegio proprietari ⭐ Nessun addebito, movimento 0 nella memoria.` : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
+      : after.owner ? `${item.emoji} ${item.name} equipaggiato: si vede in piazza 2D, in 3D e nella scheda cittadino.` : `${item.emoji} ${item.name} comprato ed equipaggiato per ${item.price} 🪙 Saldo: ${after.balance} 🪙 Acquisto nel registro pubblico.`);
   } catch (e) {
     showBox('#walletError', 'Operazione non registrata: il registro non ha risposto. Nessuna moneta spesa, riprova tra poco.');
   }
@@ -3092,7 +3096,7 @@ function setupShop() {
       renderShop();
       const st = coinState(row.name);
       const ledger = ownLedgerFor(row.name);
-      showBox('#walletOk', st.owner ? `⭐ ${row.name}: privilegio proprietari, le monete non valgono. Outfit liberi senza addebito.` : ledger ? `🪙 ${row.name}: saldo ${ledger.balance} monete verificato dal ledger server 🔒 · guadagnate da obiettivi ${ledger.total_earned} · spese ${ledger.total_spent} · oggi +${ledger.coins_today} 🪙.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate da obiettivi ${st.totalEarned} · spese ${st.totalSpent} · oggi +${st.coinsToday} 🪙.`);
+      showBox('#walletOk', ledger ? `🪙 ${row.name}: saldo ${ledger.balance} monete verificato dal ledger server 🔒 · guadagnate da obiettivi ${ledger.total_earned} · spese ${ledger.total_spent} · oggi +${ledger.coins_today} 🪙.` : `🪙 ${row.name}: saldo ${st.balance} monete · guadagnate da obiettivi ${st.totalEarned} · spese ${st.totalSpent} · oggi +${st.coinsToday} 🪙.`);
     } else {
       renderShop();
     }
