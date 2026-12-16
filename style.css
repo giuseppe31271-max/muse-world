@@ -1285,3 +1285,82 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   .inventory-item { grid-template-columns: 1fr; }
   .inventory-item .shop-action { grid-column: 1; grid-row: auto; width: 100%; }
 }
+
+/* ---------- v5.12 proposte cittadini + changelog cercabile ---------- */
+.proposte-card {
+  border-color: #f0cf8a;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(255,217,59,.28), transparent 34%),
+    linear-gradient(180deg, #fffdf4, #fff6e3);
+}
+.proposal-tools, .changelog-tools {
+  display: grid; grid-template-columns: minmax(150px,.7fr) 1.3fr; gap: .7rem;
+  margin: .8rem 0;
+}
+.proposal-tools label, .changelog-tools label {
+  display: grid; gap: .3rem; font-weight: 800; color: #463a63; font-size: .88rem;
+}
+.proposals-list, .proposal-comments { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.proposal-card {
+  padding: .9rem 1rem; border-radius: 16px; background: #fff;
+  border: 1.5px solid #f0dfae; box-shadow: 0 8px 20px rgba(122,74,8,.08);
+  animation: logIn .35s ease;
+}
+.proposal-card.is-closed { opacity: .78; background: #faf7ff; border-color: #ddd2f2; }
+.proposal-head { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; justify-content: space-between; }
+.proposal-category, .proposal-status {
+  display: inline-flex; padding: .16rem .55rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 900;
+}
+.proposal-category { background: #fff0c2; color: #7a4a08; border: 1px solid #f0cf8a; }
+.proposal-status.is-open { background: #eefaf2; color: #1f6b3e; border: 1px solid #9fd8b4; }
+.proposal-status.is-closed { background: #f1eaff; color: #57406e; border: 1px solid #c9b8ec; }
+.proposal-card h3, .proposal-detail h3 { margin: .55rem 0 .25rem; color: #3a2a63; overflow-wrap: anywhere; }
+.proposal-meta { margin: 0; font-size: .83rem; color: #8a76a8; line-height: 1.45; }
+.proposal-body { margin: .5rem 0 .75rem; line-height: 1.55; color: #463a63; overflow-wrap: anywhere; white-space: pre-wrap; }
+.proposal-open-btn { width: 100%; }
+.proposal-empty {
+  text-align: center; color: #8a76a8; padding: .9rem; border-radius: 14px;
+  background: rgba(255,255,255,.72); border: 1.5px dashed #e7d7b8; line-height: 1.5;
+}
+.proposal-detail {
+  margin-top: 1rem; padding: 1rem; border-radius: 18px;
+  background: linear-gradient(180deg, #fdfaff, #f4eeff);
+  border: 1.5px solid #c9b8ec;
+}
+.proposal-comments { margin-top: .8rem; }
+.proposal-comment {
+  padding: .7rem .8rem; border-radius: 13px; background: #fff;
+  border: 1px solid #e4d9f7;
+}
+.proposal-comment p { margin: .2rem 0 0; line-height: 1.5; color: #463a63; overflow-wrap: anywhere; white-space: pre-wrap; }
+.proposal-comment .proposal-meta { margin: 0; }
+.proposal-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
+.proposal-actions .register-error, .proposal-actions .form-ok { flex-basis: 100%; }
+.proposal-mod-btn { margin-top: .55rem; padding: .38rem .65rem; font-size: .82rem; }
+.changelog-tools { grid-template-columns: 1fr auto; align-items: end; }
+.changelog-list li.is-latest {
+  border-color: #f0cf8a;
+  background: linear-gradient(135deg, #fff8e8, #fff0f6);
+  box-shadow: 0 10px 24px rgba(122,74,8,.12);
+}
+.changelog-list li.is-latest strong { background: linear-gradient(135deg, #e8890c, #ff7a6b); color: #fff; }
+.changelog-list li[hidden] { display: none !important; }
+@media (max-width: 560px) {
+  .proposal-tools, .changelog-tools { grid-template-columns: 1fr; }
+  .proposal-card, .proposal-detail { padding: .85rem; }
+  .proposal-actions .btn-secondary { width: 100%; }
+}
+#proposalForm, #proposalCommentForm { display: grid; gap: .75rem; margin-top: .7rem; }
+#proposalForm label, #proposalCommentForm label {
+  display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #463a63;
+}
+#proposalForm input[type="text"], #proposalForm select, #proposalForm textarea,
+#proposalCommentForm textarea, .proposal-tools select, .proposal-tools input,
+.changelog-tools input {
+  width: 100%; box-sizing: border-box; padding: .62rem .7rem;
+  border: 1.5px solid var(--card-border); border-radius: 11px;
+  background: #fff; color: var(--ink); font: inherit;
+}
+#proposalForm textarea, #proposalCommentForm textarea { resize: vertical; min-height: 84px; }
+#proposalForm .privacy-warning, #proposalCommentForm .privacy-warning { margin: 0; }
