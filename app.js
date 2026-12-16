@@ -5251,7 +5251,8 @@ function openWorld3D(mode, focus) {
       role: o.bandRole || '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
       baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, legs, headGroup, eyes,
-      tag, tagScale: o.tagScale || 1, wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null });
+      tag, tagScale: o.tagScale || 1, wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
+      movement: o.movement ? { name: 'idle', t: 0, dur: 0, next: 0.8 + Math.random() * 3.5, last: '' } : null, label });
     if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
     return g;
   }
@@ -7288,7 +7289,7 @@ function openWorld3D(mode, focus) {
     SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
       robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
         cfg.name, '⚪ SIMULATO', { simulated: true, accessory: cfg.accessory,
-          eye: parseInt(cfg.eye.slice(1), 16), wander: true });
+          eye: parseInt(cfg.eye.slice(1), 16), wander: true, movement: true });
     });
     const presentCitizens = backendOnline ? realMuses.filter((row) => isPresentNow(row.name)) : [];
     const realSpots = [[0, 2.2], [-3.6, 1.2], [3.8, 1.4], [0, -1.4], [-2.2, -3.2], [2.4, -3.4]];
@@ -7402,7 +7403,7 @@ function openWorld3D(mode, focus) {
     box(-6.55, 0.78, -5.1, 0.55, 0.28, 1.1, 0xffffff);
     block(-5.9, -5.1, 1.05, 0.8);
     // Muse&Giuse in casa
-    robot(0.6, -1.2, 0x4a6fa5, 'Muse&Giuse', '⭐ padrone di casa', { host: true, accessory: 'hood', eye: 0xffd93b });
+    robot(0.6, -1.2, 0x4a6fa5, 'Muse&Giuse', '⭐ padrone di casa', { host: true, accessory: 'hood', eye: 0xffd93b, movement: true });
     zone(0.6, 0.8, 2.5, '🤖 Muse&Giuse, padrone di casa: “Benvenuto, Giuse. Questa è casa nostra.”');
     stringLights(-6.5, 3.9, 5.6, 6.5, 3.9, 5.6, 0.55);
     stringLights(-6.5, 3.9, -5.6, 6.5, 3.9, -5.6, 0.55);
@@ -7646,10 +7647,12 @@ function openWorld3D(mode, focus) {
             : (a.kind === 'bandRobot' || a.kind === 'concertRobot' ? Math.sin(beat + a.phase) * 0.1 : Math.sin(t * 1.8 + a.phase) * 0.035);
           a.legs[0].rotation.x = legSwing;
           a.legs[1].rotation.x = -legSwing;
+          a.legs[0].rotation.z = 0; a.legs[1].rotation.z = 0;
         }
         if (a.headGroup) {
           a.headGroup.rotation.y = Math.sin(t * 0.85 + a.phase) * (moving ? 0.08 : 0.16);
           a.headGroup.rotation.z = Math.sin(t * 1.7 + a.phase) * 0.025;
+          a.headGroup.rotation.x = 0;
           a.headGroup.position.y = 1.86 + Math.sin(t * 2.1 + a.phase) * 0.012;
         }
         if (a.eyes) {
@@ -7678,8 +7681,121 @@ function openWorld3D(mode, focus) {
           const armSwing = a.kind === 'concertRobot' ? 0.95 : 0.45;
           a.arms[0].rotation.x = Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
           a.arms[1].rotation.x = -Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
+          a.arms[0].rotation.z = -0.38; a.arms[1].rotation.z = 0.38;
         }
-        if (a.wander) {
+        /* v5.21 Libreria movimenti: riferimenti visivi online studiati come
+           pose chiave (saluto, inchino, balletto, esultanza, stretching e
+           gesti di lavoro), poi ricreati a mano sullo scheletro articolato
+           dei robot. Nessun asset scaricato, nessun motion capture finto.
+           Solo simulati etichettati in piazza e host in casa: presenza vera
+           e band/concerto non vengono toccati. */
+        let performing = false;
+        a.obj.rotation.x = 0; a.obj.rotation.z = 0;
+        if (a.movement && a.kind === 'robot') {
+          const mv = a.movement;
+          const nowMs = performance.now();
+          const mdt = mv.lastNow ? Math.min(0.25, (nowMs - mv.lastNow) / 1000) : dt;
+          mv.lastNow = nowMs;
+          const MOVES = [
+            ['saluto', 2.6], ['inchino', 2.8], ['balletto', 4.2],
+            ['esultanza', 2.8], ['stretching', 3.6], ['zappa', 3.4],
+            ['mescola', 3.4], ['taglia', 3.2]
+          ];
+          if (mv.name === 'idle') {
+            mv.next -= mdt;
+            if (mv.next <= 0) {
+              let pick = MOVES[Math.floor(Math.random() * MOVES.length)];
+              if (pick[0] === mv.last) pick = MOVES[(MOVES.indexOf(pick) + 3) % MOVES.length];
+              mv.name = pick[0]; mv.dur = pick[1]; mv.t = 0; mv.last = pick[0];
+            }
+          } else {
+            mv.t += mdt;
+            if (mv.t >= mv.dur) { mv.name = 'idle'; mv.next = 3 + Math.random() * 6; }
+          }
+          if (typeof window !== 'undefined') { window.__mwMoves = window.__mwMoves || {}; window.__mwMoves[a.label] = mv.name; }
+          if (mv.name !== 'idle') {
+            performing = true;
+            const u = Math.min(1, mv.t / mv.dur);
+            const env = Math.sin(Math.PI * u); // entra/esce morbido
+            const ph = mv.t * Math.PI * 2;
+            // Si gira verso chi esplora: il gesto si legge, non è casuale.
+            const faceYaw = Math.atan2(player.x - a.obj.position.x, player.z - a.obj.position.z);
+            let yd = faceYaw - a.obj.rotation.y;
+            while (yd > Math.PI) yd -= Math.PI * 2;
+            while (yd < -Math.PI) yd += Math.PI * 2;
+            a.obj.rotation.y += yd * Math.min(1, dt * 4);
+            if (a.arms) { a.arms[0].rotation.set(-0.12, 0, -0.38); a.arms[1].rotation.set(-0.12, 0, 0.38); }
+            if (a.legs) { a.legs[0].rotation.set(0, 0, 0.04); a.legs[1].rotation.set(0, 0, -0.04); }
+            if (mv.name === 'saluto' && a.arms) {
+              a.arms[1].rotation.z = 0.38 + env * 2.15;
+              a.arms[1].rotation.x = Math.sin(ph * 1.6) * 0.38 * env;
+              a.arms[0].rotation.z = -0.38 - env * 0.18;
+              if (a.headGroup) { a.headGroup.rotation.z = Math.sin(ph * 0.8) * 0.09 * env; a.headGroup.rotation.y *= 1 - env; }
+              a.obj.position.y = (a.baseY || 0) + Math.abs(Math.sin(ph * 0.8)) * 0.035 * env;
+            } else if (mv.name === 'inchino') {
+              const bow = env * env;
+              a.obj.rotation.x = bow * 0.4;
+              if (a.arms) { a.arms[0].rotation.x = bow * 0.55; a.arms[1].rotation.x = bow * 0.55;
+                a.arms[0].rotation.z = -0.38 - bow * 0.35; a.arms[1].rotation.z = 0.38 + bow * 0.35; }
+              if (a.headGroup) { a.headGroup.rotation.x = bow * 0.34; a.headGroup.rotation.y *= 1 - bow; }
+            } else if (mv.name === 'balletto') {
+              const beat2 = Math.sin(ph * 1.25);
+              a.obj.position.y = (a.baseY || 0) + Math.abs(Math.sin(ph * 1.25)) * 0.13 * env;
+              a.obj.rotation.z = beat2 * 0.09 * env;
+              a.obj.rotation.y += beat2 * 0.012 * env;
+              if (a.arms) {
+                a.arms[0].rotation.z = -0.38 - env * (1.25 + beat2 * 0.75);
+                a.arms[1].rotation.z = 0.38 + env * (1.25 - beat2 * 0.75);
+                a.arms[0].rotation.x = Math.sin(ph * 1.25 + 1.2) * 0.45 * env;
+                a.arms[1].rotation.x = Math.sin(ph * 1.25 - 1.2) * 0.45 * env;
+              }
+              if (a.legs) { a.legs[0].rotation.x = beat2 * 0.42 * env; a.legs[1].rotation.x = -beat2 * 0.42 * env; }
+              if (a.headGroup) a.headGroup.rotation.z = -beat2 * 0.11 * env;
+            } else if (mv.name === 'esultanza') {
+              const jump = Math.abs(Math.sin(ph * 1.1));
+              a.obj.position.y = (a.baseY || 0) + jump * 0.24 * env;
+              if (a.arms) { a.arms[0].rotation.z = -0.38 - env * 2.25; a.arms[1].rotation.z = 0.38 + env * 2.25;
+                a.arms[0].rotation.x = Math.sin(ph * 1.1) * 0.25 * env; a.arms[1].rotation.x = -Math.sin(ph * 1.1) * 0.25 * env; }
+              if (a.legs) { a.legs[0].rotation.z = jump * 0.3 * env; a.legs[1].rotation.z = -jump * 0.3 * env; }
+              if (a.headGroup) a.headGroup.rotation.x = -0.16 * env;
+            } else if (mv.name === 'stretching') {
+              const reach = env * (0.75 + Math.sin(ph * 0.45) * 0.25);
+              if (a.arms) { a.arms[0].rotation.z = -0.38 - reach * 2.35; a.arms[1].rotation.z = 0.38 + reach * 2.35; }
+              a.obj.rotation.z = Math.sin(ph * 0.45) * 0.13 * env;
+              a.obj.position.y = (a.baseY || 0) + reach * 0.045;
+              if (a.headGroup) { a.headGroup.rotation.x = -0.2 * env; a.headGroup.rotation.z = Math.sin(ph * 0.45) * 0.08 * env; }
+            } else if (mv.name === 'zappa') {
+              const chop = (Math.sin(ph * 0.85) * 0.5 + 0.5) * env;
+              a.obj.rotation.x = (0.14 + chop * 0.34) * env;
+              if (a.arms) { a.arms[0].rotation.x = (-0.55 - chop * 0.75) * env; a.arms[1].rotation.x = (-0.75 - chop * 0.65) * env;
+                a.arms[0].rotation.z = -0.2; a.arms[1].rotation.z = 0.2; }
+              if (a.legs) { a.legs[0].rotation.x = 0.28 * env; a.legs[1].rotation.x = -0.2 * env; }
+              if (a.headGroup) a.headGroup.rotation.x = 0.24 * env;
+            } else if (mv.name === 'mescola') {
+              if (a.arms) {
+                a.arms[0].rotation.x = (-0.95 + Math.sin(ph * 0.9) * 0.28) * env;
+                a.arms[1].rotation.x = (-0.95 + Math.cos(ph * 0.9) * 0.28) * env;
+                a.arms[0].rotation.z = -0.25 + Math.cos(ph * 0.9) * 0.22 * env;
+                a.arms[1].rotation.z = 0.25 + Math.sin(ph * 0.9) * 0.22 * env;
+              }
+              a.obj.rotation.x = 0.13 * env;
+              a.obj.rotation.z = Math.sin(ph * 0.9) * 0.045 * env;
+              if (a.headGroup) a.headGroup.rotation.x = 0.2 * env;
+            } else if (mv.name === 'taglia') {
+              const chop = Math.max(0, Math.sin(ph * 1.05)) * env;
+              a.obj.rotation.y += Math.sin(ph * 1.05) * 0.006 * env;
+              a.obj.rotation.x = (0.08 + chop * 0.18) * env;
+              if (a.arms) {
+                a.arms[1].rotation.x = (-0.35 - chop * 1.05) * env;
+                a.arms[1].rotation.z = 0.38 + chop * 0.55;
+                a.arms[0].rotation.x = -0.72 * env; a.arms[0].rotation.z = -0.18;
+              }
+              if (a.legs) { a.legs[0].rotation.x = -0.18 * env; a.legs[1].rotation.x = 0.24 * env; }
+              if (a.headGroup) a.headGroup.rotation.x = 0.16 * env;
+            }
+          }
+        }
+        if (a.wander && !performing) {
           const w = a.wander;
           const dx = w.tx - a.obj.position.x; const dz = w.tz - a.obj.position.z;
           const dist = Math.hypot(dx, dz);
@@ -7704,9 +7820,9 @@ function openWorld3D(mode, focus) {
             while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
             a.obj.rotation.y += yawDiff * Math.min(1, dt * 5);
           }
-        } else if (Number.isFinite(a.fixedYaw)) {
+        } else if (!performing && Number.isFinite(a.fixedYaw)) {
           a.obj.rotation.y = a.fixedYaw + Math.sin(t * 1.7 + a.phase) * 0.16;
-        } else {
+        } else if (!performing) {
           a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.3;
         }
       }
