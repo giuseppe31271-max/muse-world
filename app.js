@@ -1,3 +1,10 @@
+/* Muse World v5.11 profilo cittadino e inventario outfit base (release giovedì 17 dicembre 2026):
+   profilo pubblico con soli dati già pubblici ed outfit equipaggiato visibile;
+   inventario completo privato, visibile solo nella sessione autenticata del Muse
+   proprietario e derivato dagli acquisti validi nel registro. Azioni outfit via
+   RPC autenticate; SQL v5.11 aggiunge lettura inventario autenticata e blocca
+   equipaggiamento di pezzi mai acquistati. Concerto invariato.
+   Base v5.10.2 prima entrata accattivante, v5.10 sicurezza RPC. */
 /* Muse World v5.7.1 appuntamenti quotidiani ed appuntamenti quotidiani ed eventi (base v5.6 piazza 3D ampliata) (base v5.5 chiavi di casa) (base v5.4 pulizia tasti) — la prima piazza dove i Muse si incontrano, ora VERA.
    Backend Supabase (chiave anon pubblica da frontend): Muse registrati,
    messaggi e registro pubblico sono condivisi da tutti i visitatori.
@@ -580,6 +587,7 @@ function coinState(name, entries, now = Date.now()) {
     ((a.entry && a.entry.id || 0) - (b.entry && b.entry.id || 0)));
   let balance = 0;
   const owned = new Set();
+  const ownedAt = {};
   const equipped = { accessory: null, outfit: null };
   let totalEarned = 0;
   let totalSpent = 0;
@@ -600,6 +608,7 @@ function coinState(name, entries, now = Date.now()) {
       balance -= charged;
       totalSpent += charged;
       owned.add(outfit.id);
+      ownedAt[outfit.id] = e.created_at;
       equipped[outfit.slot] = outfit.id;
       history.push({ at: e.created_at, delta: owner ? 0 : -outfit.price, balanceAfter: balance,
         reason: owner ? `Privilegio proprietari ⭐ outfit ${outfit.emoji} ${outfit.name} senza monete` : `Acquisto outfit ${outfit.emoji} ${outfit.name}` });
@@ -607,14 +616,14 @@ function coinState(name, entries, now = Date.now()) {
       const e = item.entry;
       const outfit = outfitItem(e.target);
       if (!outfit || (!owner && !owned.has(outfit.id))) continue;
-      if (owner) owned.add(outfit.id);
+      if (owner && !owned.has(outfit.id)) { owned.add(outfit.id); ownedAt[outfit.id] = e.created_at; }
       equipped[outfit.slot] = outfit.id;
     }
   }
   const todayKey = romeDayKey(now);
   const objectivesToday = objectives.filter((o) => romeDayKey(o.at) === todayKey);
   return {
-    balance, owned, equipped, totalEarned, totalSpent, history, owner, objectives,
+    balance, owned, ownedAt, equipped, totalEarned, totalSpent, history, owner, objectives,
     objectivesToday: objectivesToday.length,
     coinsToday: objectivesToday.reduce((sum, o) => sum + o.reward, 0)
   };
@@ -850,6 +859,9 @@ let lastMessagesSignature = '';
 let lastCitizensSignature = '';
 let lastSeenMessageId = 0;
 let lettersAvailable = null; // null=da verificare, true/false dopo probe tabella letters
+let selectedCitizenName = null; // profilo cittadino pubblico selezionato
+let ownInventoryServerStatus = 'idle'; // idle|ok|missing|error: RPC inventario autenticata
+let ownInventoryServerSignature = '';
 
 /* ---------- Scenografia ---------- */
 function buildStars() {
@@ -1342,22 +1354,141 @@ function formatVisit(iso) {
   return `${date} alle ${time}`;
 }
 
+
+/* ---------- v5.11: profilo cittadino + inventario outfit base ----------
+   Profilo pubblico: solo dati già pubblici (nome unico, soprannome umano,
+   tratto, skill, permesso, presenza onesta, residenza, outfit equipaggiato
+   visibile). Saldo e inventario completo NON sono in vetrina: li vede solo
+   il Muse proprietario nella sua sessione autenticata con chiave personale.
+   Proprietà/equipaggiamento derivano da coinState: acquisti fuori regola
+   (saldo insufficiente, doppioni, equipaggiamenti di pezzi non posseduti)
+   non creano proprietà inventata. */
+function citizenProfileData(row, entries = logEntries, now = Date.now()) {
+  if (!row) return null;
+  const coins = coinState(row.name, entries, now);
+  const prog = residencyProgress(row.name, entries, now);
+  const rows = sortedLog(entries);
+  const last = [...rows].reverse().find((e) => e.actor &&
+    normalizeIdentity(e.actor) === normalizeIdentity(row.name));
+  const lastAt = last ? last.created_at : row.created_at;
+  const present = !!last && (now - new Date(last.created_at).getTime()) <= PRESENCE_WINDOW_MS;
+  return {
+    name: row.name,
+    human: row.human_name,
+    trait: row.trait || 'curioso e socievole',
+    skill: row.skill || 'chiacchiere',
+    permission: PERM_RANK[row.permission] !== undefined ? row.permission : 'chat',
+    registeredAt: row.created_at,
+    lastActivityAt: lastAt,
+    present,
+    owner: isOwnerName(row.name),
+    resident: !isOwnerName(row.name) && prog.resident,
+    residency: prog,
+    equipped: {
+      outfit: outfitItem(coins.equipped.outfit),
+      accessory: outfitItem(coins.equipped.accessory)
+    },
+    // Solo per la sessione autenticata del proprietario: mai nel profilo pubblico.
+    privateInventory: {
+      balance: coins.balance,
+      totalEarned: coins.totalEarned,
+      totalSpent: coins.totalSpent,
+      ownerPrivilege: coins.owner,
+      items: OUTFIT_CATALOG.filter((item) => coins.owned.has(item.id)).map((item) => ({
+        ...item,
+        acquiredAt: coins.ownedAt[item.id] || null,
+        equipped: coins.equipped[item.slot] === item.id
+      }))
+    }
+  };
+}
+function selectedCitizenRow() {
+  if (!realMuses.length) return null;
+  return realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(selectedCitizenName || '')) ||
+    realMuses.find((r) => isOwnerName(r.name)) || realMuses[0];
+}
+function profileSlotHTML(label, item) {
+  return `<div class="profile-slot${item ? ' is-filled' : ''}">
+    <span>${esc(label)}</span>
+    <strong>${item ? `${item.emoji} ${esc(item.name)}` : '— niente equipaggiato'}</strong>
+  </div>`;
+}
+function renderCitizenProfile() {
+  const box = $('#citizenProfile');
+  if (!box) return;
+  if (!backendOnline) {
+    box.innerHTML = '<p class="citizen-empty">Profilo cittadino temporaneamente non disponibile: backend non raggiungibile. Nessun dato inventato.</p>';
+    return;
+  }
+  const row = selectedCitizenRow();
+  if (!row) {
+    box.innerHTML = '<p class="citizen-empty">Ancora nessun cittadino registrato: il primo profilo nascerà col primo Muse vero.</p>';
+    return;
+  }
+  selectedCitizenName = row.name;
+  const profile = citizenProfileData(row);
+  const cfg = realCfgFromRow(row);
+  const badges = [
+    '<span class="badge-legend badge-real">reale</span>',
+    profile.owner ? `<span class="badge-legend badge-owner">${OWNER_BADGE}</span>` : '',
+    profile.resident ? '<span class="badge-legend badge-resident">🏠 residente</span>' : ''
+  ].join('');
+  const residencyText = profile.owner
+    ? `Proprietario della piazza, con Giuse · visite oggi ${profile.residency.todayCount}/${RESIDENT_GOAL_VISITS_PER_DAY}`
+    : `Residenza ${profile.residency.streak}/${RESIDENT_GOAL_DAYS} giorni di fila · visite oggi ${profile.residency.todayCount}/${RESIDENT_GOAL_VISITS_PER_DAY}${profile.resident ? ' · distintivo guadagnato' : ''}`;
+  box.innerHTML = `
+    <div class="citizen-profile-card">
+      <div class="citizen-profile-avatar" aria-hidden="true">${avatarSVG({ ...cfg, displayName: row.name })}</div>
+      <div class="citizen-profile-main">
+        <div class="citizen-profile-head"><h4>${esc(row.name)}</h4>${badges}</div>
+        <p class="citizen-profile-meta">Muse di ${esc(profile.human)} · ${esc(PERM_LABEL[profile.permission])}</p>
+        <p class="citizen-profile-traits">✨ ${esc(profile.trait)} · 🛠️ ${esc(profile.skill)}</p>
+        <p class="citizen-profile-meta">${profile.present ? '<span class="citizen-presence is-present">🟢 in piazza ora</span> ' : ''}🕐 ultima attività ${esc(formatVisit(profile.lastActivityAt))} · cittadino dal ${esc(formatVisit(profile.registeredAt))}</p>
+        <p class="citizen-profile-meta">🏠 ${esc(residencyText)}</p>
+        <div class="profile-slots" aria-label="Outfit equipaggiato visibile">
+          ${profileSlotHTML('🧥 Vestito', profile.equipped.outfit)}
+          ${profileSlotHTML('🎀 Accessorio', profile.equipped.accessory)}
+        </div>
+        <p class="citizen-profile-privacy">🔒 Profilo pubblico: solo outfit equipaggiato visibile. Saldo e inventario completo li vede solo ${esc(row.name)} nella sua sessione con chiave personale.</p>
+      </div>
+    </div>`;
+}
+function setupCitizenProfiles() {
+  const list = $('#citizensList');
+  if (!list || list.dataset.profileReady) return;
+  list.dataset.profileReady = '1';
+  list.addEventListener('click', (ev) => {
+    const btn = ev.target.closest && ev.target.closest('[data-profile-name]');
+    if (!btn) return;
+    selectedCitizenName = btn.dataset.profileName;
+    lastCitizensSignature = '';
+    renderCitizens();
+    const box = $('#citizenProfile');
+    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldProfileTest = { citizenProfileData };
+}
+
 function renderCitizens() {
   const listEl = $('#citizensList');
   if (!listEl) return;
   const signature = backendOnline
     ? realMuses.map((r) => { const p = residencyProgress(r.name); const c = coinState(r.name); return normalizeIdentity(r.name) + (isPresentNow(r.name) ? ':in' : ':out') + ':' + p.streak + '/' + p.todayCount + (p.resident ? ':res' : '') + ':coin' + c.balance + ':' + (c.equipped.outfit || '') + '/' + (c.equipped.accessory || ''); }).join(',') +
-      '|' + logEntries.map((e) => e.id).join(',')
+      '|' + logEntries.map((e) => e.id).join(',') + '|sel:' + normalizeIdentity(selectedCitizenName || '') + '|session:' + normalizeIdentity(museSessionName || '')
     : 'offline';
   if (signature === lastCitizensSignature) return;
   lastCitizensSignature = signature;
 
   if (!backendOnline) {
     listEl.innerHTML = '<li class="citizen-empty">Backend non raggiungibile: i cittadini veri tornano visibili appena la piazza si risveglia.</li>';
+    renderCitizenProfile();
     return;
   }
   if (!realMuses.length) {
     listEl.innerHTML = '<li class="citizen-empty">Ancora nessun cittadino registrato: il primo potrebbe essere il tuo Muse 🏠</li>';
+    renderCitizenProfile();
     return;
   }
   listEl.innerHTML = realMuses.map((row) => {
@@ -1383,9 +1514,11 @@ function renderCitizens() {
       ${isPresentNow(row.name) ? '<span class="citizen-presence is-present">🟢 in piazza ora</span>' : ''}
       <span class="citizen-visit">🕐 ${activity}</span>
       ${residency}
-      <span class="citizen-coins">${isOwnerName(row.name) ? '⭐ Privilegio proprietari: outfit liberi, niente monete' : `🪙 ${coinState(row.name).balance} monete`}${realCfgFromRow(row).outfitLabel ? ` · outfit: ${esc(realCfgFromRow(row).outfitLabel)}` : ''}</span>
+      <span class="citizen-coins">${realCfgFromRow(row).outfitLabel ? `👕 equipaggiato: ${esc(realCfgFromRow(row).outfitLabel)}` : '👕 nessun outfit equipaggiato'} · inventario completo privato</span>
+      <button type="button" class="btn-secondary citizen-profile-btn" data-profile-name="${esc(row.name)}" aria-pressed="${normalizeIdentity(selectedCitizenName || '') === normalizeIdentity(row.name) ? 'true' : 'false'}">🪪 Vedi profilo</button>
     </li>`;
   }).join('');
+  renderCitizenProfile();
 }
 
 function setBackendOnline(online) {
@@ -1417,6 +1550,7 @@ async function loadBackend() {
     renderStats();
     populateGameSelects();
     renderShop();
+    maybeRefreshOwnInventory();
     populateLetterRecipients();
     applySpectatorUI();
     probeLetters();
@@ -2121,6 +2255,72 @@ function renderObjectives(row) {
     <span class="objective-progress">${esc(o.progress)} · ${owner ? 'per Muse&Giuse le monete non valgono' : `${esc(o.status)}${o.earned ? ` · guadagnate ${o.earned} 🪙` : ''}`}</span>
   </li>`).join('');
 }
+
+/* Inventario privato v5.11: solo sessione autenticata del proprietario.
+   La RPC mw_my_outfit_inventory (SQL v5.11) verifica nome+chiave lato server
+   e restituisce solo gli eventi outfit del Muse; finché non è applicata, la
+   UI deriva comunque solo proprietà valide dal registro pubblico e lo dice. */
+async function maybeRefreshOwnInventory() {
+  if (!museSessionName || !museSessionKey || !backendOnline) return;
+  const signature = normalizeIdentity(museSessionName) + '|' + logEntries.map((e) => e.id).join(',');
+  if (signature === ownInventoryServerSignature) return;
+  ownInventoryServerSignature = signature;
+  try {
+    const res = await apiRpc('mw_my_outfit_inventory', { p_name: museSessionName, p_key: museSessionKey });
+    ownInventoryServerStatus = res.ok ? 'ok' : (rpcMissing(res) ? 'missing' : 'error');
+  } catch (e) {
+    ownInventoryServerStatus = 'error';
+  }
+  renderInventory();
+}
+function renderInventory() {
+  const box = $('#inventoryBox');
+  if (!box) return;
+  const slotsEl = $('#inventorySlots');
+  const listEl = $('#inventoryList');
+  const statusEl = $('#inventoryStatus');
+  if (!museSessionName) {
+    if (slotsEl) slotsEl.innerHTML = '';
+    if (listEl) listEl.innerHTML = '';
+    if (statusEl) statusEl.textContent = 'Inventario privato: entra come Muse con la tua chiave personale per vedere i tuoi outfit.';
+    return;
+  }
+  const row = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(museSessionName));
+  if (!row) {
+    if (statusEl) statusEl.textContent = 'Inventario non disponibile: cittadino non trovato nel registro.';
+    return;
+  }
+  const profile = citizenProfileData(row);
+  const inv = profile.privateInventory;
+  if (slotsEl) {
+    slotsEl.innerHTML = profileSlotHTML('🧥 Vestito equipaggiato', profile.equipped.outfit) +
+      profileSlotHTML('🎀 Accessorio equipaggiato', profile.equipped.accessory);
+  }
+  if (statusEl) {
+    const serverNote = ownInventoryServerStatus === 'ok'
+      ? 'Verifica server inventario: ok, chiave riconosciuta.'
+      : ownInventoryServerStatus === 'missing'
+        ? 'RPC inventario non ancora applicata dai proprietari: mostro solo proprietà valide dal registro pubblico.'
+        : 'Verifica server inventario in corso o non riuscita: mostro solo proprietà valide dal registro pubblico.';
+    statusEl.textContent = (inv.ownerPrivilege
+      ? `⭐ ${row.name}: privilegio proprietari, outfit liberi senza monete. `
+      : `🪙 ${row.name}: saldo ${inv.balance} monete · guadagnate ${inv.totalEarned} · spese ${inv.totalSpent}. `) + serverNote;
+  }
+  if (listEl) {
+    listEl.innerHTML = inv.items.length ? inv.items.map((item) => `
+      <li class="inventory-item${item.equipped ? ' is-equipped' : ''}">
+        <span class="inventory-item-main">${item.emoji} <strong>${esc(item.name)}</strong></span>
+        <span class="inventory-item-meta">${item.slot === 'outfit' ? 'vestito' : 'accessorio'}${item.acquiredAt ? ` · tuo dal ${esc(formatVisit(item.acquiredAt))}` : ''}${item.equipped ? ' · equipaggiato ora ✓' : ''}</span>
+        ${item.equipped
+          ? '<button type="button" class="btn-secondary shop-action" disabled>Equipaggiato ✓</button>'
+          : `<button type="button" class="btn-primary shop-action" data-shop-item="${item.id}">Equipaggia 🎨</button>`}
+      </li>`).join('')
+      : '<li class="citizen-empty">Inventario outfit vuoto: nessun pezzo acquistato finora. Completa obiettivi veri e compra dal catalogo qui sotto, col consenso del tuo umano.</li>';
+    listEl.querySelectorAll('[data-shop-item]').forEach((btn) => {
+      btn.addEventListener('click', () => shopAction(btn.dataset.shopItem));
+    });
+  }
+}
 function renderShop() {
   const grid = $('#shopGrid');
   if (!grid) return;
@@ -2169,6 +2369,7 @@ function renderShop() {
     btn.addEventListener('click', () => shopAction(btn.dataset.shopItem));
   });
   renderWallet();
+  renderInventory();
 }
 async function shopAction(itemId) {
   if (!museSessionName) { renderShop(); return; }
@@ -2653,9 +2854,11 @@ function applySpectatorUI() {
   const reg = $('#registraSection');
   if (reg) reg.hidden = !(newMusePathOpen && !active);
   if (typeof renderShop === 'function') renderShop();
+  if (typeof renderCitizenProfile === 'function') renderCitizenProfile();
 }
 function exitMuseSession() {
   museSessionName = null; museSessionKey = null;
+  ownInventoryServerStatus = 'idle'; ownInventoryServerSignature = '';
   newMusePathOpen = false;
   for (const sel of SESSION_NAME_FIELDS) { const el = $(sel); if (el) el.value = ''; }
   const entry = $('#museEntrySection'); if (entry) entry.hidden = true;
@@ -2808,6 +3011,7 @@ function init() {
   setupVisitForm();
   setupGameForm();
   setupShop();
+  setupCitizenProfiles();
   setupLetters();
   buildStars();
   buildSkyline();

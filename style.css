@@ -1223,3 +1223,65 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 .muse-tag{box-shadow:0 4px 18px rgba(0,0,0,.28),0 0 14px rgba(255,210,125,.18)}
 .muse-body{filter:drop-shadow(0 8px 14px rgba(0,0,0,.30)) drop-shadow(0 0 10px rgba(127,226,255,.16))}
 .hero h1{text-shadow:0 3px 24px rgba(255,184,77,.28)}
+
+/* ---------- v5.11 profilo cittadino + inventario outfit ---------- */
+#citizenProfile { margin: .7rem 0 .9rem; }
+.citizen-profile-card {
+  display: grid; grid-template-columns: 132px 1fr; gap: 1rem; align-items: center;
+  padding: 1rem; border-radius: 20px; color: #fff3df;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255,217,59,.34), transparent 34%),
+    radial-gradient(circle at 86% 8%, rgba(53,208,255,.28), transparent 36%),
+    linear-gradient(145deg, #241b4d, #3a2a63 58%, #57406e);
+  border: 1.5px solid rgba(255,210,125,.55);
+  box-shadow: 0 16px 34px rgba(43,33,64,.28);
+}
+.citizen-profile-avatar {
+  width: 132px; height: 132px; border-radius: 24px; padding: .45rem;
+  background: radial-gradient(circle at 50% 28%, rgba(255,255,255,.24), rgba(255,255,255,.05) 58%, rgba(0,0,0,.18));
+  border: 1px solid rgba(255,233,196,.45);
+  filter: drop-shadow(0 10px 14px rgba(0,0,0,.35));
+}
+.citizen-profile-avatar svg { width: 100%; height: 100%; display: block; }
+.citizen-profile-main { min-width: 0; display: grid; gap: .38rem; }
+.citizen-profile-head { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.citizen-profile-head h4 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.7rem); overflow-wrap: anywhere; }
+.citizen-profile-meta, .citizen-profile-traits, .citizen-profile-privacy { margin: 0; line-height: 1.5; }
+.citizen-profile-meta { color: #e8defc; font-size: .92rem; }
+.citizen-profile-traits { color: #ffe9c4; font-weight: 800; }
+.citizen-profile-privacy { color: #cfc4ee; font-size: .84rem; }
+.profile-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-top: .35rem; }
+.profile-slot {
+  display: grid; gap: .12rem; padding: .62rem .75rem; border-radius: 14px;
+  background: rgba(255,243,214,.1); border: 1.5px dashed rgba(255,210,125,.45);
+  color: inherit;
+}
+.profile-slot.is-filled { border-style: solid; border-color: rgba(126,226,168,.65); background: rgba(126,226,168,.12); }
+.profile-slot span { font-size: .76rem; font-weight: 900; letter-spacing: .02em; opacity: .86; }
+.profile-slot strong { overflow-wrap: anywhere; }
+.citizen-profile-btn { width: 100%; padding: .48rem .8rem; font-size: .88rem; margin-top: .35rem; }
+.citizen-profile-btn[aria-pressed="true"] { background: #3a2a63; color: #ffe9c4; border-color: #3a2a63; }
+.inventory-box {
+  margin-top: 1rem; padding: .95rem; border-radius: 18px;
+  background: linear-gradient(180deg, #fff8e8, #fff0f6);
+  border: 1.5px solid #f0cf8a;
+}
+.inventory-box h3 { margin: 0 0 .45rem; }
+.inventory-box .profile-slot { background: #fff; border-color: #e7d7b8; color: #463a63; }
+.inventory-box .profile-slot.is-filled { background: #eefaf2; border-color: #9fd8b4; }
+.inventory-list { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.inventory-item {
+  display: grid; grid-template-columns: 1fr auto; gap: .2rem .7rem; align-items: center;
+  padding: .68rem .8rem; border-radius: 14px; background: #fff; border: 1px solid var(--card-border);
+}
+.inventory-item.is-equipped { border-color: #9fd8b4; background: #f2fff6; }
+.inventory-item-main { font-weight: 800; color: #3a2a63; overflow-wrap: anywhere; }
+.inventory-item-meta { grid-column: 1; font-size: .82rem; color: #8a76a8; }
+.inventory-item .shop-action { grid-column: 2; grid-row: 1 / span 2; width: auto; min-width: 132px; }
+@media (max-width: 560px) {
+  .citizen-profile-card { grid-template-columns: 1fr; text-align: left; }
+  .citizen-profile-avatar { width: 112px; height: 112px; margin: 0 auto; }
+  .profile-slots { grid-template-columns: 1fr; }
+  .inventory-item { grid-template-columns: 1fr; }
+  .inventory-item .shop-action { grid-column: 1; grid-row: auto; width: 100%; }
+}
