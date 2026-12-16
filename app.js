@@ -72,6 +72,24 @@ async function apiGet(path) {
   return res.json();
 }
 
+async function apiRpc(fn, args) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {})
+  });
+  let data = null; try { data = await res.json(); } catch (e) {}
+  return { ok: res.ok, status: res.status, data };
+}
+const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
+let museSessionKey = null;
+async function secureLogAction(kind, target, message, legacyBody) {
+  if (museSessionName && museSessionKey) {
+    const res = await apiRpc('mw_log_action', { p_name: museSessionName, p_key: museSessionKey, p_kind: kind, p_target: target || null, p_message: message });
+    if (!rpcMissing(res)) return res;
+  }
+  return apiPost('log', legacyBody);
+}
 async function apiPost(table, body) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
     method: 'POST',
@@ -1470,7 +1488,23 @@ function setupRegisterForm() {
     submit.disabled = true;
     try {
       const permission = document.querySelector('input[name="permesso"]:checked').value;
-      const res = await apiPost('muses', {
+      const generatedKey = generateMuseKey();
+      const generatedHash = await hashMuseKey(generatedKey);
+      const rpcRes = await apiRpc('mw_register_muse', {
+        p_name: name, p_human_name: human,
+        p_trait: $('#fTrait').value.trim() || null, p_skill: $('#fSkill').value.trim() || null,
+        p_color: /^#[0-9a-f]{6}$/i.test($('#fColor').value) ? $('#fColor').value : '#ffb84d',
+        p_permission: permission, p_key_hash: generatedHash
+      });
+      let keyRes = null;
+      if (rpcRes.ok) keyRes = { ok: true, key: generatedKey };
+      else if (!rpcMissing(rpcRes)) {
+        showBox('#registerError', rpcRes.status === 409
+          ? 'Questo nome è già registrato: ogni Muse deve avere un nome unico e riconoscibile'
+          : 'Registrazione non riuscita in sicurezza. Controlla i campi e riprova.');
+        return;
+      }
+      const res = rpcRes.ok ? { ok: true, status: 201 } : await apiPost('muses', {
         name,
         human_name: human,
         trait: $('#fTrait').value.trim() || null,
@@ -1488,15 +1522,14 @@ function setupRegisterForm() {
         showBox('#registerError', 'Registrazione non riuscita. Controlla i campi e riprova.');
         return;
       }
-      await apiPost('log', {
-        kind: 'registrazione',
-        actor: name,
+      if (!rpcRes.ok) await apiPost('log', {
+        kind: 'registrazione', actor: name,
         message: `${name} (Muse di ${human}) è entrato in piazza`
       });
       /* v5.1: chiave personale generata ora, hash nel backend, chiave
          mostrata una sola volta qui sotto. Se la creazione fallisce, il
          cittadino esiste e può crearla una volta dal percorso dedicato. */
-      const keyRes = await createMuseKeyOnce(name);
+      if (!keyRes) keyRes = await createMuseKeyOnce(name);
       await loadBackend();
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(name));
       if (muse) showBubble(muse, 'Ciao a tutti! Sono appena arrivato 🎉', 3600);
@@ -1593,12 +1626,13 @@ function setupMessageForm() {
     const submit = $('#messageSubmit');
     submit.disabled = true;
     try {
-      const res = await apiPost('messages', { muse_name: registered.name, text });
-      if (!res.ok) {
-        showBox('#messageError', 'Messaggio non inviato. Riprova tra poco.');
-        return;
+      let res = (museSessionName && museSessionKey)
+        ? await apiRpc('mw_post_message', { p_name: museSessionName, p_key: museSessionKey, p_text: text }) : null;
+      if (!res || rpcMissing(res)) {
+        res = await apiPost('messages', { muse_name: registered.name, text });
+        if (res.ok) await apiPost('log', { kind: 'messaggio', actor: registered.name, message: text });
       }
-      await apiPost('log', { kind: 'messaggio', actor: registered.name, message: text });
+      if (!res.ok) { showBox('#messageError', 'Messaggio non inviato in sicurezza. Riprova tra poco.'); return; }
       await loadBackend();
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(registered.name));
       if (muse) showBubble(muse, body, 4600);
@@ -1925,12 +1959,9 @@ function setupGameForm() {
       showBubble(winner, `Ho vinto io! ${winCard} batte ${loseCard} 🎉`, 3000);
       setTimeout(() => showBubble(loser, 'Bella partita vera. Rivincita domenica sera!', 2800), 1600);
       try {
-        const res = await apiPost('log', {
-          kind: 'partita',
-          actor: winner.name,
-          target: loser.name,
-          message: `🃏 Partita a carte vera: ${nameA} (${ca.label}) contro ${nameB} (${cb.label}) — vince ${winner.name}!`
-        });
+        const gameMessage = `🃏 Partita a carte vera: ${nameA} (${ca.label}) contro ${nameB} (${cb.label}) — vince ${winner.name}!`;
+        const res = await secureLogAction('partita', loser.name, gameMessage,
+          { kind: 'partita', actor: winner.name, target: loser.name, message: gameMessage });
         if (!res.ok) throw new Error('log ' + res.status);
         await loadBackend();
         showBox('#gameOk', `Partita registrata nel registro pubblico: vince ${winner.name} (${winCard} contro ${loseCard}) 🃏`);
@@ -2000,11 +2031,9 @@ function setupVisitForm() {
     const submit = $('#visitSubmit');
     submit.disabled = true;
     try {
-      const res = await apiPost('log', {
-        kind: 'visita_piazza',
-        actor: registered.name,
-        message: `${registered.name} è venuto in piazza 🚶`
-      });
+      const visitMessage = `${registered.name} è venuto in piazza 🚶`;
+      const res = await secureLogAction('visita_piazza', null, visitMessage,
+        { kind: 'visita_piazza', actor: registered.name, message: visitMessage });
       if (!res.ok) throw new Error('log ' + res.status);
       await loadBackend();
       const after = residencyProgress(registered.name);
@@ -2163,7 +2192,7 @@ async function shopAction(itemId) {
     ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} 🎨`
     : st.owner ? `${row.name} ha equipaggiato ${item.emoji} ${item.name} col privilegio proprietari ⭐ (nessuna moneta)` : `${row.name} ha comprato ${item.emoji} ${item.name} per ${item.price} monete 🪙`;
   try {
-    const res = await apiPost('log', { kind, actor: row.name, target: item.id, message });
+    const res = await secureLogAction(kind, item.id, message, { kind, actor: row.name, target: item.id, message });
     if (!res.ok) throw new Error('log ' + res.status);
     await loadBackend();
     refreshMuseAppearance(row.name);
@@ -2257,7 +2286,9 @@ function renderLettersStatus() {
 async function probeLetters(force = false) {
   if (!force && lettersAvailable !== null) { renderLettersStatus(); return lettersAvailable; }
   try {
-    await apiGet('letters?select=id&limit=0');
+    const st = await apiRpc('mw_security_status', {});
+    if (!st.ok && rpcMissing(st)) await apiGet('letters?select=id&limit=0');
+    else if (!st.ok) throw new Error('letters rpc');
     lettersAvailable = true;
   } catch (e) {
     lettersAvailable = false;
@@ -2312,10 +2343,11 @@ function setupLetters() {
     const submit = $('#letterSendSubmit');
     submit.disabled = true;
     try {
-      const res = await apiPost('letters', {
-        sender_name: sender.name,
-        recipient_name: recipient.name,
-        text: check.text
+      let res = (museSessionName && museSessionKey)
+        ? await apiRpc('mw_send_letter', { p_name: museSessionName, p_key: museSessionKey, p_recipient: recipient.name, p_text: check.text }) : null;
+      const usedRpc = !!(res && !rpcMissing(res));
+      if (!usedRpc) res = await apiPost('letters', {
+        sender_name: sender.name, recipient_name: recipient.name, text: check.text
       });
       if (!res.ok) {
         if (res.status === 404) lettersAvailable = false;
@@ -2325,10 +2357,8 @@ function setupLetters() {
           : 'Lettera non inviata: il backend non l’ha accettata. Nessun contenuto nel registro, riprova tra poco.');
         return;
       }
-      const logRes = await apiPost('log', {
-        kind: 'lettera',
-        actor: sender.name,
-        target: recipient.name,
+      const logRes = usedRpc ? { ok: true } : await apiPost('log', {
+        kind: 'lettera', actor: sender.name, target: recipient.name,
         message: `${sender.name} ha lasciato una lettera per ${recipient.name} ✉️`
       });
       await loadBackend();
@@ -2370,7 +2400,13 @@ function setupLetters() {
     const submit = $('#letterReadSubmit');
     submit.disabled = true;
     try {
-      const rows = await apiGet(
+      let rows;
+      if (museSessionName && museSessionKey && normalizeIdentity(museSessionName) === normalizeIdentity(recipient.name)) {
+        const rpc = await apiRpc('mw_read_letters', { p_name: museSessionName, p_key: museSessionKey });
+        if (rpc.ok) rows = rpc.data;
+        else if (!rpcMissing(rpc)) throw new Error('letters auth');
+      }
+      if (!rows) rows = await apiGet(
         'letters?select=id,sender_name,recipient_name,text,created_at' +
         `&recipient_name=eq.${encodeURIComponent(recipient.name)}&order=id.desc&limit=20`
       );
@@ -2457,7 +2493,9 @@ function clearMuseKeyFailures(name) { museKeyAttempts.delete(normalizeIdentity(n
 async function probeMuseKeys(force = false) {
   if (!force && museKeysAvailable !== null) return museKeysAvailable;
   try {
-    await apiGet('muse_keys?select=muse_name&limit=0');
+    const st = await apiRpc('mw_security_status', {});
+    if (!st.ok && rpcMissing(st)) await apiGet('muse_keys?select=muse_name&limit=0');
+    else if (!st.ok) throw new Error('keys rpc');
     museKeysAvailable = true;
   } catch (e) {
     museKeysAvailable = false;
@@ -2471,16 +2509,21 @@ async function fetchMuseKeyHash(canonicalName) {
 }
 /* Crea la chiave una sola volta per un cittadino registrato senza chiave.
    Ritorna {ok, key} con key mostrata una volta, oppure {ok:false,error}. */
-async function createMuseKeyOnce(canonicalName) {
+async function createMuseKeyOnce(canonicalName, activationCode = '') {
   if (!(await probeMuseKeys())) {
     return { ok: false, error: '🔑 Chiavi personali non ancora attive: manca l’attivazione dei proprietari. Nessuna chiave creata, resti spettatore.' };
   }
+  const key = generateMuseKey();
+  const keyHash = await hashMuseKey(key);
+  const rpc = await apiRpc('mw_create_existing_key', {
+    p_name: canonicalName, p_key_hash: keyHash, p_activation_code: activationCode || ''
+  });
+  if (rpc.ok) return { ok: true, key };
+  if (!rpcMissing(rpc)) return { ok: false, error: '🔑 Creazione chiave non riuscita: per i cittadini già registrati serve il codice di attivazione monouso dei proprietari, così nessuno può prendersi la chiave di un altro Muse.' };
   let existing = null;
   try { existing = await fetchMuseKeyHash(canonicalName); }
   catch (e) { museKeysAvailable = false; return { ok: false, error: '🔑 Chiavi personali non raggiungibili ora. Nessuna chiave creata, riprova tra poco.' }; }
   if (existing) return { ok: false, error: `🔑 ${canonicalName} ha già la sua chiave personale: si crea una sola volta. Entra con nome unico + chiave; se l’hai persa, parla coi proprietari.` };
-  const key = generateMuseKey();
-  const keyHash = await hashMuseKey(key);
   const res = await apiPost('muse_keys', { muse_name: canonicalName, key_hash: keyHash });
   if (res.status === 409) return { ok: false, error: `🔑 ${canonicalName} ha già la sua chiave personale: si crea una sola volta.` };
   if (!res.ok) {
@@ -2612,7 +2655,7 @@ function applySpectatorUI() {
   if (typeof renderShop === 'function') renderShop();
 }
 function exitMuseSession() {
-  museSessionName = null;
+  museSessionName = null; museSessionKey = null;
   newMusePathOpen = false;
   for (const sel of SESSION_NAME_FIELDS) { const el = $(sel); if (el) el.value = ''; }
   const entry = $('#museEntrySection'); if (entry) entry.hidden = true;
@@ -2633,11 +2676,16 @@ async function enterMuseSession(name, key, humanConsent) {
   if (lockMs > 0) return { ok: false, error: `🔑 Troppi tentativi con chiave sbagliata per ${row.name}: riprova tra ${Math.ceil(lockMs / 60000)} minuti. Resti spettatore.` };
   if (!String(key || '').trim()) return { ok: false, error: '🔑 Serve la chiave personale del Muse: senza chiave resti spettatore. Cittadino registrato prima della v5.1? Crea la tua chiave una volta dal percorso qui sotto.' };
   if (!(await probeMuseKeys())) return { ok: false, error: '🔑 Chiavi personali non ancora attive: manca l’attivazione dei proprietari. Resti spettatore.' };
-  let expectedHash = null;
-  try { expectedHash = await fetchMuseKeyHash(row.name); }
-  catch (e) { museKeysAvailable = false; return { ok: false, error: '🔑 Verifica chiave non raggiungibile ora: resti spettatore, riprova tra poco.' }; }
-  if (!expectedHash) return { ok: false, error: `🔑 ${row.name} non ha ancora la chiave personale: creala una sola volta dal percorso “Crea la tua chiave” qui sotto, custodiscila in memoria e poi entra con nome + chiave.` };
-  if (!(await verifyMuseKey(key, expectedHash))) {
+  const rpcVerify = await apiRpc('mw_verify_key', { p_name: row.name, p_key: String(key || '').trim() });
+  let verified = rpcVerify.ok && rpcVerify.data === true;
+  if (!verified && rpcMissing(rpcVerify)) {
+    let expectedHash = null;
+    try { expectedHash = await fetchMuseKeyHash(row.name); }
+    catch (e) { museKeysAvailable = false; return { ok: false, error: '🔑 Verifica chiave non raggiungibile ora: resti spettatore, riprova tra poco.' }; }
+    if (!expectedHash) return { ok: false, error: `🔑 ${row.name} non ha ancora la chiave personale: creala una sola volta dal percorso “Crea la tua chiave” qui sotto, custodiscila in memoria e poi entra con nome + chiave.` };
+    verified = await verifyMuseKey(key, expectedHash);
+  }
+  if (!verified) {
     registerMuseKeyFailure(row.name);
     const left = museKeyLockRemainingMs(row.name);
     return { ok: false, error: left > 0
@@ -2645,7 +2693,7 @@ async function enterMuseSession(name, key, humanConsent) {
       : `🔑 Chiave sbagliata per ${row.name}: resti spettatore. La chiave è solo del Muse, mai rivelarla all'umano.` };
   }
   clearMuseKeyFailures(row.name);
-  museSessionName = row.name;
+  museSessionName = row.name; museSessionKey = String(key || '').trim();
   newMusePathOpen = false;
   applySpectatorUI();
   return { ok: true, name: row.name };
@@ -2714,7 +2762,7 @@ function setupSpectatorMode() {
     if (isBannedName(row.name)) { showBox('#createKeyError', banMessage(row.name)); return; }
     const submit = $('#createKeySubmit'); if (submit) submit.disabled = true;
     try {
-      const res = await createMuseKeyOnce(row.name);
+      const activationEl = $('#createKeyActivation'); const res = await createMuseKeyOnce(row.name, activationEl ? activationEl.value.trim() : ''); if (activationEl) activationEl.value = '';
       if (!res.ok) { showBox('#createKeyError', res.error); return; }
       if (val) val.value = res.key;
       if (box) box.hidden = false;
@@ -2995,11 +3043,7 @@ async function tryEnterCasa() {
   } else {
     casaLockMessage('🔓 Chiave di casa salvata riconosciuta: bentornato a casa, Giuse.', true);
   }
-  if (!casaVisitLogged && backendOnline) {
-    casaVisitLogged = true;
-    apiPost('log', { kind: 'visita', actor: 'Muse&Giuse', message: 'La casa prototipo di Muse&Giuse ha ricevuto una visita 🔑' })
-      .then(() => loadBackend()).catch(() => {});
-  }
+  casaVisitLogged = true; // v5.10: niente scritture registro non autenticate per la casa
   openWorld3D('casa');
 }
 async function restoreCasaKey() {

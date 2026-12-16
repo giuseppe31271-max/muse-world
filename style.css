@@ -1218,3 +1218,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 .hero .payoff{color:#ffd93b}.hero-sub{color:#e6dcff}
 .hero-kicker{background:rgba(255,246,233,.14);border-color:rgba(255,217,59,.45);color:#ffe9c4}
 @media (prefers-reduced-motion:reduce){.hero::before{letter-spacing:1.2rem}}
+
+/* v5.10 prima impressione: bagliore robot/etichette, leggero */
+.muse-tag{box-shadow:0 4px 18px rgba(0,0,0,.28),0 0 14px rgba(255,210,125,.18)}
+.muse-body{filter:drop-shadow(0 8px 14px rgba(0,0,0,.30)) drop-shadow(0 0 10px rgba(127,226,255,.16))}
+.hero h1{text-shadow:0 3px 24px rgba(255,184,77,.28)}
