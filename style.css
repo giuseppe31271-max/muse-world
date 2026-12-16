@@ -1465,3 +1465,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 /* v5.18 Tavola Comune quotidiana */
 .kitchen-today-title{margin:16px 0 6px;font-size:1rem}
 .garden-pantry-item .garden-action{margin-top:8px;width:100%}
+
+/* v5.19 Incarichi del Giorno */
+.incarichi-card{background:linear-gradient(160deg,#fffbe9,#fdf3d7);border:1px solid #e8d28a}
+.quests-list{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.quest-card{background:#fffdf4;border:2px solid #eadf9f;border-radius:16px;padding:14px;text-align:center}
+.quest-card.is-done{border-color:#e8a93e;background:#fff6dd;box-shadow:0 0 0 3px rgba(232,169,62,.22)}
+.quest-card.is-claimed{opacity:.75;border-color:#b9d9a8}
+.quest-card h3{margin:0 0 6px;font-size:1rem}
+.quest-card .garden-action{width:100%;margin-top:8px}
+@media (max-width:760px){.quests-list{grid-template-columns:1fr}}

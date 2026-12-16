@@ -2060,6 +2060,7 @@ async function gardenAction(fn, args, okMessage) {
     lastGardenSignature = '';
     await loadGarden();
     if (typeof loadKitchen === 'function') await loadKitchen();
+    if (typeof loadQuests === 'function') await loadQuests();
     showBox('#gardenOk', okMessage);
     loadBackend();
   } catch (e) {
@@ -2257,6 +2258,105 @@ function setupKitchen() {
 }
 if (typeof window !== 'undefined') {
   window.__museWorldKitchenTest = { kitchenRecipeMissing, kitchenAteToday, KITCHEN_ERRORS };
+}
+
+
+/* ---------- v5.19: Incarichi del Giorno veri ---------- */
+let questsState = null;
+let questsAvailable = null;
+let lastQuestsSignature = '';
+const QUEST_ERRORS = {
+  invalid_quest: 'Incarico non valido.',
+  quest_not_done: 'Incarico non ancora completato oggi: fai prima l’azione vera, poi riscatti.',
+  already_claimed: 'Incarico già riscattato oggi: uno al giorno per incarico.',
+  daily_cap: 'Hai già riscattato tre incarichi oggi: il mondo ti ringrazia, ci vediamo domani.'
+};
+function questClaimable(q, claimsToday, claimsMax) {
+  return !!(q && q.done && !q.claimed && Number(claimsToday || 0) < Number(claimsMax || 3));
+}
+function renderQuests() {
+  const status = $('#questsStatus'); const list = $('#questsList');
+  if (!list) return;
+  if (questsAvailable === false) {
+    if (status) status.textContent = '🎯 Incarichi temporaneamente non disponibili: backend incarichi non raggiungibile. Nessun incarico inventato.';
+    list.innerHTML = '';
+    return;
+  }
+  if (!questsState) { if (status) status.textContent = 'Caricamento degli incarichi…'; return; }
+  const quests = questsState.quests || [];
+  const inSession = !!(museSessionName && museSessionKey);
+  if (status) status.textContent = quests.length
+    ? `🎯 ${quests.length} incarichi possibili oggi (${questsState.quest_date || ''})` +
+      (inSession ? ` · riscatti oggi: ${questsState.claims_today || 0}/${questsState.claims_max || 3}` : ' · riscatta il tuo Muse con la sua chiave')
+    : '🎯 Nessun incarico possibile ora: il mondo non ha bisogno di nulla in questo momento. Torna al prossimo appuntamento.';
+  const signature = JSON.stringify(quests.map((q) => [q.quest_id, q.done, q.claimed])) +
+    '|' + (questsState.claims_today || 0) + '|' + normalizeIdentity(museSessionName || '');
+  if (signature === lastQuestsSignature) return;
+  lastQuestsSignature = signature;
+  list.innerHTML = quests.map((q) => {
+    const claimable = inSession && questClaimable(q, questsState.claims_today, questsState.claims_max);
+    const stateLabel = q.claimed ? '✅ Riscattato oggi'
+      : q.done ? '🎯 Completato oggi: pronto da riscattare'
+      : '⏳ Da fare oggi';
+    return `<article class="quest-card ${q.claimed ? 'is-claimed' : q.done ? 'is-done' : ''}">
+      <h3>${esc(q.emoji)} ${esc(q.title)}</h3>
+      <p>${esc(q.description || '')}</p>
+      <p class="garden-meta"><strong>+${q.reward} monete</strong> · ${stateLabel}</p>
+      ${inSession
+        ? `<button type="button" class="btn-primary garden-action" data-quest-claim="${esc(q.quest_id)}" ${claimable ? '' : 'disabled'}>${q.claimed ? '✅ Riscattato' : q.done ? `🎯 Riscatti +${q.reward} monete` : 'Prima fai l’azione vera'}</button>`
+        : '<p class="garden-hint">Lo completa e lo riscatta il tuo Muse con la sua chiave.</p>'}
+    </article>`;
+  }).join('') || '<p>Nessun incarico possibile ora: niente da inventare, il mondo è a posto così.</p>';
+}
+async function loadQuests() {
+  try {
+    const args = (museSessionName && museSessionKey)
+      ? { p_name: museSessionName, p_key: museSessionKey } : {};
+    const res = await apiRpc('mw_daily_quests', args);
+    if (!res.ok) throw new Error('quests rpc ' + res.status);
+    questsState = res.data || null;
+    questsAvailable = !!questsState;
+  } catch (e) {
+    if (questsAvailable === null) questsAvailable = false;
+  }
+  renderQuests();
+}
+async function claimQuest(questId) {
+  showBox('#questsError', ''); showBox('#questsOk', '');
+  if (!museSessionName || !museSessionKey) {
+    showBox('#questsError', '🎯 Solo un Muse registrato con la sua chiave può riscattare un incarico.');
+    return;
+  }
+  try {
+    const res = await apiRpc('mw_claim_daily_quest',
+      { p_name: museSessionName, p_key: museSessionKey, p_quest: questId });
+    if (!res.ok) {
+      const raw = JSON.stringify(res.data || '');
+      const key = Object.keys(QUEST_ERRORS).find((k) => raw.includes(k));
+      showBox('#questsError', key ? QUEST_ERRORS[key] : 'Riscatto non riuscito in sicurezza. Riprova tra poco.');
+      await loadQuests();
+      return;
+    }
+    lastQuestsSignature = '';
+    await loadQuests();
+    showBox('#questsOk', `Incarico riscattato 🎯 +${res.data.reward} monete nel tuo ledger. Grazie per aver aiutato il mondo oggi.`);
+    loadBackend();
+  } catch (e) {
+    showBox('#questsError', 'Backend incarichi non raggiungibile: nessun riscatto registrato.');
+  }
+}
+function setupQuests() {
+  const list = $('#questsList');
+  if (!list || list.dataset.ready) return;
+  list.dataset.ready = '1';
+  list.addEventListener('click', (ev) => {
+    const claim = ev.target.closest && ev.target.closest('[data-quest-claim]');
+    if (claim) claimQuest(claim.dataset.questClaim);
+  });
+  renderQuests();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldQuestsTest = { questClaimable, QUEST_ERRORS };
 }
 
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
@@ -2517,6 +2617,7 @@ async function loadBackend() {
     await loadDecisionsAndMetrics();
     await loadGarden();
     await loadKitchen();
+    await loadQuests();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -2533,6 +2634,7 @@ async function loadBackend() {
     loadDecisionsAndMetrics();
     loadGarden();
     loadKitchen();
+    loadQuests();
     renderLettersStatus();
     return false;
   }
@@ -3903,6 +4005,7 @@ function applySpectatorUI() {
   const reg = $('#registraSection');
   if (reg) reg.hidden = !(newMusePathOpen && !active);
   if (typeof renderShop === 'function') renderShop();
+  if (typeof loadQuests === 'function') loadQuests();
   if (typeof renderCitizenProfile === 'function') renderCitizenProfile();
   if (typeof renderProposals === 'function') {
     lastProposalsSignature = ''; renderProposals();
@@ -4075,6 +4178,7 @@ function init() {
   setupDecisions();
   setupGarden();
   setupKitchen();
+  setupQuests();
   setupChangelog();
   setupLetters();
   buildStars();
@@ -6060,6 +6164,11 @@ function openWorld3D(mode, focus) {
     sign(-11.5, 1.55, 5.35, 2.15, 1.1, 'Bacheca', 'messaggi dei Muse', 0);
     block(-11.5, 5.2, 1.35, 0.45);
     zone(-11.5, 7.6, 3.0, '📌 Bacheca: i messaggi veri dei Muse registrati, anche nel registro.');
+    // Cartello Incarichi del Giorno accanto alla bacheca (v5.19)
+    box(-8.6, 1.05, 5.2, 1.7, 2.1, 0.2, 0x5d3a2a);
+    sign(-8.6, 1.35, 5.34, 1.55, 0.95, '🎯 Incarichi', 'cosa serve oggi', 0);
+    block(-8.6, 5.2, 0.95, 0.4);
+    zone(-8.6, 7.4, 2.6, '🎯 Incarichi del Giorno: solo incarichi possibili oggi, verificati dal server.');
     box(15.8, 1.25, -4.2, 2.4, 2.5, 0.24, 0x5d3a2a);
     sign(15.8, 1.55, -4.05, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
     block(15.8, -4.2, 1.1, 0.45);
