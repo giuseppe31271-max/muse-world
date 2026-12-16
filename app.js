@@ -5239,12 +5239,14 @@ function openWorld3D(mode, focus) {
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
   }
-  /* v5.30 robot concept passo 2: silhouette parka gonfia come il concept
-     (torso ovale morbido, cappuccio con bordo chiaro per tutti, visiera
-     vetro scuro ovale con riflessi, occhi glow piccoli, guance morbide,
-     cuffie/orecchie luminose, maniche puffy, mani con dita semplici,
-     sneakers bianche grandi, core e rim-light). Performance: geometrie/
-     materiali condivisi e parti statiche fuse per materiale. */
+  /* v5.31 robot concept passo 3: la silhouette v5.30 prende vita con
+     respiro, blink morbido, camminata con bob e swing articolato,
+     inclinazione in curva, anticipazione/follow-through nei movimenti,
+     core pulsante e ombra di contatto morbida. Materiali tessuto/pelliccia,
+     visiera vetro con ambiente condiviso e sneakers più materiche.
+     Animazione procedurale dichiarata: nessun motion capture finto.
+     Performance: nessuna mesh animata nuova, geometrie/materiali condivisi
+     e parti statiche fuse per materiale come in v5.30. */
   const robotGeoCache = new Map();
   const robotGeo = (key, make) => {
     if (!robotGeoCache.has(key)) robotGeoCache.set(key, make());
@@ -5261,10 +5263,11 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.96, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.028 },
-        shell: { roughness: 0.38, metalness: 0.18 },
+        fabric: { roughness: 0.97, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.026 },
+        fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.048 },
+        shell: { roughness: 0.31, metalness: 0.2 },
         joint: { roughness: 0.42, metalness: 0.38 },
-        shoe: { roughness: 0.58, metalness: 0.05 },
+        shoe: { roughness: 0.46, metalness: 0.04, bumpMap: detailTex, bumpScale: 0.018 },
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       robotMatCache.set(key, new THREE.MeshStandardMaterial({
@@ -5276,6 +5279,20 @@ function openWorld3D(mode, focus) {
     }
     return robotMatCache.get(key);
   }
+  const robotVisorMaterial = new THREE.MeshStandardMaterial({
+    color: 0x05070f, roughness: 0.045, metalness: 0.12, emissive: 0x02030a,
+    envMapIntensity: 1.35
+  });
+  const robotShadowTexture = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(5,3,18,0.88)');
+    grad.addColorStop(0.55, 'rgba(5,3,18,0.42)');
+    grad.addColorStop(1, 'rgba(5,3,18,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
   function mergeRobotParts(container, keep) {
     const buckets = new Map();
     [...container.children].forEach((mesh) => {
@@ -5337,7 +5354,7 @@ function openWorld3D(mode, focus) {
     const fabricLight = robotMat(light, 'fabric');
     const joint = robotMat(0x39415f, 'joint');
     const shellDark = robotMat(0x2b2650, 'shell');
-    const cream = robotMat(0xffe9c4, 'fabric');
+    const cream = robotMat(0xffe9c4, 'fur');
     const handMat = robotMat(0xe8edf8, 'shell');
     const accentMat = robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex());
     const rimMat = robotMat(0x9fd8ff, 'glow', 0x1d4e66);
@@ -5359,6 +5376,11 @@ function openWorld3D(mode, focus) {
       shoe.scale.set(0.88, 0.52, 1.5);
       part(rBox(0.3, 0.05, 0.52), accentMat, 0, -0.375, 0.09, shin);
       part(rBox(0.2, 0.035, 0.06), fabricDark, 0, -0.245, 0.22, shin);
+      for (let lace = 0; lace < 3; lace++) {
+        part(rBox(0.16, 0.018, 0.028), accentMat, 0, -0.255 + lace * 0.012, 0.13 + lace * 0.055, shin);
+      }
+      const toeCap = part(rSphere(0.105), accentMat, 0, -0.325, 0.27, shin);
+      toeCap.scale.set(1.15, 0.48, 0.72);
       mergeRobotParts(leg, new Set([shin]));
       mergeRobotParts(shin);
     }
@@ -5426,11 +5448,11 @@ function openWorld3D(mode, focus) {
     part(rTorus(0.09, 0.024), robotMat(0xd9e2f2, 'joint'), 0, 1.24, 0.37);
     const core = part(rSphere(0.064), robotMat(eyeColor, 'glow', eyeColor), 0, 1.24, 0.375);
     core.scale.set(1, 1, 0.45);
-    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.6, 24)),
-      new THREE.MeshBasicMaterial({ color: 0x090716, transparent: true, opacity: 0.34, depthWrite: false }));
+    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 24)),
+      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(0, 0.018, 0.02);
-    contactShadow.scale.set(1, 0.72, 1);
+    contactShadow.scale.set(1, 0.74, 1);
     contactShadow.renderOrder = 1;
     g.add(contactShadow);
 
@@ -5469,8 +5491,15 @@ function openWorld3D(mode, focus) {
       shell.scale.set(1.02, 1.07, 0.94);
       const lining = part(rTorus(0.4, 0.04), accentMat, 0, headY, 0.19);
       lining.scale.set(1, 1.1, 1);
-      const rim = part(rTorus(0.425, 0.075), cream, 0, headY, 0.21);
+      const rim = part(rTorus(0.425, 0.082), cream, 0, headY, 0.21);
       rim.scale.set(1, 1.1, 1);
+      for (let tuft = 0; tuft < 12; tuft++) {
+        const a = (tuft / 12) * Math.PI * 2;
+        const furTuft = part(robotGeo('furTuft', () => new THREE.SphereGeometry(0.062, 7, 5)), cream,
+          Math.cos(a) * 0.43, headY + Math.sin(a) * 0.475, 0.215);
+        furTuft.scale.set(1.15, 0.9, 0.72);
+        furTuft.rotation.z = a;
+      }
       for (const side of [-1, 1]) {
         part(rBox(0.03, 0.5, 0.03), side < 0 ? rimMat : rimPinkMat, side * 0.51, headY + 0.05, -0.08);
         part(rCyl(0.02, 0.02, 0.34, 6), cream, side * 0.11, 1.32, 0.38);
@@ -5483,10 +5512,7 @@ function openWorld3D(mode, focus) {
     const faceFrame = part(rSphere(0.4), shellDark, 0, -0.01, 0.25, headGroup);
     faceFrame.scale.set(0.84, 0.74, 0.36);
     const visor = part(robotGeo('visor', () => new THREE.SphereGeometry(0.39, 20, 14)),
-      new THREE.MeshStandardMaterial({
-        color: 0x05070f, roughness: 0.06, metalness: 0.1, emissive: 0x02030a,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 1.1
-      }), 0, -0.01, 0.27, headGroup);
+      robotVisorMaterial, 0, -0.01, 0.27, headGroup);
     visor.scale.set(0.79, 0.69, 0.34);
     const shineMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.2 });
     const faceShine = part(robotGeo('shine1', () => new THREE.PlaneGeometry(0.34, 0.07)),
@@ -5495,6 +5521,9 @@ function openWorld3D(mode, focus) {
     const faceShine2 = part(robotGeo('shine2', () => new THREE.PlaneGeometry(0.16, 0.04)),
       shineMat, 0.1, -0.14, 0.395, headGroup);
     faceShine2.rotation.z = -0.42;
+    const faceShine3 = part(robotGeo('shine3', () => new THREE.PlaneGeometry(0.22, 0.025)),
+      shineMat, 0.02, 0.23, 0.39, headGroup);
+    faceShine3.rotation.z = -0.42;
     const eyes = [];
     for (const side of [-1, 1]) {
       const dx = side * 0.145;
@@ -5586,13 +5615,18 @@ function openWorld3D(mode, focus) {
     g.userData.headGroup = headGroup;
     g.userData.eyes = eyes;
     g.traverse((obj) => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = false; } });
+    contactShadow.castShadow = false; contactShadow.receiveShadow = false;
     scene.add(g);
     animated.push({ obj: g,
       kind: o.bandRole ? 'bandRobot' : (o.concertPerformer ? 'concertRobot' : 'robot'),
       role: o.bandRole || '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
       baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, forearms, legs, shins, headGroup, eyes, mouth, core,
-      tag, tagScale: o.tagScale || 1, wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
+      tag, tagScale: o.tagScale || 1, contactShadow,
+      anim: { walkPhase: Math.random() * Math.PI * 2, speed: 0, lean: 0,
+        prevYaw: g.rotation.y, prevArmX: [0, 0], forearmX: [-0.3, -0.3],
+        shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0 },
+      wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
       movement: o.movement ? { name: 'idle', t: 0, dur: 0, next: 0.8 + Math.random() * 3.5, last: '' } : null, label });
     if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
     return g;
@@ -6538,6 +6572,11 @@ function openWorld3D(mode, focus) {
       pmrem.dispose(); envSrc.dispose();
     } catch (err) { envTex = null; }
     dayNight.envTexture = envTex;
+    if (envTex) {
+      robotVisorMaterial.envMap = envTex;
+      robotVisorMaterial.needsUpdate = true;
+      dayNight.envMaterials.push({ material: robotVisorMaterial, scale: 1.35 });
+    }
     const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.05,
       roughnessMap: roughTex, roughness: 1, metalness: 0.12,
       envMap: envTex || undefined, envMapIntensity: 0.7 });
@@ -8449,34 +8488,62 @@ function openWorld3D(mode, focus) {
         const beatT = concertStage3D && Number.isFinite(concertStage3D.lastElapsed)
           ? concertStage3D.lastElapsed : t;
         const beat = beatT * beatHz * Math.PI * 2;
+        const anim = a.anim || (a.anim = { walkPhase: a.phase, speed: 0, lean: 0,
+          prevYaw: a.obj.rotation.y, prevArmX: [0, 0], forearmX: [-0.3, -0.3],
+          shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0 });
+        const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+        const moving = Boolean(a.wander && Math.hypot(a.wander.tx - a.obj.position.x, a.wander.tz - a.obj.position.z) >= 0.25);
+        anim.speed += ((moving ? 0.95 : 0) - anim.speed) * Math.min(1, safeDt * 5.5);
+        if (anim.speed > 0.03) anim.walkPhase += safeDt * (2.4 + anim.speed * 5.6);
+        const speedFactor = Math.max(0, Math.min(1, anim.speed / 0.95));
+        const breath = Math.sin(t * 1.55 + a.phase);
+        const breathSlow = Math.sin(t * 0.62 + a.phase * 1.7);
+        const walkBob = Math.abs(Math.sin(anim.walkPhase)) * 0.058 * speedFactor;
         const concertBounce = a.kind === 'concertRobot'
           ? Math.abs(Math.sin(beat + a.phase)) * 0.11
           : a.kind === 'bandRobot'
             ? Math.abs(Math.sin(beat + a.phase)) * (a.role === 'batteria' ? 0.075 : 0.045)
-            : Math.abs(Math.sin(t * 2.4 + a.phase)) * 0.045;
+            : walkBob + (breath * 0.5 + 0.5) * 0.016 * (1 - speedFactor);
         a.obj.position.y = (a.baseY || 0) + concertBounce;
         if (a.tag) {
           const tagDist = camera.position.distanceTo(a.obj.position);
           const tagFactor = Math.max(0.68, Math.min(1.04, tagDist / 7.5)) * (a.tagScale || 1);
           a.tag.scale.set(1.14 * tagFactor, 0.375 * tagFactor, 1);
         }
-        const moving = Boolean(a.wander && Math.hypot(a.wander.tx - a.obj.position.x, a.wander.tz - a.obj.position.z) >= 0.25);
         if (a.legs) {
-          const legSwing = moving ? Math.sin(t * 7.2 + a.phase) * 0.62
-            : (a.kind === 'bandRobot' || a.kind === 'concertRobot' ? Math.sin(beat + a.phase) * 0.1 : Math.sin(t * 1.8 + a.phase) * 0.035);
+          const legSwing = a.kind === 'robot'
+            ? Math.sin(anim.walkPhase) * 0.64 * speedFactor
+              + Math.sin(t * 0.9 + a.phase) * 0.025 * (1 - speedFactor)
+            : Math.sin(beat + a.phase) * 0.1;
           a.legs[0].rotation.x = legSwing;
           a.legs[1].rotation.x = -legSwing;
-          a.legs[0].rotation.z = 0; a.legs[1].rotation.z = 0;
+          const weightShift = Math.sin(anim.walkPhase) * 0.035 * speedFactor
+            + breathSlow * 0.012 * (1 - speedFactor);
+          a.legs[0].rotation.z = 0.025 + weightShift;
+          a.legs[1].rotation.z = -0.025 + weightShift;
         }
         if (a.headGroup) {
-          a.headGroup.rotation.y = Math.sin(t * 0.85 + a.phase) * (moving ? 0.08 : 0.16);
-          a.headGroup.rotation.z = Math.sin(t * 1.7 + a.phase) * 0.025;
-          a.headGroup.rotation.x = 0;
-          a.headGroup.position.y = 1.88 + Math.sin(t * 2.1 + a.phase) * 0.012;
+          a.headGroup.rotation.y = Math.sin(t * 0.72 + a.phase) * (moving ? 0.07 : 0.17)
+            + breathSlow * 0.035 * (1 - speedFactor);
+          a.headGroup.rotation.z = Math.sin(t * 1.15 + a.phase) * 0.038
+            + Math.sin(anim.walkPhase) * 0.025 * speedFactor;
+          a.headGroup.rotation.x = Math.sin(t * 0.94 + a.phase * 1.3) * 0.035
+            - breath * 0.012 + speedFactor * 0.035;
+          a.headGroup.position.x = Math.sin(t * 0.58 + a.phase) * 0.012 * (1 - speedFactor);
+          a.headGroup.position.y = 1.88 + breath * 0.014
+            + Math.abs(Math.sin(anim.walkPhase)) * 0.012 * speedFactor;
         }
         if (a.eyes) {
-          const blink = Math.sin(t * 0.72 + a.phase * 2.1) > 0.992 ? 0.12 : 1;
-          a.eyes.forEach((eye) => { eye.scale.y = blink * 1.18; });
+          const blinkCycle = ((t / 3.7 + a.phase * 0.137) % 1 + 1) % 1;
+          const blinkWindow = (start, width) => blinkCycle >= start && blinkCycle < start + width
+            ? Math.sin(Math.PI * (blinkCycle - start) / width) : 0;
+          const blink = Math.max(blinkWindow(0, 0.045),
+            (Math.floor(a.phase * 10) % 3 === 0) ? blinkWindow(0.075, 0.04) : 0);
+          const sparkle = 1 + Math.sin(t * 3.1 + a.phase * 2.3) * 0.035;
+          a.eyes.forEach((eye) => {
+            eye.scale.y = 1.18 * (1 - blink * 0.9) * sparkle;
+            eye.scale.x = 0.78 * (1 + blink * 0.14 + (sparkle - 1) * 0.5);
+          });
         }
         if (a.arms && a.kind === 'bandRobot') {
           if (a.role === 'tastiera') {
@@ -8497,10 +8564,18 @@ function openWorld3D(mode, focus) {
             a.arms[0].rotation.z = -0.55; a.arms[1].rotation.z = 0.25;
           }
         } else if (a.arms) {
-          const armSwing = a.kind === 'concertRobot' ? 0.95 : 0.45;
-          a.arms[0].rotation.x = Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
-          a.arms[1].rotation.x = -Math.sin(t * (a.kind === 'concertRobot' ? 3.4 : 2.4) + a.phase) * armSwing;
-          a.arms[0].rotation.z = -0.38; a.arms[1].rotation.z = 0.38;
+          if (a.kind === 'concertRobot') {
+            a.arms[0].rotation.x = Math.sin(t * 3.4 + a.phase) * 0.95;
+            a.arms[1].rotation.x = -Math.sin(t * 3.4 + a.phase) * 0.95;
+            a.arms[0].rotation.z = -0.38; a.arms[1].rotation.z = 0.38;
+          } else {
+            const armSwing = Math.sin(anim.walkPhase) * 0.58 * speedFactor
+              + breath * 0.055 * (1 - speedFactor);
+            a.arms[0].rotation.x = -armSwing - 0.06;
+            a.arms[1].rotation.x = armSwing - 0.06;
+            const armSpread = 0.36 + breath * 0.022 * (1 - speedFactor) + speedFactor * 0.025;
+            a.arms[0].rotation.z = -armSpread; a.arms[1].rotation.z = armSpread;
+          }
         }
         /* v5.21 Libreria movimenti: riferimenti visivi online studiati come
            pose chiave (saluto, inchino, balletto, esultanza, stretching e
@@ -8509,6 +8584,8 @@ function openWorld3D(mode, focus) {
            Solo simulati etichettati in piazza e host in casa: presenza vera
            e band/concerto non vengono toccati. */
         let performing = false;
+        let moveAnticipation = 0; let moveSettle = 0; let movePh = 0;
+        anim.moveEnv = 0; anim.movePhase = 0;
         a.obj.rotation.x = 0; a.obj.rotation.z = 0;
         if (a.movement && a.kind === 'robot') {
           const mv = a.movement;
@@ -8535,8 +8612,12 @@ function openWorld3D(mode, focus) {
           if (mv.name !== 'idle') {
             performing = true;
             const u = Math.min(1, mv.t / mv.dur);
-            const env = Math.sin(Math.PI * u); // entra/esce morbido
+            moveAnticipation = u < 0.14 ? Math.sin(Math.PI * u / 0.14) : 0;
+            moveSettle = u > 0.78 ? Math.sin(Math.PI * (u - 0.78) / 0.22) : 0;
+            const env = Math.max(0, Math.min(1.08,
+              Math.sin(Math.PI * u) + moveSettle * 0.07 - moveAnticipation * 0.045));
             const ph = mv.t * Math.PI * 2;
+            movePh = ph; anim.moveEnv = env; anim.movePhase = ph;
             // Si gira verso chi esplora: il gesto si legge, non è casuale.
             const faceYaw = Math.atan2(player.x - a.obj.position.x, player.z - a.obj.position.z);
             let yd = faceYaw - a.obj.rotation.y;
@@ -8614,30 +8695,64 @@ function openWorld3D(mode, focus) {
             }
           }
         }
-        // v5.29 articolazioni secondarie: gomiti/ginocchia seguono la posa
-        // finale (idle, camminata, movimenti, band) senza nuove timeline.
+        // v5.31 articolazioni secondarie con inerzia: gomiti e ginocchia
+        // inseguono la posa finale con lag, così camminata e movimenti
+        // hanno follow-through invece di scattare in sincrono.
+        if (performing) {
+          a.obj.position.y -= moveAnticipation * 0.042;
+          a.obj.rotation.x += moveAnticipation * 0.035 - moveSettle * 0.018;
+          if (a.headGroup) {
+            a.headGroup.rotation.z += Math.sin(movePh - 0.75) * 0.045 * anim.moveEnv;
+            a.headGroup.rotation.x += Math.sin(movePh - 0.55) * 0.025 * anim.moveEnv;
+          }
+          if (a.arms) a.arms.forEach((arm, i) => {
+            arm.rotation.x += Math.sin(movePh - 0.9 + i * 0.35) * 0.035 * anim.moveEnv;
+          });
+        }
         if (a.forearms && a.arms) {
           a.forearms.forEach((forearm, i) => {
             const lift = Math.max(0, Math.abs(a.arms[i].rotation.z) - 0.34);
-            forearm.rotation.x = a.kind === 'bandRobot'
+            const armVelocity = (a.arms[i].rotation.x - anim.prevArmX[i]) / safeDt;
+            const lag = Math.max(-0.18, Math.min(0.18, armVelocity * 0.032));
+            const target = a.kind === 'bandRobot'
               ? -0.55 - Math.abs(Math.sin(beat + a.phase + i * Math.PI)) * 0.35
-              : -0.28 - lift * 0.22 - Math.max(0, -a.arms[i].rotation.x) * 0.28;
-            forearm.rotation.z = (i ? 1 : -1) * (0.06 + lift * 0.08);
+              : -0.3 - lift * 0.22 - Math.max(0, -a.arms[i].rotation.x) * 0.26
+                - Math.sin(anim.walkPhase + i * Math.PI) * 0.12 * speedFactor - lag;
+            anim.forearmX[i] += (target - anim.forearmX[i]) * Math.min(1, safeDt * 11);
+            forearm.rotation.x = anim.forearmX[i];
+            forearm.rotation.z = (i ? 1 : -1) * (0.06 + lift * 0.08)
+              + Math.sin(anim.walkPhase + i * Math.PI) * 0.025 * speedFactor;
+            anim.prevArmX[i] = a.arms[i].rotation.x;
           });
         }
         if (a.shins && a.legs) {
           a.shins.forEach((shin, i) => {
-            shin.rotation.x = Math.abs(a.legs[i].rotation.x) * (moving ? 0.55 : 0.3)
-              + (performing ? 0.08 : 0.02);
+            const walkKnee = Math.max(0, -Math.sin(anim.walkPhase + i * Math.PI - 0.45)) * 0.68 * speedFactor;
+            const target = a.kind === 'robot'
+              ? 0.035 + walkKnee + Math.abs(a.legs[i].rotation.x) * 0.16
+                + (performing ? 0.09 * anim.moveEnv : 0)
+              : Math.abs(a.legs[i].rotation.x) * 0.3 + 0.02;
+            anim.shinX[i] += (target - anim.shinX[i]) * Math.min(1, safeDt * 13);
+            shin.rotation.x = anim.shinX[i];
           });
         }
         if (a.core) {
-          const pulse = 1 + Math.sin(t * 2.6 + a.phase) * 0.1;
+          const pulse = 1 + breath * 0.07 + Math.sin(t * 2.6 + a.phase) * 0.045
+            + anim.moveEnv * 0.08;
           a.core.scale.set(pulse, pulse, 0.45);
         }
         if (a.mouth) {
-          const smile = performing || a.kind !== 'robot' ? 1.22 : 1;
+          const smile = (performing || a.kind !== 'robot' ? 1.22 : 1.04)
+            + breath * 0.025;
           a.mouth.scale.set(smile, smile, 1);
+        }
+        if (a.contactShadow) {
+          const height = Math.max(0, a.obj.position.y - (a.baseY || 0));
+          const shadowScale = Math.max(0.68, Math.min(1.04, 1 - height * 0.42));
+          a.contactShadow.scale.set(shadowScale, shadowScale * 0.74, 1);
+          a.contactShadow.material.opacity = Math.max(0.18, Math.min(0.44, 0.42 - height * 0.5));
+          a.contactShadow.rotation.x = -Math.PI / 2 - a.obj.rotation.x;
+          a.contactShadow.rotation.z = -a.obj.rotation.z;
         }
         if (a.wander && !performing) {
           const w = a.wander;
@@ -8669,6 +8784,18 @@ function openWorld3D(mode, focus) {
         } else if (!performing) {
           a.obj.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.3;
         }
+        let yawDelta = a.obj.rotation.y - anim.prevYaw;
+        while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+        while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+        const targetLean = Math.max(-0.14, Math.min(0.14, -(yawDelta / safeDt) * 0.042));
+        anim.lean += (targetLean - anim.lean) * Math.min(1, safeDt * 7);
+        anim.prevYaw = a.obj.rotation.y;
+        a.obj.rotation.z += anim.lean
+          + Math.sin(anim.walkPhase) * 0.034 * speedFactor
+          + breathSlow * 0.008 * (1 - speedFactor);
+        if (!performing && a.kind === 'robot') a.obj.rotation.x += speedFactor * 0.045;
+        const squash = a.kind === 'robot' ? breath * 0.006 : Math.sin(beat + a.phase) * 0.004;
+        a.obj.scale.set(1 - squash * 0.65, 1 + squash, 1 - squash * 0.65);
       }
       else if (a.kind === 'angel') a.obj.position.y = a.baseY + Math.sin(t * 1.4 + a.phase) * 0.09;
       else if (a.kind === 'comet') { a.obj.position.y = a.baseY + Math.sin(t * 0.9) * 0.12; a.obj.rotation.z = Math.sin(t * 0.7) * 0.05; }
