@@ -5239,30 +5239,30 @@ function openWorld3D(mode, focus) {
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
   }
-  /* v5.29 robot verso concept: proporzioni chibi leggibili, visiera curva,
-     occhi ovali espressivi, hoodie con trim/outfit, gomiti e ginocchia
-     articolati davvero (avambracci/stinchi animati), mani a muffola con
-     pollice, sneakers tonde, core pulsante e rim-light finta sui bordi.
-     Performance: geometrie/materiali condivisi e parti statiche fuse per
-     materiale dentro torso/testa/arti: piu dettaglio, meno draw call. */
+  /* v5.30 robot concept passo 2: silhouette parka gonfia come il concept
+     (torso ovale morbido, cappuccio con bordo chiaro per tutti, visiera
+     vetro scuro ovale con riflessi, occhi glow piccoli, guance morbide,
+     cuffie/orecchie luminose, maniche puffy, mani con dita semplici,
+     sneakers bianche grandi, core e rim-light). Performance: geometrie/
+     materiali condivisi e parti statiche fuse per materiale. */
   const robotGeoCache = new Map();
   const robotGeo = (key, make) => {
     if (!robotGeoCache.has(key)) robotGeoCache.set(key, make());
     return robotGeoCache.get(key);
   };
-  const rSphere = (r) => robotGeo('s' + r, () => new THREE.SphereGeometry(r, 14, 10));
+  const rSphere = (r) => robotGeo('s' + r, () => new THREE.SphereGeometry(r, 12, 9));
   const rBox = (w, h, d) => robotGeo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
   const rCyl = (rt, rb, h, seg) => robotGeo(`c${rt},${rb},${h},${seg || 12}`,
-    () => new THREE.CylinderGeometry(rt, rb, h, seg || 12));
+    () => new THREE.CylinderGeometry(rt, rb, h, Math.min(seg || 10, 10)));
   const rTorus = (r, t, arc) => robotGeo(`t${r},${t},${arc || 0}`,
-    () => new THREE.TorusGeometry(r, t, 8, 22, arc || Math.PI * 2));
+    () => new THREE.TorusGeometry(r, t, 7, 18, arc || Math.PI * 2));
   const robotMatCache = new Map();
   function robotMat(color, kind, emissive, opacity) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.88, metalness: 0.02, bumpMap: detailTex, bumpScale: 0.018 },
-        shell: { roughness: 0.52, metalness: 0.12 },
+        fabric: { roughness: 0.96, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.028 },
+        shell: { roughness: 0.38, metalness: 0.18 },
         joint: { roughness: 0.42, metalness: 0.38 },
         shoe: { roughness: 0.58, metalness: 0.05 },
         glow: { roughness: 0.3, metalness: 0.1 }
@@ -5347,47 +5347,53 @@ function openWorld3D(mode, focus) {
     const legs = []; const shins = [];
     for (const side of [-1, 1]) {
       const leg = new THREE.Group(); leg.position.set(side * 0.19, 0.62, 0); g.add(leg); legs.push(leg);
-      part(rCyl(0.115, 0.1, 0.3, 12), robotMat(0x343a5c, 'fabric'), 0, -0.14, 0, leg);
-      part(rBox(0.035, 0.26, 0.035), accentMat, side * 0.105, -0.14, 0.02, leg);
-      const knee = part(rSphere(0.095), fabricDark, 0, -0.29, 0.045, leg);
+      part(rCyl(0.145, 0.12, 0.3, 12), robotMat(0x343a5c, 'fabric'), 0, -0.14, 0, leg);
+      part(rBox(0.035, 0.26, 0.035), accentMat, side * 0.13, -0.14, 0.02, leg);
+      const knee = part(rSphere(0.085), fabricDark, 0, -0.29, 0.06, leg);
       knee.scale.set(1, 0.92, 0.72);
       const shin = new THREE.Group(); shin.position.set(0, -0.29, 0); leg.add(shin); shins.push(shin);
-      part(rCyl(0.09, 0.105, 0.26, 12), robotMat(0x3d4470, 'fabric'), 0, -0.12, 0, shin);
-      part(rCyl(0.11, 0.11, 0.07, 12), fabricDark, 0, -0.24, 0, shin);
-      const shoe = part(rBox(0.26, 0.15, 0.42), robotMat(0xf7f3ea, 'shoe'), 0, -0.3, 0.07, shin);
-      const toe = part(rSphere(0.135), robotMat(0xffffff, 'shoe'), 0, -0.3, 0.27, shin);
-      toe.scale.set(0.96, 0.56, 1.05);
-      part(rBox(0.28, 0.055, 0.47), accentMat, 0, -0.365, 0.07, shin);
-      part(rBox(0.2, 0.035, 0.05), fabricDark, 0, -0.245, 0.2, shin);
+      part(rCyl(0.115, 0.1, 0.26, 12), robotMat(0x3d4470, 'fabric'), 0, -0.12, 0, shin);
+      part(rCyl(0.12, 0.12, 0.07, 12), fabricDark, 0, -0.24, 0, shin);
+      const shoe = part(robotGeo('shoe', () => new THREE.SphereGeometry(0.17, 14, 10)),
+        robotMat(0xffffff, 'shoe'), 0, -0.31, 0.09, shin);
+      shoe.scale.set(0.88, 0.52, 1.5);
+      part(rBox(0.3, 0.05, 0.52), accentMat, 0, -0.375, 0.09, shin);
+      part(rBox(0.2, 0.035, 0.06), fabricDark, 0, -0.245, 0.22, shin);
       mergeRobotParts(leg, new Set([shin]));
       mergeRobotParts(shin);
     }
 
     // Torso hoodie rastremato, spalle tonde, zaino e dettagli outfit.
-    const torso = part(rCyl(0.58, 0.5, 0.86, 4), fabric, 0, 1.02, 0);
-    torso.rotation.y = Math.PI / 4; torso.scale.set(1, 1, 0.66);
+    const torso = part(robotGeo('torso', () => new THREE.SphereGeometry(0.52, 16, 12)), fabric, 0, 1.0, 0);
+    torso.scale.set(0.94, 0.98, 0.7);
+    const chest = part(rSphere(0.4), fabric, 0, 1.24, 0.08);
+    chest.scale.set(0.95, 0.72, 0.66);
     for (const side of [-1, 1]) {
-      const shoulder = part(rSphere(0.185), fabric, side * 0.4, 1.4, 0);
-      shoulder.scale.set(1, 0.9, 0.92);
-      part(rBox(0.035, 0.62, 0.035), side < 0 ? rimMat : rimPinkMat, side * 0.43, 1.05, -0.16);
-      part(rBox(0.09, 0.72, 0.035), fabricDark, side * 0.28, 1.1, -0.545);
-      part(rBox(0.11, 0.045, 0.04), cream, side * 0.28, 1.32, -0.555);
-      part(rBox(0.03, 0.7, 0.03), fabricLight, side * 0.37, 1.02, 0.27);
+      const shoulder = part(rSphere(0.21), fabric, side * 0.42, 1.38, 0);
+      shoulder.scale.set(1, 0.92, 0.95);
+      part(rBox(0.035, 0.62, 0.035), side < 0 ? rimMat : rimPinkMat, side * 0.47, 1.05, -0.14);
+      part(rBox(0.09, 0.72, 0.035), fabricDark, side * 0.28, 1.1, -0.5);
+      part(rBox(0.11, 0.045, 0.04), cream, side * 0.28, 1.32, -0.51);
+      const seam = part(rBox(0.025, 0.66, 0.025), fabricLight, side * 0.34, 1.02, 0.26);
+      seam.rotation.x = 0.12;
     }
-    part(rBox(0.76, 0.15, 0.54), fabricDark, 0, 0.62, 0);
-    for (let i = -3; i <= 3; i++) part(rBox(0.035, 0.11, 0.02), fabricLight, i * 0.1, 0.62, 0.285);
-    const backPack = part(rSphere(0.34), fabricDark, 0, 1.14, -0.34);
-    backPack.scale.set(1.05, 1.18, 0.48);
-    part(rBox(0.42, 0.1, 0.04), fabricLight, 0, 1.3, -0.5);
-    part(rBox(0.3, 0.22, 0.035), accentMat, 0, 1.02, -0.52);
-    const belly = part(rSphere(0.34), fabricLight, 0, 0.92, 0.2);
-    belly.scale.set(1.05, 0.92, 0.42);
-    part(rBox(0.48, 0.24, 0.07), fabricDark, 0, 0.8, 0.3);
-    part(rBox(0.5, 0.045, 0.075), accentMat, 0, 0.93, 0.305);
-    part(rBox(0.045, 0.78, 0.03), cream, 0, 1.05, 0.3);
-    part(rBox(0.6, 0.34, 0.025), fabricDark, 0, 1.22, 0.29);
+    const hem = part(rTorus(0.42, 0.095), fabricDark, 0, 0.6, 0);
+    hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.74, 1);
+    for (let i = -3; i <= 3; i++) part(rBox(0.03, 0.1, 0.02), fabricLight, i * 0.1, 0.6, 0.32);
+    const backPack = part(rSphere(0.36), fabricDark, 0, 1.14, -0.36);
+    backPack.scale.set(1.02, 1.16, 0.52);
+    const packFlap = part(rSphere(0.3), fabricLight, 0, 1.34, -0.42);
+    packFlap.scale.set(1, 0.55, 0.5);
+    part(rBox(0.3, 0.22, 0.035), accentMat, 0, 1.0, -0.55);
+    const belly = part(rSphere(0.34), fabricLight, 0, 0.9, 0.18);
+    belly.scale.set(1.02, 0.9, 0.45);
+    const pocket = part(rSphere(0.26), fabricDark, 0, 0.78, 0.28);
+    pocket.scale.set(1.05, 0.55, 0.35);
+    part(rBox(0.5, 0.045, 0.05), accentMat, 0, 0.92, 0.34);
+    part(rBox(0.04, 0.74, 0.025), cream, 0, 1.06, 0.36);
+    for (let i = 0; i < 5; i++) part(rBox(0.07, 0.02, 0.02), fabricDark, 0, 0.78 + i * 0.15, 0.375);
     for (const side of [-1, 1]) {
-      const trim = part(rBox(0.035, 0.34, 0.03), accentMat, side * 0.16, 1.3, 0.31);
+      const trim = part(rBox(0.035, 0.34, 0.03), accentMat, side * 0.16, 1.32, 0.34);
       trim.rotation.z = side * 0.5;
     }
     let graffitiPanel = null;
@@ -5411,14 +5417,14 @@ function openWorld3D(mode, focus) {
       const gtex = new THREE.CanvasTexture(gc); gtex.encoding = THREE.sRGBEncoding;
       graffitiPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.56),
         new THREE.MeshBasicMaterial({ map: gtex, transparent: true }));
-      graffitiPanel.position.set(0, 1.04, 0.325); g.add(graffitiPanel);
+      graffitiPanel.position.set(0, 1.06, 0.385); graffitiPanel.rotation.x = -0.06; g.add(graffitiPanel);
     } else {
-      part(new THREE.OctahedronGeometry(0.07), robotMat(0xffd93b, 'glow', 0x8a5a00), 0.23, 1.28, 0.32);
+      part(new THREE.OctahedronGeometry(0.07), robotMat(0xffd93b, 'glow', 0x8a5a00), 0.23, 1.3, 0.36);
     }
-    const collar = part(rTorus(0.21, 0.06), fabricDark, 0, 1.46, 0.04);
+    const collar = part(rTorus(0.23, 0.075), cream, 0, 1.47, 0.04);
     collar.rotation.x = Math.PI / 2.35;
-    part(rTorus(0.09, 0.024), robotMat(0xd9e2f2, 'joint'), 0, 1.22, 0.325);
-    const core = part(rSphere(0.064), robotMat(eyeColor, 'glow', eyeColor), 0, 1.22, 0.33);
+    part(rTorus(0.09, 0.024), robotMat(0xd9e2f2, 'joint'), 0, 1.24, 0.37);
+    const core = part(rSphere(0.064), robotMat(eyeColor, 'glow', eyeColor), 0, 1.24, 0.375);
     core.scale.set(1, 1, 0.45);
     const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.6, 24)),
       new THREE.MeshBasicMaterial({ color: 0x090716, transparent: true, opacity: 0.34, depthWrite: false }));
@@ -5432,16 +5438,22 @@ function openWorld3D(mode, focus) {
     const arms = []; const forearms = [];
     for (const side of [-1, 1]) {
       const arm = new THREE.Group(); arm.position.set(side * 0.48, 1.38, 0); g.add(arm); arms.push(arm);
-      const sleeve = part(rCyl(0.145, 0.115, 0.4, 12), fabric, 0, -0.18, 0, arm);
-      part(rCyl(0.15, 0.15, 0.07, 12), accentMat, 0, -0.3, 0, arm);
-      part(rSphere(0.105), joint, 0, -0.4, 0, arm);
+      const sleeve = part(rCyl(0.175, 0.135, 0.4, 12), fabric, 0, -0.18, 0, arm);
+      const sleevePuff = part(rSphere(0.17), fabric, 0, -0.12, 0, arm);
+      sleevePuff.scale.set(1, 1.15, 1);
+      part(rCyl(0.155, 0.155, 0.07, 12), accentMat, 0, -0.3, 0, arm);
+      part(rSphere(0.11), fabricDark, 0, -0.4, 0, arm);
       const forearm = new THREE.Group(); forearm.position.set(0, -0.4, 0); arm.add(forearm); forearms.push(forearm);
-      part(rCyl(0.095, 0.085, 0.28, 12), fabricLight, 0, -0.13, 0, forearm);
-      part(rCyl(0.105, 0.105, 0.08, 12), fabricDark, 0, -0.27, 0, forearm);
-      const hand = part(rSphere(0.12), handMat, 0, -0.4, 0.03, forearm);
-      hand.scale.set(0.92, 1.05, 0.95);
-      const thumb = part(rSphere(0.055), handMat, -side * 0.1, -0.38, 0.09, forearm);
-      thumb.scale.set(0.8, 1.15, 0.8);
+      part(rCyl(0.125, 0.105, 0.28, 12), fabric, 0, -0.13, 0, forearm);
+      part(rCyl(0.125, 0.125, 0.085, 12), fabric, 0, -0.27, 0, forearm);
+      const hand = part(rSphere(0.125), handMat, 0, -0.4, 0.03, forearm);
+      hand.scale.set(0.95, 1.05, 0.95);
+      for (let f = -1; f <= 1; f++) {
+        const finger = part(rSphere(0.047), handMat, f * 0.07, -0.51, 0.06, forearm);
+        finger.scale.set(0.85, 1.35, 0.85);
+      }
+      const thumb = part(rSphere(0.055), handMat, -side * 0.11, -0.4, 0.1, forearm);
+      thumb.scale.set(0.8, 1.2, 0.8);
       arm.rotation.z = side * 0.34; arm.rotation.x = -0.1;
       forearm.rotation.x = -0.3;
       mergeRobotParts(arm, new Set([forearm]));
@@ -5451,51 +5463,56 @@ function openWorld3D(mode, focus) {
     // Collo, cappuccio e testa con visiera curva.
     part(rCyl(0.13, 0.16, 0.18, 12), joint, 0, 1.52, 0);
     const headY = 1.88;
-    if (o.host || o.accessory === 'hood') {
-      const shell = part(rSphere(0.49), o.host ? robotMat(0x2e4a73, 'fabric') : fabricDark, 0, headY + 0.04, -0.15);
-      shell.scale.set(1.03, 1.08, 0.95);
-      const lining = part(rTorus(0.385, 0.045), accentMat, 0, headY, 0.2);
-      lining.scale.set(1, 1.08, 1);
-      const rim = part(rTorus(0.4, 0.085), o.host ? robotMat(0x3d5f8f, 'fabric') : fabric, 0, headY, 0.22);
-      rim.scale.set(1, 1.08, 1);
+    if (o.accessory !== 'cap' && o.accessory !== 'santa') {
+      const shell = part(robotGeo('hood', () => new THREE.SphereGeometry(0.52, 16, 12)),
+        o.host ? robotMat(0x2e4a73, 'fabric') : fabric, 0, headY + 0.05, -0.16);
+      shell.scale.set(1.02, 1.07, 0.94);
+      const lining = part(rTorus(0.4, 0.04), accentMat, 0, headY, 0.19);
+      lining.scale.set(1, 1.1, 1);
+      const rim = part(rTorus(0.425, 0.075), cream, 0, headY, 0.21);
+      rim.scale.set(1, 1.1, 1);
       for (const side of [-1, 1]) {
-        part(rBox(0.03, 0.5, 0.03), side < 0 ? rimMat : rimPinkMat, side * 0.47, headY + 0.05, -0.05);
-        part(rCyl(0.02, 0.02, 0.34, 6), cream, side * 0.11, 1.32, 0.34);
-        part(rSphere(0.042), robotMat(0xffd93b, 'glow', 0xffd93b), side * 0.11, 1.12, 0.34);
+        part(rBox(0.03, 0.5, 0.03), side < 0 ? rimMat : rimPinkMat, side * 0.51, headY + 0.05, -0.08);
+        part(rCyl(0.02, 0.02, 0.34, 6), cream, side * 0.11, 1.32, 0.38);
+        part(rSphere(0.042), robotMat(0xffd93b, 'glow', 0xffd93b), side * 0.11, 1.12, 0.38);
       }
     }
     const headGroup = new THREE.Group(); headGroup.position.set(0, headY, 0); g.add(headGroup);
-    const head = part(robotGeo('head', () => new THREE.SphereGeometry(0.42, 22, 16)), fabric, 0, 0, 0.01, headGroup);
-    head.scale.set(1.02, 0.97, 0.93);
-    const faceFrame = part(rSphere(0.4), shellDark, 0, -0.01, 0.26, headGroup);
-    faceFrame.scale.set(0.82, 0.7, 0.34);
-    const visor = part(rSphere(0.38), new THREE.MeshStandardMaterial({
-      color: 0x07061a, roughness: 0.1, metalness: 0.38, emissive: 0x05040f,
-      envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0
-    }), 0, -0.01, 0.285, headGroup);
-    visor.scale.set(0.76, 0.64, 0.32);
-    const faceShine = part(new THREE.PlaneGeometry(0.4, 0.085),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14 }),
-      -0.05, 0.15, 0.395, headGroup);
-    faceShine.rotation.z = -0.16;
+    const head = part(robotGeo('head', () => new THREE.SphereGeometry(0.43, 18, 13)), fabricDark, 0, 0, 0, headGroup);
+    head.scale.set(1.0, 0.98, 0.92);
+    const faceFrame = part(rSphere(0.4), shellDark, 0, -0.01, 0.25, headGroup);
+    faceFrame.scale.set(0.84, 0.74, 0.36);
+    const visor = part(robotGeo('visor', () => new THREE.SphereGeometry(0.39, 20, 14)),
+      new THREE.MeshStandardMaterial({
+        color: 0x05070f, roughness: 0.06, metalness: 0.1, emissive: 0x02030a,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 1.1
+      }), 0, -0.01, 0.27, headGroup);
+    visor.scale.set(0.79, 0.69, 0.34);
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.2 });
+    const faceShine = part(robotGeo('shine1', () => new THREE.PlaneGeometry(0.34, 0.07)),
+      shineMat, -0.09, 0.16, 0.4, headGroup);
+    faceShine.rotation.z = -0.42;
+    const faceShine2 = part(robotGeo('shine2', () => new THREE.PlaneGeometry(0.16, 0.04)),
+      shineMat, 0.1, -0.14, 0.395, headGroup);
+    faceShine2.rotation.z = -0.42;
     const eyes = [];
     for (const side of [-1, 1]) {
       const dx = side * 0.145;
-      const glow = part(rSphere(0.105), robotMat(eyeColor, 'glow', eyeColor, 0.42), dx, 0.055, 0.375, headGroup);
-      glow.scale.set(0.82, 1.25, 0.3);
-      const eye = part(rSphere(0.06), robotMat(eyeColor, 'glow', eyeColor), dx, 0.055, 0.395, headGroup);
-      eye.scale.set(0.82, 1.28, 0.45);
+      const glow = part(rSphere(0.085), robotMat(eyeColor, 'glow', eyeColor, 0.4), dx, 0.04, 0.385, headGroup);
+      glow.scale.set(0.8, 1.2, 0.3);
+      const eye = part(rSphere(0.052), robotMat(eyeColor, 'glow', eyeColor), dx, 0.04, 0.405, headGroup);
+      eye.scale.set(0.78, 1.18, 0.45);
       eyes.push(eye);
-      part(rSphere(0.017), robotMat(0xffffff, 'glow', 0xffffff), dx - 0.02, 0.1, 0.425, headGroup);
-      const cheek = part(rSphere(0.056), robotMat(0xffb3c1, 'shell', 0x000000, 0.88), dx * 1.78, -0.11, 0.365, headGroup);
-      cheek.scale.set(1, 0.72, 0.3);
-      const brow = part(rBox(0.13, 0.025, 0.02), robotMat(eyeColor, 'glow', eyeColor), dx, 0.19, 0.39, headGroup);
-      brow.rotation.z = -side * 0.12;
-      const pod = part(rCyl(0.095, 0.095, 0.075, 14), fabricDark, side * 0.42, 0.01, 0.01, headGroup);
+      part(rSphere(0.015), robotMat(0xffffff, 'glow', 0xffffff), dx - 0.016, 0.082, 0.432, headGroup);
+      const cheek = part(rSphere(0.05), robotMat(0xffa8bc, 'shell', 0x000000, 0.55), dx * 1.72, -0.1, 0.375, headGroup);
+      cheek.scale.set(1.15, 0.65, 0.28);
+      const pod = part(rCyl(0.115, 0.115, 0.09, 16), cream, side * 0.45, 0.0, 0.0, headGroup);
       pod.rotation.z = Math.PI / 2;
-      part(rSphere(0.037), robotMat(eyeColor, 'glow', eyeColor), side * 0.47, 0.01, 0.01, headGroup);
+      const podRing = part(rTorus(0.085, 0.022), accentMat, side * 0.5, 0.0, 0.0, headGroup);
+      podRing.rotation.y = Math.PI / 2;
+      part(rSphere(0.04), robotMat(eyeColor, 'glow', eyeColor), side * 0.51, 0.0, 0.0, headGroup);
     }
-    const mouth = part(rTorus(0.078, 0.019, Math.PI), robotMat(0xcfd6ff, 'glow', 0x39406e), 0, -0.1, 0.39, headGroup);
+    const mouth = part(rTorus(0.055, 0.016, Math.PI), robotMat(0xcfd6ff, 'glow', 0x39406e), 0, -0.09, 0.4, headGroup);
     mouth.rotation.z = Math.PI;
 
     const acc = o.accessory || '';
@@ -8459,7 +8476,7 @@ function openWorld3D(mode, focus) {
         }
         if (a.eyes) {
           const blink = Math.sin(t * 0.72 + a.phase * 2.1) > 0.992 ? 0.12 : 1;
-          a.eyes.forEach((eye) => { eye.scale.y = blink * 1.28; });
+          a.eyes.forEach((eye) => { eye.scale.y = blink * 1.18; });
         }
         if (a.arms && a.kind === 'bandRobot') {
           if (a.role === 'tastiera') {
