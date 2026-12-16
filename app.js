@@ -4843,11 +4843,15 @@ function museWorldSolarState(date = new Date()) {
   };
 }
 const MUSE_WORLD_DAY_NIGHT_KEYS = [
-  { alt: -18, skyTop: '#05081f', skyMid: '#141735', skyHorizon: '#3a2a55', fog: '#1b1b3d', hemiSky: '#8fb0ff', hemiGround: '#3d2a24', hemi: .38, ambient: .08, sunColor: '#c7d9ff', sun: .62, warm: 1.12, rim: .30, exposure: .96, stars: .90, moon: 1, sunDisc: 0, lamp: 1, facade: .78, bulb: 1 },
-  { alt: -8, skyTop: '#232a6e', skyMid: '#6e5aa8', skyHorizon: '#ff9d6b', fog: '#6b4a6e', hemiSky: '#b8c4ff', hemiGround: '#5a3a2e', hemi: .44, ambient: .08, sunColor: '#ff9d6b', sun: .78, warm: 1.32, rim: .55, exposure: 1.07, stars: .5, moon: .75, sunDisc: 0, lamp: .95, facade: .72, bulb: .95 },
-  { alt: 0, skyTop: '#355f9e', skyMid: '#7fa8cf', skyHorizon: '#ffc27d', fog: '#8a7a72', hemiSky: '#bcd9ff', hemiGround: '#6b4a38', hemi: .72, ambient: .18, sunColor: '#ffd29a', sun: 1.05, warm: .55, rim: .35, exposure: 1.04, stars: .05, moon: .18, sunDisc: .92, lamp: .45, facade: .38, bulb: .55 },
-  { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .18, exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28 },
-  { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20 }
+  /* v5.27 verso concept: crepuscolo/notte più profondi e saturi, luce calda
+     protagonista contro cielo freddo, rim leggibile, aurora già al
+     crepuscolo. Giorno quasi invariato: il concept è serale, non si
+     falsifica il ciclo reale. */
+  { alt: -18, skyTop: '#04061c', skyMid: '#101233', skyHorizon: '#4a2a5e', fog: '#161638', hemiSky: '#7f9fff', hemiGround: '#33241e', hemi: .32, ambient: .05, sunColor: '#b9ccff', sun: .58, warm: 1.35, rim: .48, rimColor: '#7dd8ff', exposure: 1.0, stars: .95, moon: 1, sunDisc: 0, lamp: 1, facade: 1.05, bulb: 1.15, aurora: 1, env: .85 },
+  { alt: -8, skyTop: '#1d2566', skyMid: '#5d4396', skyHorizon: '#ff8a52', fog: '#593d63', hemiSky: '#a8b8ff', hemiGround: '#4f3226', hemi: .38, ambient: .05, sunColor: '#ff8a52', sun: .82, warm: 1.55, rim: .85, rimColor: '#ff9d8a', exposure: 1.1, stars: .55, moon: .75, sunDisc: 0, lamp: 1, facade: 1.0, bulb: 1.1, aurora: .9, env: .9 },
+  { alt: 0, skyTop: '#2e5296', skyMid: '#6f96c4', skyHorizon: '#ffb066', fog: '#7a675f', hemiSky: '#aecfff', hemiGround: '#5f4030', hemi: .62, ambient: .12, sunColor: '#ffc27d', sun: 1.08, warm: .75, rim: .55, rimColor: '#ffb08a', exposure: 1.06, stars: .08, moon: .18, sunDisc: .92, lamp: .6, facade: .55, bulb: .7, aurora: .3, env: .65 },
+  { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .2, rimColor: '#ffd9b0', exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28, aurora: 0, env: .35 },
+  { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, rimColor: '#fff0c8', exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20, aurora: 0, env: .3 }
 ];
 function museWorldPaletteAtAltitude(altitudeDeg) {
   const keys = MUSE_WORLD_DAY_NIGHT_KEYS;
@@ -4942,7 +4946,7 @@ function openWorld3D(mode, focus) {
   const dayNight = {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
-    lampGlobes: [], lampHalos: [], starsMaterial: null, moonMesh: null,
+    lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null,
     sunMesh: null, sunHalo: null, concertPhase: '', skyMesh: null,
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
     moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
@@ -4961,8 +4965,8 @@ function openWorld3D(mode, focus) {
     dayNight.state = state; dayNight.palette = palette; dayNight.bulb = palette.bulb;
     scene.background.set(palette.skyMid);
     scene.fog.color.set(palette.fog);
-    scene.fog.near = state.altitudeDeg > 2 ? 48 : 38;
-    scene.fog.far = state.altitudeDeg > 2 ? 138 : 112;
+    scene.fog.near = state.altitudeDeg > 2 ? 48 : 34;
+    scene.fog.far = state.altitudeDeg > 2 ? 138 : 104;
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
     hemiLight.intensity = palette.hemi;
@@ -4980,8 +4984,9 @@ function openWorld3D(mode, focus) {
       dayNight.lightOffset.y, dayNight.shadowCenter.z + dayNight.lightOffset.z);
     moonLight.target.position.set(dayNight.shadowCenter.x, 0, dayNight.shadowCenter.z);
     warm.intensity = palette.warm;
-    districtLight.intensity = 0.05 + palette.lamp * 0.62;
+    districtLight.intensity = 0.05 + palette.lamp * 0.72;
     rim.intensity = palette.rim;
+    if (palette.rimColor) rim.color.set(palette.rimColor);
     const concertLit = ['doors', 'live', 'closing'].includes(dayNight.concertPhase);
     renderer.toneMappingExposure = concertLit ? Math.min(palette.exposure, 1.0) : palette.exposure;
     if (dayNight.skyCanvas && dayNight.skyTexture) {
@@ -5004,9 +5009,12 @@ function openWorld3D(mode, focus) {
       dayNight.skyTexture.needsUpdate = true;
     }
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade; });
-    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.105; });
-    dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.08 + palette.lamp * 1.05; });
-    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.75; });
+    /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
+       sprite più presenti, globi più emissivi, nessuna luce reale in più. */
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.02 + palette.lamp * 0.17; });
+    dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.1 + palette.lamp * 1.45; });
+    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.95; });
+    dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
     if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = palette.stars;
     if (dayNight.moonMesh) {
       dayNight.moonMesh.material.opacity = palette.moon;
@@ -5334,7 +5342,8 @@ function openWorld3D(mode, focus) {
     const faceFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.055), mat(0x2b2650));
     faceFrame.position.set(0, 0, 0.27); headGroup.add(faceFrame);
     const face = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.075),
-      new THREE.MeshStandardMaterial({ color: 0x100e24, roughness: 0.24, metalness: 0.18, emissive: 0x090818 }));
+      new THREE.MeshStandardMaterial({ color: 0x07061a, roughness: 0.12, metalness: 0.35, emissive: 0x05040f,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.9 }));
     face.position.set(0, 0, 0.305); headGroup.add(face);
     const faceShine = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.09),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.13 }));
@@ -5343,7 +5352,7 @@ function openWorld3D(mode, focus) {
     const eyes = [];
     for (const dx of [-0.14, 0.14]) {
       const glow = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12),
-        mat(eyeColor, { emissive: eyeColor, transparent: true, opacity: 0.34 }));
+        mat(eyeColor, { emissive: eyeColor, transparent: true, opacity: 0.5 }));
       glow.position.set(dx, 0.06, 0.36); glow.scale.z = 0.32; headGroup.add(glow);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12),
         mat(eyeColor, { emissive: eyeColor }));
@@ -6278,7 +6287,7 @@ function openWorld3D(mode, focus) {
     const paths = [[-12.4,-11.2],[12.6,-11.4],[5.2,-15.2],[0,15.2],[-15.2,7],[15.2,7],[-8.5,-2.5],[8.5,2.5]];
     for (const [px, pz] of paths) {
       const [tx, ty] = worldToCanvas(px, pz);
-      gg.strokeStyle = 'rgba(255,214,160,.34)'; gg.lineWidth = 34; gg.lineCap = 'round';
+      gg.strokeStyle = 'rgba(196,132,82,.30)'; gg.lineWidth = 34; gg.lineCap = 'round';
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
       gg.strokeStyle = 'rgba(122,74,47,.35)'; gg.lineWidth = 3; gg.setLineDash([18, 22]);
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
@@ -6295,7 +6304,10 @@ function openWorld3D(mode, focus) {
         2 + Math.random()*9, 1 + Math.random()*4, a, 0, Math.PI*2); gg.fill();
     }
     // v5.22: intarsi blu e riflessi caldi come nel concept approvato.
-    for (const [ix, iz, ir] of [[-9, 6, 3.4], [9.5, 4, 3.8], [-7, -7, 3], [8, -8, 3.2], [0, 11, 2.6]]) {
+    // v5.27: stessa mappa alimenta la roughness: intarsi lisci e riflettenti,
+    // pietra ruvida. Riflesso ambientale selettivo solo sul suolo.
+    const groundInlays = [[-9, 6, 3.4], [9.5, 4, 3.8], [-7, -7, 3], [8, -8, 3.2], [0, 11, 2.6]];
+    for (const [ix, iz, ir] of groundInlays) {
       const [cx, cy] = worldToCanvas(ix, iz);
       const ig = gg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
       ig.addColorStop(0, 'rgba(70,110,190,.55)'); ig.addColorStop(0.8, 'rgba(50,80,160,.4)');
@@ -6318,8 +6330,51 @@ function openWorld3D(mode, focus) {
     }
     const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
     groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72),
-      new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.05, roughness: 0.46, metalness: 0.09 }));
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = roughCanvas.height = 1024;
+    {
+      const rg = roughCanvas.getContext('2d');
+      rg.fillStyle = '#c2c2c2'; rg.fillRect(0, 0, 1024, 1024);
+      for (const [px, pz] of paths) {
+        const [tx, ty] = worldToCanvas(px, pz);
+        rg.strokeStyle = '#8a8a8a'; rg.lineWidth = 34; rg.lineCap = 'round';
+        rg.beginPath(); rg.moveTo(center, center);
+        rg.quadraticCurveTo((center + tx) / 2 + (pz * 1.4), (center + ty) / 2 - (px * 1.1), tx, ty); rg.stroke();
+      }
+      rg.fillStyle = '#4a4a4a'; rg.beginPath(); rg.arc(center, center, 92, 0, Math.PI * 2); rg.fill();
+      for (const [ix, iz, ir] of groundInlays) {
+        const [cx, cy] = worldToCanvas(ix, iz);
+        const ig = rg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
+        ig.addColorStop(0, '#1c1c1c'); ig.addColorStop(0.8, '#383838'); ig.addColorStop(1, '#c2c2c2');
+        rg.fillStyle = ig; rg.beginPath(); rg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); rg.fill();
+      }
+    }
+    const roughTex = new THREE.CanvasTexture(roughCanvas);
+    roughTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    /* Ambiente procedurale una tantum (cielo freddo, orizzonte caldo):
+       PMREM piccolo, applicato solo a suolo e facciate, non a tutta la scena. */
+    let envTex = null;
+    try {
+      const envCanvas = document.createElement('canvas'); envCanvas.width = 256; envCanvas.height = 128;
+      const eg2 = envCanvas.getContext('2d');
+      const envGrad = eg2.createLinearGradient(0, 0, 0, 128);
+      envGrad.addColorStop(0, '#2b3a7a'); envGrad.addColorStop(0.42, '#7a5aa8');
+      envGrad.addColorStop(0.55, '#ff9d6b'); envGrad.addColorStop(0.66, '#5a3a4a');
+      envGrad.addColorStop(1, '#241a38');
+      eg2.fillStyle = envGrad; eg2.fillRect(0, 0, 256, 128);
+      const envSrc = new THREE.CanvasTexture(envCanvas);
+      envSrc.mapping = THREE.EquirectangularReflectionMapping;
+      envSrc.encoding = THREE.sRGBEncoding;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envTex = pmrem.fromEquirectangular(envSrc).texture;
+      pmrem.dispose(); envSrc.dispose();
+    } catch (err) { envTex = null; }
+    dayNight.envTexture = envTex;
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.05,
+      roughnessMap: roughTex, roughness: 1, metalness: 0.12,
+      envMap: envTex || undefined, envMapIntensity: 0.7 });
+    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1 });
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72), groundMaterial);
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
       new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
@@ -6327,18 +6382,22 @@ function openWorld3D(mode, focus) {
     outerSnow.receiveShadow = true; scene.add(outerSnow);
     // Percorsi 3D leggibili dal centro alle zone (nessun tasto spoiler:
     // si scoprono camminando, come presepe e mercatini).
+    /* v5.27 performance: percorsi, pietre e chiazze neve con materiali
+       opachi condivisi (colore già miscelato) invece di trasparenti singoli:
+       il merge statico li fonde in poche draw call. */
+    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x3a2618, bumpMap: detailTex, bumpScale: 0.05, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x7d6547, roughness: 0.9 });
+    const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95 });
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
       const len = Math.hypot(tx, tz);
-      const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len),
-        new THREE.MeshStandardMaterial({ color: 0xc9a06b, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.9, transparent: true, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -1 }));
+      const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len), pathMaterial);
       path.rotation.x = -Math.PI / 2;
       path.rotation.z = Math.atan2(tx, tz);
       path.position.set(tx / 2, 0.018, tz / 2);
       path.receiveShadow = true; scene.add(path);
       for (let i = 1; i <= 5; i++) {
         const t = i / 6;
-        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 18),
-          new THREE.MeshStandardMaterial({ color: 0xffe2b2, roughness: 0.9, transparent: true, opacity: 0.55 }));
+        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 18), stoneMaterial);
         stone.rotation.x = -Math.PI / 2;
         stone.position.set(tx * t, 0.026, tz * t);
         stone.receiveShadow = true; scene.add(stone);
@@ -6346,8 +6405,7 @@ function openWorld3D(mode, focus) {
     }
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 20),
-        new THREE.MeshStandardMaterial({ color: 0xeaf2ff, roughness: 0.96, transparent: true, opacity: 0.5 }));
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 20), snowPatchMaterial);
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
       patch.scale.y = 0.55 + Math.random() * 0.5;
@@ -6428,10 +6486,12 @@ function openWorld3D(mode, focus) {
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
-        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.9, metalness: 0.015
+        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.82, metalness: 0.03,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.22
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
+      if (dayNight.envTexture) dayNight.envMaterials.push({ material, scale: 0.3 });
       return material;
     };
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
@@ -6581,7 +6641,7 @@ function openWorld3D(mode, focus) {
       block(x, z, 1.05, 0.55);
     }
     for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6], [-6, 12.5], [6, 12.5], [-16, -8], [16, -8]]) {
-      const lightPool = new THREE.Mesh(new THREE.CircleGeometry(2.35, 36),
+      const lightPool = new THREE.Mesh(new THREE.CircleGeometry(2.75, 36),
         new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.11, depthWrite: false }));
       lightPool.rotation.x = -Math.PI / 2;
       lightPool.position.set(x, 0.045, z);
@@ -6590,7 +6650,7 @@ function openWorld3D(mode, focus) {
       dayNight.lampPools.push(lightPool.material);
       const lampGlobe = sphere(x, 4.85, z, 0.22, 0xffd9a0, { emissive: 0xffc46b });
       dayNight.lampGlobes.push(lampGlobe.material);
-      const lampHalo = glowSprite(x, 4.85, z, 2.1, 0.22);
+      const lampHalo = glowSprite(x, 4.85, z, 2.8, 0.22);
       dayNight.lampHalos.push(lampHalo.material);
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
     }
@@ -6749,8 +6809,8 @@ function openWorld3D(mode, focus) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const lanterns = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffc46b, size: 0.34,
-          transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+        const lanterns = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffc46b, size: 0.55, map: glowTex,
+          transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
         lanterns.userData.noMerge = true; scene.add(lanterns);
         animated.push({ obj: lanterns, kind: 'lanterns', phase: 0 });
       }
@@ -6770,8 +6830,8 @@ function openWorld3D(mode, focus) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const sparkles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6e9, size: 0.07,
-          transparent: true, opacity: 0.75, depthWrite: false }));
+        const sparkles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6e9, size: 0.14, map: glowTex,
+          transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
         sparkles.userData.noMerge = true; scene.add(sparkles);
         animated.push({ obj: sparkles, kind: 'sparkles', phase: 0 });
       }
@@ -8247,7 +8307,7 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
       else if (a.kind === 'beam') { a.obj.material.opacity = 0.1 + Math.sin(t * 1.1) * 0.045; a.obj.rotation.y = t * 0.25; }
-      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.22 - a.phase * 0.024) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? dayNight.palette.stars : 1); }
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.3 - a.phase * 0.032) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) : 1); }
       else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = 0.05 + 0.07 * (dayNight.palette ? dayNight.palette.lamp : 1); }
       else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
