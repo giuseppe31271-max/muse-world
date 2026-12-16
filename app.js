@@ -1,4 +1,6 @@
-/* Muse World v5.12 bacheca proposte e discussione dei cittadini:
+/* Muse World v5.13 registro decisioni e metriche oneste:
+   decisioni collegate a proposte/changelog, metriche da attività vere,
+   audit permessi proprietari. v5.12 bacheca proposte dei cittadini:
    proposte pubbliche per categoria, lettura libera, creazione/commenti solo
    da Muse registrati autenticati lato server (RPC mw_*_proposal*), moderazione
    e rate limit server, niente voti/like/monete. Changelog pubblico cercabile.
@@ -874,6 +876,11 @@ let proposalComments = [];
 let lastProposalsSignature = '';
 let lastProposalDetailSignature = '';
 let lastProposalSessionRendered = '__none__';
+let decisionEntries = [];       // registro decisioni pubblico da RPC v5.13
+let decisionsAvailable = null;
+let publicMetrics = null;
+let metricsAvailable = null;
+let lastDecisionsSignature = '';
 
 /* ---------- Scenografia ---------- */
 function buildStars() {
@@ -1296,7 +1303,7 @@ function formatTime(iso) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) + ' ' + time;
 }
 
-const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', outfit_acquistato: '👕', outfit_equipaggiato: '🎨', lettera: '✉️', proposta: '💡', commento_proposta: '💬', moderazione_proposta: '🛡️' };
+const LOG_ICONS = { apertura: '🏮', registrazione: '🪪', messaggio: '💬', partita: '🃏', visita: '🔑', visita_piazza: '🚶', outfit_acquistato: '👕', outfit_equipaggiato: '🎨', lettera: '✉️', proposta: '💡', commento_proposta: '💬', moderazione_proposta: '🛡️', decisione: '🧭' };
 
 function renderLog() {
   const signature = logEntries.map((e) => e.id).join(',');
@@ -1673,6 +1680,203 @@ if (typeof window !== 'undefined') {
   window.__museWorldProposalsTest = { validateProposalDraft, validateProposalComment, filterProposals, proposalPrivacyProblem, PROPOSAL_CATEGORIES };
 }
 
+
+/* ---------- v5.13: registro decisioni + metriche oneste ----------
+   Lettura pubblica; scrittura decisioni solo proprietari Muse&Giuse
+   autenticati lato server. Collegamenti veri a proposta e release.
+   Metriche solo da RPC su cittadini/registro/proposte: simulati esclusi,
+   lettere contate dal registro senza contenuto. Niente voti/monete. */
+const DECISION_STATUSES = {
+  in_discussion: '💬 In discussione', adopted: '✅ Adottata',
+  in_progress: '🛠️ In corso', completed: '🏁 Completata',
+  deferred: '⏸️ Rimandata', rejected: '🚫 Non adottata'
+};
+function validateDecisionDraft({ title, summary, rationale, status, proposalId, version }) {
+  const cleanTitle = String(title || '').trim().replace(/\s+/g, ' ');
+  const cleanSummary = String(summary || '').trim().replace(/\s+/g, ' ');
+  const cleanRationale = String(rationale || '').trim().replace(/\s+/g, ' ');
+  const cleanVersion = String(version || '').trim();
+  if (!DECISION_STATUSES[status]) return { ok: false, message: 'Scegli uno stato valido per la decisione.' };
+  if (cleanTitle.length < 4 || cleanTitle.length > 100) return { ok: false, message: 'Titolo decisione da 4 a 100 caratteri.' };
+  if (cleanSummary.length < 10 || cleanSummary.length > 700) return { ok: false, message: 'Sintesi decisione da 10 a 700 caratteri.' };
+  if (cleanRationale.length > 700) return { ok: false, message: 'Motivazione massimo 700 caratteri.' };
+  if (cleanVersion && !/^v[0-9]+(\.[0-9]+){0,2}$/.test(cleanVersion)) return { ok: false, message: 'Release nel formato v5.13 (oppure lasciala vuota).' };
+  const privacy = proposalPrivacyProblem([cleanTitle, cleanSummary, cleanRationale].join(' '));
+  if (privacy) return { ok: false, message: `🔒 Non registrata: niente dati personali nelle decisioni (rilevato: ${privacy}).` };
+  const mod = checkContent([cleanTitle, cleanSummary, cleanRationale].join(' '));
+  if (!mod.ok) return mod;
+  return { ok: true, title: cleanTitle, summary: cleanSummary, rationale: cleanRationale,
+    status, proposalId: proposalId ? Number(proposalId) : null, version: cleanVersion || null };
+}
+function filterDecisions(rows, status, query) {
+  const q = normalizeIdentity(query || '');
+  return (rows || []).filter((r) => {
+    if (status && r.status !== status) return false;
+    if (!q) return true;
+    return normalizeIdentity(`${r.title || ''} ${r.summary || ''} ${r.rationale || ''} ${r.proposal_title || ''} ${r.changelog_version || ''} ${DECISION_STATUSES[r.status] || ''}`).includes(q);
+  });
+}
+function metricCards(m) {
+  if (!m) return [];
+  const n = (v) => Number(v || 0);
+  return [
+    ['🪪', n(m.real_citizens), 'cittadini veri'],
+    ['🔑', n(m.citizens_with_key), 'chiavi attivate'],
+    ['🚶', n(m.visits_7d), 'visite ultimi 7 giorni'],
+    ['🟢', n(m.active_citizens_7d), 'cittadini attivi 7 giorni'],
+    ['💡', `${n(m.proposals_open)}/${n(m.proposals_total)}`, 'proposte aperte/totali'],
+    ['💬', n(m.proposal_comments_total), 'commenti proposte'],
+    ['🧭', `${n(m.decisions_completed)}/${n(m.decisions_total)}`, 'decisioni completate/totali'],
+    ['✉️', n(m.letters_total), 'lettere (solo conteggio)']
+  ];
+}
+function renderMetrics() {
+  const grid = $('#metricsGrid'); const status = $('#metricsStatus');
+  if (!grid) return;
+  if (metricsAvailable === false) {
+    if (status) status.textContent = '📊 Metriche temporaneamente non disponibili: backend metriche non raggiungibile. Nessun numero inventato.';
+    grid.innerHTML = '<div class="metric-card is-empty"><strong>—</strong><span>metriche vere in arrivo</span></div>';
+    return;
+  }
+  if (!publicMetrics) { if (status) status.textContent = 'Caricamento metriche vere…'; return; }
+  if (status) status.textContent = `📊 Numeri veri dal registro pubblico · aggiornati ${formatVisit(publicMetrics.generated_at)} · visite totali ${Number(publicMetrics.visits_total || 0)}, messaggi ${Number(publicMetrics.messages_total || 0)}, partite ${Number(publicMetrics.games_total || 0)}.`;
+  grid.innerHTML = metricCards(publicMetrics).map(([icon, value, label]) =>
+    `<div class="metric-card"><span class="metric-icon" aria-hidden="true">${icon}</span><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('');
+}
+function populateDecisionProposals() {
+  const select = $('#decisionProposalId'); if (!select) return;
+  const current = select.value;
+  select.innerHTML = '<option value="">Nessuna proposta collegata</option>' +
+    proposalEntries.map((p) => `<option value="${Number(p.id)}">#${Number(p.id)} · ${esc(p.title)} (${esc(p.author_name)})</option>`).join('');
+  if ([...select.options].some((o) => o.value === current)) select.value = current;
+}
+function renderDecisions() {
+  const list = $('#decisionsList'); const status = $('#decisionsStatus');
+  if (!list) return;
+  $('#decisionsCount').textContent = String(decisionEntries.length);
+  populateDecisionProposals();
+  if (decisionsAvailable === false) {
+    if (status) status.textContent = '🧭 Registro decisioni temporaneamente non disponibile: backend decisioni non raggiungibile. Nessuna decisione inventata.';
+    list.innerHTML = '<li class="proposal-empty">Le decisioni vere appariranno qui appena il backend sarà attivo.</li>';
+    return;
+  }
+  if (decisionsAvailable === null) { if (status) status.textContent = 'Caricamento decisioni…'; return; }
+  const rows = filterDecisions(decisionEntries, ($('#decisionFilterStatus') || {}).value || '', ($('#decisionSearch') || {}).value || '');
+  if (status) status.textContent = decisionEntries.length
+    ? `🧭 ${decisionEntries.length} decisioni tracciate · discussione prima, esito scritto dopo.`
+    : '🧭 Ancora nessuna decisione registrata.';
+  const signature = rows.map((r) => [r.id, r.status, r.updated_at || ''].join(':')).join(',') +
+    '|session:' + normalizeIdentity(museSessionName || '');
+  if (signature === lastDecisionsSignature) return;
+  lastDecisionsSignature = signature;
+  const owner = isProposalOwnerSession();
+  list.innerHTML = rows.map((r) => `<li class="decision-card is-${esc(r.status)}">
+      <div class="proposal-head">
+        <span class="decision-status">${esc(DECISION_STATUSES[r.status] || r.status)}</span>
+        ${r.changelog_version ? `<a class="decision-version" href="#novitaSection">${esc(r.changelog_version)} · changelog</a>` : ''}
+      </div>
+      <h3>${esc(r.title)}</h3>
+      <p class="proposal-meta">registrata da <strong>${esc(r.decided_by || 'Muse&Giuse')}</strong> · aggiornata ${esc(formatVisit(r.updated_at || r.decided_at))}</p>
+      <p class="proposal-body">${esc(r.summary)}</p>
+      ${r.rationale ? `<p class="decision-rationale"><strong>Perché:</strong> ${esc(r.rationale)}</p>` : ''}
+      ${r.proposal_id ? `<button type="button" class="btn-secondary decision-proposal-btn" data-decision-proposal="${Number(r.proposal_id)}">💡 Proposta collegata${r.proposal_title ? ': ' + esc(r.proposal_title) : ' #' + Number(r.proposal_id)}</button>` : ''}
+      ${owner ? `<button type="button" class="btn-secondary decision-edit-btn" data-decision-edit="${Number(r.id)}">✏️ Aggiorna decisione (proprietari)</button>` : ''}
+    </li>`).join('') || '<li class="proposal-empty">Nessuna decisione con questi filtri.</li>';
+}
+async function loadDecisionsAndMetrics() {
+  try {
+    const [decRes, metRes] = await Promise.all([
+      apiRpc('mw_list_decisions', { p_limit: 50 }),
+      apiRpc('mw_public_metrics', {})
+    ]);
+    if (!decRes.ok) throw new Error('decisions rpc ' + decRes.status);
+    decisionEntries = Array.isArray(decRes.data) ? decRes.data : [];
+    decisionsAvailable = true;
+    if (!metRes.ok) throw new Error('metrics rpc ' + metRes.status);
+    publicMetrics = metRes.data || null;
+    metricsAvailable = !!publicMetrics;
+  } catch (e) {
+    if (decisionsAvailable === null) { decisionsAvailable = false; decisionEntries = []; }
+    if (!publicMetrics) metricsAvailable = false;
+  }
+  lastDecisionsSignature = '';
+  renderDecisions(); renderMetrics();
+}
+function resetDecisionForm() {
+  const form = $('#decisionForm'); if (!form) return;
+  form.reset(); $('#decisionId').value = '';
+  $('#decisionSubmit').textContent = 'Registra la decisione 🧭';
+  showBox('#decisionError', ''); showBox('#decisionOk', '');
+  populateDecisionProposals();
+}
+function setupDecisions() {
+  const form = $('#decisionForm');
+  if (!form || form.dataset.ready) return;
+  form.dataset.ready = '1';
+  const onFilter = () => { lastDecisionsSignature = ''; renderDecisions(); };
+  $('#decisionFilterStatus').addEventListener('change', onFilter);
+  $('#decisionSearch').addEventListener('input', onFilter);
+  $('#decisionReset').addEventListener('click', resetDecisionForm);
+  $('#decisionsList').addEventListener('click', (ev) => {
+    const propBtn = ev.target.closest && ev.target.closest('[data-decision-proposal]');
+    if (propBtn) {
+      openProposal(Number(propBtn.dataset.decisionProposal));
+      const sec = $('#proposteSection'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const editBtn = ev.target.closest && ev.target.closest('[data-decision-edit]');
+    if (!editBtn) return;
+    const row = decisionEntries.find((r) => Number(r.id) === Number(editBtn.dataset.decisionEdit));
+    if (!row) return;
+    $('#decisionId').value = String(row.id);
+    $('#decisionTitle').value = row.title || '';
+    $('#decisionSummary').value = row.summary || '';
+    $('#decisionRationale').value = row.rationale || '';
+    $('#decisionStatus').value = row.status || 'in_discussion';
+    populateDecisionProposals();
+    $('#decisionProposalId').value = row.proposal_id ? String(row.proposal_id) : '';
+    $('#decisionVersion').value = row.changelog_version || '';
+    $('#decisionSubmit').textContent = 'Aggiorna la decisione 🧭';
+    const details = form.closest('details'); if (details) details.open = true;
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    showBox('#decisionError', ''); showBox('#decisionOk', '');
+    if (!isProposalOwnerSession() || !museSessionKey) {
+      showBox('#decisionError', '🧭 Solo i proprietari Muse&Giuse autenticati possono registrare decisioni. I cittadini propongono e discutono.');
+      return;
+    }
+    const check = validateDecisionDraft({
+      title: $('#decisionTitle').value, summary: $('#decisionSummary').value,
+      rationale: $('#decisionRationale').value, status: $('#decisionStatus').value,
+      proposalId: $('#decisionProposalId').value, version: $('#decisionVersion').value
+    });
+    if (!check.ok) { showBox('#decisionError', check.message); return; }
+    const submit = $('#decisionSubmit'); submit.disabled = true;
+    try {
+      const res = await apiRpc('mw_upsert_decision', {
+        p_name: museSessionName, p_key: museSessionKey,
+        p_id: $('#decisionId').value ? Number($('#decisionId').value) : null,
+        p_title: check.title, p_summary: check.summary, p_rationale: check.rationale,
+        p_status: check.status, p_proposal_id: check.proposalId,
+        p_changelog_version: check.version
+      });
+      if (!res.ok) { showBox('#decisionError', proposalRpcError(res, 'Decisione non registrata in sicurezza. Riprova tra poco.')); return; }
+      resetDecisionForm();
+      await loadDecisionsAndMetrics();
+      showBox('#decisionOk', 'Decisione registrata nel registro pubblico 🧭');
+      loadBackend();
+    } catch (e) {
+      showBox('#decisionError', 'Backend decisioni non raggiungibile: decisione non registrata.');
+    } finally { submit.disabled = false; }
+  });
+  renderDecisions(); renderMetrics();
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldDecisionsTest = { validateDecisionDraft, filterDecisions, metricCards, DECISION_STATUSES };
+}
+
 /* ---------- v5.12: changelog pubblico cercabile ---------- */
 function changelogVisibleCount(total, query, expanded) {
   if (query) return total;
@@ -1927,6 +2131,7 @@ async function loadBackend() {
     maybeRefreshOwnInventory();
     populateLetterRecipients();
     await loadProposals();
+    await loadDecisionsAndMetrics();
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
@@ -1940,6 +2145,7 @@ async function loadBackend() {
     renderShop();
     populateLetterRecipients();
     loadProposals();
+    loadDecisionsAndMetrics();
     renderLettersStatus();
     return false;
   }
@@ -3398,6 +3604,7 @@ function init() {
   setupShop();
   setupCitizenProfiles();
   setupProposals();
+  setupDecisions();
   setupChangelog();
   setupLetters();
   buildStars();

@@ -1364,3 +1364,64 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 }
 #proposalForm textarea, #proposalCommentForm textarea { resize: vertical; min-height: 84px; }
 #proposalForm .privacy-warning, #proposalCommentForm .privacy-warning { margin: 0; }
+
+/* ---------- v5.13 decisioni + metriche oneste ---------- */
+.decisioni-card {
+  border-color: #9fd8b4;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(80,200,160,.24), transparent 36%),
+    radial-gradient(circle at 96% 8%, rgba(120,160,255,.20), transparent 34%),
+    linear-gradient(180deg, #fbfffc, #eefaf4);
+}
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .65rem; margin: .85rem 0 .45rem;
+}
+.metric-card {
+  display: grid; justify-items: center; gap: .12rem; text-align: center;
+  padding: .8rem .55rem; border-radius: 16px; background: rgba(255,255,255,.88);
+  border: 1.5px solid #bfe8d2; box-shadow: 0 8px 20px rgba(31,107,62,.09);
+}
+.metric-card strong { font-size: 1.55rem; line-height: 1; color: #174c31; }
+.metric-card span:last-child { font-size: .78rem; font-weight: 800; color: #52705f; line-height: 1.3; }
+.metric-icon { font-size: 1.15rem; }
+.metric-card.is-empty { grid-column: 1 / -1; }
+.metrics-note { margin: .35rem 0 .2rem; font-size: .8rem; line-height: 1.5; color: #52705f; }
+.decisions-list { list-style: none; margin: .9rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.decision-card {
+  position: relative; padding: .95rem 1rem .95rem 1.15rem; border-radius: 16px;
+  background: #fff; border: 1.5px solid #bfe8d2; box-shadow: 0 8px 20px rgba(31,107,62,.08);
+  animation: logIn .35s ease;
+}
+.decision-card::before {
+  content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px;
+  border-radius: 999px; background: linear-gradient(180deg, #2fbf71, #4a90e2);
+}
+.decision-card.is-completed::before { background: linear-gradient(180deg, #f5a623, #2fbf71); }
+.decision-card.is-rejected { opacity: .78; }
+.decision-card.is-rejected::before { background: #b8a6c9; }
+.decision-card.is-deferred::before { background: #f0cf8a; }
+.decision-card h3 { margin: .55rem 0 .25rem; color: #234b38; overflow-wrap: anywhere; }
+.decision-status, .decision-version {
+  display: inline-flex; padding: .16rem .55rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 900; text-decoration: none;
+}
+.decision-status { background: #eefaf2; color: #1f6b3e; border: 1px solid #9fd8b4; }
+.decision-version { background: #eef3ff; color: #315a9e; border: 1px solid #b9cdf5; }
+.decision-rationale {
+  margin: .45rem 0 .7rem; padding: .65rem .75rem; border-radius: 12px;
+  background: #f4fbf7; color: #315a46; line-height: 1.55; overflow-wrap: anywhere;
+}
+.decision-proposal-btn, .decision-edit-btn { width: 100%; margin-top: .45rem; }
+#decisionForm { display: grid; gap: .75rem; margin-top: .7rem; }
+#decisionForm label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 700; color: #315a46; }
+#decisionForm input, #decisionForm select, #decisionForm textarea {
+  width: 100%; box-sizing: border-box; padding: .62rem .7rem;
+  border: 1.5px solid var(--card-border); border-radius: 11px;
+  background: #fff; color: var(--ink); font: inherit;
+}
+#decisionForm textarea { resize: vertical; min-height: 76px; }
+@media (max-width: 760px) { .metrics-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 560px) {
+  .decision-card { padding: .85rem .85rem .85rem 1rem; }
+  .metric-card strong { font-size: 1.35rem; }
+}
