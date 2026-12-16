@@ -746,7 +746,7 @@ function accessorySVG(kind, color, style) {
         const a = (i / 5) * Math.PI * 2;
         petals += `<circle cx="${70 + Math.cos(a) * 7}" cy="${24 + Math.sin(a) * 7}" r="6" fill="${accent}"/>`;
       }
-      return petals + '<circle cx="70" cy="24" r="5" fill="${trim}"/>';
+      return petals + `<circle cx="70" cy="24" r="5" fill="${trim}"/>`;
     }
     case 'santa': return `
       <path d="M24 42 a27 22 0 0 1 44 -14 q16 4 12 18 q-2 8 -12 6 q-20 -6 -44 -2 Z" fill="#d63a2f"/>
@@ -5189,6 +5189,32 @@ function openWorld3D(mode, focus) {
       bumpMap: detailTex, bumpScale: 0.01, ...(opts || {})
     });
   };
+  /* v5.33 performance: le lampadine pulsano solo nel materiale, quindi
+     condividono 4 fasi per colore e restano statiche/fondibili. Prima ogni
+     lampadina era un root animato separato (510 entry) e sfuggiva al merge. */
+  const bulbMaterials = new Map();
+  function bulbMaterial(color, bucket = 0, emissive = color) {
+    const phaseBucket = ((Math.round(bucket) % 4) + 4) % 4;
+    const key = `${color}|${emissive}|${phaseBucket}`;
+    if (!bulbMaterials.has(key)) {
+      const material = new THREE.MeshStandardMaterial({
+        color, emissive, roughness: 0.5, metalness: 0.06,
+        bumpMap: detailTex, bumpScale: 0.01
+      });
+      material.userData.mergeKey = `bulb-${key}`;
+      bulbMaterials.set(key, material);
+      animated.push({ obj: { material }, kind: 'bulb', phase: phaseBucket * Math.PI / 2 });
+    }
+    return bulbMaterials.get(key);
+  }
+  function festoonCable(parent, points) {
+    const curve = new THREE.CatmullRomCurve3(points);
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, Math.max(12, points.length * 2), 0.018, 5, false),
+      mat(0x2b2140));
+    parent.add(cable);
+    return cable;
+  }
   function box(x, y, z, w, h, d, color, opts) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
     m.position.set(x, y, z); scene.add(m); return m;
@@ -5216,14 +5242,17 @@ function openWorld3D(mode, focus) {
   function zone(x, z, r, text) { zones.push({ x, z, r, text }); }
   function stringLights(x1, y1, z1, x2, y2, z2, sag) {
     const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
+    const points = [];
     for (let i = 0; i <= 14; i++) {
       const t = i / 14;
       const x = x1 + (x2 - x1) * t;
       const z = z1 + (z2 - z1) * t;
       const y = y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * (sag || 0.7);
-      const b = sphere(x, y, z, 0.07, colors[i % colors.length], { emissive: colors[i % colors.length] });
-      animated.push({ obj: b, kind: 'bulb', phase: i * 0.6 });
+      points.push(new THREE.Vector3(x, y + 0.055, z));
+      const b = sphereLow(x, y, z, 0.07, colors[i % colors.length], { emissive: colors[i % colors.length] });
+      b.material = bulbMaterial(colors[i % colors.length], i);
     }
+    festoonCable(scene, points);
   }
   function xmasTree(x, z, scale) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
@@ -5249,9 +5278,9 @@ function openWorld3D(mode, focus) {
     for (let i = 0; i < 54; i++) {
       const t = i / 54; const a = t * Math.PI * 7.6;
       const r = (1.2 - t * 0.75) * scale;
-      const b = sphere(x + Math.cos(a) * r, (0.8 + t * 2.9) * scale, z + Math.sin(a) * r,
+      const b = sphereLow(x + Math.cos(a) * r, (0.8 + t * 2.9) * scale, z + Math.sin(a) * r,
         0.055 * scale, colors[i % colors.length], { emissive: colors[i % colors.length] });
-      animated.push({ obj: b, kind: 'bulb', phase: i * 0.45 });
+      b.material = bulbMaterial(colors[i % colors.length], i);
     }
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22 * scale), mat(0xffd93b, { emissive: 0xffd93b, roughness: 0.25, metalness: 0.25 }));
     star.position.set(x, 4.08 * scale, z); star.scale.y = 1.45; scene.add(star);
@@ -5750,13 +5779,18 @@ function openWorld3D(mode, focus) {
   }
   function bulbRow(parent, x1, y, z1, x2, z2, n, sag) {
     const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
+    const points = [];
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const b = gSphere(parent, x1 + (x2 - x1) * t,
-        y - Math.sin(t * Math.PI) * (sag || 0.16), z1 + (z2 - z1) * t,
-        0.055, colors[i % colors.length], { emissive: colors[i % colors.length] });
-      animated.push({ obj: b, kind: 'bulb', phase: i * 0.55 });
+      const x = x1 + (x2 - x1) * t;
+      const z = z1 + (z2 - z1) * t;
+      const yy = y - Math.sin(t * Math.PI) * (sag || 0.16);
+      points.push(new THREE.Vector3(x, yy + 0.045, z));
+      const b = gAdd(parent, new THREE.Mesh(new THREE.IcosahedronGeometry(0.055, 1),
+        mat(colors[i % colors.length], { emissive: colors[i % colors.length] })), x, yy, z);
+      b.material = bulbMaterial(colors[i % colors.length], i);
     }
+    festoonCable(parent, points);
   }
   function garland(parent, x1, y, z1, x2, z2, n) {
     for (let i = 0; i <= n; i++) {
@@ -7051,9 +7085,10 @@ function openWorld3D(mode, focus) {
        rotondi ai bordi, siepi dietro le fioriere del viale, aiuole ad arco
        intorno al centro, lanterne a terra e barili/casse. Statico fuso per
        materiale; viale centrale e percorsi restano liberi, blocker solo
-       sugli alberi ai bordi. */
+       sugli alberi ai bordi. v5.33: l'albero sud-est è dietro il palco
+       (17,-16.8), non più sulla pedana del concerto a (12.6,-11.4). */
     for (const [x, z, s] of [[-7.6, 14.6, 1.05], [7.6, 14.6, 0.95], [-14.6, 2.6, 1.1], [14.6, 2.6, 1.0],
-                             [-14.2, -11.4, 1.05], [14.2, -11.4, 1.15], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) {
+                             [-14.2, -11.4, 1.05], [17.0, -16.8, 1.0], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) {
       cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9);
       const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.scale.y = 0.88;
       const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.scale.y = 0.85;
@@ -7383,7 +7418,7 @@ function openWorld3D(mode, focus) {
         const lz = roadA.z + roadDz * t + roadNormal.z * side * 3.45;
         cyl(lx, 1.65, lz, 0.07, 0.1, 3.3, 0x3a2a63, 8);
         const globe = sphere(lx, 3.45, lz, 0.24, 0xffd9a0, { emissive: 0xffc46b });
-        animated.push({ obj: globe, kind: 'bulb', phase: t * 7 });
+        globe.material = bulbMaterial(0xffd9a0, Math.round(t * 4), 0xffc46b);
         block(lx, lz, 0.28, 0.28);
       }
       // Varco nella cinta e cartello direzionale dal core.
@@ -7515,7 +7550,7 @@ function openWorld3D(mode, focus) {
       for (const [lx, lz] of [[-9.5, -2.1], [-3.55, 2.1], [3.55, -2.1], [9.5, 2.1], [0, 10.5]]) {
         dCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
         const globe = gSphere(district, DX + lx, 3.3, DZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
-        animated.push({ obj: globe, kind: 'bulb', phase: lx + lz });
+        globe.material = bulbMaterial(0xffd9a0, Math.round(lx + lz), 0xffc46b);
         block(DX + lx, DZ + lz, 0.28, 0.28);
       }
       for (const [bx, bz] of [[-7, 10.55], [7, 10.55]]) {
@@ -7769,7 +7804,7 @@ function openWorld3D(mode, focus) {
         kCyl(2.8, 1.05, -4.55, 0.62, 0.62, 0.18, 0x2a1a12, 18).rotation.x = Math.PI / 2;
         const fire = kSphere(2.8, 1.02, -4.42, 0.42, 0xff9a3d, { emissive: 0xff7a1a });
         fire.scale.set(1.15, 0.72, 0.35);
-        animated.push({ obj: fire, kind: 'bulb', phase: 2.7 });
+        fire.material = bulbMaterial(0xff9a3d, 2, 0xff7a1a);
         kCyl(3.9, 3.1, -7.1, 0.34, 0.42, 2.4, 0x9a7a68, 12);
         for (let i = 0; i < 5; i++) {
           const log = kCyl(5.25, 0.32 + Math.floor(i / 3) * 0.34, -5.4 + (i % 3) * 0.42, 0.16, 0.16, 1.25, 0x6e4f36, 9);
@@ -7825,7 +7860,7 @@ function openWorld3D(mode, focus) {
         for (const [lx, lz] of [[-3.2, 8.5], [3.2, 5.5], [-3.2, -1.8], [3.2, -1.8], [0, -9.5]]) {
           kCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
           const globe = gSphere(district, KX + lx, 3.3, KZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
-          animated.push({ obj: globe, kind: 'bulb', phase: lx - lz });
+          globe.material = bulbMaterial(0xffd9a0, Math.round(lx - lz), 0xffc46b);
           block(KX + lx, KZ + lz, 0.28, 0.28);
         }
         // Piatti dinamici veri sulla tavola + etichetta quantità.
@@ -8088,7 +8123,7 @@ function openWorld3D(mode, focus) {
         for (const [lx, lz] of [[-2.4, 7.5], [2.4, 3.5], [-2.4, -0.5], [2.4, -4.5], [-2.4, -8.5]]) {
           fCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
           const globe = gSphere(district, FX + lx, 3.3, FZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
-          animated.push({ obj: globe, kind: 'bulb', phase: lx + lz });
+          globe.material = bulbMaterial(0xffd9a0, Math.round(lx + lz), 0xffc46b);
           block(FX + lx, FZ + lz, 0.28, 0.28);
         }
         // Basi degli alberi e blocker: chioma/ceppo sono dinamici veri.
@@ -8345,8 +8380,9 @@ function openWorld3D(mode, focus) {
       if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
           && obj.geometry.attributes.position) {
-        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness].join('|');
-        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [] });
+        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness, obj.material.userData && obj.material.userData.mergeKey ? obj.material.userData.mergeKey : ''].join('|');
+        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [],
+          castShadow: !(obj.material.userData && String(obj.material.userData.mergeKey || '').startsWith('bulb-')) });
         const bucket = buckets.get(key);
         const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
         const pos = geo.attributes.position; const nor = geo.attributes.normal; const uv = geo.attributes.uv;
@@ -8374,7 +8410,7 @@ function openWorld3D(mode, focus) {
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.nor), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2));
       const merged = new THREE.Mesh(geo, bucket.material);
-      merged.castShadow = true; merged.receiveShadow = true;
+      merged.castShadow = bucket.castShadow !== false; merged.receiveShadow = true;
       root.add(merged);
     });
   }
@@ -8489,7 +8525,36 @@ function openWorld3D(mode, focus) {
           minutePivot: world(entry.minuteHand)
         };
       },
-      sceneChildren: () => scene.children.length
+      sceneChildren: () => scene.children.length,
+      sceneStats: () => {
+        const stats = { meshes: 0, sprites: 0, points: 0, lines: 0, casters: 0,
+          transparent: 0, basic: 0, standard: 0, lambert: 0, otherMaterials: 0,
+          animatedKinds: {}, topChildren: scene.children.length };
+        animated.forEach((a) => { stats.animatedKinds[a.kind] = (stats.animatedKinds[a.kind] || 0) + 1; });
+        const visit = (obj, visible) => {
+          const here = visible && obj.visible !== false;
+          if (!here) return;
+          if (obj.isMesh) {
+            stats.meshes += 1;
+            if (obj.castShadow) stats.casters += 1;
+            const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+            materials.forEach((material) => {
+              if (!material) return;
+              if (material.transparent) stats.transparent += 1;
+              if (material.isMeshBasicMaterial) stats.basic += 1;
+              else if (material.isMeshStandardMaterial) stats.standard += 1;
+              else if (material.isMeshLambertMaterial) stats.lambert += 1;
+              else stats.otherMaterials += 1;
+            });
+          }
+          if (obj.isSprite) stats.sprites += 1;
+          if (obj.isPoints) stats.points += 1;
+          if (obj.isLine) stats.lines += 1;
+          (obj.children || []).forEach((child) => visit(child, here));
+        };
+        visit(scene, true);
+        return stats;
+      }
     };
   }
   const clock = new THREE.Clock();
