@@ -6643,7 +6643,7 @@ function openWorld3D(mode, focus) {
           dBox(px + side * 2.82, 0.55, pz, 0.16, 0.62, 5.9, 0x7a5638);
           dBox(px, 0.55, pz + side * 2.87, 5.8, 0.62, 0.16, 0x7a5638);
         }
-        block(DX + px, DZ + pz, 2.98, 3.03);
+        block(DX + px, DZ + pz, 2.55, 2.6); // v5.20.1: passaggi tra aiuole più larghi
       });
 
       // Infrastrutture funzionali a nord: acqua, attrezzi, dispensa.
@@ -6651,11 +6651,14 @@ function openWorld3D(mode, focus) {
       dCone(-7, 2.85, -10.45, 1.55, 0.8, 0x5d3a2a, 18);
       dSign(-7, 1.55, -9.08, 2.7, 0.72, '💧 Acqua', 'irrigazione comune', 0);
       block(DX - 7, DZ - 10.45, 1.45, 1.45);
-      dBox(0, 1.05, -10.45, 4.6, 2.1, 2.5, 0x8a6844);
-      const toolRoof = dBox(0, 2.32, -10.45, 5.0, 0.22, 2.9, 0x7a4a2f); toolRoof.rotation.z = 0.05;
-      dBox(0, 0.9, -9.16, 1.15, 1.8, 0.1, 0x5d3a2a);
-      dSign(0, 1.95, -8.9, 2.7, 0.62, '🧰 Attrezzi', 'cura comune', 0);
-      block(DX, DZ - 10.45, 2.4, 1.35);
+      // v5.20.1: capanno ristretto e spostato a est del cancello nord,
+      // fuori dall'asse (x locale 0) e fuori dal passaggio ovest tra le
+      // aiuole: la strada Orto -> Cucina resta davvero percorribile.
+      dBox(2.8, 1.05, -10.45, 3.0, 2.1, 2.5, 0x8a6844);
+      const toolRoof = dBox(2.8, 2.32, -10.45, 3.4, 0.22, 2.9, 0x7a4a2f); toolRoof.rotation.z = 0.05;
+      dBox(2.8, 0.9, -9.16, 1.15, 1.8, 0.1, 0x5d3a2a);
+      dSign(2.8, 1.95, -8.9, 2.7, 0.62, '🧰 Attrezzi', 'cura comune', 0);
+      block(DX + 2.8, DZ - 10.45, 1.6, 1.35);
       dBox(7, 1.2, -10.45, 5.2, 2.4, 2.7, 0x966f45);
       const pantryRoof = dBox(7, 2.68, -10.45, 5.65, 0.24, 3.15, 0x7a4a2f); pantryRoof.rotation.z = -0.05;
       dBox(7, 1.0, -9.05, 1.35, 2.0, 0.1, 0x5d3a2a);
@@ -6936,7 +6939,10 @@ function openWorld3D(mode, focus) {
           gSphere(district, 39 + side * 2.35, 3.55, 8, 0.3, 0xffe9a8, { emissive: 0xffc46b });
           block(39 + side * 2.35, 8, 0.42, 0.42);
         }
-        gSign(district, 39, 4.15, 7.65, 4.6, 0.95, '🍳 Cucina Comune', 'Quartiere Mestieri ↑', Math.PI);
+        gBox(district, 39, 3.35, 7.8, 5.2, 0.28, 0.28, 0x8a5a3a);
+        // v5.20.1: cartello rivolto verso chi arriva dall'Orto (sud),
+        // prima era girato dall'altra parte e non si leggeva.
+        gSign(district, 39, 4.15, 7.65, 4.6, 0.95, '🍳 Cucina Comune', 'Quartiere Mestieri ↑', 0);
         zone(39, 6, 3.4, '🍳 Strada nord: dal Quartiere Orto alla Cucina Comune, dove il raccolto diventa piatto.');
         kBox(0, 0.015, 0, 22.6, 0.05, 22.6, 0x55704e);
         kBox(0, 0.045, 6.5, 5.2, 0.035, 9.5, 0xc9a06b); // viale ingresso sud
@@ -7534,6 +7540,7 @@ function openWorld3D(mode, focus) {
         return { ...player };
       },
       isWalkable: (x, z) => isMuseWorldWalkable(x, z, mode),
+      blockers: () => blockers.map((b) => ({ ...b })),
       districtVisible: () => !!(gardenDistrictGroup && gardenDistrictGroup.visible),
       gardenSignature: () => gardenDistrictSignature,
       kitchenSignature: () => kitchenDistrictSignature,
