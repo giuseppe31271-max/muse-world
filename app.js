@@ -4840,7 +4840,7 @@ function signTexture(text, sub, bg, fg) {
   lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 82 + i * 52));
   if (sub) { g.font = `bold ${sub.length > 34 ? 23 : 28}px Georgia, serif`; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 214); }
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  tex.anisotropy = 4; // v5.53 cartelli quartieri più nitidi in scorcio, nessuna geometria nuova
+  tex.anisotropy = 8; // v5.54 cartelli quartieri/bancarelle più nitidi in scorcio
   return tex;
 }
 
@@ -5179,7 +5179,7 @@ function openWorld3D(mode, focus) {
   const detailTex = new THREE.CanvasTexture(detailCanvas);
   detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
   detailTex.repeat.set(3, 3);
-  detailTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  detailTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // v5.54 ambiente più nitido in scorcio
   /* v5.44 trama tessuto robot: incrocio ordito/trama procedurale condiviso,
      felpe e cappucci leggono stoffa vera da vicino senza asset esterni. */
   const weaveCanvas = document.createElement('canvas'); weaveCanvas.width = weaveCanvas.height = 128;
@@ -5320,7 +5320,7 @@ function openWorld3D(mode, focus) {
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function sculptedOrb(x, y, z, r, color, emissive) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6),
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), // v5.54 orb scolpiti glossy leggeri
       mat(color, emissive ? { emissive, roughness: 0.18, metalness: 0.12 } : { roughness: 0.18, metalness: 0.08 })); // v5.53 orb scolpiti più glossy
     m.position.set(x, y, z); m.scale.y = 0.82; scene.add(m); return m;
   }
@@ -5342,10 +5342,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 11), // v5.52
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 10), // v5.54 albero Natale più leggero
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 11), mat(0xdceaff)); // v5.52
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 10), mat(0xdceaff)); // v5.54 neve albero più leggera
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5391,7 +5391,7 @@ function openWorld3D(mode, focus) {
     g.font = 'bold 42px system-ui, sans-serif'; g.fillStyle = border;
     g.fillText(sub || '', 256, 126);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4; // v5.53 etichette robot più nitide da vicino
+    tex.anisotropy = 8; // v5.54 etichette robot più nitide da vicino
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
@@ -5433,12 +5433,12 @@ function openWorld3D(mode, focus) {
         fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.04 }, // v5.48 trama più fine da vicino
         fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.045 }, // v5.48
         shell: { roughness: 0.14, metalness: 0.08, envMapIntensity: 1.1, clearcoat: 0.85, clearcoatRoughness: 0.18 }, // v5.52 casco glossy clearcoat
-        joint: { roughness: 0.42, metalness: 0.38 },
+        joint: { roughness: 0.34, metalness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.28 }, // v5.54 giunti robot glossy
         shoe: { roughness: 0.36, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.02, clearcoat: 0.35, clearcoatRoughness: 0.32 }, // v5.53 sneakers glossy materiche
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       // v5.51 tessuto robot con sheen fisico: felpa/cappuccio più morbidi alla luce, nessuna mesh nuova.
-      const MatClass = (kind === 'fabric' || kind === 'fur' || kind === 'shell' || kind === 'shoe') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial; // v5.53
+      const MatClass = (kind === 'fabric' || kind === 'fur' || kind === 'shell' || kind === 'shoe' || kind === 'joint') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial; // v5.54
       robotMatCache.set(key, new MatClass({
         color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).multiplyScalar(0.55), sheenRoughness: 0.72 } : {}),
         emissive: emissive || 0x000000,
@@ -6164,10 +6164,10 @@ function openWorld3D(mode, focus) {
     return gAdd(parent, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts)), x, y, z);
   }
   function gCyl(parent, x, y, z, rTop, rBot, h, color, seg) {
-    return gAdd(parent, new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 12), mat(color)), x, y, z);
+    return gAdd(parent, new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 11), mat(color)), x, y, z); // v5.54 quartieri più leggeri
   }
   function gSphere(parent, x, y, z, r, color, opts) {
-    return gAdd(parent, new THREE.Mesh(new THREE.SphereGeometry(r, 9, 6), mat(color, opts)), x, y, z);
+    return gAdd(parent, new THREE.Mesh(new THREE.SphereGeometry(r, 9, 6), mat(color, opts)), x, y, z); // v5.54 sfere quartieri leggere
   }
   function gSphereLow(parent, x, y, z, r, color, opts) {
     return gAdd(parent, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(color, opts)), x, y, z);
@@ -6182,7 +6182,7 @@ function openWorld3D(mode, focus) {
     m.scale.y = 0.82; return m;
   }
   function gCone(parent, x, y, z, r, h, color, seg) {
-    return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), mat(color)), x, y, z);
+    return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 11), mat(color)), x, y, z); // v5.54 quartieri più leggeri
   }
   function gSign(parent, x, y, z, w, h, text, sub, ry, bg, fg) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -7057,7 +7057,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 18, 11), // v5.52 cielo leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 17, 10), // v5.54 cielo più leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
@@ -7653,7 +7653,8 @@ function openWorld3D(mode, focus) {
       if (!(Math.abs(x) === 13 && (z === 11 || z === -6))) cyl(x, 2.35, z, 0.09, 0.13, 4.7, 0x3a2a63, 8);
       block(x, z, 0.24, 0.24); // v5.53 palo lampione solido
     }
-    for (const [x, z, s] of [[-16, 7.2, 1.1], [16, 7.0, 1.25], [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [19.6, 8.6, 1]]) {
+    for (const [x, z, s] of [[-18.7, 9.6, 0.85], [18.7, 9.6, 0.9], // v5.54 cespugli dietro bancarelle laterali, base libera
+       [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [19.6, 8.6, 1]]) {
       // v5.22: cespuglio a grappolo (3 volumi) con bacche, non una sfera sola.
       const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.scale.y = 0.72;
       const bush2 = sphere(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.scale.y = 0.7;
@@ -7756,7 +7757,7 @@ function openWorld3D(mode, focus) {
       [-18.6,16.8,1.15],[-15.8,17.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.61,17.92,1.1],[17.11,19.86,1.0],[21.73,11.71,1.15],
       [-18.6,6.4,1.05],[-18.8,0.2,1.15],[-18.4,-5.8,1.0],[-17.6,-12.4,1.1],[-15.2,-16.8,1.0],[-10.8,-18.4,1.05],
       [18.6,6.4,1.05],[18.8,0.2,1.15],[18.4,-5.8,1.0],
-      [-5.9,12.9,1.08],[5.9,12.9,1.08],[-12.9,11.8,0.85],[18.9,-12.6,0.85],
+      [-5.9,18.1,0.9],[5.9,18.1,0.9],[-12.9,17.9,0.75],[18.9,-12.6,0.85], // v5.54 verde dietro bancarelle, non davanti a base/oggetti
       [-17.9,5.8,0.9],[17.8,10.2,0.9],[-17.2,-8.8,0.9]
     ];
     borderClusters.forEach(([x, z, s], idx) => {
@@ -9121,8 +9122,8 @@ function openWorld3D(mode, focus) {
         cyl(x + 1.55, 0.14, z - 1.35, 0.05, 0.08, 0.28, 0x46345e, 8);
       }
     }
-    sign(-17.2, 2.15, 8.2, 3.4, 1.05, '🌊 Lago delle Stelle', 'sentiero ovest ←', Math.PI / 2.6);
-    cyl(-17.2, 0.95, 8.2, 0.09, 0.12, 1.9, 0x5d3a2a, 9); block(-17.2, 8.2, 0.35, 0.35);
+    // v5.54 correzione Giuseppe: niente cartello Lago doppio in piazza;
+    // resta solo il cartello giusto al Lago delle Stelle, sentiero libero.
     zone(-19, 11, 4.5, '🌊 Sentiero ovest: porta al Lago delle Stelle, prima geografia esplorabile fuori dalla piazza.');
     // Prato del lago e riva sabbiosa.
     const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 28), mat(0x2e5a44, { roughness: 0.9 }));
