@@ -5013,15 +5013,42 @@ function openWorld3D(mode, focus) {
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
     moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
   };
-  /* v5.61 meteo coerente (correzione Giuseppe): pavimentazione bagnata
-     SOLO se piove o nevica davvero. Default asciutto; fonte pubblica
-     Open-Meteo su Roma (Europe/Rome, nessuna chiave, nessun dato
-     personale); se la fonte non risponde la piazza resta asciutta,
-     niente meteo finto. Transizioni graduali in weather.tick. */
-  const weather = { kind: 'asciutto', source: 'default', known: false, label: '',
+  /* v5.62 meteo per quartiere (idea Giuseppe): città italiane fisse,
+     nessuna geolocalizzazione personale e nessuna chiave. Piazza/Orto/
+     Mestieri = Milano; Lago delle Stelle = Lago di Garda (Sirmione);
+     Bosco dichiarato quartiere montano = Champoluc. Mare (Napoli) e
+     montagna dedicata (Champoluc) sono solo mapping futuro: quelle zone
+     non esistono ancora e non vengono finte. Bagnato solo con pioggia o
+     neve vera nella zona corrente; fallback asciutto, transizioni graduali. */
+  const WEATHER_ZONES = {
+    citta: { id: 'citta', active: true, name: 'Città', place: 'Milano',
+      badge: '📍 Città · Milano', latitude: 45.4642, longitude: 9.19,
+      center: [0, 0], overlayY: 0.012, overlayScale: 1, wetFactor: 0.92, snowFactor: 0.88 },
+    lago: { id: 'lago', active: true, name: 'Lago delle Stelle', place: 'Lago di Garda (Sirmione)',
+      badge: '📍 Lago · Garda', latitude: 45.4929, longitude: 10.6077,
+      center: [-40, 19], overlayY: 0.065, overlayScale: 1.02, wetFactor: 0.34, snowFactor: 0.55 },
+    bosco: { id: 'bosco', active: true, name: 'Bosco montano', place: 'Champoluc',
+      badge: '📍 Bosco · Champoluc', latitude: 45.8333, longitude: 7.7333,
+      center: [39, -32], overlayY: 0.065, overlayScale: 1.02, wetFactor: 0.34, snowFactor: 0.55 },
+    montagna: { id: 'montagna', active: false, future: true, name: 'Montagna (futura)',
+      place: 'Champoluc', badge: '📍 Montagna · Champoluc', latitude: 45.8333, longitude: 7.7333 },
+    mare: { id: 'mare', active: false, future: true, name: 'Mare (futuro)',
+      place: 'Napoli', badge: '📍 Mare · Napoli', latitude: 40.8522, longitude: 14.2681 }
+  };
+  const weatherZoneState = () => ({ kind: 'asciutto', source: 'default', known: false });
+  const weather = { kind: 'asciutto', source: 'default', known: false,
+    label: '📍 Città · Milano · asciutto', zone: 'citta', zoneReady: false,
+    zones: { citta: weatherZoneState(), lago: weatherZoneState(), bosco: weatherZoneState() },
     wet: 0, rain: 0, snowAmt: 0, targetWet: 0, targetRain: 0, targetSnow: 0,
-    apply: null, tick: null, setKind: null, snowPoints: null,
-    groundMaterial: null, pathMaterial: null, groundEnvEntry: null, pathEnvEntry: null };
+    apply: null, tick: null, setKind: null, updateZone: null, positionOverlays: null,
+    snowPoints: null, groundMaterial: null, pathMaterial: null,
+    groundEnvEntry: null, pathEnvEntry: null };
+  function weatherZoneAt(x, z) {
+    if (mode !== 'piazza') return 'citta';
+    if (x <= -22 && z >= 2 && z <= 36) return 'lago';
+    if (x >= 24 && z <= -20) return 'bosco';
+    return 'citta';
+  }
   function updateDayNight(force = false) {
     if (mode !== 'piazza') {
       if (clockBadge) clockBadge.hidden = true;
@@ -5130,7 +5157,7 @@ function openWorld3D(mode, focus) {
     if (clockBadge) {
       clockBadge.hidden = false;
       clockBadge.textContent = `${state.icon} ${state.clockText} · ${state.phase}` + (weather.label ? ` · ${weather.label}` : ''); // v5.61 meteo vero nel badge
-      clockBadge.title = 'Ora reale Europe/Rome: cielo e luce seguono alba, giorno, tramonto e notte. Meteo visivo da Open-Meteo (Roma, senza chiave): bagnato solo con pioggia o neve vera; se la fonte non risponde, piazza asciutta';
+      clockBadge.title = 'Ora reale Europe/Rome. Meteo per quartiere da Open-Meteo senza chiave e senza geolocalizzazione: Città/Orto/Mestieri Milano, Lago delle Stelle Lago di Garda (Sirmione), Bosco montano Champoluc. Bagnato solo con pioggia o neve vera nella zona corrente; se la fonte non risponde, zona asciutta'; // v5.62
     }
     return state;
   }
@@ -7466,11 +7493,20 @@ function openWorld3D(mode, focus) {
     rainPoints.visible = false; rainPoints.userData.noMerge = true;
     scene.add(rainPoints);
     animated.push({ obj: rainPoints, kind: 'rain', phase: 0 });
+    weather.positionOverlays = (zoneId = weather.zone) => {
+      const cfg = WEATHER_ZONES[zoneId] || WEATHER_ZONES.citta;
+      wetOverlay.position.set(cfg.center[0], cfg.overlayY, cfg.center[1]);
+      snowOverlay.position.set(cfg.center[0], cfg.overlayY + 0.008, cfg.center[1]);
+      wetOverlay.scale.setScalar(cfg.overlayScale);
+      snowOverlay.scale.setScalar(cfg.overlayScale);
+    };
+    weather.positionOverlays(weather.zone);
     weather.apply = () => {
+      const cfg = WEATHER_ZONES[weather.zone] || WEATHER_ZONES.citta;
       wetOverlay.visible = weather.wet > 0.01;
-      wetOverlay.material.opacity = weather.wet * 0.92;
+      wetOverlay.material.opacity = weather.wet * cfg.wetFactor;
       snowOverlay.visible = weather.snowAmt > 0.01;
-      snowOverlay.material.opacity = weather.snowAmt * 0.88;
+      snowOverlay.material.opacity = weather.snowAmt * (cfg.snowFactor ?? 0.88);
       if (weather.snowPoints) {
         weather.snowPoints.visible = weather.snowAmt > 0.02;
         weather.snowPoints.material.opacity = weather.snowAmt * 0.82;
@@ -7482,11 +7518,16 @@ function openWorld3D(mode, focus) {
       if (weather.pathMaterial) weather.pathMaterial.roughness = 0.72 - weather.wet * 0.42;
       if (weather.groundMaterial) weather.groundMaterial.metalness = 0.04 + weather.wet * 0.16;
     };
-    const setWeatherKind = (kind, source, instant = false) => {
-      weather.kind = kind; weather.source = source;
-      weather.known = source !== 'default' && source !== 'non-raggiungibile';
-      weather.label = kind === 'pioggia' ? '🌧️ pioggia' : kind === 'neve' ? '❄️ neve'
-        : weather.known ? '☀️ asciutto' : '';
+    const setWeatherKind = (kind, source, instant = false, zoneId = weather.zone) => {
+      const cfg = WEATHER_ZONES[zoneId];
+      if (!cfg || !cfg.active || !weather.zones[zoneId]) return;
+      const known = source !== 'default' && source !== 'non-raggiungibile';
+      weather.zones[zoneId] = { kind, source, known };
+      if (zoneId !== weather.zone) return;
+      weather.kind = kind; weather.source = source; weather.known = known;
+      const kindLabel = kind === 'pioggia' ? '🌧️ pioggia' : kind === 'neve' ? '❄️ neve'
+        : known ? '☀️ asciutto' : 'asciutto (fonte non raggiunta)';
+      weather.label = `${cfg.badge} · ${kindLabel}`;
       weather.targetWet = kind === 'asciutto' ? 0 : 1;
       weather.targetRain = kind === 'pioggia' ? 1 : 0;
       weather.targetSnow = kind === 'neve' ? 1 : 0;
@@ -7494,7 +7535,16 @@ function openWorld3D(mode, focus) {
       weather.apply(); updateDayNight(true);
     };
     weather.setKind = setWeatherKind;
-    weather.tick = (dt) => { // transizioni graduali, asciugatura lenta
+    weather.updateZone = (x, z, instant = false) => {
+      const zoneId = weatherZoneAt(x, z);
+      if (weather.zoneReady && zoneId === weather.zone) return zoneId;
+      weather.zone = zoneId; weather.zoneReady = true;
+      if (weather.positionOverlays) weather.positionOverlays(zoneId);
+      const st = weather.zones[zoneId];
+      setWeatherKind(st.kind, st.source, instant, zoneId);
+      return zoneId;
+    };
+    weather.tick = (dt) => { // transizioni graduali anche cambiando quartiere
       const step = (cur, target, up, down) => cur < target
         ? Math.min(target, cur + up * dt) : Math.max(target, cur - down * dt);
       const before = weather.wet + weather.rain + weather.snowAmt;
@@ -7503,39 +7553,73 @@ function openWorld3D(mode, focus) {
       weather.snowAmt = step(weather.snowAmt, weather.targetSnow, 0.08, 0.01);
       if (Math.abs(weather.wet + weather.rain + weather.snowAmt - before) > 0.00001) weather.apply();
     };
+    const classifyWeather = (cur = {}) => {
+      const code = Number(cur.weather_code);
+      const snowCodes = [71, 73, 75, 77, 85, 86];
+      const rainCodes = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+      return snowCodes.includes(code) || Number(cur.snowfall) > 0 ? 'neve'
+        : rainCodes.includes(code) || Number(cur.rain) > 0 ? 'pioggia' : 'asciutto';
+    };
     const fetchWeather = async () => {
+      const active = Object.values(WEATHER_ZONES).filter((cfg) => cfg.active);
       try {
-        const url = 'https://api.open-meteo.com/v1/forecast?latitude=41.9028&longitude=12.4964'
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude='
+          + active.map((cfg) => cfg.latitude).join(',')
+          + '&longitude=' + active.map((cfg) => cfg.longitude).join(',')
           + '&current=weather_code,precipitation,rain,snowfall&timezone=Europe%2FRome';
         const res = await fetch(url);
         if (!res.ok) throw new Error('meteo ' + res.status);
-        const cur = (await res.json()).current || {};
-        const code = Number(cur.weather_code);
-        const snowCodes = [71, 73, 75, 77, 85, 86];
-        const rainCodes = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
-        const kind = snowCodes.includes(code) || Number(cur.snowfall) > 0 ? 'neve'
-          : rainCodes.includes(code) || Number(cur.rain) > 0 ? 'pioggia' : 'asciutto';
-        setWeatherKind(kind, 'open-meteo-roma');
-      } catch (err) { // fonte irraggiungibile: resta asciutto, niente meteo finto
-        weather.source = 'non-raggiungibile'; weather.known = false; weather.label = '';
+        const payload = await res.json();
+        const rows = Array.isArray(payload) ? payload : [payload];
+        active.forEach((cfg, i) => {
+          const cur = rows[i] && rows[i].current;
+          if (cur) setWeatherKind(classifyWeather(cur), `open-meteo-${cfg.id}`, false, cfg.id);
+          else setWeatherKind('asciutto', 'non-raggiungibile', false, cfg.id);
+        });
+      } catch (err) { // fonte irraggiungibile: ogni zona resta asciutta
+        active.forEach((cfg) => setWeatherKind('asciutto', 'non-raggiungibile', false, cfg.id));
       }
     };
-    const meteoParam = new URLSearchParams(window.location.search).get('meteo');
-    if (['asciutto', 'pioggia', 'neve'].includes(meteoParam)) {
-      setWeatherKind(meteoParam, 'anteprima', true); // anteprima dichiarata, non meteo vero
+    const meteoParams = new URLSearchParams(window.location.search);
+    const meteoKinds = ['asciutto', 'pioggia', 'neve'];
+    const zoneOverrides = {};
+    ['citta', 'lago', 'bosco'].forEach((id) => {
+      const value = meteoParams.get(`meteo-${id}`);
+      if (meteoKinds.includes(value)) zoneOverrides[id] = value;
+    });
+    const meteoParam = meteoParams.get('meteo');
+    const meteoZone = meteoParams.get('zona');
+    if (meteoKinds.includes(meteoParam)) {
+      if (weather.zones[meteoZone]) zoneOverrides[meteoZone] = meteoParam;
+      else ['citta', 'lago', 'bosco'].forEach((id) => { zoneOverrides[id] = meteoParam; });
+    }
+    if (Object.keys(zoneOverrides).length) {
+      Object.entries(zoneOverrides).forEach(([id, kind]) =>
+        setWeatherKind(kind, 'anteprima', id === weather.zone, id)); // anteprima dichiarata
     } else {
       fetchWeather();
       setInterval(fetchWeather, 15 * 60 * 1000);
     }
     if (typeof window !== 'undefined') {
       window.__museWorldWeatherTest = {
-        set: (kind, instant = true) => setWeatherKind(kind, 'test', instant),
+        set: (kind, instant = true, zoneId = weather.zone) => setWeatherKind(kind, 'test', instant, zoneId),
+        setZoneKind: (zoneId, kind, instant = false) => setWeatherKind(kind, 'test', instant, zoneId),
+        setPosition: (x, z, instant = false) => weather.updateZone(x, z, instant),
+        zoneAt: weatherZoneAt,
+        zones: () => JSON.parse(JSON.stringify(WEATHER_ZONES)),
         state: () => ({ kind: weather.kind, source: weather.source, known: weather.known,
-          label: weather.label, wet: weather.wet, rain: weather.rain, snowAmt: weather.snowAmt,
+          label: weather.label, zone: weather.zone,
+          zoneName: WEATHER_ZONES[weather.zone].name,
+          zonePlace: WEATHER_ZONES[weather.zone].place,
+          zones: JSON.parse(JSON.stringify(weather.zones)),
+          wet: weather.wet, rain: weather.rain, snowAmt: weather.snowAmt,
           targetWet: weather.targetWet, targetRain: weather.targetRain, targetSnow: weather.targetSnow,
           wetVisible: wetOverlay.visible, wetOpacity: wetOverlay.material.opacity,
+          wetPosition: { x: wetOverlay.position.x, y: wetOverlay.position.y, z: wetOverlay.position.z },
           snowVisible: snowOverlay.visible, rainVisible: rainPoints.visible,
-          snowPointsVisible: !!(weather.snowPoints && weather.snowPoints.visible) })
+          rainPosition: { x: rainPoints.position.x, z: rainPoints.position.z },
+          snowPointsVisible: !!(weather.snowPoints && weather.snowPoints.visible),
+          snowPosition: weather.snowPoints ? { x: weather.snowPoints.position.x, z: weather.snowPoints.position.z } : null })
       };
     }
     weather.apply();
@@ -10202,11 +10286,12 @@ function openWorld3D(mode, focus) {
         a.hourHand.rotation.z = angles.hourAngle;
         a.minuteHand.rotation.z = angles.minuteAngle;
       }
-      else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
-      else if (a.kind === 'rain') { a.obj.position.y = -((t * 7) % 14); a.obj.position.x = Math.sin(t * 0.9) * 0.35; } // v5.61 pioggia veloce
+      else if (a.kind === 'snow') { a.obj.position.set(player.x - 14 + Math.sin(t * 0.4) * 0.6, -((t * 0.55) % 3), player.z - 6); } // v5.62 neve segue zona corrente
+      else if (a.kind === 'rain') { a.obj.position.set(player.x + Math.sin(t * 0.9) * 0.35, -((t * 7) % 14), player.z); } // v5.62 pioggia segue zona corrente
     }
     updateDayNight(false);
-    if (weather.tick) { const wNow = performance.now(); weather.tick(Math.min(2, (wNow - weatherLastAt) / 1000)); weatherLastAt = wNow; } // v5.61 transizioni meteo graduali a tempo reale
+    if (weather.updateZone) weather.updateZone(player.x, player.z); // v5.62 zona meteo dalla posizione vera
+    if (weather.tick) { const wNow = performance.now(); weather.tick(Math.min(2, (wNow - weatherLastAt) / 1000)); weatherLastAt = wNow; } // v5.62 transizioni graduali tra quartieri
     const concertState = mode === 'piazza'
       ? updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), t)
       : null;
