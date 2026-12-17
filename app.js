@@ -5281,7 +5281,7 @@ function openWorld3D(mode, focus) {
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function sphere(x, y, z, r, color, opts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat(color, opts)); // v5.48
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 11, 8), mat(color, opts)); // v5.52
     m.position.set(x, y, z); scene.add(m); return m;
   }
   // v5.28: micro-dettagli low-poly (icosaedro 80 tri vs sfera 352): stessa
@@ -5302,6 +5302,11 @@ function openWorld3D(mode, focus) {
     const sx = Math.cos(ry || 0) * w / 2, sz = -Math.sin(ry || 0) * w / 2;
     cyl(x - sx, y, z - sz, 0.03, 0.03, h, 0xfff3df, 7);
     cyl(x + sx, y, z + sz, 0.03, 0.03, h, 0xfff3df, 7);
+    // v5.52 sfere oro agli angoli: cornice cartello scolpita completa, stessi bucket.
+    sculptedOrb(x - sx, y + h / 2, z - sz, 0.05, 0xc9a35c);
+    sculptedOrb(x + sx, y + h / 2, z + sz, 0.05, 0xc9a35c);
+    sculptedOrb(x - sx, y - h / 2, z - sz, 0.045, 0xc9a35c);
+    sculptedOrb(x + sx, y - h / 2, z + sz, 0.045, 0xc9a35c);
     return m;
   }
   function block(x, z, hw, hd) { blockers.push({ x, z, hw, hd }); }
@@ -5336,10 +5341,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 12), // v5.51
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 11), // v5.52
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 12), mat(0xdceaff)); // v5.51
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 11), mat(0xdceaff)); // v5.52
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5425,13 +5430,13 @@ function openWorld3D(mode, focus) {
       const params = {
         fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.04 }, // v5.48 trama più fine da vicino
         fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.045 }, // v5.48
-        shell: { roughness: 0.18, metalness: 0.08, envMapIntensity: 0.9 },
+        shell: { roughness: 0.14, metalness: 0.08, envMapIntensity: 1.1, clearcoat: 0.85, clearcoatRoughness: 0.18 }, // v5.52 casco glossy clearcoat
         joint: { roughness: 0.42, metalness: 0.38 },
         shoe: { roughness: 0.42, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.02 }, // v5.48
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       // v5.51 tessuto robot con sheen fisico: felpa/cappuccio più morbidi alla luce, nessuna mesh nuova.
-      const MatClass = (kind === 'fabric' || kind === 'fur') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+      const MatClass = (kind === 'fabric' || kind === 'fur' || kind === 'shell') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial; // v5.52
       robotMatCache.set(key, new MatClass({
         color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).multiplyScalar(0.55), sheenRoughness: 0.72 } : {}),
         emissive: emissive || 0x000000,
@@ -7049,7 +7054,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 20, 12), // v5.51 cielo leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 18, 11), // v5.52 cielo leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
