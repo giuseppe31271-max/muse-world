@@ -802,16 +802,20 @@ function avatarSVG(cfg) {
     <path d="M50 48 v30" stroke="${style.trim}" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
     <circle cx="50" cy="58" r="4.6" fill="${style.core}"/><circle cx="50" cy="58" r="7" fill="none" stroke="${style.trim}" stroke-width="1.6" opacity=".8"/>
     ${accessory === 'hood' ? accessorySVG('hood', color, style) : ''}
-    <path d="M27 38 q23-24 46 0 q3 18-8 27 q-15 9-30 0 q-11-9-8-27Z" fill="${color}"/>
-    <rect x="29" y="34" width="42" height="35" rx="16" fill="url(#screen-${uid})"/>
-    <path d="M34 39 q15-5 28 1" stroke="rgba(255,255,255,.28)" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <circle cx="41" cy="52" r="9" fill="${eye}" opacity=".34"/><circle cx="59" cy="52" r="9" fill="${eye}" opacity=".34"/>
-    <circle class="eye" cx="41" cy="52" r="4.7" fill="${eye}"/>
-    <circle class="eye" cx="59" cy="52" r="4.7" fill="${eye}"/>
-    <circle cx="39.6" cy="50.4" r="1.25" fill="#fff"/><circle cx="57.6" cy="50.4" r="1.25" fill="#fff"/>
-    <path d="M44 62 q6 4.5 12 0" stroke="#cfd6ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <circle cx="34" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
-    <circle cx="66" cy="60" r="3.4" fill="#ffb3c1" opacity=".82"/>
+    <path d="M24 40 q2-26 26-26 q24 0 26 26 q1 16-9 25 q-17 10-34 0 q-10-9-9-25Z" fill="${dark}"/>
+    <path d="M28 38 q2-20 22-20 q20 0 22 20 q1 15-8 23 q-14 9-28 0 q-9-8-8-23Z" fill="#f4f6f8"/>
+    <path d="M31 24 q8-5 17-4" stroke="rgba(255,255,255,.9)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="30" y="31" width="40" height="31" rx="13" fill="url(#screen-${uid})"/>
+    <path d="M34 36 q14-4 26 1" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="35" y="42" width="10" height="11" rx="3" fill="${eye}" opacity=".35"/>
+    <rect x="55" y="42" width="10" height="11" rx="3" fill="${eye}" opacity=".35"/>
+    <rect class="eye" x="36.5" y="43.5" width="7" height="8" rx="2.4" fill="${eye}"/>
+    <rect class="eye" x="56.5" y="43.5" width="7" height="8" rx="2.4" fill="${eye}"/>
+    <circle cx="21" cy="44" r="6.5" fill="#f4f6f8"/><circle cx="79" cy="44" r="6.5" fill="#f4f6f8"/>
+    <circle cx="21" cy="44" r="3.6" fill="none" stroke="${style.accent}" stroke-width="2"/>
+    <circle cx="79" cy="44" r="3.6" fill="none" stroke="${style.accent}" stroke-width="2"/>
+    <path d="M36 18 l-3-7 M64 18 l3-7" stroke="#9aa3ad" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="32.5" cy="10" r="2.8" fill="${style.accent}"/><circle cx="67.5" cy="10" r="2.8" fill="${style.accent}"/>
     ${accessory !== 'hood' ? accessorySVG(accessory, color, style) : ''}
   </svg>`;
 }
@@ -5198,8 +5202,8 @@ function openWorld3D(mode, focus) {
     if (!opts || (!opts.emissive && !opts.transparent)) {
       if (!matCache.has(color)) {
         matCache.set(color, new THREE.MeshStandardMaterial({
-          color, roughness: 0.72, metalness: 0.045,
-          bumpMap: detailTex, bumpScale: 0.022
+          color, roughness: 0.60, metalness: 0.08,
+          bumpMap: detailTex, bumpScale: 0.018, envMapIntensity: 0.55
         }));
       }
       return matCache.get(color);
@@ -5367,7 +5371,7 @@ function openWorld3D(mode, focus) {
       const params = {
         fabric: { roughness: 0.94, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.028 },
         fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.045 },
-        shell: { roughness: 0.31, metalness: 0.2 },
+        shell: { roughness: 0.18, metalness: 0.08, envMapIntensity: 0.9 },
         joint: { roughness: 0.42, metalness: 0.38 },
         shoe: { roughness: 0.46, metalness: 0.04, bumpMap: detailTex, bumpScale: 0.018 },
         glow: { roughness: 0.3, metalness: 0.1 }
@@ -5441,7 +5445,7 @@ function openWorld3D(mode, focus) {
     });
     return { meshes, triangles };
   }
-  function robot(x, z, color, label, sub, opts) {
+  function robotLegacy(x, z, color, label, sub, opts) {
     const o = opts || {};
     const g = new THREE.Group();
     const dark = new THREE.Color(color).multiplyScalar(0.62).getHex();
@@ -5779,6 +5783,288 @@ function openWorld3D(mode, focus) {
     if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
     return g;
   }
+  /* v5.38 robot scolpito v2 approvato da Giuseppe (17 dic 2026): mesh
+     procedurale locale (robot-scolpito-data.js), LOD mid 14.156 tri vicino /
+     low 8.322 tri lontano o mobile, contro ~16,6k tri/robot v5.37.
+     Varianti: felpa/cappuccio dal colore outfit, accent/occhi/core da
+     identità, pantaloni/scarpe da identità/shop, graffiti solo pattern
+     graffiti, accessori shop adattati alla nuova testa. Animazioni e
+     movimenti esistenti riagganciati a pivot veri (spalla/gomito/anca/
+     ginocchio/testa). Se i dati mancano, fallback robotLegacy v5.37. */
+  const sculptedGeoCache = new Map();
+  const sculptedTex = {};
+  function sculptedDecode(b64, Type) {
+    const bin = atob(b64); const buf = new ArrayBuffer(bin.length);
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Type(buf);
+  }
+  function sculptedGeometry(lod, group) {
+    const key = lod + '|' + group.g + '|' + group.m;
+    if (!sculptedGeoCache.has(key)) {
+      const raw = sculptedDecode(group.p, Int16Array);
+      const pos = new Float32Array(raw.length);
+      for (let i = 0; i < raw.length; i++) pos[i] = raw[i] / 1000;
+      const rawUv = sculptedDecode(group.u, Uint8Array);
+      const uv = new Float32Array(rawUv.length);
+      for (let i = 0; i < rawUv.length; i++) uv[i] = rawUv[i] / 255;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(sculptedDecode(group.i, Uint16Array), 1));
+      geo.computeVertexNormals();
+      sculptedGeoCache.set(key, geo);
+    }
+    return sculptedGeoCache.get(key);
+  }
+  function sculptedTextures() {
+    if (sculptedTex.led) return sculptedTex;
+    const led = document.createElement('canvas'); led.width = 64; led.height = 128;
+    const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 64, 128);
+    lg.fillStyle = '#fff';
+    for (let y = 2; y < 128; y += 5) lg.fillRect(0, y, 64, 3);
+    sculptedTex.led = new THREE.CanvasTexture(led);
+    const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
+    const gg = graf.getContext('2d'); gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
+    let seed = 42; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const cols = ['#ffd21a', '#19c8ff', '#ff2ea6', '#7c4dff', '#ffffff'];
+    for (let i = 0; i < 24; i++) {
+      gg.strokeStyle = cols[i % cols.length]; gg.lineWidth = 11 + rnd() * 22;
+      const sx = 70 + rnd() * 360; const sy = 35 + rnd() * 175;
+      gg.beginPath(); gg.moveTo(sx, sy);
+      gg.quadraticCurveTo(sx + (rnd() - 0.5) * 170, sy + (rnd() - 0.5) * 90,
+        sx + (rnd() - 0.5) * 230, sy + (rnd() - 0.5) * 130); gg.stroke();
+    }
+    for (let i = 0; i < 160; i++) {
+      gg.fillStyle = cols[i % cols.length]; gg.beginPath();
+      gg.arc(35 + rnd() * 442, 15 + rnd() * 226, 1 + rnd() * 5, 0, 7); gg.fill();
+    }
+    gg.font = '900 34px Arial Black,Arial'; gg.textAlign = 'center'; gg.lineJoin = 'round';
+    gg.strokeStyle = '#0c0e12'; gg.lineWidth = 9; gg.strokeText('MUSE', 256, 228);
+    gg.fillStyle = '#ffd21a'; gg.fillText('MUSE', 256, 228);
+    sculptedTex.graffiti = new THREE.CanvasTexture(graf);
+    sculptedTex.graffiti.encoding = THREE.sRGBEncoding;
+    return sculptedTex;
+  }
+  const sculptedMatCache = new Map();
+  function sculptedMat(key, make) {
+    if (!sculptedMatCache.has(key)) sculptedMatCache.set(key, make());
+    return sculptedMatCache.get(key);
+  }
+  function robotSculpted(x, z, color, label, sub, opts) {
+    const o = opts || {};
+    const data = window.MW_ROBOT_SCULPTED;
+    const g = new THREE.Group();
+    const S = 0.92;
+    const body = new THREE.Group(); body.scale.setScalar(S); g.add(body);
+    const identity = { ...robotIdentityFor(label, o.host), ...(o.style || {}) };
+    if (o.pattern) identity.pattern = o.pattern;
+    const hex = (v, fallback) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? parseInt(v.slice(1), 16) : fallback;
+    const eyeColor = o.eye || 0xffd93b;
+    const accent = hex(identity.accent, eyeColor);
+    const coreColor = o.host ? 0xffd93b : hex(identity.core, eyeColor);
+    const pantsColor = hex(identity.pants, new THREE.Color(color).multiplyScalar(0.4).getHex());
+    const shoeColor = hex(identity.shoe, 0xeceff2);
+    const dark = new THREE.Color(color).multiplyScalar(0.62).getHex();
+    const darker = new THREE.Color(color).multiplyScalar(0.42).getHex();
+    const tex = sculptedTextures();
+    const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
+      { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
+    const roleMat = {
+      shell: sculptedMat('shell', () => std(0xf4f6f8, 0.16, 0.05, { envMap: dayNight.envTexture || undefined, envMapIntensity: 0.9 })),
+      visor: robotVisorMaterial,
+      joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
+      metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
+      hood: robotMat(o.host ? 0x101318 : darker, 'fabric'),
+      hoodie: robotMat(color, 'fabric'),
+      hoodieDark: robotMat(dark, 'fabric'),
+      rib: robotMat(darker, 'fabric'),
+      cord: sculptedMat('cord', () => std(0xe8e4da, 0.8, 0)),
+      pants: robotMat(pantsColor, 'fabric'),
+      shoe: robotMat(shoeColor, 'shoe'),
+      sole: sculptedMat('sole', () => std(0xf2f0ea, 0.7, 0)),
+      grey: sculptedMat('grey', () => std(0x6f7782, 0.3, 0.35)),
+      accent: robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex()),
+      led: robotMat(eyeColor, 'glow', eyeColor),
+      eye: sculptedMat('eye|' + eyeColor, () =>
+        new THREE.MeshBasicMaterial({ color: eyeColor, map: tex.led })),
+      graffiti: sculptedMat('graffiti', () => new THREE.MeshStandardMaterial({
+        map: tex.graffiti, transparent: true, alphaTest: 0.05, roughness: 0.9,
+        polygonOffset: true, polygonOffsetFactor: -2 }))
+    };
+    const piv = data.pivots;
+    const mkPivot = (name, parent, px, py, pz) => {
+      const grp = new THREE.Group(); grp.position.set(px, py, pz);
+      (parent || body).add(grp); return grp;
+    };
+    const headGroup = mkPivot('head', body, piv.head[0], piv.head[1], piv.head[2]);
+    const torsoGroup = mkPivot('torso', body, 0, 0, 0);
+    const arms = []; const forearms = []; const legs = []; const shins = [];
+    const pivotByGroup = { head: headGroup, torso: torsoGroup };
+    for (const side of [-1, 1]) {
+      const suf = side < 0 ? 'L' : 'R';
+      const arm = mkPivot('arm' + suf, body, piv['arm' + suf][0], piv['arm' + suf][1], piv['arm' + suf][2]);
+      const armInner = new THREE.Group();
+      armInner.rotation.z = side * -0.30; // compensa spread già scolpito
+      arm.add(armInner);
+      const fore = mkPivot('fore' + suf, armInner,
+        piv['fore' + suf][0] - piv['arm' + suf][0],
+        piv['fore' + suf][1] - piv['arm' + suf][1],
+        piv['fore' + suf][2] - piv['arm' + suf][2]);
+      const leg = mkPivot('leg' + suf, body, piv['leg' + suf][0], piv['leg' + suf][1], piv['leg' + suf][2]);
+      const shin = mkPivot('shin' + suf, leg,
+        piv['shin' + suf][0] - piv['leg' + suf][0],
+        piv['shin' + suf][1] - piv['leg' + suf][1],
+        piv['shin' + suf][2] - piv['leg' + suf][2]);
+      arms.push(arm); forearms.push(fore); legs.push(leg); shins.push(shin);
+      pivotByGroup['arm' + suf] = armInner;
+      pivotByGroup['fore' + suf] = fore;
+      pivotByGroup['leg' + suf] = leg;
+      pivotByGroup['shin' + suf] = shin;
+    }
+    const lodMeshes = { mid: [], low: [] };
+    const eyes = [];
+    for (const lod of ['mid', 'low']) {
+      for (const group of data[lod].groups) {
+        const mesh = new THREE.Mesh(sculptedGeometry(lod, group), roleMat[group.m]);
+        mesh.castShadow = group.m !== 'hood' && group.m !== 'graffiti' && group.m !== 'eye';
+        mesh.receiveShadow = false;
+        if (group.m === 'graffiti' && identity.pattern !== 'graffiti') {
+          mesh.visible = false; mesh.userData.lodShow = false;
+        }
+        if (lod === 'low') mesh.visible = false;
+        pivotByGroup[group.g].add(mesh);
+        lodMeshes[lod].push(mesh);
+        if (group.m === 'eye') {
+          mesh.userData.baseScaleX = 1; mesh.userData.baseScaleY = 1;
+          if (lod === 'mid') eyes.push(mesh);
+        }
+      }
+    }
+    // Pattern petto non-graffiti (coerenza shop/identità), pochi mesh leggeri.
+    const cream = robotMat(0xffe9c4, 'fur');
+    const accentMat = roleMat.accent;
+    const part = (geo, material, px, py, pz, parent) => {
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(px, py, pz); (parent || torsoGroup).add(mesh); return mesh;
+    };
+    if (identity.pattern === 'stripes') {
+      for (let i = 0; i < 3; i++) part(rBox(0.58 - i * 0.05, 0.045, 0.025), i % 2 ? accentMat : cream, 0, 0.98 + i * 0.13, 0.42 - i * 0.012);
+    } else if (identity.pattern === 'dots') {
+      [[-0.24, 1.12], [0, 1.24], [0.24, 1.12], [-0.13, 0.98], [0.13, 0.98]].forEach(([px, py], i) => {
+        const dot = part(rSphere(0.045), i % 2 ? accentMat : cream, px, py, 0.425); dot.scale.z = 0.35;
+      });
+    } else if (identity.pattern === 'stars') {
+      [[-0.23, 1.14], [0.2, 1.0]].forEach(([px, py]) => {
+        const starMark = part(robotGeo('patternStar', () => new THREE.OctahedronGeometry(0.075)), cream, px, py, 0.425);
+        starMark.scale.set(1, 1.25, 0.35);
+      });
+    } else if (identity.pattern === 'waves') {
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) {
+        const wave = part(rTorus(0.065, 0.018, Math.PI), row ? accentMat : cream, -0.24 + i * 0.16, 1.02 + row * 0.16, 0.425);
+        wave.rotation.z = i % 2 ? Math.PI : 0;
+      }
+    } else if (identity.pattern === 'checker') {
+      for (let i = 0; i < 6; i++) part(rBox(0.11, 0.11, 0.025), i % 2 ? accentMat : cream,
+        -0.22 + (i % 3) * 0.22, 1.0 + Math.floor(i / 3) * 0.16, 0.42);
+    }
+    const core = part(rSphere(0.055), robotMat(coreColor, 'glow', coreColor), 0, 1.30, 0.40);
+    core.scale.set(1, 1, 0.45);
+    // Accessori shop adattati alla testa scolpita (coordinate modello).
+    const acc = o.accessory || '';
+    const fabricDark = robotMat(dark, 'fabric');
+    if (acc === 'cap') {
+      const capTop = part(robotGeo('capS', () => new THREE.SphereGeometry(0.60, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), fabricDark, 0, 2.06, -0.04);
+      capTop.scale.set(0.95, 0.72, 0.95);
+      const capBrim = part(rBox(0.62, 0.045, 0.36), fabricDark, 0, 2.10, 0.62);
+      capBrim.rotation.x = -0.08;
+      part(rBox(0.62, 0.035, 0.05), accentMat, 0, 2.12, 0.79);
+      part(rSphere(0.05), cream, 0, 2.48, -0.04);
+    } else if (acc === 'glasses') {
+      for (const dx of [-0.205, 0.205]) part(rTorus(0.145, 0.022), accentMat, dx, 1.81, 0.60);
+      part(rBox(0.1, 0.028, 0.028), accentMat, 0, 1.84, 0.60);
+    } else if (acc === 'headphones') {
+      part(rTorus(0.72, 0.05, Math.PI), robotMat(0x4b4275, 'shell'), 0, 1.86, 0);
+      for (const dx of [-0.72, 0.72]) {
+        part(rBox(0.16, 0.38, 0.32), robotMat(0x4b4275, 'shell'), dx, 1.78, 0);
+        part(rSphere(0.055), accentMat, dx * 1.1, 1.78, 0);
+      }
+    } else if (acc === 'scarf') {
+      const scarf = part(rTorus(0.36, 0.12), accentMat, 0, 1.42, 0.02);
+      scarf.rotation.x = Math.PI / 2;
+      part(rBox(0.19, 0.4, 0.06), accentMat, 0.25, 1.12, 0.42);
+      part(rBox(0.19, 0.045, 0.065), cream, 0.25, 1.02, 0.425);
+      part(rBox(0.19, 0.045, 0.065), cream, 0.25, 0.93, 0.425);
+    } else if (acc === 'star') {
+      part(rCyl(0.02, 0.02, 0.32, 6), fabricDark, 0.22, 2.42, 0.06);
+      part(new THREE.OctahedronGeometry(0.15), robotMat(coreColor, 'glow', coreColor), 0.22, 2.68, 0.06);
+    } else if (acc === 'flower') {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        part(rSphere(0.082), accentMat, 0.48 + Math.cos(a) * 0.11, 2.18 + Math.sin(a) * 0.11, 0.34);
+      }
+      part(rSphere(0.07), cream, 0.48, 2.18, 0.40);
+    } else if (acc === 'santa') {
+      const santaTop = part(robotGeo('santaS', () => new THREE.SphereGeometry(0.60, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), accentMat, 0, 2.08, -0.02);
+      santaTop.scale.set(0.96, 0.78, 0.96);
+      const brim = part(rTorus(0.57, 0.085), cream, 0, 2.10, -0.02);
+      brim.rotation.x = Math.PI / 2;
+      const tip = part(robotGeo('santaTipS', () => new THREE.ConeGeometry(0.23, 0.62, 12)), accentMat, 0.44, 2.42, 0);
+      tip.rotation.z = -0.85;
+      part(rSphere(0.125), cream, 0.70, 2.26, 0);
+    } else if (acc === 'bow') {
+      for (const side of [-1, 1]) {
+        const wing = part(robotGeo('bowS', () => new THREE.ConeGeometry(0.155, 0.36, 4)), accentMat, side * 0.25 + 0.22, 2.34, 0.22);
+        wing.rotation.z = side * Math.PI / 2;
+      }
+      part(rSphere(0.082), cream, 0.22, 2.34, 0.22);
+    }
+    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 24)),
+      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, 0.018, 0.02);
+    contactShadow.scale.set(1, 0.74, 1);
+    contactShadow.renderOrder = 1;
+    g.add(contactShadow);
+    const tag = labelSprite(label, sub, o.host ? 'owner' : (o.simulated ? 'sim' : 'real'));
+    if (o.tagScale) tag.scale.multiplyScalar(o.tagScale);
+    tag.position.y = o.tagY || 2.72; g.add(tag);
+    g.position.set(x, o.baseY || 0, z);
+    if (Number.isFinite(o.fixedYaw)) g.rotation.y = o.fixedYaw;
+    if (typeof window !== 'undefined') {
+      const stats = window.__mwRobotStats || { robots: 0, meshesBefore: 0, meshesAfter: 0, trianglesBefore: 0, trianglesAfter: 0 };
+      stats.robots += 1;
+      stats.meshesAfter += lodMeshes.mid.filter((m) => m.visible).length;
+      stats.trianglesAfter += data.mid.tris;
+      stats.sculpted = (stats.sculpted || 0) + 1;
+      stats.lodMidTris = data.mid.tris; stats.lodLowTris = data.low.tris;
+      window.__mwRobotStats = stats;
+    }
+    g.userData.arms = arms; g.userData.forearms = forearms;
+    g.userData.legs = legs; g.userData.shins = shins;
+    g.userData.headGroup = headGroup; g.userData.eyes = eyes;
+    scene.add(g);
+    animated.push({ obj: g,
+      kind: o.bandRole ? 'bandRobot' : (o.concertPerformer ? 'concertRobot' : 'robot'),
+      role: o.bandRole || '',
+      phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
+      baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, forearms, legs, shins, headGroup,
+      headBaseY: piv.head[1], eyes, mouth: null, core,
+      tag, tagScale: o.tagScale || 1, contactShadow, lodMeshes,
+      anim: { walkPhase: Math.random() * Math.PI * 2, speed: 0, lean: 0,
+        prevYaw: g.rotation.y, prevArmX: [0, 0], forearmX: [-0.3, -0.3],
+        shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0, lodMid: true, lodTick: 0 },
+      wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
+      movement: o.movement ? { name: 'idle', t: 0, dur: 0, next: 0.8 + Math.random() * 3.5, last: '' } : null, label });
+    if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
+    return g;
+  }
+  function robot(x, z, color, label, sub, opts) {
+    return (typeof window !== 'undefined' && window.MW_ROBOT_SCULPTED)
+      ? robotSculpted(x, z, color, label, sub, opts)
+      : robotLegacy(x, z, color, label, sub, opts);
+  }
+
   function snow() {
     const count = 420; const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -6999,8 +7285,8 @@ function openWorld3D(mode, focus) {
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
-        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.82, metalness: 0.03,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.22
+        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.68, metalness: 0.05,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.42
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
@@ -8898,6 +9184,22 @@ function openWorld3D(mode, focus) {
           prevYaw: a.obj.rotation.y, prevArmX: [0, 0], forearmX: [-0.3, -0.3],
           shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0 });
         const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+        if (a.lodMeshes) {
+          anim.lodTick = (anim.lodTick || 0) + 1;
+          if (anim.lodTick % 20 === 1) {
+            const lodDist = camera.position.distanceTo(a.obj.position);
+            const wantMid = lodDist < (isSmallScreen ? 11 : 17);
+            if (anim.lodMid !== wantMid) {
+              anim.lodMid = wantMid;
+              a.lodMeshes.mid.forEach((m) => { m.visible = wantMid && m.userData.lodShow !== false; });
+              a.lodMeshes.low.forEach((m) => { m.visible = !wantMid && m.userData.lodShow !== false; });
+              if (typeof window !== 'undefined') {
+                window.__mwLod = window.__mwLod || {};
+                window.__mwLod[a.label] = wantMid ? 'mid' : 'low';
+              }
+            }
+          }
+        }
         const moving = Boolean(a.wander && Math.hypot(a.wander.tx - a.obj.position.x, a.wander.tz - a.obj.position.z) >= 0.25);
         anim.speed += ((moving ? 0.95 : 0) - anim.speed) * Math.min(1, safeDt * 5.5);
         if (anim.speed > 0.03) anim.walkPhase += safeDt * (2.4 + anim.speed * 5.6);
@@ -8936,7 +9238,7 @@ function openWorld3D(mode, focus) {
           a.headGroup.rotation.x = Math.sin(t * 0.94 + a.phase * 1.3) * 0.035
             - breath * 0.012 + speedFactor * 0.035;
           a.headGroup.position.x = Math.sin(t * 0.58 + a.phase) * 0.012 * (1 - speedFactor);
-          a.headGroup.position.y = 1.88 + breath * 0.014
+          a.headGroup.position.y = (a.headBaseY || 1.88) + breath * 0.014
             + Math.abs(Math.sin(anim.walkPhase)) * 0.012 * speedFactor;
         }
         if (a.eyes) {
@@ -8947,8 +9249,10 @@ function openWorld3D(mode, focus) {
             (Math.floor(a.phase * 10) % 3 === 0) ? blinkWindow(0.075, 0.04) : 0);
           const sparkle = 1 + Math.sin(t * 3.1 + a.phase * 2.3) * 0.035;
           a.eyes.forEach((eye) => {
-            eye.scale.y = 1.18 * (1 - blink * 0.9) * sparkle;
-            eye.scale.x = 0.78 * (1 + blink * 0.14 + (sparkle - 1) * 0.5);
+            const bx = eye.userData.baseScaleX || 0.78;
+            const by = eye.userData.baseScaleY || 1.18;
+            eye.scale.y = by * (1 - blink * 0.9) * sparkle;
+            eye.scale.x = bx * (1 + blink * 0.14 + (sparkle - 1) * 0.5);
           });
         }
         if (a.arms && a.kind === 'bandRobot') {
