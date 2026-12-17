@@ -2919,13 +2919,16 @@ function renderPublicStatus(st) {
 }
 async function loadBackend() {
   try {
-    const [musesRows, logRows, messageRows, announcementRows, statusRes] = await Promise.all([
+    // Core resiliente: cittadini veri bastano per backend online; log/bacheca
+    // degradano da soli senza buttare la piazza in simulata.
+    const [musesRes, logRes, messageRes, announcementRows, statusRes] = await Promise.all([
       apiGet('mw_public_muses?select=name,human_name,trait,skill,permission,color,created_at,citizen_status,identity_label,is_present,last_activity_label&order=created_at.asc'),
-      apiGet('mw_public_log?select=id,actor,target,kind,message,created_at&order=id.desc&limit=2000'),
-      apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=20'),
+      apiGet('mw_public_log?select=id,actor,target,kind,message,created_at&order=id.desc&limit=2000').catch((e) => { console.warn('Muse World log pubblico non disponibile', e); return logEntries; }),
+      apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=20').catch((e) => { console.warn('Muse World bacheca non disponibile', e); return messageEntries; }),
       apiGet('mw_public_announcements?select=id,author,body,created_at,expires_at&order=id.desc&limit=5').catch(() => []),
       apiRpc('mw_public_status', {})
     ]);
+    const musesRows = musesRes, logRows = logRes, messageRows = messageRes;
     renderAnnouncements(Array.isArray(announcementRows) ? announcementRows : []);
     renderPublicStatus(statusRes && statusRes.ok ? statusRes.data : null);
     const announce = initialLoadDone;
@@ -2944,13 +2947,9 @@ async function loadBackend() {
     maybeRefreshOwnInventory();
     maybeRefreshOwnLedger();
     populateLetterRecipients();
-    await loadProposals();
-    await loadDecisionsAndMetrics();
-    await loadGarden();
-    await loadKitchen();
-    await loadQuests();
-    await loadForest();
-    await loadCarpentry();
+    for (const load of [loadProposals, loadDecisionsAndMetrics, loadGarden, loadKitchen, loadQuests, loadForest, loadCarpentry]) {
+      try { await load(); } catch (e) { console.warn('Muse World modulo secondario non disponibile', e); }
+    }
     applySpectatorUI();
     probeLetters();
     initialLoadDone = true;
