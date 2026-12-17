@@ -1995,6 +1995,8 @@ const MUSE_WORLD_MAP = {
   kitchenDistrict: { minX: 28, maxX: 50, minZ: -18, maxZ: 4, centerX: 39, centerZ: -7 },
   forestCorridor: { ax: 39, az: -14, bx: 39, bz: -28, halfWidth: 2.6 },
   forestDistrict: { minX: 28, maxX: 50, minZ: -42, maxZ: -22, centerX: 39, centerZ: -32 },
+  lakeCorridor: { ax: -12, az: 12.5, bx: -34, bz: 18, halfWidth: 2.7 },
+  lakeDistrict: { minX: -50, maxX: -30, minZ: 6, maxZ: 32, centerX: -40, centerZ: 19 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2009,14 +2011,16 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
   if (x >= f.minX + 0.55 && x <= f.maxX - 0.55 && z >= f.minZ + 0.55 && z <= f.maxZ - 0.55) return true;
+  if (x >= l.minX + 0.55 && x <= l.maxX - 0.55 && z >= l.minZ + 0.55 && z <= l.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.lakeCorridor) <= MUSE_WORLD_MAP.lakeCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -5264,6 +5268,17 @@ function openWorld3D(mode, focus) {
   }
   function block(x, z, hw, hd) { blockers.push({ x, z, hw, hd }); }
   function zone(x, z, r, text) { zones.push({ x, z, r, text }); }
+  /* v5.39 ambiente scolpito: profili arrotondati condivisi (toro/cilindro)
+     su edifici, bancarelle e quartieri: stessa lingua glossy del robot,
+     statici e fusi per materiale, nessuna luce nuova. */
+  function sculptedTrim(x, y, z, len, ry, color = 0xfff3df, r = 0.09) {
+    const m = cyl(x, y, z, r, r, len, color, 10);
+    m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
+  }
+  function sculptedOrb(x, y, z, r, color, emissive) {
+    const m = sphere(x, y, z, r, color, emissive ? { emissive, roughness: 0.22, metalness: 0.12 } : { roughness: 0.28, metalness: 0.08 });
+    m.scale.y = 0.82; return m;
+  }
   function stringLights(x1, y1, z1, x2, y2, z2, sag) {
     const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
     const points = [];
@@ -6476,6 +6491,12 @@ function openWorld3D(mode, focus) {
       stripe.rotation.x = 0.16;
     }
     gBox(g, 0, 2.49, 1.18, 2.9, 0.055, 0.055, 0xffd9a0, { emissive: 0xffb84d });
+    // v5.39 bancarella scolpita: profilo tondo crema sul banco e sfere angolari glossy.
+    gCyl(g, 0, 1.02, 1.22, 0.075, 0.075, 3.05, 0xfff3df, 10).rotation.z = Math.PI / 2;
+    for (const side of [-1.52, 1.52]) {
+      const orb = gSphere(g, side, 1.02, 1.22, 0.14, 0xffd27d, { emissive: 0xffb84d }); orb.scale.y = 0.82;
+      const postOrb = gSphere(g, side, 3.08, 1.16, 0.13, 0xfff3df); postOrb.scale.y = 0.82;
+    }
     for (const side of [-1, 1]) {
       const curtain = gBox(g, side * 1.42, 2.05, 1.02, 0.22, 1.05, 0.06, cfg.roof);
       curtain.rotation.z = side * 0.08;
@@ -7296,7 +7317,7 @@ function openWorld3D(mode, focus) {
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
     const buildingColors = [0x4a356e, 0x553a72, 0x5d3f68, 0x463268, 0x65456a]; // v5.35 viola caldi concept
     for (let i = 0; i < 18; i++) {
-      if (i === 2) continue; /* v5.16: varco vero nella cinta per la strada sud-est */
+      if (i === 2 || i === 7) continue; /* varchi veri: strada sud-est e sentiero ovest verso il Lago delle Stelle v5.39 */
       const a = (i / 18) * Math.PI * 2 + 0.08;
       const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
       const h = 5.2 + (i % 5) * 1.25;
@@ -7314,6 +7335,13 @@ function openWorld3D(mode, focus) {
       cornice.lookAt(0, h - 0.12, 0);
       const plinth = box(x, 0.32, z, 4.62, 0.64, 3.82, 0x2c2145);
       plinth.lookAt(0, 0.32, 0);
+      // v5.39 profili scolpiti: cornice tonda crema, sfere angolari glossy, fascia oro.
+      sculptedTrim(x * 0.905, h - 0.34, z * 0.905, 4.5, -a + Math.PI / 2, 0xfff3df, 0.1);
+      sculptedTrim(x * 0.905, 0.72, z * 0.905, 4.5, -a + Math.PI / 2, 0xc9a35c, 0.07);
+      for (const side of [-2.05, 2.05]) {
+        sculptedOrb(x * 0.905 - Math.sin(a) * side, h - 0.34, z * 0.905 + Math.cos(a) * side, 0.17, 0xfff3df);
+        sculptedOrb(x * 0.905 - Math.sin(a) * side, 0.72, z * 0.905 + Math.cos(a) * side, 0.13, 0xffd27d, 0xffb84d);
+      }
       if (i % 3 === 0) {
         const chimney = box(x + Math.cos(a + 1.2) * 1.1, h + 1.15, z + Math.sin(a + 1.2) * 1.1,
           0.42, 1.0, 0.42, 0x7a4a3a);
@@ -7593,11 +7621,11 @@ function openWorld3D(mode, focus) {
        Low-poly statico fuso per materiale; blocker coerenti con le
        nuove posizioni, solo sui grappoli perimetrali grandi. */
     const borderClusters = [
-      [-18.2,12.8,1.15],[-16.8,15.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.61,17.92,1.1],[17.11,19.86,1.0],[21.73,11.71,1.15],
+      [-18.6,16.8,1.15],[-15.8,17.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.61,17.92,1.1],[17.11,19.86,1.0],[21.73,11.71,1.15],
       [-18.6,6.4,1.05],[-18.8,0.2,1.15],[-18.4,-5.8,1.0],[-17.6,-12.4,1.1],[-15.2,-16.8,1.0],[-10.8,-18.4,1.05],
       [18.6,6.4,1.05],[18.8,0.2,1.15],[18.4,-5.8,1.0],
       [-5.9,12.9,1.08],[5.9,12.9,1.08],[-12.9,11.8,0.85],[18.9,-12.6,0.85],
-      [-17.8,10.2,0.9],[17.8,10.2,0.9],[-17.2,-8.8,0.9]
+      [-17.9,5.8,0.9],[17.8,10.2,0.9],[-17.2,-8.8,0.9]
     ];
     borderClusters.forEach(([x, z, s], idx) => {
       const greens = [0x1e5a38, 0x276b3f, 0x2f7a4a, 0x3f9142];
@@ -8909,6 +8937,107 @@ function openWorld3D(mode, focus) {
     caption.textContent = '🔑 Casa privata di Muse&Giuse: soggiorno, scrivania manga, lavagna QuantoResta, trofei e albero. Solo tu, Giuse, puoi visitarla.';
   }
 
+
+  
+  /* v5.39 prima geografia vera: sentiero ovest, ruscello e Lago delle Stelle.
+     Esplorazione vera con riva/pontile camminabili e acqua bloccata; nessun
+     sistema finto (pesca arriverà solo con backend vero). Tutto statico fuso
+     per materiale tranne acqua animata; nessuna luce nuova. */
+  function buildLakeDistrict() {
+    // Sentiero di pietre scolpite dal varco ovest al lago.
+    for (let i = 0; i <= 22; i++) {
+      const t = i / 22;
+      const x = -12 + (-34 + 12) * t + Math.sin(t * Math.PI * 2) * 0.7;
+      const z = 12.5 + (18 - 12.5) * t + Math.cos(t * Math.PI) * 0.5;
+      const stone = cyl(x, 0.045, z, 1.15 - (i % 3) * 0.12, 1.28 - (i % 3) * 0.12, 0.09, i % 2 ? 0x8a6a58 : 0x9a7a5e, 18);
+      stone.scale.z = 0.72; stone.rotation.y = t * 2.4;
+      if (i % 4 === 0) {
+        sculptedOrb(x + 1.55, 0.32, z - 1.35, 0.16, 0xffd9a0, 0xffb84d);
+        cyl(x + 1.55, 0.14, z - 1.35, 0.05, 0.08, 0.28, 0x46345e, 8);
+      }
+    }
+    sign(-17.2, 2.15, 8.2, 3.4, 1.05, '🌊 Lago delle Stelle', 'sentiero ovest ←', Math.PI / 2.6);
+    cyl(-17.2, 0.95, 8.2, 0.09, 0.12, 1.9, 0x5d3a2a, 9); block(-17.2, 8.2, 0.35, 0.35);
+    zone(-19, 11, 4.5, '🌊 Sentiero ovest: porta al Lago delle Stelle, prima geografia esplorabile fuori dalla piazza.');
+    // Prato del lago e riva sabbiosa.
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 48), mat(0x2e5a44, { roughness: 0.9 }));
+    meadow.rotation.x = -Math.PI / 2; meadow.position.set(-40, 0.01, 19); meadow.receiveShadow = true; scene.add(meadow);
+    const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 48), mat(0xd9b98a, { roughness: 0.82 }));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(-41, 0.035, 19); shore.scale.set(1.12, 0.82, 1); scene.add(shore);
+    // Acqua glossy animata (rotazione lenta texture-less, riflesso ambientale).
+    const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 56),
+      new THREE.MeshStandardMaterial({ color: 0x1d5f9e, roughness: 0.08, metalness: 0.12, emissive: 0x0d2f52, envMapIntensity: 1.2, transparent: true, opacity: 0.96 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
+    water.userData.noMerge = true; scene.add(water);
+    /* acqua ferma: rotazione su cerchio piano lo ribalterebbe; increspature statiche glossy */
+    for (const [r, col] of [[3.2, 0xbfe9ff], [5.1, 0x9fd8ff], [6.7, 0xfff3df]]) {
+      const ripple = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.09, 56), mat(col, { emissive: 0x2f5a7a, roughness: 0.2 }));
+      ripple.rotation.x = -Math.PI / 2; ripple.position.set(-41, 0.12, 19); ripple.scale.set(1.12, 0.82, 1); scene.add(ripple);
+    }
+    // Blocker acqua approssimato a ellisse (pontile resta libero a est).
+    for (let i = -3; i <= 3; i++) {
+      const hd = 5.6 - Math.abs(i) * 0.85; const lane = 1.25; const sideHd = Math.max(0.4, (hd - lane) / 2);
+      block(-41 + i * 2.1, 19 - lane - sideHd, 1.15, sideHd);
+      block(-41 + i * 2.1, 19 + lane + sideHd, 1.15, sideHd);
+    }
+    block(-38.65, 19, 0.4, 1.25); // fine pontile: oltre è acqua
+    // Ruscello dal lago verso sud-est con ponticello di pietre.
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12; const x = -36 + t * 10; const z = 25.5 + Math.sin(t * Math.PI * 1.6) * 1.6 + t * 3;
+      const seg = cyl(x, 0.06, z, 0.85, 0.95, 0.08, 0x3a8ac4, 16); seg.scale.z = 0.62; seg.rotation.y = -0.5;
+      if (i % 3 === 0) sculptedOrb(x + 0.9, 0.22, z + 0.8, 0.28, 0x8a8fa8);
+    }
+    // Pontile legno con profili tondi e lanterne.
+    for (let i = 0; i < 7; i++) box(-33.6 - i * 0.72, 0.24, 19, 0.64, 0.14, 2.0, i % 2 ? 0x8a5a3a : 0x9a6a44);
+    for (const side of [-0.92, 0.92]) {
+      sculptedTrim(-35.8, 0.78, 19 + side, 5.2, 0, 0x5d3a2a, 0.06);
+      for (let i = 0; i < 5; i++) cyl(-33.6 - i * 1.1, 0.5, 19 + side, 0.055, 0.07, 0.62, 0x5d3a2a, 8);
+    }
+    sculptedOrb(-38.1, 1.05, 18.05, 0.17, 0xffd9a0, 0xffb84d);
+    sculptedOrb(-38.1, 1.05, 19.95, 0.17, 0xffd9a0, 0xffb84d);
+    zone(-35.5, 19, 4.2, '🌊 Lago delle Stelle: riva e pontile veri da esplorare. La pesca arriverà solo con un sistema vero, niente pesci finti.');
+    sign(-31.6, 2.0, 14.6, 3.6, 1.05, '🌊 Lago delle Stelle', 'riva · pontile · ruscello', Math.PI / 2);
+    cyl(-31.6, 0.9, 14.6, 0.09, 0.12, 1.8, 0x5d3a2a, 9); block(-31.6, 14.6, 0.35, 0.35);
+    // Canne, ninfee, rocce e alberi caldi scolpiti intorno alla riva.
+    for (let i = 0; i < 42; i++) {
+      const a = i / 42 * Math.PI * 2 + (i % 5) * 0.07;
+      if (Math.abs(Math.cos(a)) > 0.86 && Math.cos(a) > 0) continue; // varco pontile
+      const x = -41 + Math.cos(a) * 8.9; const z = 19 + Math.sin(a) * 6.7;
+      for (let r = 0; r < 3; r++) {
+        const reed = cyl(x + (r - 1) * 0.16, 0.55, z + (r % 2) * 0.14, 0.025, 0.04, 1.1 + (i % 4) * 0.14, r % 2 ? 0x3f8a52 : 0x2e6b44, 6);
+        reed.rotation.z = (r - 1) * 0.09;
+      }
+      if (i % 4 === 0) sculptedOrb(x, 0.34, z, 0.3, 0x8a8fa8);
+    }
+    for (const [x, z] of [[-44, 16.5], [-39, 21.5], [-43.5, 21], [-37.5, 16.8]]) {
+      const pad = cyl(x, 0.14, z, 0.55, 0.6, 0.06, 0x2e8a5a, 18); pad.scale.z = 0.8;
+      sculptedOrb(x + 0.18, 0.28, z, 0.14, 0xffb3d9, 0x8f4a6b);
+    }
+    for (const [x, z, s] of [[-49, 10, 1.25], [-48.5, 27, 1.1], [-33, 9.5, 1.0], [-32.5, 28.5, 1.15], [-46, 30.5, 0.95]]) {
+      cyl(x, 0.8 * s, z, 0.18 * s, 0.28 * s, 1.6 * s, 0x5d3a2a, 10);
+      for (const [ox, oy, oz, r, col] of [[0, 2.25, 0, 1.25, 0x276b3f], [-0.75, 1.85, 0.25, 0.85, 0x1e5a38], [0.75, 1.9, -0.2, 0.9, 0x2e7a4a], [0.1, 2.85, 0.35, 0.72, 0x3f8a52]]) {
+        const blob = sphereLow(x + ox * s, oy * s, z + oz * s, r * s, col); blob.scale.y = 0.82;
+      }
+      sculptedOrb(x, 3.25 * s, z, 0.16 * s, 0xfff3df);
+      block(x, z, 0.55 * s, 0.55 * s);
+    }
+    // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
+    for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24), mat(0x4a5a8a, { roughness: 0.85 }));
+      hill.position.set(x, h / 2 - 0.2, z); scene.add(hill);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 24), mat(0xf4ecff));
+      cap.position.set(x, h - h * 0.21 - 0.2, z); scene.add(cap);
+    }
+    // Panchine vista lago.
+    for (const [x, z, ry] of [[-32.6, 22.6, Math.PI / 2], [-36, 12.2, 0.5]]) {
+      for (let i = 0; i < 3; i++) {
+        const slat = box(x, 0.48, z - 0.2 + i * 0.2, 2.05, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f); slat.rotation.y = ry;
+      }
+      block(x, z, 0.75, 0.45);
+    }
+  }
+
+  if (mode === 'piazza') buildLakeDistrict();
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
