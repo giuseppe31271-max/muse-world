@@ -4909,8 +4909,8 @@ const MUSE_WORLD_DAY_NIGHT_KEYS = [
      protagonista contro cielo freddo, rim leggibile, aurora già al
      crepuscolo. Giorno quasi invariato: il concept è serale, non si
      falsifica il ciclo reale. */
-  { alt: -18, skyTop: '#04061c', skyMid: '#101233', skyHorizon: '#4a2a5e', fog: '#161638', hemiSky: '#7f9fff', hemiGround: '#33241e', hemi: .32, ambient: .05, sunColor: '#b9ccff', sun: .58, warm: 1.35, rim: .48, rimColor: '#7dd8ff', exposure: 1.0, stars: .95, moon: 1, sunDisc: 0, lamp: 1, facade: 1.05, bulb: 1.15, aurora: 1, env: .85 },
-  { alt: -8, skyTop: '#252a72', skyMid: '#6a55a8', skyHorizon: '#ff9a5c', fog: '#6b4668', hemiSky: '#a8b8ff', hemiGround: '#4f3226', hemi: .38, ambient: .05, sunColor: '#ff8a52', sun: .82, warm: 1.55, rim: .85, rimColor: '#ff9d8a', exposure: 1.1, stars: .55, moon: .75, sunDisc: 0, lamp: 1, facade: 1.0, bulb: 1.1, aurora: .9, env: .9 },
+  { alt: -18, skyTop: '#04061c', skyMid: '#101233', skyHorizon: '#4a2a5e', fog: '#161638', hemiSky: '#7f9fff', hemiGround: '#33241e', hemi: .32, ambient: .05, sunColor: '#b9ccff', sun: .58, warm: 1.45, rim: .56, rimColor: '#7dd8ff', exposure: 1.0, stars: .95, moon: 1, sunDisc: 0, lamp: 1, facade: 1.05, bulb: 1.15, aurora: 1, env: .85 },
+  { alt: -8, skyTop: '#252a72', skyMid: '#6a55a8', skyHorizon: '#ff9a5c', fog: '#6b4668', hemiSky: '#a8b8ff', hemiGround: '#4f3226', hemi: .38, ambient: .05, sunColor: '#ff8a52', sun: .82, warm: 1.68, rim: .96, rimColor: '#ff9d8a', exposure: 1.1, stars: .55, moon: .75, sunDisc: 0, lamp: 1, facade: 1.0, bulb: 1.1, aurora: .9, env: .9 },
   { alt: 0, skyTop: '#3a5aa8', skyMid: '#8a7cc0', skyHorizon: '#ffb066', fog: '#8a6a68', hemiSky: '#aecfff', hemiGround: '#5f4030', hemi: .62, ambient: .12, sunColor: '#ffc27d', sun: 1.08, warm: .75, rim: .55, rimColor: '#ffb08a', exposure: 1.06, stars: .08, moon: .18, sunDisc: .92, lamp: .6, facade: .55, bulb: .7, aurora: .3, env: .65 },
   { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .2, rimColor: '#ffd9b0', exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28, aurora: 0, env: .35 },
   { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, rimColor: '#fff0c8', exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20, aurora: 0, env: .3 }
@@ -5376,9 +5376,9 @@ function openWorld3D(mode, focus) {
       g.fillStyle = 'rgba(255,220,190,0.18)'; g.fillRect(x + 6, y + 4, 38, 4);
     }
   });
-  const leafDarkMat = matericMat(leafTex, 0.94, 0xb9d8c2); // v5.58 foglie scure piazza
+  const leafDarkMat = matericMat(leafTex, 0.88, 0xc4e2cc); leafDarkMat.bumpScale = 0.055; // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
-  const leafAutumnMat = matericMat(leafTex, 0.94, 0xffc49a); // v5.58 chiome calde concept
+  const leafAutumnMat = matericMat(leafTex, 0.88, 0xffcda6); leafAutumnMat.bumpScale = 0.055; // v5.59 chiome calde concept materiche
   const shingleSharedMat = matericMat(shingleTex, 0.86, 0xd8b8a8); // v5.58 tegole condivise, un bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
@@ -5546,17 +5546,17 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.04 }, // v5.48 trama più fine da vicino
-        fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.045 }, // v5.48
-        shell: { roughness: 0.11, metalness: 0.08, envMapIntensity: 1.22, clearcoat: 0.95, clearcoatRoughness: 0.12 }, // v5.55 casco robot più glossy
-        joint: { roughness: 0.28, metalness: 0.46, clearcoat: 0.6, clearcoatRoughness: 0.2 }, // v5.55 giunti robot più glossy
-        shoe: { roughness: 0.36, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.02, clearcoat: 0.35, clearcoatRoughness: 0.32 }, // v5.53 sneakers glossy materiche
+        fabric: { roughness: 0.9, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.055 }, // v5.48 trama più fine da vicino
+        fur: { roughness: 0.96, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.06 }, // v5.48
+        shell: { roughness: 0.07, metalness: 0.04, envMapIntensity: 1.55, clearcoat: 1, clearcoatRoughness: 0.05 }, // v5.59 casco robot glossy vicino
+        joint: { roughness: 0.2, metalness: 0.58, envMapIntensity: 1.25, clearcoat: 0.85, clearcoatRoughness: 0.1 }, // v5.59 giunti robot glossy vicino
+        shoe: { roughness: 0.28, metalness: 0.03, bumpMap: weaveTex, bumpScale: 0.03, envMapIntensity: 1.05, clearcoat: 0.65, clearcoatRoughness: 0.18 }, // v5.59 sneakers glossy materiche
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       // v5.51 tessuto robot con sheen fisico: felpa/cappuccio più morbidi alla luce, nessuna mesh nuova.
       const MatClass = (kind === 'fabric' || kind === 'fur' || kind === 'shell' || kind === 'shoe' || kind === 'joint') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial; // v5.54
       robotMatCache.set(key, new MatClass({
-        color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).multiplyScalar(0.55), sheenRoughness: 0.72 } : {}),
+        color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).multiplyScalar(0.55), sheenRoughness: 0.58 } : {}),
         emissive: emissive || 0x000000,
         side: THREE.DoubleSide, // v5.45 niente robot vuoto: interno felpa/cappuccio opaco da vicino
         transparent: opacity != null && opacity < 1,
@@ -5566,8 +5566,8 @@ function openWorld3D(mode, focus) {
     return robotMatCache.get(key);
   }
   const robotVisorMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x03040c, roughness: 0.02, metalness: 0.1, clearcoat:1, clearcoatRoughness:0.03, emissive: 0x02030a,
-    envMapIntensity: 2.1
+    color: 0x02030a, roughness: 0.01, metalness: 0.12, clearcoat:1, clearcoatRoughness:0.01, emissive: 0x010208,
+    envMapIntensity: 2.55
   });
   const robotShadowTexture = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -6057,10 +6057,10 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.08, metalness:0.02, clearcoat:1, clearcoatRoughness:0.03, envMap: dayNight.envTexture || undefined, envMapIntensity:1.65 })), // v5.48 casco più glossy
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf8fafc, roughness:0.045, metalness:0.02, clearcoat:1, clearcoatRoughness:0.015, envMap: dayNight.envTexture || undefined, envMapIntensity:2.05 })), // v5.59 casco scolpito glossy vicino
       visor: robotVisorMaterial,
-      joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
-      metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
+      joint: sculptedMat('joint', () => new THREE.MeshPhysicalMaterial({ color:0x14171c, roughness:0.18, metalness:0.62, clearcoat:0.9, clearcoatRoughness:0.08, envMap: dayNight.envTexture || undefined, envMapIntensity:1.45 })),
+      metal: sculptedMat('metal', () => std(0xb7c0ca, 0.16, 0.92, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.55 })),
       hood: robotMat(o.host ? 0x101318 : darker, 'fabric'),
       hoodie: robotMat(color, 'fabric'),
       hoodieDark: robotMat(dark, 'fabric'),
@@ -6068,14 +6068,14 @@ function openWorld3D(mode, focus) {
       cord: sculptedMat('cord', () => std(0xe8e4da, 0.8, 0)),
       pants: robotMat(pantsColor, 'fabric'),
       shoe: robotMat(shoeColor, 'shoe'),
-      sole: sculptedMat('sole', () => std(0xf2f0ea, 0.7, 0)),
-      grey: sculptedMat('grey', () => std(0x6f7782, 0.3, 0.35)),
+      sole: sculptedMat('sole', () => new THREE.MeshPhysicalMaterial({ color:0xf6f2e8, roughness:0.42, metalness:0, clearcoat:0.45, clearcoatRoughness:0.24, bumpMap:weaveTex, bumpScale:0.018 })),
+      grey: sculptedMat('grey', () => std(0x7d8794, 0.2, 0.48, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.1 })),
       accent: robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex()),
       led: robotMat(eyeColor, 'glow', eyeColor),
       eye: sculptedMat('eye|' + eyeColor, () =>
         new THREE.MeshBasicMaterial({ color: eyeColor, map: tex.led, toneMapped: false })),
-      graffiti: sculptedMat('graffiti', () => new THREE.MeshStandardMaterial({
-        map: tex.graffiti, transparent: true, alphaTest: 0.05, roughness: 0.9,
+      graffiti: sculptedMat('graffiti', () => new THREE.MeshPhysicalMaterial({
+        map: tex.graffiti, transparent: true, alphaTest: 0.05, roughness: 0.78, clearcoat:0.28, clearcoatRoughness:0.38, sheen:0xffffff, sheenRoughness:0.62,
         polygonOffset: true, polygonOffsetFactor: -2 }))
     };
     const piv = data.pivots;
@@ -7401,7 +7401,7 @@ function openWorld3D(mode, focus) {
     }
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 14), snowPatchMaterial); // v5.50
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 10), snowPatchMaterial); // v5.50
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
       patch.scale.y = 0.55 + Math.random() * 0.5;
@@ -7429,6 +7429,16 @@ function openWorld3D(mode, focus) {
         g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.09)';
         g.fillRect(rnd() * 512, rnd() * 768, 1 + rnd() * 4, 1 + rnd() * 3);
       }
+      // v5.59 facciata materica: giunti intonaco/pietra e velature calde,
+      // solo texture esistente, zero geometrie o draw call nuove.
+      g.strokeStyle = 'rgba(255,233,196,.075)'; g.lineWidth = 2;
+      for (let y = 64; y < 650; y += 46) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+      for (let row = 0; row < 13; row++) for (let x = (row % 2) * 64; x < 512; x += 128) {
+        g.beginPath(); g.moveTo(x, 52 + row * 46); g.lineTo(x, 98 + row * 46); g.stroke();
+      }
+      const warmWash = g.createLinearGradient(0, 0, 512, 768);
+      warmWash.addColorStop(0, 'rgba(255,190,120,.10)'); warmWash.addColorStop(.55, 'rgba(120,90,200,.04)');
+      warmWash.addColorStop(1, 'rgba(20,12,48,.16)'); g.fillStyle = warmWash; g.fillRect(0, 0, 512, 768);
       // Cornicioni e basamento in pietra
       g.fillStyle = 'rgba(255,233,196,.2)'; g.fillRect(0, 18, 512, 18);
       g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 42, 512, 10);
@@ -7460,6 +7470,8 @@ function openWorld3D(mode, focus) {
         if (lit) { glass.addColorStop(0, cool ? '#cfe9ff' : '#ffe6a8'); glass.addColorStop(1, cool ? '#6f9fe8' : '#ff9d3c'); }
         else { glass.addColorStop(0, '#252b52'); glass.addColorStop(1, '#10142e'); }
         g.fillStyle = glass; g.fillRect(x, y, 86, 98);
+        g.fillStyle = lit ? 'rgba(255,255,255,.20)' : 'rgba(170,205,255,.14)';
+        g.beginPath(); g.moveTo(x + 12, y + 98); g.lineTo(x + 48, y); g.lineTo(x + 68, y); g.lineTo(x + 32, y + 98); g.closePath(); g.fill(); // v5.59 riflesso vetro facciate
         if (lit) {
           eg.fillStyle = cool ? '#8fc4ff' : '#ffb84d'; eg.fillRect(x, y, 86, 98);
           eg.fillStyle = 'rgba(255,255,255,.55)'; eg.fillRect(x + 8, y + 8, 24, 82);
@@ -7541,8 +7553,8 @@ function openWorld3D(mode, focus) {
       emissiveMap.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 finestre facciate più nitide
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
-        bumpMap: detailTex, bumpScale: 0.012, roughness: 0.68, metalness: 0.05,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.42
+        bumpMap: detailTex, bumpScale: 0.022, roughness: 0.58, metalness: 0.04,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.68
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
@@ -7561,7 +7573,7 @@ function openWorld3D(mode, focus) {
       // i lati non sono più lastre piatte slavate.
       b.material = facadeMaterial(buildingColors[i % buildingColors.length], i % 5);
       b.lookAt(0, h / 2, 0); b.castShadow = true; b.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), mat(i % 2 ? 0x5d3040 : 0x66334a));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), shingleMat()); // v5.59 tetti edifici tegole materiche
       roof.position.set(x, h + 0.68, z); roof.rotation.y = Math.PI / 4 - a; roof.castShadow = true; scene.add(roof);
       const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.0, 4), mat(0xf4ecff));
       snowRoof.position.set(x, h + 1.02, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
