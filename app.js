@@ -5179,6 +5179,19 @@ function openWorld3D(mode, focus) {
   detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
   detailTex.repeat.set(3, 3);
   detailTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  /* v5.44 trama tessuto robot: incrocio ordito/trama procedurale condiviso,
+     felpe e cappucci leggono stoffa vera da vicino senza asset esterni. */
+  const weaveCanvas = document.createElement('canvas'); weaveCanvas.width = weaveCanvas.height = 128;
+  {
+    const wg = weaveCanvas.getContext('2d'); wg.fillStyle = '#7d7d7d'; wg.fillRect(0,0,128,128);
+    for (let y=0;y<128;y+=4) for (let x=0;x<128;x+=4) {
+      wg.fillStyle = ((x+y)/4)%2 ? '#9a9a9a' : '#666';
+      wg.fillRect(x, y, 4, 2); wg.fillStyle = ((x+y)/4)%2 ? '#5c5c5c' : '#8c8c8c'; wg.fillRect(x, y+2, 2, 2);
+    }
+  }
+  const weaveTex = new THREE.CanvasTexture(weaveCanvas);
+  weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping; weaveTex.repeat.set(6,6);
+  weaveTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   /* v5.22: alone radiale morbido per lampioni e luci: sprite additivo
      (1 texture condivisa) invece di sfere grigie slavate. */
   const glowCanvas = document.createElement('canvas');
@@ -5268,7 +5281,7 @@ function openWorld3D(mode, focus) {
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function sphere(x, y, z, r, color, opts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(color, opts));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color, opts));
     m.position.set(x, y, z); scene.add(m); return m;
   }
   // v5.28: micro-dettagli low-poly (icosaedro 80 tri vs sfera 352): stessa
@@ -5314,10 +5327,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 22),
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 18),
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 22), mat(0xdceaff));
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 18), mat(0xdceaff));
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5401,11 +5414,11 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.92, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.04 },
-        fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.045 },
+        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.055 }, // v5.44 trama vera
+        fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.06 },
         shell: { roughness: 0.18, metalness: 0.08, envMapIntensity: 0.9 },
         joint: { roughness: 0.42, metalness: 0.38 },
-        shoe: { roughness: 0.46, metalness: 0.04, bumpMap: detailTex, bumpScale: 0.018 },
+        shoe: { roughness: 0.42, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.025 },
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       robotMatCache.set(key, new THREE.MeshStandardMaterial({
@@ -5854,7 +5867,9 @@ function openWorld3D(mode, focus) {
     const led = document.createElement('canvas'); led.width = 128; led.height = 256;
     const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 128, 256);
     lg.fillStyle = '#fff';
-    for (let y = 3; y < 256; y += 9) lg.fillRect(0, y, 128, 6);
+    for (let y = 2; y < 256; y += 7) for (let x = 2; x < 128; x += 7) { // v5.44 matrice LED a punti
+      lg.beginPath(); lg.arc(x + 2, y + 2, 2.4, 0, 7); lg.fill();
+    }
     sculptedTex.led = new THREE.CanvasTexture(led);
     sculptedTex.led.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
@@ -5905,7 +5920,7 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.12, metalness:0.02, clearcoat:1, clearcoatRoughness:0.08, envMap: dayNight.envTexture || undefined, envMapIntensity:1.15 })),
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.12, metalness:0.02, clearcoat:1, clearcoatRoughness:0.05, envMap: dayNight.envTexture || undefined, envMapIntensity:1.3 })),
       visor: robotVisorMaterial,
       joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
       metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
@@ -7410,6 +7425,8 @@ function openWorld3D(mode, focus) {
       for (const bandY of [h * 0.38, h * 0.66]) sculptedTrim(x * 0.9, bandY, z * 0.9, 4.35, -a + Math.PI / 2, bandY > h * 0.5 ? 0xc9a35c : 0xfff3df, 0.055);
       sculptedOrb(x * 0.895, h * 0.52, z * 0.895, 0.2, 0xffd27d, 0xffb84d);
       sculptedOrb(x, h + 1.52, z, 0.16, 0xffd27d, 0xffb84d);
+      /* v5.44 labbro neve tondo sul tetto: silhouette scolpita contro cielo */
+      sculptedTrim(x * 0.92, h + 0.3, z * 0.92, 3.9, -a + Math.PI / 2, 0xf4ecff, 0.09);
       if (i % 3 === 0) {
         const chimney = box(x + Math.cos(a + 1.2) * 1.1, h + 1.15, z + Math.sin(a + 1.2) * 1.1,
           0.42, 1.0, 0.42, 0x7a4a3a);
@@ -7553,7 +7570,7 @@ function openWorld3D(mode, focus) {
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
     for (const [rIn, rOut, col] of [[5.2, 5.42, 0xffe2b2], [10.4, 10.62, 0xc98a5e], [16.2, 16.45, 0x8a5a44], [20.4, 20.72, 0xdceaff]]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 48), mat(col));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 40), mat(col));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
     }
     for (const [x, z, ry] of [[-5.2, 7.8, 0.5], [5.4, 7.6, -0.5], [-11.8, -0.8, 1.2], [11.8, -0.4, -1.2], [-3.8, -5.8, 0.15], [4.2, -5.6, -0.15]]) {
@@ -8766,6 +8783,9 @@ function openWorld3D(mode, focus) {
           block(FX + side * 2.35, FZ + 10, 0.42, 0.42);
         }
         fBox(0, 3.35, 10, 5.2, 0.28, 0.28, 0x6e4f36);
+        gSculptedTrim(district, FX, 3.56, FZ + 10, 5.2, 0, 0xffe9a8, 0.07); // v5.44 cancello Bosco scolpito
+        gSculptedOrb(district, FX - 2.35, 3.56, FZ + 10, 0.15, 0xfff3df);
+        gSculptedOrb(district, FX + 2.35, 3.56, FZ + 10, 0.15, 0xfff3df);
         fSign(0, 4.15, 10.35, 5.0, 1.0, '🌲 Bosco Comune', '12 alberi veri', 0);
         zone(FX, FZ + 8.2, 3.6, '🌲 Bosco Comune: pini, querce e betulle veri; ogni albero raccolto ricresce a tempo reale.');
         // Deposito legna comune vicino all'ingresso.
@@ -9398,6 +9418,7 @@ function openWorld3D(mode, focus) {
         };
       },
       sceneChildren: () => scene.children.length,
+      waterfallOffsets: () => animated.filter((a) => a.kind === 'waterfall').map((a) => a.obj.material.map.offset.y), // v5.44 verifica direzione cascata
       sceneStats: () => {
         const stats = { meshes: 0, sprites: 0, points: 0, lines: 0, casters: 0,
           transparent: 0, basic: 0, standard: 0, lambert: 0, otherMaterials: 0,
@@ -9846,7 +9867,7 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
-      else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = -((t * 0.55 + a.phase * 0.03) % 1); }
+      else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
