@@ -4840,7 +4840,7 @@ function signTexture(text, sub, bg, fg) {
   lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 82 + i * 52));
   if (sub) { g.font = `bold ${sub.length > 34 ? 23 : 28}px Georgia, serif`; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 214); }
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  tex.anisotropy = 8; // v5.54 cartelli quartieri/bancarelle più nitidi in scorcio
+  tex.anisotropy = 16; // v5.55 cartelli quartieri/bancarelle più nitidi in scorcio
   return tex;
 }
 
@@ -5179,7 +5179,7 @@ function openWorld3D(mode, focus) {
   const detailTex = new THREE.CanvasTexture(detailCanvas);
   detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
   detailTex.repeat.set(3, 3);
-  detailTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // v5.54 ambiente più nitido in scorcio
+  detailTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 ambiente più nitido in scorcio
   /* v5.44 trama tessuto robot: incrocio ordito/trama procedurale condiviso,
      felpe e cappucci leggono stoffa vera da vicino senza asset esterni. */
   const weaveCanvas = document.createElement('canvas'); weaveCanvas.width = weaveCanvas.height = 128;
@@ -5192,7 +5192,7 @@ function openWorld3D(mode, focus) {
   }
   const weaveTex = new THREE.CanvasTexture(weaveCanvas);
   weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping; weaveTex.repeat.set(6,6);
-  weaveTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  weaveTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 tessuto robot più nitido in scorcio
   /* v5.22: alone radiale morbido per lampioni e luci: sprite additivo
      (1 texture condivisa) invece di sfere grigie slavate. */
   const glowCanvas = document.createElement('canvas');
@@ -5342,10 +5342,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 10), // v5.54 albero Natale più leggero
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 9), // v5.55 albero Natale più leggero
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 10), mat(0xdceaff)); // v5.54 neve albero più leggera
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 9), mat(0xdceaff)); // v5.55 neve albero più leggera
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5391,7 +5391,7 @@ function openWorld3D(mode, focus) {
     g.font = 'bold 42px system-ui, sans-serif'; g.fillStyle = border;
     g.fillText(sub || '', 256, 126);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 8; // v5.54 etichette robot più nitide da vicino
+    tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 etichette robot più nitide da vicino
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
     spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
     return spr;
@@ -5432,8 +5432,8 @@ function openWorld3D(mode, focus) {
       const params = {
         fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.04 }, // v5.48 trama più fine da vicino
         fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.045 }, // v5.48
-        shell: { roughness: 0.14, metalness: 0.08, envMapIntensity: 1.1, clearcoat: 0.85, clearcoatRoughness: 0.18 }, // v5.52 casco glossy clearcoat
-        joint: { roughness: 0.34, metalness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.28 }, // v5.54 giunti robot glossy
+        shell: { roughness: 0.11, metalness: 0.08, envMapIntensity: 1.22, clearcoat: 0.95, clearcoatRoughness: 0.12 }, // v5.55 casco robot più glossy
+        joint: { roughness: 0.28, metalness: 0.46, clearcoat: 0.6, clearcoatRoughness: 0.2 }, // v5.55 giunti robot più glossy
         shoe: { roughness: 0.36, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.02, clearcoat: 0.35, clearcoatRoughness: 0.32 }, // v5.53 sneakers glossy materiche
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
@@ -5891,7 +5891,7 @@ function openWorld3D(mode, focus) {
     }
     sculptedTex.led = new THREE.CanvasTexture(led);
     sculptedTex.led.encoding = THREE.sRGBEncoding; // v5.49 LED più puliti da vicino
-    sculptedTex.led.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    sculptedTex.led.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 occhi LED più nitidi in scorcio
     const graf = document.createElement('canvas'); graf.width = 1024; graf.height = 512;
     const gg = graf.getContext('2d'); gg.scale(2, 2); // v5.50 graffiti nitidi da vicino
     gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
@@ -5913,7 +5913,7 @@ function openWorld3D(mode, focus) {
     gg.fillStyle = '#ffd21a'; gg.fillText('MUSE', 256, 228);
     sculptedTex.graffiti = new THREE.CanvasTexture(graf);
     sculptedTex.graffiti.encoding = THREE.sRGBEncoding;
-    sculptedTex.graffiti.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    sculptedTex.graffiti.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 graffiti robot più nitidi in scorcio
     return sculptedTex;
   }
   const sculptedMatCache = new Map();
@@ -6164,7 +6164,7 @@ function openWorld3D(mode, focus) {
     return gAdd(parent, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts)), x, y, z);
   }
   function gCyl(parent, x, y, z, rTop, rBot, h, color, seg) {
-    return gAdd(parent, new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 11), mat(color)), x, y, z); // v5.54 quartieri più leggeri
+    return gAdd(parent, new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 10), mat(color)), x, y, z); // v5.55 quartieri più leggeri
   }
   function gSphere(parent, x, y, z, r, color, opts) {
     return gAdd(parent, new THREE.Mesh(new THREE.SphereGeometry(r, 9, 6), mat(color, opts)), x, y, z); // v5.54 sfere quartieri leggere
@@ -6182,7 +6182,7 @@ function openWorld3D(mode, focus) {
     m.scale.y = 0.82; return m;
   }
   function gCone(parent, x, y, z, r, h, color, seg) {
-    return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 11), mat(color)), x, y, z); // v5.54 quartieri più leggeri
+    return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 10), mat(color)), x, y, z); // v5.55 quartieri più leggeri
   }
   function gSign(parent, x, y, z, w, h, text, sub, ry, bg, fg) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -7057,7 +7057,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 17, 10), // v5.54 cielo più leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 16, 9), // v5.55 cielo più leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
@@ -7187,7 +7187,7 @@ function openWorld3D(mode, focus) {
       gg.fillRect(center + Math.cos(a) * r, center + Math.sin(a) * r, 2 + Math.random() * 4, 1 + Math.random() * 3);
     }
     const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
-    groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    groundTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 pavimento più nitido in scorcio
     const roughCanvas = document.createElement('canvas');
     roughCanvas.width = roughCanvas.height = 1024;
     {
@@ -7222,7 +7222,7 @@ function openWorld3D(mode, focus) {
       }
     }
     const roughTex = new THREE.CanvasTexture(roughCanvas);
-    roughTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    roughTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 riflessi pavimento più nitidi
     /* Ambiente procedurale una tantum (cielo freddo, orizzonte caldo):
        PMREM piccolo, applicato solo a suolo e facciate, non a tutta la scena. */
     let envTex = null;
@@ -7253,9 +7253,9 @@ function openWorld3D(mode, focus) {
       roughnessMap: roughTex, roughness: 1, metalness: 0.18,
       envMap: envTex || undefined, envMapIntensity: 1.3 });
     if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.42 });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 48), groundMaterial); // v5.50
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), groundMaterial); // v5.55 pavimento più leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 36), // v5.51 // v5.50
+    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 32), // v5.55 neve esterna più leggera
       new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
     outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
     outerSnow.receiveShadow = true; scene.add(outerSnow);
@@ -7420,9 +7420,9 @@ function openWorld3D(mode, focus) {
         }
       }
       const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
-      map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 facciate più nitide in scorcio
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
-      emissiveMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // v5.53 finestre facciate più nitide
+      emissiveMap.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 finestre facciate più nitide
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
         bumpMap: detailTex, bumpScale: 0.012, roughness: 0.68, metalness: 0.05,
