@@ -5265,6 +5265,92 @@ function openWorld3D(mode, focus) {
     }
     return bulbMaterials.get(key);
   }
+  /* v5.57 quartieri materici: texture procedurali condivise legno/terra/
+     intonaco/pietra (canvas 256, nessun asset esterno). Un materiale per
+     materia: il merge statico li fonde in poche draw call, i quartieri
+     smettono di sembrare plastica slavata e leggono legno/terra veri. */
+  const matericTex = (draw) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    draw(c.getContext('2d'));
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+    t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    return t;
+  };
+  let mSeed = 987654321;
+  const mRnd = () => { mSeed = (mSeed * 1664525 + 1013904223) >>> 0; return mSeed / 4294967296; };
+  const woodTex = matericTex((g) => {
+    g.fillStyle = '#7a5638'; g.fillRect(0, 0, 256, 256);
+    for (let plank = 0; plank < 4; plank++) {
+      const y0 = plank * 64;
+      g.fillStyle = ['#86603c', '#75502f', '#8a6540', '#6e4a2c'][plank];
+      g.fillRect(0, y0, 256, 64);
+      for (let i = 0; i < 26; i++) {
+        g.strokeStyle = mRnd() > 0.5 ? 'rgba(46,28,14,0.35)' : 'rgba(214,170,110,0.28)';
+        g.lineWidth = 1 + mRnd() * 1.6; g.beginPath();
+        const yy = y0 + 4 + mRnd() * 56;
+        g.moveTo(0, yy); g.bezierCurveTo(70, yy + mRnd() * 6 - 3, 180, yy + mRnd() * 6 - 3, 256, yy); g.stroke();
+      }
+      for (let k = 0; k < 2; k++) {
+        const kx = 30 + mRnd() * 196, ky = y0 + 14 + mRnd() * 36;
+        g.strokeStyle = 'rgba(40,24,12,0.55)'; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(kx, ky, 7, 4.5, 0, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = 'rgba(40,24,12,0.6)'; g.beginPath(); g.ellipse(kx, ky, 2.6, 1.8, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = 'rgba(30,18,9,0.85)'; g.fillRect(0, y0 + 62, 256, 2);
+      g.fillStyle = 'rgba(230,190,130,0.35)'; g.fillRect(0, y0, 256, 2);
+    }
+  });
+  const soilTex = matericTex((g) => {
+    g.fillStyle = '#3d2a1a'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const r = 2 + mRnd() * 7;
+      g.fillStyle = ['#2c1e11', '#4a3420', '#573d24', '#241708', '#63482a'][i % 5];
+      g.beginPath(); g.ellipse(mRnd() * 256, mRnd() * 256, r, r * 0.62, mRnd() * 3, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = mRnd() > 0.6 ? 'rgba(190,150,100,0.5)' : 'rgba(16,9,4,0.55)';
+      g.fillRect(mRnd() * 256, mRnd() * 256, 1.6, 1.6);
+    }
+  });
+  const plasterTex = matericTex((g) => {
+    g.fillStyle = '#e9d7b4'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 240; i++) {
+      g.fillStyle = ['rgba(205,178,132,0.35)', 'rgba(246,232,200,0.4)', 'rgba(190,158,112,0.28)'][i % 3];
+      g.beginPath(); g.ellipse(mRnd() * 256, mRnd() * 256, 8 + mRnd() * 26, 5 + mRnd() * 14, mRnd() * 3, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(150,118,80,0.30)'; g.lineWidth = 2;
+    for (let y = 42; y < 256; y += 42) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+    for (let row = 0; row < 6; row++) for (let x = (row % 2) * 42; x < 256; x += 84) {
+      g.beginPath(); g.moveTo(x, row * 42); g.lineTo(x, row * 42 + 42); g.stroke();
+    }
+  });
+  const stoneTex = matericTex((g) => {
+    g.fillStyle = '#5d5648'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 4; col++) {
+      const x = col * 64 + (row % 2) * 30 - 14, y = row * 52;
+      g.fillStyle = ['#8a7f6a', '#7c7260', '#94876e', '#6f6656'][(row + col) % 4];
+      g.beginPath(); g.ellipse(x + 32, y + 26, 29, 22, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(240,230,205,0.30)';
+      g.beginPath(); g.ellipse(x + 22, y + 17, 15, 8, -0.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(30,26,18,0.35)';
+      g.beginPath(); g.ellipse(x + 38, y + 38, 17, 7, 0.3, 0, Math.PI * 2); g.fill();
+    }
+  });
+  const matericMat = (map, roughness, color) => {
+    const material = new THREE.MeshStandardMaterial({
+      map, bumpMap: map, bumpScale: 0.03, roughness, metalness: 0.02, envMapIntensity: 0.4,
+      color: color == null ? 0xffffff : color });
+    material.userData.sharedMat = true;
+    registerEnvMaterial(material);
+    return material;
+  };
+  const woodMat = matericMat(woodTex, 0.82); // v5.57 legno vero quartieri
+  const soilMat = matericMat(soilTex, 0.98); // v5.57 terra aiuole profonda
+  const soilWetMat = matericMat(soilTex, 0.72, 0x9a7c66); // v5.57 terra bagnata più scura/lucida, stato vero
+  const plasterMat = matericMat(plasterTex, 0.9); // v5.57 intonaco Cucina
+  const stoneMat = matericMat(stoneTex, 0.88); // v5.57 pietra forno/piazzetta
   function festoonCable(parent, points) {
     const curve = new THREE.CatmullRomCurve3(points);
     const cable = new THREE.Mesh(
@@ -8154,7 +8240,7 @@ function openWorld3D(mode, focus) {
 
       // Terreno del distretto, prato innevato, viale centrale e sentieri.
       dBox(0, 0.015, 0, 22.6, 0.05, 24.6, 0x2f563b); // v5.56 prato Orto più ricco
-      dBox(0, 0.045, 0, 21.6, 0.035, 3.5, 0xb98a58); // v5.56 viale Orto più materico
+      dBox(0, 0.045, 0, 21.6, 0.035, 3.5, 0xa87c4c).material = stoneMat; // v5.57 viale Orto in pietra
       dBox(0, 0.04, -9.35, 21.6, 0.03, 1.25, 0xb08954);
       dBox(0, 0.04, 10.35, 21.6, 0.03, 2.1, 0x8fae7a);
       for (const px of [-3.55, 3.55]) dBox(px, 0.04, 0.4, 1.25, 0.03, 19.2, 0xb08954);
@@ -8178,14 +8264,14 @@ function openWorld3D(mode, focus) {
       ];
       gardenPlotCenters = plotCenters.map(([x, z], i) => ({ id: i + 1, x: DX + x, z: DZ + z, localX: x, localZ: z }));
       plotCenters.forEach(([px, pz], i) => {
-        dBox(px, 0.24, pz, 5.8, 0.34, 5.9, 0x6e4f36);
-        dBox(px, 0.43, pz, 5.35, 0.1, 5.45, 0x4a3423);
+        dBox(px, 0.24, pz, 5.8, 0.34, 5.9, 0x6e4f36).material = woodMat; // v5.57 bordo aiuola in legno vero
+        dBox(px, 0.43, pz, 5.35, 0.1, 5.45, 0x4a3423).material = soilMat; // v5.57 terra scura a zolle
         for (let r = 0; r < 5; r++) {
           dBox(px - 2 + r, 0.5, pz, 0.28, 0.09, 5.05, 0x241812);
         }
         for (const side of [-1, 1]) {
-          dBox(px + side * 2.82, 0.55, pz, 0.16, 0.62, 5.9, 0x7a5638);
-          dBox(px, 0.55, pz + side * 2.87, 5.8, 0.62, 0.16, 0x7a5638);
+          dBox(px + side * 2.82, 0.55, pz, 0.16, 0.62, 5.9, 0x7a5638).material = woodMat; // v5.57 sponde legno
+          dBox(px, 0.55, pz + side * 2.87, 5.8, 0.62, 0.16, 0x7a5638).material = woodMat;
         }
         block(DX + px, DZ + pz, 2.55, 2.6); // v5.20.1: passaggi tra aiuole più larghi
       });
@@ -8198,12 +8284,12 @@ function openWorld3D(mode, focus) {
       // v5.20.1: capanno ristretto e spostato a est del cancello nord,
       // fuori dall'asse (x locale 0) e fuori dal passaggio ovest tra le
       // aiuole: la strada Orto -> Cucina resta davvero percorribile.
-      dBox(2.8, 1.05, -10.45, 3.0, 2.1, 2.5, 0x8a6844);
+      dBox(2.8, 1.05, -10.45, 3.0, 2.1, 2.5, 0x8a6844).material = woodMat; // v5.57 capanno attrezzi in legno
       const toolRoof = dBox(2.8, 2.32, -10.45, 3.4, 0.22, 2.9, 0x7a4a2f); toolRoof.rotation.z = 0.05;
       dBox(2.8, 0.9, -9.16, 1.15, 1.8, 0.1, 0x5d3a2a);
       dSign(2.8, 1.95, -8.9, 2.7, 0.62, '🧰 Attrezzi', 'cura comune', 0);
       block(DX + 2.8, DZ - 10.45, 1.6, 1.35);
-      dBox(7, 1.2, -10.45, 5.2, 2.4, 2.7, 0x966f45);
+      dBox(7, 1.2, -10.45, 5.2, 2.4, 2.7, 0x966f45).material = woodMat; // v5.57 dispensa in legno
       const pantryRoof = dBox(7, 2.68, -10.45, 5.65, 0.24, 3.15, 0x7a4a2f); pantryRoof.rotation.z = -0.05;
       dBox(7, 1.0, -9.05, 1.35, 2.0, 0.1, 0x5d3a2a);
       dBox(5.25, 1.55, -9.04, 0.95, 0.95, 0.08, 0xffd27d, { emissive: 0xffc46b });
@@ -8216,12 +8302,12 @@ function openWorld3D(mode, focus) {
       block(DX + 7, DZ - 10.45, 2.7, 1.45);
       // Cassette statiche davanti alla dispensa; contenuto dinamico vero.
       for (let i = 0; i < 3; i++) {
-        dBox(5.35 + i * 1.65, 0.32, -8.15, 1.35, 0.55, 0.95, 0xb08954);
-        dBox(5.35 + i * 1.65, 0.63, -8.15, 1.45, 0.1, 1.02, 0x8a6844);
+        dBox(5.35 + i * 1.65, 0.32, -8.15, 1.35, 0.55, 0.95, 0xb08954).material = woodMat; // v5.57 cassette legno
+        dBox(5.35 + i * 1.65, 0.63, -8.15, 1.45, 0.1, 1.02, 0x8a6844).material = woodMat;
       }
 
       // Recinzione perimetrale con cancello ovest sul viale centrale.
-      const fencePost = (x, z) => dCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
+      const fencePost = (x, z) => dCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 6); // v5.57 pali più leggeri
       for (let x = -11; x <= 11.01; x += 1.375) {
         if (Math.abs(x) > 2.2) fencePost(x, -12); // cancello nord verso Cucina
         fencePost(x, 12);
@@ -8271,11 +8357,11 @@ function openWorld3D(mode, focus) {
         block(DX + lx, DZ + lz, 0.28, 0.28);
       }
       for (const [bx, bz] of [[-7, 10.55], [7, 10.55]]) {
-        dBox(bx, 0.48, bz, 2.4, 0.12, 0.62, 0x8a5a3a);
-        dBox(bx, 0.92, bz + 0.34, 2.4, 0.55, 0.1, 0x7a4a2f);
+        dBox(bx, 0.48, bz, 2.4, 0.12, 0.62, 0x8a5a3a).material = woodMat; // v5.57 panche legno
+        dBox(bx, 0.92, bz + 0.34, 2.4, 0.55, 0.1, 0x7a4a2f).material = woodMat;
         block(DX + bx, DZ + bz, 1.25, 0.5);
       }
-      dBox(-10.1, 0.55, 5.8, 1.25, 1.1, 2.2, 0x6e4f36);
+      dBox(-10.1, 0.55, 5.8, 1.25, 1.1, 2.2, 0x6e4f36).material = woodMat; // v5.57 compost in legno
       dSign(-9.42, 1.45, 5.8, 1.65, 0.55, '♻️ Compost', '', Math.PI / 2);
       block(DX - 10.1, DZ + 5.8, 0.72, 1.15);
       // Annaffiatoio grande presso l'acqua.
@@ -8354,7 +8440,7 @@ function openWorld3D(mode, focus) {
           const wet = water > 0;
           // Terra bagnata solo se il server registra almeno un'annaffiatura.
           const soilTop = new THREE.Mesh(new THREE.BoxGeometry(5.28, 0.055, 5.38),
-            mat(wet ? 0x241812 : 0x46301f));
+            wet ? soilWetMat : soilMat); // v5.57 superficie aiuola in terra vera
           soilTop.position.set(center.x, 0.505, center.z);
           soilTop.receiveShadow = true;
           gardenDynamicGroup.add(soilTop);
@@ -8416,7 +8502,7 @@ function openWorld3D(mode, focus) {
               ring.rotation.x = -Math.PI / 2;
               ring.position.set(center.x, 0.09, center.z);
               gardenDynamicGroup.add(ring);
-              const basket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), mat(0xb08954));
+              const basket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), woodMat); // v5.57 cesto raccolto in legno
               basket.position.set(center.x + 2.25, 0.42, center.z + (center.localZ < 0 ? 2.35 : -2.35));
               basket.castShadow = true;
               gardenDynamicGroup.add(basket);
@@ -8439,7 +8525,7 @@ function openWorld3D(mode, focus) {
           label.position.set(center.x, 0.98, labelZ);
           label.rotation.y = labelRy;
           gardenDynamicGroup.add(label);
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.15, 7), mat(0x8a6844));
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.15, 6), woodMat); // v5.57 paletto aiuola in legno leggero
           post.position.set(center.x, 0.58, labelZ + (center.localZ < 0 ? 0.08 : -0.08));
           gardenDynamicGroup.add(post);
         });
@@ -8497,9 +8583,9 @@ function openWorld3D(mode, focus) {
         // prima era girato dall'altra parte e non si leggeva.
         gSign(district, 39, 4.15, 7.65, 4.6, 0.95, '🍳 Cucina Comune', 'Quartiere Mestieri ↑', 0);
         zone(39, 6, 3.4, '🍳 Strada nord: dal Quartiere Orto alla Cucina Comune, dove il raccolto diventa piatto.');
-        kBox(0, 0.015, 0, 22.6, 0.05, 22.6, 0x55704e);
+        kBox(0, 0.015, 0, 22.6, 0.05, 22.6, 0x47684a); // v5.57 prato Mestieri più profondo
         kBox(0, 0.045, 6.5, 5.2, 0.035, 9.5, 0xc9a06b); // viale ingresso sud
-        kBox(0, 0.04, 0, 21.6, 0.03, 3.4, 0xb08954); // piazzetta mestieri
+        kBox(0, 0.04, 0, 21.6, 0.03, 3.4, 0xb08954).material = stoneMat; // v5.57 piazzetta mestieri in pietra
         for (let i = 0; i < 22; i++) {
           const sx = -10 + (i * 41 % 20); const sz = -10 + (i * 47 % 20);
           if (Math.abs(sz) > 2.4 && Math.abs(sx) > 3) {
@@ -8508,7 +8594,7 @@ function openWorld3D(mode, focus) {
           }
         }
         // Edificio cucina con forno a legna visibile, camino e insegna.
-        kBox(-6, 1.65, -6, 9.5, 3.3, 6.5, 0xf0dfc2);
+        kBox(-6, 1.65, -6, 9.5, 3.3, 6.5, 0xf0dfc2).material = plasterMat; // v5.57 Cucina intonaco materico
         const kitchenRoof = kBox(-6, 3.62, -6, 10.3, 0.35, 7.3, 0x9a4a32); kitchenRoof.rotation.z = 0.04;
         kBox(-6, 1.15, -2.68, 1.5, 2.3, 0.12, 0x6e4f36);
         kBox(-9.2, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
@@ -8520,8 +8606,8 @@ function openWorld3D(mode, focus) {
         kSign(-6, 3.05, -2.55, 5.2, 0.95, '🍳 Cucina Comune', 'dal raccolto al piatto', 0);
         block(KX - 6, KZ - 6, 4.9, 3.4);
         // Forno esterno: cupola, bocca con fuoco emissivo, camino e legna.
-        const oven = kSphere(2.8, 1.15, -6.2, 1.65, 0xb08968); oven.scale.y = 0.82;
-        kBox(2.8, 0.45, -6.2, 3.7, 0.9, 3.2, 0x8a6844);
+        const oven = kSphere(2.8, 1.15, -6.2, 1.65, 0xb08968); oven.scale.y = 0.82; oven.material = stoneMat; // v5.57 forno in pietra
+        kBox(2.8, 0.45, -6.2, 3.7, 0.9, 3.2, 0x8a6844).material = stoneMat; // v5.57 base forno in pietra
         kCyl(2.8, 1.05, -4.55, 0.62, 0.62, 0.18, 0x2a1a12, 18).rotation.x = Math.PI / 2;
         const fire = kSphere(2.8, 1.02, -4.42, 0.42, 0xff9a3d, { emissive: 0xff7a1a });
         fire.scale.set(1.15, 0.72, 0.35);
@@ -8534,19 +8620,19 @@ function openWorld3D(mode, focus) {
         kSign(2.8, 2.75, -4.35, 3.1, 0.7, '🔥 Forno comune', 'ricette vere', 0);
         block(KX + 2.8, KZ - 6.2, 2.0, 1.8);
         // Tavola comune lunga con panche: i piatti veri vanno qui sopra.
-        kBox(6.8, 0.92, 3.8, 7.6, 0.18, 2.0, 0x8a5a3a);
+        kBox(6.8, 0.92, 3.8, 7.6, 0.18, 2.0, 0x8a5a3a).material = woodMat; // v5.57 tavola comune in legno
         for (const lx of [3.6, 10]) for (const lz of [3.1, 4.5]) kBox(lx, 0.45, lz, 0.22, 0.9, 0.22, 0x6e4f36);
-        kBox(6.8, 0.5, 2.25, 7.2, 0.12, 0.55, 0x7a4a2f);
-        kBox(6.8, 0.5, 5.35, 7.2, 0.12, 0.55, 0x7a4a2f);
+        kBox(6.8, 0.5, 2.25, 7.2, 0.12, 0.55, 0x7a4a2f).material = woodMat; // v5.57 panche tavola in legno
+        kBox(6.8, 0.5, 5.35, 7.2, 0.12, 0.55, 0x7a4a2f).material = woodMat;
         block(KX + 6.8, KZ + 3.8, 3.95, 1.15);
         kSign(6.8, 2.15, 1.65, 4.4, 0.8, '🍽️ Tavola comune', 'un piatto al giorno per Muse', 0);
         // Banco ingredienti e scaffale ricette presso la cucina.
-        kBox(-6, 0.75, 3.8, 6.8, 0.16, 1.7, 0xa67c52);
+        kBox(-6, 0.75, 3.8, 6.8, 0.16, 1.7, 0xa67c52).material = woodMat; // v5.57 banco ricette in legno
         for (const lx of [-9, -3]) kBox(lx, 0.38, 3.8, 0.2, 0.76, 1.4, 0x6e4f36);
         block(KX - 6, KZ + 3.8, 3.55, 1.0);
         kSign(-6, 1.85, 2.75, 4.6, 0.78, '📖 Ricette', 'pane · zuppa · torta', 0);
         // Recinzione quartiere con cancello sud sul viale.
-        const kPost = (x, z) => kCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7);
+        const kPost = (x, z) => kCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 6); // v5.57 pali più leggeri
         for (let x = -11; x <= 11.01; x += 1.375) {
           if (Math.abs(x) > 2.2) kPost(x, -11); // cancello nord verso Bosco
           if (Math.abs(x) > 2.2) kPost(x, 11);
@@ -8667,7 +8753,7 @@ function openWorld3D(mode, focus) {
         /* v5.26 FALEGNAMERIA COMUNE nel Quartiere Mestieri, lato nord-est:
            bottega separata dalla Cucina, banco e attrezzi veri, oggetti
            creati mostrati solo dalle quantità server. Piazza libera. */
-        kBox(7.7, 1.45, -7.6, 4.9, 2.9, 4.7, 0xe8d3ae);
+        kBox(7.7, 1.45, -7.6, 4.9, 2.9, 4.7, 0xe8d3ae).material = woodMat; // v5.57 Falegnameria in legno vero
         const carpentryRoof = kBox(7.7, 3.12, -7.6, 5.7, 0.32, 5.4, 0x6e4f36);
         carpentryRoof.rotation.z = -0.035;
         kBox(7.7, 1.05, -5.22, 1.35, 2.1, 0.12, 0x5d3a2a);
