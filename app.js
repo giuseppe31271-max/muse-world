@@ -5384,7 +5384,7 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.028 },
+        fabric: { roughness: 0.92, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.04 },
         fur: { roughness: 1.0, metalness: 0.0, bumpMap: detailTex, bumpScale: 0.045 },
         shell: { roughness: 0.18, metalness: 0.08, envMapIntensity: 0.9 },
         joint: { roughness: 0.42, metalness: 0.38 },
@@ -5400,9 +5400,9 @@ function openWorld3D(mode, focus) {
     }
     return robotMatCache.get(key);
   }
-  const robotVisorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x040612, roughness: 0.03, metalness: 0.16, emissive: 0x03040c,
-    envMapIntensity: 1.65
+  const robotVisorMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x03040c, roughness: 0.02, metalness: 0.1, clearcoat:1, clearcoatRoughness:0.03, emissive: 0x02030a,
+    envMapIntensity: 1.9
   });
   const robotShadowTexture = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -5834,10 +5834,10 @@ function openWorld3D(mode, focus) {
   }
   function sculptedTextures() {
     if (sculptedTex.led) return sculptedTex;
-    const led = document.createElement('canvas'); led.width = 64; led.height = 128;
-    const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 64, 128);
+    const led = document.createElement('canvas'); led.width = 128; led.height = 256;
+    const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 128, 256);
     lg.fillStyle = '#fff';
-    for (let y = 2; y < 128; y += 5) lg.fillRect(0, y, 64, 3);
+    for (let y = 3; y < 256; y += 9) lg.fillRect(0, y, 128, 6);
     sculptedTex.led = new THREE.CanvasTexture(led);
     const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
     const gg = graf.getContext('2d'); gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
@@ -5886,7 +5886,7 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => std(0xf4f6f8, 0.16, 0.05, { envMap: dayNight.envTexture || undefined, envMapIntensity: 0.9 })),
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.12, metalness:0.02, clearcoat:1, clearcoatRoughness:0.08, envMap: dayNight.envTexture || undefined, envMapIntensity:1.15 })),
       visor: robotVisorMaterial,
       joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
       metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
@@ -8964,16 +8964,20 @@ function openWorld3D(mode, focus) {
     meadow.rotation.x = -Math.PI / 2; meadow.position.set(-40, 0.01, 19); meadow.receiveShadow = true; scene.add(meadow);
     const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 48), mat(0xd9b98a, { roughness: 0.82 }));
     shore.rotation.x = -Math.PI / 2; shore.position.set(-41, 0.035, 19); shore.scale.set(1.12, 0.82, 1); scene.add(shore);
-    // Acqua glossy animata (rotazione lenta texture-less, riflesso ambientale).
+    // Acqua v5.40: texture procedurale onde/gradienti, niente cerchi bianchi piatti.
+    const wc=document.createElement('canvas'); wc.width=wc.height=512; const wg=wc.getContext('2d');
+    const grad=wg.createRadialGradient(256,256,40,256,256,300); grad.addColorStop(0,'#2a7ab8'); grad.addColorStop(.55,'#1d5f9e'); grad.addColorStop(1,'#143d6e'); wg.fillStyle=grad; wg.fillRect(0,0,512,512);
+    let wseed=7; const wrnd=()=>{wseed=(wseed*1664525+1013904223)>>>0;return wseed/4294967296;};
+    for(let i=0;i<260;i++){wg.strokeStyle=`rgba(${170+wrnd()*70|0},${215+wrnd()*30|0},255,${.08+wrnd()*.22})`;wg.lineWidth=1+wrnd()*2.4;const x=wrnd()*512,y=wrnd()*512,l=18+wrnd()*70;wg.beginPath();wg.moveTo(x,y);wg.quadraticCurveTo(x+l/2,y-4-wrnd()*7,x+l,y);wg.stroke();}
+    for(let i=0;i<90;i++){wg.fillStyle=`rgba(255,220,170,${.05+wrnd()*.16})`;wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
+    const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding;
     const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 56),
-      new THREE.MeshStandardMaterial({ color: 0x1d5f9e, roughness: 0.08, metalness: 0.12, emissive: 0x0d2f52, envMapIntensity: 1.2, transparent: true, opacity: 0.96 }));
+      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.06, metalness: 0.05, clearcoat:1, clearcoatRoughness:0.06, emissive: 0x0a2748, envMapIntensity: 1.35, transparent: true, opacity: 0.97 }));
     water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
     water.userData.noMerge = true; scene.add(water);
-    /* acqua ferma: rotazione su cerchio piano lo ribalterebbe; increspature statiche glossy */
-    for (const [r, col] of [[3.2, 0xbfe9ff], [5.1, 0x9fd8ff], [6.7, 0xfff3df]]) {
-      const ripple = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.09, 56), mat(col, { emissive: 0x2f5a7a, roughness: 0.2 }));
-      ripple.rotation.x = -Math.PI / 2; ripple.position.set(-41, 0.12, 19); ripple.scale.set(1.12, 0.82, 1); scene.add(ripple);
-    }
+    // Bordo schiuma sottile solo riva, non anelli concentrici.
+    const foam=new THREE.Mesh(new THREE.RingGeometry(7.45,7.68,56),new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.38}));
+    foam.rotation.x=-Math.PI/2; foam.position.set(-41,0.115,19); foam.scale.set(1.12,0.82,1); foam.userData.noMerge=true; scene.add(foam);
     // Blocker acqua approssimato a ellisse (pontile resta libero a est).
     for (let i = -3; i <= 3; i++) {
       const hd = 5.6 - Math.abs(i) * 0.85; const lane = 1.25; const sideHd = Math.max(0.4, (hd - lane) / 2);
@@ -8987,11 +8991,20 @@ function openWorld3D(mode, focus) {
       const seg = cyl(x, 0.06, z, 0.85, 0.95, 0.08, 0x3a8ac4, 16); seg.scale.z = 0.62; seg.rotation.y = -0.5;
       if (i % 3 === 0) sculptedOrb(x + 0.9, 0.22, z + 0.8, 0.28, 0x8a8fa8);
     }
-    // Pontile legno con profili tondi e lanterne.
-    for (let i = 0; i < 7; i++) box(-33.6 - i * 0.72, 0.24, 19, 0.64, 0.14, 2.0, i % 2 ? 0x8a5a3a : 0x9a6a44);
+    // Pontile v5.40 collegato alla riva: rampa est a terra, travi continue, pali in acqua.
+    for (let i = 0; i < 10; i++) {
+      const px=-31.55-i*0.68; const py=i<3?0.10+i*0.055:0.27;
+      const plank=box(px, py, 19, 0.62, 0.13, 2.05, i % 2 ? 0x8a5a3a : 0xa06a42);
+      if(i<3) plank.rotation.z=0.075;
+      box(px, py-0.10, 18.12, 0.58, 0.10, 0.16, 0x5d3a2a);
+      box(px, py-0.10, 19.88, 0.58, 0.10, 0.16, 0x5d3a2a);
+    }
+    // Soglia pietra/legno dove sentiero incontra rampa: nessun salto visivo.
+    const sill=cyl(-31.15,0.07,19,0.85,0.95,0.14,0x9a7a5e,18); sill.scale.z=1.25;
     for (const side of [-0.92, 0.92]) {
-      sculptedTrim(-35.8, 0.78, 19 + side, 5.2, 0, 0x5d3a2a, 0.06);
-      for (let i = 0; i < 5; i++) cyl(-33.6 - i * 1.1, 0.5, 19 + side, 0.055, 0.07, 0.62, 0x5d3a2a, 8);
+      sculptedTrim(-34.6, 0.82, 19 + side, 6.4, 0, 0x5d3a2a, 0.06);
+      for (let i = 0; i < 7; i++) cyl(-31.7 - i * 1.02, 0.42, 19 + side, 0.065, 0.085, 0.95, 0x5d3a2a, 8);
+      for (let i = 0; i < 4; i++) cyl(-33.2 - i * 1.45, -0.05, 19 + side*0.82, 0.09, 0.11, 0.75, 0x46301f, 8);
     }
     sculptedOrb(-38.1, 1.05, 18.05, 0.17, 0xffd9a0, 0xffb84d);
     sculptedOrb(-38.1, 1.05, 19.95, 0.17, 0xffd9a0, 0xffb84d);
@@ -9015,7 +9028,7 @@ function openWorld3D(mode, focus) {
     }
     for (const [x, z, s] of [[-49, 10, 1.25], [-48.5, 27, 1.1], [-33, 9.5, 1.0], [-32.5, 28.5, 1.15], [-46, 30.5, 0.95]]) {
       cyl(x, 0.8 * s, z, 0.18 * s, 0.28 * s, 1.6 * s, 0x5d3a2a, 10);
-      for (const [ox, oy, oz, r, col] of [[0, 2.25, 0, 1.25, 0x276b3f], [-0.75, 1.85, 0.25, 0.85, 0x1e5a38], [0.75, 1.9, -0.2, 0.9, 0x2e7a4a], [0.1, 2.85, 0.35, 0.72, 0x3f8a52]]) {
+      for (const [ox, oy, oz, r, col] of [[0, 2.25, 0, 1.25, 0x276b3f], [-0.75, 1.85, 0.25, 0.85, 0x1e5a38], [0.75, 1.9, -0.2, 0.9, 0x2e7a4a], [0.1, 2.85, 0.35, 0.72, 0x3f8a52],[-0.35,2.55,-0.45,0.62,0x2e7a4a],[0.45,2.45,0.5,0.58,0x276b3f]]) {
         const blob = sphereLow(x + ox * s, oy * s, z + oz * s, r * s, col); blob.scale.y = 0.82;
       }
       sculptedOrb(x, 3.25 * s, z, 0.16 * s, 0xfff3df);
@@ -9023,10 +9036,11 @@ function openWorld3D(mode, focus) {
     }
     // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
     for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24), mat(0x4a5a8a, { roughness: 0.85 }));
-      hill.position.set(x, h / 2 - 0.2, z); scene.add(hill);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 24), mat(0xf4ecff));
-      cap.position.set(x, h - h * 0.21 - 0.2, z); scene.add(cap);
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), mat(0x4a5a8a, { roughness: 0.9 }));
+      hill.scale.set(1.25, h / r, 0.9); hill.position.set(x, -0.3, z); scene.add(hill);
+      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,22,14),mat(0x55679a,{roughness:.9})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 22, 12), mat(0xf4ecff));
+      cap.scale.set(1.25,0.42,0.9); cap.position.set(x, h - 0.45, z); scene.add(cap);
     }
     // Panchine vista lago.
     for (const [x, z, ry] of [[-32.6, 22.6, Math.PI / 2], [-36, 12.2, 0.5]]) {
@@ -9317,7 +9331,7 @@ function openWorld3D(mode, focus) {
           anim.lodTick = (anim.lodTick || 0) + 1;
           if (anim.lodTick % 20 === 1) {
             const lodDist = camera.position.distanceTo(a.obj.position);
-            const wantMid = lodDist < (isSmallScreen ? 11 : 17);
+            const wantMid = lodDist < (isSmallScreen ? 13 : 22);
             if (anim.lodMid !== wantMid) {
               anim.lodMid = wantMid;
               a.lodMeshes.mid.forEach((m) => { m.visible = wantMid && m.userData.lodShow !== false; });
