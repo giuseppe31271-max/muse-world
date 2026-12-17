@@ -5327,10 +5327,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 18),
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 16),
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 18), mat(0xdceaff));
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 16), mat(0xdceaff));
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5424,6 +5424,7 @@ function openWorld3D(mode, focus) {
       robotMatCache.set(key, new THREE.MeshStandardMaterial({
         color, ...params,
         emissive: emissive || 0x000000,
+        side: THREE.DoubleSide, // v5.45 niente robot vuoto: interno felpa/cappuccio opaco da vicino
         transparent: opacity != null && opacity < 1,
         opacity: opacity == null ? 1 : opacity
       }));
@@ -5432,7 +5433,7 @@ function openWorld3D(mode, focus) {
   }
   const robotVisorMaterial = new THREE.MeshPhysicalMaterial({
     color: 0x03040c, roughness: 0.02, metalness: 0.1, clearcoat:1, clearcoatRoughness:0.03, emissive: 0x02030a,
-    envMapIntensity: 1.9
+    envMapIntensity: 2.1
   });
   const robotShadowTexture = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -5632,7 +5633,7 @@ function openWorld3D(mode, focus) {
     part(rTorus(0.09, 0.024), cream, 0, 1.24, 0.37);
     const core = part(rSphere(0.064), robotMat(coreColor, 'glow', coreColor), 0, 1.24, 0.375);
     core.scale.set(1, 1, 0.45);
-    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 24)),
+    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 18)),
       new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(0, 0.018, 0.02);
@@ -5920,7 +5921,7 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.12, metalness:0.02, clearcoat:1, clearcoatRoughness:0.05, envMap: dayNight.envTexture || undefined, envMapIntensity:1.3 })),
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.09, metalness:0.02, clearcoat:1, clearcoatRoughness:0.04, envMap: dayNight.envTexture || undefined, envMapIntensity:1.5 })),
       visor: robotVisorMaterial,
       joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
       metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
@@ -5936,7 +5937,7 @@ function openWorld3D(mode, focus) {
       accent: robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex()),
       led: robotMat(eyeColor, 'glow', eyeColor),
       eye: sculptedMat('eye|' + eyeColor, () =>
-        new THREE.MeshBasicMaterial({ color: eyeColor, map: tex.led })),
+        new THREE.MeshBasicMaterial({ color: eyeColor, map: tex.led, toneMapped: false })),
       graffiti: sculptedMat('graffiti', () => new THREE.MeshStandardMaterial({
         map: tex.graffiti, transparent: true, alphaTest: 0.05, roughness: 0.9,
         polygonOffset: true, polygonOffsetFactor: -2 }))
@@ -5971,6 +5972,17 @@ function openWorld3D(mode, focus) {
       pivotByGroup['leg' + suf] = leg;
       pivotByGroup['shin' + suf] = shin;
     }
+    // v5.45 corpo interno opaco: chiude cavità felpa/tasca/cappuccio da vicino,
+    // senza nuove luci; silhouette esterna invariata (volumi dentro la felpa).
+    const innerMat = robotMat(0x1c1e26, 'joint');
+    const innerTorso = new THREE.Mesh(rSphere(0.5), innerMat);
+    innerTorso.position.set(0, 1.0, -0.02); innerTorso.scale.set(0.8, 1.02, 0.7);
+    torsoGroup.add(innerTorso);
+    const innerNeck = new THREE.Mesh(rCyl(0.17, 0.2, 0.34, 10), innerMat);
+    innerNeck.position.set(0, 1.56, -0.02); torsoGroup.add(innerNeck);
+    const innerHead = new THREE.Mesh(rSphere(0.4), robotMat(0x2e3242, 'joint'));
+    innerHead.position.set(0, 0.24, -0.05); innerHead.scale.set(0.92, 1.0, 0.92);
+    headGroup.add(innerHead);
     const lodMeshes = { mid: [], low: [] };
     const eyes = [];
     for (const lod of ['mid', 'low']) {
@@ -6068,7 +6080,7 @@ function openWorld3D(mode, focus) {
       }
       part(rSphere(0.082), cream, 0.22, 2.34, 0.22);
     }
-    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 24)),
+    const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 18)),
       new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(0, 0.018, 0.02);
@@ -6327,7 +6339,7 @@ function openWorld3D(mode, focus) {
     const swaddle = gSphere(manger, 0, 0.68, 0.08, 0.27, 0xfff6e9); swaddle.scale.set(0.82, 0.62, 1.25);
     gSphere(manger, 0, 0.78, 0.42, 0.16, 0xf2c49b);
     for (const dx of [-0.055, 0.055]) gSphere(manger, dx, 0.8, 0.56, 0.018, 0x2b2140);
-    const halo = gAdd(manger, new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24),
+    const halo = gAdd(manger, new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 18),
       mat(0xffd93b, { emissive: 0xffd93b })), 0, 1.02, 0.42);
     halo.rotation.x = Math.PI / 2.6;
     animated.push({ obj: halo, kind: 'star', phase: 1.2 });
@@ -6439,7 +6451,7 @@ function openWorld3D(mode, focus) {
         gSphere(g, -1.05 + i * 0.42, 1.28 + (i % 2) * 0.22, 0.72, 0.16, c, { emissive: c });
         gCyl(g, -1.05 + i * 0.42, 1.48 + (i % 2) * 0.22, 0.72, 0.045, 0.045, 0.08, 0xffd93b, 8);
       });
-      const wreath = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 24), mat(0x276b3f)), -0.72, 2.05, 0.3);
+      const wreath = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 9, 18), mat(0x276b3f)), -0.72, 2.05, 0.3);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         gSphere(g, -0.72 + Math.cos(a) * 0.34, 2.05 + Math.sin(a) * 0.34, 0.42, 0.045, cols[i % cols.length], { emissive: cols[i % cols.length] });
@@ -6542,7 +6554,7 @@ function openWorld3D(mode, focus) {
     }
     /* v5.43 bancarella scolpita: arco frontale tondo, listelli banco
        arrotondati e perle sul colmo, stessi bucket materiali. */
-    const stallArch = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.075, 7, 22, Math.PI), mat(0xfff3df, { roughness: 0.36 })), 0, 2.02, 1.24);
+    const stallArch = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.075, 7, 18, Math.PI), mat(0xfff3df, { roughness: 0.36 })), 0, 2.02, 1.24);
     for (let i = 0; i < 7; i++) gCyl(g, -1.2 + i * 0.4, 0.55, 1.16, 0.055, 0.055, 0.9, i % 2 ? 0x9a6a44 : 0xfff3df, 7);
     for (let i = 0; i < 5; i++) { const bead = gSphere(g, -1.2 + i * 0.6, 3.78, 0.05, 0.09, 0xffd27d, { emissive: 0xffb84d }); bead.scale.y = 0.82; }
     for (const side of [-1, 1]) {
@@ -8195,6 +8207,7 @@ function openWorld3D(mode, focus) {
       }
       dBox(-11, 3.35, 0, 0.28, 0.28, 5.2, 0x7a5638);
       gSculptedTrim(district, DX - 11, 3.55, DZ, 5.2, Math.PI / 2, 0xffe9a8, 0.07);
+      gSculptedTrim(district, DX + 7, 2.72, DZ - 9.02, 5.2, 0, 0xfff3df, 0.055); // v5.45 doppio profilo Orto
       dSign(-11.35, 4.15, 0, 4.8, 1.0, '🌱 Quartiere Orto', 'sei aiuole · dispensa comune', -Math.PI / 2);
       zone(DX - 9.5, DZ, 3.6, '🌱 Quartiere Orto: sei aiuole grandi, acqua, attrezzi e dispensa comune. Lo stato delle colture è quello vero del server.');
       zone(DX, DZ, 4.6, '🌿 Viale dell’Orto Comune: a nord le aiuole 1–3, a sud le aiuole 4–6. Ogni pianta visibile corrisponde a una semina vera.');
@@ -8460,6 +8473,7 @@ function openWorld3D(mode, focus) {
         kBox(-9.2, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
         kBox(-2.8, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
         gSculptedTrim(district, KX - 6, 3.42, KZ - 2.68, 9.5, 0, 0xffe9a8, 0.09);
+        gSculptedTrim(district, KX - 6, 3.66, KZ - 2.68, 9.5, 0, 0xfff3df, 0.055); // v5.45 doppio profilo Cucina
         gSculptedOrb(district, KX - 10.55, 3.42, KZ - 2.68, 0.18, 0xfff3df);
         gSculptedOrb(district, KX - 1.45, 3.42, KZ - 2.68, 0.18, 0xfff3df);
         kSign(-6, 3.05, -2.55, 5.2, 0.95, '🍳 Cucina Comune', 'dal raccolto al piatto', 0);
