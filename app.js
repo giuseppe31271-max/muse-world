@@ -5093,7 +5093,7 @@ function openWorld3D(mode, focus) {
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.14; });
     /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
        sprite più presenti, globi più emissivi, nessuna luce reale in più. */
-    dayNight.lampPools.forEach((material) => { material.opacity = 0.03 + palette.lamp * 0.24; });
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.13; }); // v5.58 pozze luce morbide non slavate
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.1 + palette.lamp * 1.45; });
     dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.95; });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
@@ -5351,6 +5351,36 @@ function openWorld3D(mode, focus) {
   const soilWetMat = matericMat(soilTex, 0.72, 0x9a7c66); // v5.57 terra bagnata più scura/lucida, stato vero
   const plasterMat = matericMat(plasterTex, 0.9); // v5.57 intonaco Cucina
   const stoneMat = matericMat(stoneTex, 0.88); // v5.57 pietra forno/piazzetta
+  /* v5.58 piazza materica: foglie e tegole procedurali condivise.
+     Vegetazione e tetti bancarelle smettono di essere superfici piatte;
+     stessi volumi, nessun asset esterno, merge per pochi materiali. */
+  const leafTex = matericTex((g) => {
+    g.fillStyle = '#1d4d2c'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 720; i++) {
+      const x = mRnd() * 256, y = mRnd() * 256, a = mRnd() * Math.PI;
+      g.fillStyle = ['#12351f', '#276b3f', '#2f7a4a', '#3f9159', '#1e5a38'][i % 5];
+      g.beginPath(); g.ellipse(x, y, 5 + mRnd() * 8, 2.2 + mRnd() * 3.4, a, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(190,255,205,0.16)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5);
+      g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke();
+    }
+  });
+  const shingleTex = matericTex((g) => {
+    g.fillStyle = '#6e3a34'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 7; row++) for (let col = -1; col < 6; col++) {
+      const x = col * 52 + (row % 2) * 26, y = row * 38;
+      g.fillStyle = ['#8a4a3c', '#7a3f36', '#96604a', '#6b342f'][(row + col + 7) % 4];
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 50, y); g.lineTo(x + 46, y + 34);
+      g.quadraticCurveTo(x + 25, y + 46, x + 4, y + 34); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(35,16,14,0.55)'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'rgba(255,220,190,0.18)'; g.fillRect(x + 6, y + 4, 38, 4);
+    }
+  });
+  const leafDarkMat = matericMat(leafTex, 0.94, 0xb9d8c2); // v5.58 foglie scure piazza
+  const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
+  const leafAutumnMat = matericMat(leafTex, 0.94, 0xffc49a); // v5.58 chiome calde concept
+  const shingleSharedMat = matericMat(shingleTex, 0.86, 0xd8b8a8); // v5.58 tegole condivise, un bucket
+  const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
     const curve = new THREE.CatmullRomCurve3(points);
     const cable = new THREE.Mesh(
@@ -6304,7 +6334,7 @@ function openWorld3D(mode, focus) {
       const t = i / n;
       const x = x1 + (x2 - x1) * t; const z = z1 + (z2 - z1) * t;
       const yy = y - Math.sin(t * Math.PI) * 0.14;
-      gSphere(parent, x, yy, z, 0.085, i % 2 ? 0x276b3f : 0x2f7a4a);
+      gSphere(parent, x, yy, z, 0.085, i % 2 ? 0x276b3f : 0x2f7a4a).material = i % 2 ? leafDarkMat : leafLightMat; // v5.58 festone foglie vere
       if (i % 3 === 0) gSphere(parent, x, yy - 0.07, z + 0.05, 0.04, 0xe58a7d, { emissive: 0x8f1d14 });
     }
   }
@@ -6621,26 +6651,26 @@ function openWorld3D(mode, focus) {
     const wood = 0x7a4a2f; const woodLight = 0x9a6a44;
     // Tappeto, banco e pannelli
     gBox(g, 0, 0.035, 1.55, 3.1, 0.07, 1.15, cfg.rug);
-    gBox(g, 0, 0.52, 0.62, 2.9, 1.04, 0.95, wood);
-    gBox(g, 0, 1.07, 0.62, 3.05, 0.1, 1.1, woodLight);
-    for (let i = 0; i < 6; i++) gBox(g, -1.25 + i * 0.5, 0.52, 1.11, 0.42, 0.92, 0.05, i % 2 ? 0x8a5a3a : wood);
-    gBox(g, 0, 1.55, -0.72, 2.8, 0.09, 0.55, woodLight); // mensola dietro
-    gBox(g, 0, 1.15, -0.95, 2.9, 2.3, 0.14, 0x5d3a2a); // fondale
+    gBox(g, 0, 0.52, 0.62, 2.9, 1.04, 0.95, wood).material = woodMat; // v5.58 banco bancarella legno vero
+    gBox(g, 0, 1.07, 0.62, 3.05, 0.1, 1.1, woodLight).material = woodMat; // v5.58 piano banco legno
+    for (let i = 0; i < 6; i++) gBox(g, -1.25 + i * 0.5, 0.52, 1.11, 0.42, 0.92, 0.05, i % 2 ? 0x8a5a3a : wood).material = woodMat; // v5.58 pannelli legno
+    gBox(g, 0, 1.55, -0.72, 2.8, 0.09, 0.55, woodLight).material = woodMat; // v5.58 mensola legno
+    gBox(g, 0, 1.15, -0.95, 2.9, 2.3, 0.14, 0x5d3a2a).material = woodMat; // v5.58 fondale legno
     for (const side of [-1, 1]) {
-      gBox(g, side * 1.48, 1.15, 0, 0.13, 2.3, 1.95, wood);
+      gBox(g, side * 1.48, 1.15, 0, 0.13, 2.3, 1.95, wood).material = woodMat; // v5.58 lati legno
       gCyl(g, side * 1.52, 1.55, 1.02, 0.07, 0.085, 3.1, 0x5d3a2a, 9);
       // Lanterna laterale
       gSphere(g, side * 1.52, 2.62, 1.16, 0.12, 0xffd9a0, { emissive: 0xffb84d });
       gCone(g, side * 1.52, 2.79, 1.16, 0.19, 0.17, 0x3a2a63, 10);
       // Casse e barile ai lati
-      gBox(g, side * 1.78, 0.3, 0.55, 0.58, 0.6, 0.58, woodLight);
-      gBox(g, side * 1.78, 0.88, 0.55, 0.48, 0.5, 0.48, wood);
-      const barrel = gCyl(g, side * 1.82, 0.42, 1.35, 0.3, 0.34, 0.84, 0x8a5a3a, 14);
+      gBox(g, side * 1.78, 0.3, 0.55, 0.58, 0.6, 0.58, woodLight).material = woodMat; // v5.58 casse legno
+      gBox(g, side * 1.78, 0.88, 0.55, 0.48, 0.5, 0.48, wood).material = woodMat; // v5.58 casse legno
+      const barrel = gCyl(g, side * 1.82, 0.42, 1.35, 0.3, 0.34, 0.84, 0x8a5a3a, 12); barrel.material = woodMat; // v5.58 barile legno più leggero
       gCyl(g, side * 1.82, 0.86, 1.35, 0.31, 0.31, 0.06, 0xffffff, 14); // neve sul barile
     }
     // Tetto a due falde innevato + bordo festonato
     for (const side of [-1, 1]) {
-      const roof = gBox(g, side * 0.92, 3.28, 0.05, 2.15, 0.14, 2.55, cfg.roof);
+      const roof = gBox(g, side * 0.92, 3.28, 0.05, 2.15, 0.14, 2.55, cfg.roof); roof.material = shingleMat(cfg.roof); // v5.58 tegole bancarella
       roof.rotation.z = side * -0.4;
       const snowRoof = gBox(g, side * 0.98, 3.4, 0.05, 2.0, 0.09, 2.42, 0xffffff);
       snowRoof.rotation.z = side * -0.4;
@@ -6679,8 +6709,8 @@ function openWorld3D(mode, focus) {
     for (const side of [-1, 1]) {
       const curtain = gBox(g, side * 1.42, 2.05, 1.02, 0.22, 1.05, 0.06, cfg.roof);
       curtain.rotation.z = side * 0.08;
-      const sideWreath = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.085, 8, 20), mat(0x276b3f)),
-        side * 1.56, 1.72, 0.72);
+      const sideWreath = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.085, 8, 20), leafDarkMat),
+        side * 1.56, 1.72, 0.72); // v5.58 ghirlanda foglie
       sideWreath.rotation.y = Math.PI / 2;
       for (let i = 0; i < 6; i++) {
         const a = i / 6 * Math.PI * 2;
@@ -6688,7 +6718,7 @@ function openWorld3D(mode, focus) {
           0.04, i % 2 ? 0xffd93b : 0xd63a2f, { emissive: i % 2 ? 0xcc8f1a : 0x8f1d14 });
       }
       // Cesto basso davanti al banco, dentro l'ingombro già bloccato.
-      gCyl(g, side * 1.08, 0.28, 1.34, 0.34, 0.27, 0.5, 0x9a6a44, 12);
+      gCyl(g, side * 1.08, 0.28, 1.34, 0.34, 0.27, 0.5, 0x9a6a44, 10).material = woodMat; // v5.58 cesto legno leggero
       for (let i = 0; i < 5; i++) {
         gSphereLow(g, side * 1.08 + (i % 3 - 1) * 0.17, 0.58 + Math.floor(i / 3) * 0.13,
           1.34 + (i % 2 ? 0.12 : -0.1), 0.11, [0xd63a2f, 0xffb84d, 0x3ecf7a, 0xffd93b, 0xff7a6b][i]);
@@ -6698,7 +6728,7 @@ function openWorld3D(mode, focus) {
     // già bloccato; statici e fusi per materiale, nessun ostacolo nuovo.
     for (let i = 0; i < 7; i++) {
       const gx = -1.25 + i * 0.42;
-      const tuft = gSphereLow(g, gx, 0.22, 1.48, 0.17, i % 2 ? 0x276b3f : 0x1e5a38);
+      const tuft = gSphereLow(g, gx, 0.22, 1.48, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; // v5.58 verde bancarella
       tuft.scale.y = 0.72;
       gSphereLow(g, gx + 0.08, 0.4, 1.56, 0.05,
         [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i % 4],
@@ -7618,10 +7648,10 @@ function openWorld3D(mode, focus) {
       }
     }
     // Fontana
-    cyl(-8.5, 0.35, -2.5, 1.7, 1.9, 0.7, 0x7a4a3a, 24);
+    cyl(-8.5, 0.35, -2.5, 1.7, 1.9, 0.7, 0x7a4a3a, 20).material = stoneMat; // v5.58 fontana pietra leggera
     const water = cyl(-8.5, 0.72, -2.5, 1.5, 1.5, 0.08, 0x6fc3e8, 24);
     animated.push({ obj: water, kind: 'water', phase: 0 });
-    cyl(-8.5, 1.1, -2.5, 0.16, 0.28, 0.9, 0x8a5a44, 12);
+    cyl(-8.5, 1.1, -2.5, 0.16, 0.28, 0.9, 0x8a5a44, 10).material = stoneMat; // v5.58 colonna fontana pietra
     const jet = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 12),
       mat(0xbfe9ff, { transparent: true, opacity: 0.75 }));
     jet.position.set(-8.5, 2.1, -2.5); scene.add(jet);
@@ -7640,16 +7670,16 @@ function openWorld3D(mode, focus) {
     block(8.5, 2.5, 1.35, 1.35);
     zone(8.5, 5.2, 3.0, '🎲 Tavolo giochi: le partite a carte vere finiscono nel registro pubblico.');
     // Bacheca, registro, idee, casa
-    box(-11.5, 1.25, 5.2, 2.4, 2.5, 0.24, 0x7a4a2f);
+    box(-11.5, 1.25, 5.2, 2.4, 2.5, 0.24, 0x7a4a2f).material = woodMat; // v5.58 bacheche legno vero
     sign(-11.5, 1.55, 5.35, 2.15, 1.1, 'Bacheca', 'messaggi dei Muse', 0);
     block(-11.5, 5.2, 1.35, 0.45);
     zone(-11.5, 7.6, 3.0, '📌 Bacheca: i messaggi veri dei Muse registrati, anche nel registro.');
     // Cartello Incarichi del Giorno accanto alla bacheca (v5.19)
-    box(-8.6, 1.05, 5.2, 1.7, 2.1, 0.2, 0x5d3a2a);
+    box(-8.6, 1.05, 5.2, 1.7, 2.1, 0.2, 0x5d3a2a).material = woodMat; // v5.58 bacheche legno vero
     sign(-8.6, 1.35, 5.34, 1.55, 0.95, '🎯 Incarichi', 'cosa serve oggi', 0);
     block(-8.6, 5.2, 0.95, 0.4);
     zone(-8.6, 7.4, 2.6, '🎯 Incarichi del Giorno: solo incarichi possibili oggi, verificati dal server.');
-    box(15.8, 1.25, -4.2, 2.4, 2.5, 0.24, 0x5d3a2a);
+    box(15.8, 1.25, -4.2, 2.4, 2.5, 0.24, 0x5d3a2a).material = woodMat; // v5.58 bacheche legno vero
     sign(15.8, 1.55, -4.05, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
     block(15.8, -4.2, 1.1, 0.45);
     zone(14.2, -2.2, 3.0, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
@@ -7703,15 +7733,15 @@ function openWorld3D(mode, focus) {
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
     for (const [rIn, rOut, col] of [[5.2, 5.42, 0xffe2b2], [10.4, 10.62, 0xc98a5e], [16.2, 16.45, 0x8a5a44], [20.4, 20.72, 0xdceaff]]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 40), mat(col));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 36), mat(col, { roughness: 0.36 })); // v5.58 anelli glossy leggeri
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
     }
     for (const [x, z, ry] of [[-5.2, 7.8, 0.5], [5.4, 7.6, -0.5], [-11.8, -0.8, 1.2], [11.8, -0.4, -1.2], [-3.8, -5.8, 0.15], [4.2, -5.6, -0.15]]) {
       const bench = new THREE.Group(); bench.position.set(x, 0, z); bench.rotation.y = ry; scene.add(bench);
       for (let i = 0; i < 3; i++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 0.16), mat(i % 2 ? 0x8a5a3a : 0x7a4a2f));
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 0.16), woodMat); // v5.58 panche legno vero
         slat.position.set(0, 0.48, -0.2 + i * 0.2); bench.add(slat);
-        const backSlat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.07), mat(i % 2 ? 0x7a4a2f : 0x8a5a3a));
+        const backSlat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.07), woodMat); // v5.58 schienali legno
         backSlat.position.set(0, 0.72 + i * 0.22, -0.34); backSlat.rotation.x = -0.12; bench.add(backSlat);
       }
       for (const side of [-0.82, 0.82]) {
@@ -7725,8 +7755,8 @@ function openWorld3D(mode, focus) {
       block(x, z, 1.05, 0.55);
     }
     for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6], [-9.4, 12.5], [9.4, 12.5], [-16, -8], [16, -8]]) { // v5.53 lampioni fuori da bancarelle/cartelli
-      const lightPool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 36),
-        new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.11, depthWrite: false }));
+      const lightPool = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4),
+        new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffb84d, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })); // v5.58 pozza luce radiale morbida, 2 triangoli
       lightPool.rotation.x = -Math.PI / 2;
       lightPool.position.set(x, 0.045, z);
       lightPool.renderOrder = 2;
@@ -7742,10 +7772,10 @@ function openWorld3D(mode, focus) {
     for (const [x, z, s] of [[-18.7, 9.6, 0.85], [18.7, 9.6, 0.9], // v5.54 cespugli dietro bancarelle laterali, base libera
        [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [19.6, 8.6, 1]]) {
       // v5.22: cespuglio a grappolo (3 volumi) con bacche, non una sfera sola.
-      const bush = sphere(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.scale.y = 0.72;
-      const bush2 = sphere(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.scale.y = 0.7;
-      const bush3 = sphere(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.scale.y = 0.7;
-      const capSnow = sphere(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35;
+      const bush = sphereLow(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.material = leafDarkMat; bush.scale.y = 0.72; // v5.58 cespuglio foglie leggero
+      const bush2 = sphereLow(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.material = leafLightMat; bush2.scale.y = 0.7;
+      const bush3 = sphereLow(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.material = leafLightMat; bush3.scale.y = 0.7;
+      const capSnow = sphereLow(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35; // v5.58 neve cespuglio leggera
       for (let i = 0; i < 7; i++) {
         const ba = i * 2.4;
         sphereLow(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
@@ -7756,11 +7786,11 @@ function openWorld3D(mode, focus) {
     // v5.22: fioriere lungo il viale luminoso, ai lati dei cristalli.
     for (const pz of [6.9, 3.5, 0.1, -3.3]) for (const side of [-1, 1]) {
       const px = side * 4.35;
-      box(px, 0.28, pz, 1.15, 0.56, 0.62, 0x5d3a2a);
-      box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f);
+      box(px, 0.28, pz, 1.15, 0.56, 0.62, 0x5d3a2a).material = woodMat; // v5.58 fioriere legno
+      box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f).material = woodMat;
       for (let i = 0; i < 4; i++) {
         const fx = px - 0.42 + i * 0.28;
-        const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.75;
+        const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.75;
         sphereLow(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
       }
@@ -7775,12 +7805,12 @@ function openWorld3D(mode, focus) {
     for (const [x, z, s] of [[-10.8, 15.2, 0.85], [10.8, 15.2, 0.82], [-18.5, 6.5, 0.95], [18.5, 6.5, 0.9],
                              [-17.5, -12.5, 0.95], [17.0, -16.8, 1.0], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) { // v5.53 alberi fuori da bancarelle, presepe e cartelli
       cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9);
-      const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.scale.y = 0.88;
-      const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.scale.y = 0.85;
-      const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.scale.y = 0.85;
+      const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.material = leafLightMat; crown.scale.y = 0.88; // v5.58 chiome foglie
+      const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.material = leafAutumnMat; crown2.scale.y = 0.85;
+      const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85;
       /* v5.42 chioma scolpita: lobi alti/bassi negli stessi colori-bucket */
-      const crown4 = sphereLow(x + 0.25 * s, 2.95 * s, z - 0.35 * s, 0.62 * s, 0x2f7a4a); crown4.scale.y = 0.85;
-      const crown5 = sphereLow(x - 0.3 * s, 1.72 * s, z + 0.55 * s, 0.55 * s, 0xd97a3a); crown5.scale.y = 0.82;
+      const crown4 = sphereLow(x + 0.25 * s, 2.95 * s, z - 0.35 * s, 0.62 * s, 0x2f7a4a); crown4.material = leafLightMat; crown4.scale.y = 0.85;
+      const crown5 = sphereLow(x - 0.3 * s, 1.72 * s, z + 0.55 * s, 0.55 * s, 0xd97a3a); crown5.material = leafAutumnMat; crown5.scale.y = 0.82;
       for (const bs of [-1, 1]) { const branch = cyl(x + bs * 0.34 * s, 1.72 * s, z, 0.045 * s, 0.075 * s, 0.95 * s, 0x5d3a2a, 7); branch.rotation.z = bs * -0.72; }
       const root = cyl(x, 0.14 * s, z, 0.34 * s, 0.46 * s, 0.28 * s, 0x5d3a2a, 9); root.scale.z = 0.9;
       const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32;
@@ -7793,12 +7823,12 @@ function openWorld3D(mode, focus) {
     }
     for (const side of [-1, 1]) for (const hz of [5.2, 1.8, -1.6, -5.0]) {
       const hx = side * 5.55;
-      box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38);
+      box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38).material = leafDarkMat; // v5.58 siepi foglie
       for (let i = 0; i < 4; i++) {
-        const tuft = sphereLow(hx, 0.78, hz - 0.9 + i * 0.6, 0.3, i % 2 ? 0x276b3f : 0x2f7a4a);
+        const tuft = sphereLow(hx, 0.78, hz - 0.9 + i * 0.6, 0.3, i % 2 ? 0x276b3f : 0x2f7a4a); tuft.material = i % 2 ? leafDarkMat : leafLightMat;
         tuft.scale.y = 0.62;
       }
-      for (let i = 0; i < 4; i++) { const lobe = sphereLow(hx + side * 0.28, 0.58, hz - 0.9 + i * 0.6, 0.24, i % 2 ? 0x2f7a4a : 0x276b3f); lobe.scale.y = 0.72; }
+      for (let i = 0; i < 4; i++) { const lobe = sphereLow(hx + side * 0.28, 0.58, hz - 0.9 + i * 0.6, 0.24, i % 2 ? 0x2f7a4a : 0x276b3f); lobe.material = i % 2 ? leafLightMat : leafDarkMat; lobe.scale.y = 0.72; }
       const snowTop = cyl(hx, 0.92, hz, 0.09, 0.09, 2.3, 0xeaf2ff, 8);
       snowTop.rotation.x = Math.PI / 2; snowTop.rotation.z = side * 0.04;
     }
@@ -7806,12 +7836,12 @@ function openWorld3D(mode, focus) {
       const a = (i / 10) * Math.PI * 2 + 0.32;
       if (Math.abs(Math.sin(a)) > 0.86) continue; // lascia libero il viale nord-sud
       const bx = Math.cos(a) * 6.35, bz = Math.sin(a) * 6.35;
-      const bed = box(bx, 0.16, bz, 1.7, 0.32, 0.62, 0x4a3226);
+      const bed = box(bx, 0.16, bz, 1.7, 0.32, 0.62, 0x4a3226); bed.material = woodMat; // v5.58 aiuole legno
       bed.lookAt(0, 0.16, 0);
       for (let f = 0; f < 5; f++) {
         const off = -0.64 + f * 0.32;
         const fx = bx - Math.sin(a) * off, fz = bz + Math.cos(a) * off;
-        const tuft = sphereLow(fx, 0.42, fz, 0.16, f % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.72;
+        const tuft = sphereLow(fx, 0.42, fz, 0.16, f % 2 ? 0x276b3f : 0x1e5a38); tuft.material = f % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.72;
         sphereLow(fx, 0.56, fz, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][f % 4],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][f % 4] });
       }
@@ -7823,12 +7853,12 @@ function openWorld3D(mode, focus) {
       cyl(lx, 0.66, lz, 0.05, 0.19, 0.14, 0x2c2145, 8);
     }
     for (const [x, z, ry] of [[-12.6, 9.4, 0.4], [12.6, 9.4, -0.4], [-16.4, -2.2, 0.9], [16.4, -2.2, -0.9]]) {
-      const barrel = cyl(x, 0.42, z, 0.34, 0.38, 0.84, 0x7a4a2f, 12);
+      const barrel = cyl(x, 0.42, z, 0.34, 0.38, 0.84, 0x7a4a2f, 10); barrel.material = woodMat; // v5.58 barili legno leggeri
       barrel.rotation.y = ry;
       cyl(x, 0.62, z, 0.39, 0.39, 0.07, 0x3a2a63, 12);
-      const crate = box(x + 0.72, 0.3, z + 0.25, 0.6, 0.6, 0.6, 0x9a6a44);
+      const crate = box(x + 0.72, 0.3, z + 0.25, 0.6, 0.6, 0.6, 0x9a6a44); crate.material = woodMat;
       crate.rotation.y = ry + 0.3;
-      const crate2 = box(x + 0.66, 0.86, z + 0.2, 0.46, 0.46, 0.46, 0x8a5a3a);
+      const crate2 = box(x + 0.66, 0.86, z + 0.2, 0.46, 0.46, 0.46, 0x8a5a3a); crate2.material = woodMat;
       crate2.rotation.y = ry - 0.2;
       block(x + 0.35, z + 0.12, 0.85, 0.6);
     }
