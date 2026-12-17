@@ -5213,10 +5213,13 @@ function openWorld3D(mode, focus) {
     }
   };
   const mat = (color, opts) => {
-    const o = opts || {};
+    const o = { ...(opts || {}) };
+    /* v5.42: valori materici a gradini, cache e merge condividono di più */
+    if (o.roughness != null) o.roughness = Math.round(o.roughness / 0.18) * 0.18;
+    if (o.metalness != null) o.metalness = Math.round(o.metalness / 0.12) * 0.12;
     const key = [color, o.emissive || 0, o.roughness ?? '', o.metalness ?? '',
       o.transparent ? 1 : 0, o.opacity ?? 1, o.fog === false ? 0 : 1,
-      o.side ?? '', o.polygonOffset ? 1 : 0].join('|');
+      o.side ?? '', o.polygonOffset ? 1 : 0, o.flatShading ? 1 : 0].join('|');
     if (!matCache.has(key)) {
       const material = new THREE.MeshStandardMaterial({
         color, roughness: o.emissive || o.transparent ? 0.5 : 0.60,
@@ -5853,6 +5856,7 @@ function openWorld3D(mode, focus) {
     lg.fillStyle = '#fff';
     for (let y = 3; y < 256; y += 9) lg.fillRect(0, y, 128, 6);
     sculptedTex.led = new THREE.CanvasTexture(led);
+    sculptedTex.led.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
     const gg = graf.getContext('2d'); gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
     let seed = 42; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -5873,6 +5877,7 @@ function openWorld3D(mode, focus) {
     gg.fillStyle = '#ffd21a'; gg.fillText('MUSE', 256, 228);
     sculptedTex.graffiti = new THREE.CanvasTexture(graf);
     sculptedTex.graffiti.encoding = THREE.sRGBEncoding;
+    sculptedTex.graffiti.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return sculptedTex;
   }
   const sculptedMatCache = new Map();
@@ -7087,6 +7092,20 @@ function openWorld3D(mode, focus) {
       gg.beginPath(); gg.ellipse(center + Math.cos(a) * r, center + Math.sin(a) * r,
         14 + Math.random() * 42, 3 + Math.random() * 6, a, 0, Math.PI * 2); gg.fill();
     }
+    /* v5.42 giunti scolpiti: anelli e fughe radiali leggibili sul bagnato */
+    for (let ring = 1; ring <= 7; ring++) {
+      gg.strokeStyle = ring % 2 ? 'rgba(20,12,40,.34)' : 'rgba(255,233,196,.20)';
+      gg.lineWidth = ring % 2 ? 5 : 3;
+      gg.beginPath(); gg.arc(center, center, ring * 68, 0, Math.PI * 2); gg.stroke();
+    }
+    for (let s = 0; s < 24; s++) {
+      const a = (s / 24) * Math.PI * 2;
+      gg.strokeStyle = 'rgba(20,12,40,.26)'; gg.lineWidth = 4;
+      gg.beginPath();
+      gg.moveTo(center + Math.cos(a) * 60, center + Math.sin(a) * 60);
+      gg.lineTo(center + Math.cos(a) * 500, center + Math.sin(a) * 500);
+      gg.stroke();
+    }
     // v5.22: grana di pietra e giunti più marcati sulla pavimentazione.
     for (let i = 0; i < 5200; i++) {
       const a = Math.random() * Math.PI * 2; const r = Math.sqrt(Math.random()) * 500;
@@ -7366,7 +7385,12 @@ function openWorld3D(mode, focus) {
       for (const side of [-2.05, 2.05]) {
         sculptedOrb(x * 0.905 - Math.sin(a) * side, h - 0.34, z * 0.905 + Math.cos(a) * side, 0.17, 0xfff3df);
         sculptedOrb(x * 0.905 - Math.sin(a) * side, 0.72, z * 0.905 + Math.cos(a) * side, 0.13, 0xffd27d, 0xffb84d);
+        /* v5.42 pilastri angolari tondi: facciata scolpita, stessi bucket */
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, h - 1.1, 8), mat(0xfff3df, { roughness: 0.36 }));
+        pil.position.set(x * 0.905 - Math.sin(a) * side, h / 2, z * 0.905 + Math.cos(a) * side);
+        scene.add(pil);
       }
+      sculptedOrb(x, h + 1.52, z, 0.16, 0xffd27d, 0xffb84d);
       if (i % 3 === 0) {
         const chimney = box(x + Math.cos(a + 1.2) * 1.1, h + 1.15, z + Math.sin(a + 1.2) * 1.1,
           0.42, 1.0, 0.42, 0x7a4a3a);
@@ -7583,6 +7607,10 @@ function openWorld3D(mode, focus) {
       const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.scale.y = 0.88;
       const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.scale.y = 0.85;
       const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.scale.y = 0.85;
+      /* v5.42 chioma scolpita: lobi alti/bassi negli stessi colori-bucket */
+      const crown4 = sphereLow(x + 0.25 * s, 2.95 * s, z - 0.35 * s, 0.62 * s, 0x2f7a4a); crown4.scale.y = 0.85;
+      const crown5 = sphereLow(x - 0.3 * s, 1.72 * s, z + 0.55 * s, 0.55 * s, 0xd97a3a); crown5.scale.y = 0.82;
+      const root = cyl(x, 0.14 * s, z, 0.34 * s, 0.46 * s, 0.28 * s, 0x5d3a2a, 9); root.scale.z = 0.9;
       const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32;
       for (let i = 0; i < 6; i++) {
         const ba = i * 1.7 + x;
@@ -9079,36 +9107,85 @@ function openWorld3D(mode, focus) {
       sculptedOrb(x, 3.25 * s, z, 0.16 * s, 0xfff3df);
       block(x, z, 0.55 * s, 0.55 * s);
     }
-    // Cascata in fondo al lago (ovest): scogliera scolpita, velo animato, schiuma.
+    // Cascata in fondo al lago (ovest) v5.42: rocce sfaccettate, veli curvi
+    // a nastro che cadono nel lago, schiuma e mist all'impatto. Niente barra.
     {
-      for (const [x,y,z,r,col] of [[-50.6,2.2,15.2,2.6,0x46506e],[-51.2,3.4,19,3.2,0x39445f],[-50.6,2.2,22.8,2.6,0x46506e],[-49.8,4.6,16.4,1.9,0x525e7c],[-49.8,4.6,21.6,1.9,0x525e7c],[-50.2,5.6,19,2.2,0x424e6c]]) {
-        const rock = sphereLow(x,y,z,r,col); rock.scale.set(0.82,1.05,1);
+      const rockMat = (c) => mat(c, { roughness: 0.72, flatShading: true });
+      const rocks = [[-50.8,2.0,15.0,2.7,0x333d59],[-51.4,3.2,19,3.4,0x29324a],[-50.8,2.0,23.0,2.7,0x333d59],
+        [-50.0,4.8,16.2,2.0,0x3d4a68],[-50.0,4.8,21.8,2.0,0x3d4a68],[-50.4,6.0,19,2.3,0x323e5c],
+        [-49.3,1.0,16.6,1.5,0x29324a],[-49.3,1.0,21.4,1.5,0x29324a],[-49.7,3.6,14.2,1.7,0x3d4a68],[-49.7,3.6,23.8,1.7,0x3d4a68]];
+      rocks.forEach(([x,y,z,r,col], i) => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat(col));
+        rock.position.set(x, y, z);
+        rock.scale.set(0.78, 1.08, 0.95);
+        rock.rotation.set(i * 0.7, i * 1.3, i * 0.4);
+        rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
+        const wet = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.55, 0), rockMat(0x2c3550));
+        wet.position.set(x + r * 0.55, Math.max(0.5, y - r * 0.55), z);
+        wet.scale.set(0.6, 0.9, 0.9); wet.rotation.set(i, i * 2.1, 0); scene.add(wet);
+      });
+      for (const [x,y,z] of [[-49.8,7.15,16.2],[-50.2,7.7,19],[-49.8,7.15,21.8]]) {
+        const cap = sphereLow(x,y,z,1.15,0xf4ecff); cap.scale.y=0.34;
+        const blob = sphereLow(x+0.7,y-0.6,z,0.72,0x2e7a4a); blob.scale.y=0.78;
       }
-      for (const [x,y,z] of [[-49.6,6.9,16.2],[-50,7.4,19],[-49.6,6.9,21.8]]) {
-        const cap = sphereLow(x,y,z,1.15,0xf4ecff); cap.scale.y=0.38;
-        const blob = sphereLow(x+0.7,y-0.55,z,0.72,0x2e7a4a); blob.scale.y=0.8;
-      }
+      /* ruscello superiore che alimenta la cascata, tra le rocce */
+      const feed = cyl(-50.1, 6.95, 19, 0.32, 0.42, 2.6, 0x5fa8dd, 12);
+      feed.rotation.z = Math.PI / 2 - 0.22;
       const fc=document.createElement('canvas'); fc.width=128; fc.height=256; const fg=fc.getContext('2d');
-      const fgrad=fg.createLinearGradient(0,0,128,0); fgrad.addColorStop(0,'rgba(120,200,255,.25)'); fgrad.addColorStop(.5,'rgba(230,248,255,.95)'); fgrad.addColorStop(1,'rgba(120,200,255,.25)');
-      fg.fillStyle=fgrad; fg.fillRect(0,0,128,256);
+      fg.clearRect(0,0,128,256);
+      const base=fg.createLinearGradient(0,0,128,0);
+      base.addColorStop(0,'rgba(110,190,245,0)'); base.addColorStop(.18,'rgba(150,215,255,.38)');
+      base.addColorStop(.5,'rgba(225,246,255,.62)'); base.addColorStop(.82,'rgba(150,215,255,.38)');
+      base.addColorStop(1,'rgba(110,190,245,0)');
+      fg.fillStyle=base; fg.fillRect(0,0,128,256);
       let fseed=19; const frnd=()=>{fseed=(fseed*1664525+1013904223)>>>0;return fseed/4294967296;};
-      for(let i=0;i<90;i++){fg.strokeStyle=`rgba(255,255,255,${.25+frnd()*.6})`;fg.lineWidth=1+frnd()*2.5;const x=8+frnd()*112;fg.beginPath();fg.moveTo(x,frnd()*40);fg.lineTo(x+(frnd()-.5)*8,180+frnd()*76);fg.stroke();}
+      for(let i=0;i<220;i++){
+        const x=4+frnd()*120, w=1+frnd()*3.2;
+        const gr=fg.createLinearGradient(x,0,x+w,0);
+        gr.addColorStop(0,'rgba(140,210,255,0)');
+        gr.addColorStop(.5,`rgba(235,250,255,${.35+frnd()*.55})`);
+        gr.addColorStop(1,'rgba(140,210,255,0)');
+        fg.fillStyle=gr;
+        fg.fillRect(x, frnd()*30, w, 210+frnd()*46);
+      }
       const fallTex=new THREE.CanvasTexture(fc); fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping; fallTex.encoding=THREE.sRGBEncoding;
-      for (const [w,x,z,op] of [[4.2,-48.35,19,0.96],[2.0,-48.15,16.9,0.82],[2.0,-48.15,21.1,0.82]]) {
-        const fall=new THREE.Mesh(new THREE.PlaneGeometry(w,7.3,1,8),
-          new THREE.MeshBasicMaterial({map:fallTex.clone(),color:0xa8dcff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
+      fallTex.anisotropy=Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      /* veli curvi: stretti in alto, si allargano e avanzano verso il lago in basso */
+      for (const [w,x,z,op,curve] of [[3.6,-48.55,19,0.95,1.15],[1.7,-48.35,16.95,0.8,0.95],[1.7,-48.35,21.05,0.8,0.95],[2.4,-48.75,19,0.55,0.8]]) {
+        const geo=new THREE.PlaneGeometry(w,7.4,6,14);
+        const pos=geo.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const px=pos.getX(i), py=pos.getY(i);
+          const t=(3.7-py)/7.4; /* 0 alto, 1 basso */
+          pos.setX(i, px*(0.72+0.5*t));
+          pos.setZ(i, curve*t*t + Math.sin(px*2.1)*0.06*t);
+        }
+        geo.computeVertexNormals();
+        const fall=new THREE.Mesh(geo,
+          new THREE.MeshBasicMaterial({map:fallTex.clone(),color:0xbfe6ff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
         fall.material.map.wrapS=fall.material.map.wrapT=THREE.RepeatWrapping; fall.material.map.needsUpdate=true;
-        fall.position.set(x,3.75,z); fall.rotation.y=Math.PI/2; fall.rotation.x=0.06; fall.userData.noMerge=true; fall.renderOrder=3; scene.add(fall);
+        fall.position.set(x,3.78,z); fall.rotation.y=Math.PI/2; fall.userData.noMerge=true; fall.renderOrder=3; scene.add(fall);
         animated.push({obj:fall,kind:'waterfall',phase:z});
       }
-      const lip=cyl(-48.3,7.28,19,0.28,0.28,4.6,0xeaf7ff,12); lip.rotation.x=Math.PI/2; lip.scale.y=1;
-      for (let i=0;i<14;i++) {
-        const foamBall=sphereLow(-48.2+(i%3)*0.35,0.22,16.7+i*0.36,0.34+(i%4)*0.07,0xeaf7ff,{emissive:0x9fd8ff});
-        foamBall.scale.y=0.42;
+      /* labbro schiuma irregolare in alto, niente barra */
+      for (let i=0;i<11;i++) {
+        const b=sphereLow(-48.45+((i*37)%5)*0.09, 7.32+((i*53)%3)*0.07, 17.15+i*0.37, 0.2+((i*29)%4)*0.05, 0xeaf7ff, {emissive:0x9fd8ff});
+        b.scale.y=0.55;
       }
-      for (const [x,z,sc] of [[-47.8,17.4,2.6],[-47.6,19,3.4],[-47.8,20.6,2.6]]) {
-        const mist=glowSprite(x,0.85,z,sc,0.34); mist.material.color.set(0xcfeaff);
-        animated.push({obj:mist,kind:'mist',phase:z,baseY:0.85});
+      /* impatto nel lago: anello schiuma + bolle + spruzzi */
+      const impact=new THREE.Mesh(new THREE.RingGeometry(1.15,2.5,40),
+        new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.5,depthWrite:false}));
+      impact.rotation.x=-Math.PI/2; impact.position.set(-47.35,0.16,19); impact.scale.set(0.72,1.35,1);
+      impact.userData.noMerge=true; impact.renderOrder=2; scene.add(impact);
+      animated.push({obj:impact,kind:'mist',phase:19,baseY:0.16});
+      for (let i=0;i<20;i++) {
+        const a=i/20*Math.PI*2;
+        const foamBall=sphereLow(-47.35+Math.cos(a)*(0.7+(i%4)*0.32),0.2+(i%3)*0.07,19+Math.sin(a)*(1.5+(i%5)*0.34),0.3+(i%4)*0.09,0xeaf7ff,{emissive:0x9fd8ff});
+        foamBall.scale.y=0.4;
+      }
+      for (const [x,z,sc] of [[-47.5,17.2,2.8],[-47.2,19,3.8],[-47.5,20.8,2.8],[-47.9,19,2.2]]) {
+        const mist=glowSprite(x,0.95,z,sc,0.36); mist.material.color.set(0xcfeaff);
+        animated.push({obj:mist,kind:'mist',phase:z,baseY:0.95});
       }
       block(-50,19,1.6,4.6);
       zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
@@ -9152,11 +9229,16 @@ function openWorld3D(mode, focus) {
         const sz = Math.hypot(obj.matrixWorld.elements[8], obj.matrixWorld.elements[9], obj.matrixWorld.elements[10]);
         const sizeX = (bb.max.x - bb.min.x) * sx, sizeY = (bb.max.y - bb.min.y) * sy, sizeZ = (bb.max.z - bb.min.z) * sz;
         const isBulb = obj.material.userData && String(obj.material.userData.mergeKey || '').startsWith('bulb-');
-        const castShadow = !isBulb && (obj.castShadow || (sizeY > 0.85 && sizeX < 16 && sizeZ < 16));
+        const castShadow = !isBulb && (obj.castShadow || (sizeY > 1.15 && sizeX < 16 && sizeZ < 16));
         const receiveShadow = obj.receiveShadow || (sizeY < 0.22 && (sizeX > 1.2 || sizeZ > 1.2));
-        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness, obj.material.side, obj.material.polygonOffset ? obj.material.polygonOffsetFactor : '', obj.material.envMap ? obj.material.envMap.uuid : '', castShadow ? 1 : 0, receiveShadow ? 1 : 0, obj.material.userData && obj.material.userData.mergeKey ? obj.material.userData.mergeKey : ''].join('|');
+        /* v5.42: niente split per receiveShadow (il bucket riceve se almeno
+           una parte riceveva) e roughness/metalness quantizzate: stessi
+           materiali quasi identici tornano un'unica draw call. */
+        const q = (v, s) => Math.round((v || 0) / s);
+        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', q(obj.material.roughness, 0.18), q(obj.material.metalness, 0.12), obj.material.side, obj.material.polygonOffset ? 1 : 0, castShadow ? 1 : 0, obj.material.userData && obj.material.userData.mergeKey ? obj.material.userData.mergeKey : ''].join('|');
         if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [], castShadow, receiveShadow });
         const bucket = buckets.get(key);
+        bucket.receiveShadow = bucket.receiveShadow || receiveShadow;
         const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
         const pos = geo.attributes.position; const nor = geo.attributes.normal; const uv = geo.attributes.uv;
         const normalMatrix = new THREE.Matrix3().getNormalMatrix(obj.matrixWorld);
