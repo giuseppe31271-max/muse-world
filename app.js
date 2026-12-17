@@ -5301,11 +5301,11 @@ function openWorld3D(mode, focus) {
      su edifici, bancarelle e quartieri: stessa lingua glossy del robot,
      statici e fusi per materiale, nessuna luce nuova. */
   function sculptedTrim(x, y, z, len, ry, color = 0xfff3df, r = 0.09) {
-    const m = cyl(x, y, z, r, r, len, color, 10);
+    const m = cyl(x, y, z, r, r, len, color, 8); // v5.46 micro-profili leggeri
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function sculptedOrb(x, y, z, r, color, emissive) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7),
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6),
       mat(color, emissive ? { emissive, roughness: 0.22, metalness: 0.12 } : { roughness: 0.28, metalness: 0.08 }));
     m.position.set(x, y, z); m.scale.y = 0.82; scene.add(m); return m;
   }
@@ -5976,10 +5976,8 @@ function openWorld3D(mode, focus) {
     // senza nuove luci; silhouette esterna invariata (volumi dentro la felpa).
     const innerMat = robotMat(0x1c1e26, 'joint');
     const innerTorso = new THREE.Mesh(rSphere(0.5), innerMat);
-    innerTorso.position.set(0, 1.0, -0.02); innerTorso.scale.set(0.8, 1.02, 0.7);
+    innerTorso.position.set(0, 1.08, -0.02); innerTorso.scale.set(0.8, 1.22, 0.7); // v5.46 copre anche il collo: -1 mesh/robot
     torsoGroup.add(innerTorso);
-    const innerNeck = new THREE.Mesh(rCyl(0.17, 0.2, 0.34, 10), innerMat);
-    innerNeck.position.set(0, 1.56, -0.02); torsoGroup.add(innerNeck);
     const innerHead = new THREE.Mesh(rSphere(0.4), robotMat(0x2e3242, 'joint'));
     innerHead.position.set(0, 0.24, -0.05); innerHead.scale.set(0.92, 1.0, 0.92);
     headGroup.add(innerHead);
@@ -6155,7 +6153,7 @@ function openWorld3D(mode, focus) {
     return gAdd(parent, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(color, opts)), x, y, z);
   }
   function gSculptedTrim(parent, x, y, z, len, ry, color = 0xffe9a8, r = 0.08) {
-    const m = gCyl(parent, x, y, z, r, r, len, color, 10);
+    const m = gCyl(parent, x, y, z, r, r, len, color, 8); // v5.46
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function gSculptedOrb(parent, x, y, z, r, color, emissive) {
@@ -8633,6 +8631,7 @@ function openWorld3D(mode, focus) {
         kBox(6.15, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
         kBox(9.25, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
         gSculptedTrim(district, KX + 7.7, 2.92, KZ - 5.22, 4.9, 0, 0xffe9a8, 0.08);
+        gSculptedTrim(district, KX + 7.7, 3.16, KZ - 5.22, 4.9, 0, 0xfff3df, 0.055); // v5.46 doppio profilo Falegnameria
         gSculptedOrb(district, KX + 5.35, 2.92, KZ - 5.22, 0.16, 0xfff3df);
         gSculptedOrb(district, KX + 10.05, 2.92, KZ - 5.22, 0.16, 0xfff3df);
         kSign(7.7, 2.48, -4.82, 4.15, 0.72, '🪚 Falegnameria Comune', 'dalla legna agli oggetti', 0);
@@ -8798,6 +8797,7 @@ function openWorld3D(mode, focus) {
         }
         fBox(0, 3.35, 10, 5.2, 0.28, 0.28, 0x6e4f36);
         gSculptedTrim(district, FX, 3.56, FZ + 10, 5.2, 0, 0xffe9a8, 0.07); // v5.44 cancello Bosco scolpito
+        gSculptedTrim(district, FX, 3.78, FZ + 10, 5.2, 0, 0xfff3df, 0.05); // v5.46 doppio profilo cancello Bosco
         gSculptedOrb(district, FX - 2.35, 3.56, FZ + 10, 0.15, 0xfff3df);
         gSculptedOrb(district, FX + 2.35, 3.56, FZ + 10, 0.15, 0xfff3df);
         fSign(0, 4.15, 10.35, 5.0, 1.0, '🌲 Bosco Comune', '12 alberi veri', 0);
@@ -8806,6 +8806,7 @@ function openWorld3D(mode, focus) {
         fBox(7.6, 0.55, 7.8, 5.4, 1.1, 2.6, 0x8a6844);
         const depotRoof = fBox(7.6, 1.32, 7.8, 5.9, 0.2, 3.1, 0x5d3a2a); depotRoof.rotation.z = -0.04;
         gSculptedTrim(district, FX + 7.6, 1.48, FZ + 6.42, 5.4, 0, 0xffe9a8, 0.08);
+        gSculptedTrim(district, FX + 7.6, 1.7, FZ + 6.42, 5.4, 0, 0xfff3df, 0.05); // v5.46 doppio profilo deposito Bosco
         gSculptedOrb(district, FX + 5.05, 1.48, FZ + 6.42, 0.16, 0xfff3df);
         gSculptedOrb(district, FX + 10.15, 1.48, FZ + 6.42, 0.16, 0xfff3df);
         fSign(7.6, 2.05, 6.35, 4.2, 0.78, '🪵 Legna comune', 'materiale per costruire', 0);
