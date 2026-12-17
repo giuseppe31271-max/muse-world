@@ -5398,7 +5398,7 @@ function openWorld3D(mode, focus) {
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function sphere(x, y, z, r, color, opts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 11, 8), mat(color, opts)); // v5.52
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7), mat(color, opts)); // v5.52
     m.position.set(x, y, z); scene.add(m); return m;
   }
   // v5.28: micro-dettagli low-poly (icosaedro 80 tri vs sfera 352): stessa
@@ -5436,7 +5436,7 @@ function openWorld3D(mode, focus) {
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function sculptedOrb(x, y, z, r, color, emissive) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), // v5.54 orb scolpiti glossy leggeri
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), // v5.54 orb scolpiti glossy leggeri
       mat(color, emissive ? { emissive, roughness: 0.18, metalness: 0.12 } : { roughness: 0.18, metalness: 0.08 })); // v5.53 orb scolpiti più glossy
     m.position.set(x, y, z); m.scale.y = 0.82; scene.add(m); return m;
   }
@@ -7173,7 +7173,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 16, 9), // v5.55 cielo più leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 14, 8), // v5.55 cielo più leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
@@ -7241,7 +7241,8 @@ function openWorld3D(mode, focus) {
        di riflesso caldo sotto lampioni/bancarelle dipinte nella stessa
        texture; la roughness sotto le rende davvero lucide con l'ambiente. */
     const groundPuddles = [[-4.6, 8.8, 2.2], [4.8, 7.4, 2.5], [-11.5, 1.8, 2.0], [11.8, 0.6, 2.3],
-      [-6.2, -4.2, 2.4], [6.4, -3.6, 2.1], [0, -12.8, 2.6], [-13.5, -7.5, 1.8], [13.8, 12.8, 1.9]];
+      [-6.2, -4.2, 2.4], [6.4, -3.6, 2.1], [0, -12.8, 2.6], [-13.5, -7.5, 1.8], [13.8, 12.8, 1.9],
+      [-2.8, 12.6, 1.7], [3.1, 11.8, 1.55], [-14.8, 5.2, 1.6], [14.6, -3.2, 1.7], [-4.2, -10.6, 1.65], [5.0, -10.2, 1.5]]; // v5.60 pozze bagnate più fitte concept
     for (const [ix, iz, ir] of groundPuddles) {
       const [cx, cy] = worldToCanvas(ix, iz);
       const pg = gg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
@@ -7252,17 +7253,17 @@ function openWorld3D(mode, focus) {
       gg.strokeStyle = 'rgba(255,214,160,.34)'; gg.lineWidth = 2;
       gg.beginPath(); gg.ellipse(cx, cy, ir * 19, ir * 10, ix * 0.08, 0.25, Math.PI * 1.25); gg.stroke();
     }
-    const warmStreaks = [[-13,11],[13,11],[-13,-6],[13,-6],[-9.4,12.5],[9.4,12.5],[-15.2,7],[15.2,7],[0,13.5],[-8.5,-2.5]];
+    const warmStreaks = [[-13,11],[13,11],[-13,-6],[13,-6],[-9.4,12.5],[9.4,12.5],[-15.2,7],[15.2,7],[0,13.5],[-8.5,-2.5],[-16,-8],[16,-8],[8.5,2.5],[-3.85,7.6],[3.85,7.6]]; // v5.60 riflessi caldi più densi
     for (const [sx, sz] of warmStreaks) {
       const [cx, cy] = worldToCanvas(sx, sz);
       const towardCenter = Math.atan2(center - cy, center - cx);
-      for (let i = 0; i < 5; i++) {
-        const d = 18 + i * 24;
+      for (let i = 0; i < 7; i++) { // v5.60 scie riflesso più lunghe
+        const d = 16 + i * 21;
         const px = cx + Math.cos(towardCenter) * d;
         const py = cy + Math.sin(towardCenter) * d;
-        gg.fillStyle = `rgba(255,${166 + i * 8},82,${0.42 - i * 0.06})`;
+        gg.fillStyle = `rgba(255,${166 + i * 7},82,${0.46 - i * 0.052})`;
         gg.beginPath();
-        gg.ellipse(px, py, 42 - i * 4, 6, towardCenter, 0, Math.PI * 2);
+        gg.ellipse(px, py, 46 - i * 4.5, 6.5, towardCenter, 0, Math.PI * 2);
         gg.fill();
       }
     }
@@ -7365,13 +7366,13 @@ function openWorld3D(mode, focus) {
       for (const material of matCache.values()) registerEnvMaterial(material);
       for (const material of bulbMaterials.values()) registerEnvMaterial(material);
     }
-    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.015,
-      roughnessMap: roughTex, roughness: 1, metalness: 0.18,
-      envMap: envTex || undefined, envMapIntensity: 1.3 });
-    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.42 });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 44), groundMaterial); // v5.55 pavimento più leggero
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.021,
+      roughnessMap: roughTex, roughness: 1, metalness: 0.23,
+      envMap: envTex || undefined, envMapIntensity: 1.52 }); // v5.60 pavimento bagnato più riflettente
+    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.58 });
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40), groundMaterial); // v5.60 pavimento leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 32), // v5.55 neve esterna più leggera
+    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 28), // v5.60 neve esterna più leggera
       new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
     outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
     outerSnow.receiveShadow = true; scene.add(outerSnow);
@@ -7393,7 +7394,7 @@ function openWorld3D(mode, focus) {
       path.receiveShadow = true; scene.add(path);
       for (let i = 1; i <= 5; i++) {
         const t = i / 6;
-        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), stoneMaterial); // v5.50
+        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), stoneMaterial); // v5.60 pietre percorso leggere
         stone.rotation.x = -Math.PI / 2;
         stone.position.set(tx * t, 0.026, tz * t);
         stone.receiveShadow = true; scene.add(stone);
@@ -7401,7 +7402,7 @@ function openWorld3D(mode, focus) {
     }
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 10), snowPatchMaterial); // v5.50
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 8), snowPatchMaterial); // v5.60 chiazze neve leggere
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
       patch.scale.y = 0.55 + Math.random() * 0.5;
@@ -7503,9 +7504,9 @@ function openWorld3D(mode, focus) {
             g.beginPath(); g.moveTo(bx, y + 76); g.lineTo(bx, y + 118); g.stroke();
           }
           g.fillStyle = '#2f7a4a'; g.fillRect(x - 8, y + 112, 102, 12);
-          for (let f = 0; f < 7; f++) {
+          for (let f = 0; f < 9; f++) { // v5.60 fioriere balconi più dense
             g.fillStyle = ['#ff7a6b', '#ffd93b', '#ffb3d9'][f % 3];
-            g.beginPath(); g.arc(x + 4 + f * 14, y + 112, 5, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(x + 2 + f * 11, y + 112, 5, 0, Math.PI * 2); g.fill();
           }
         }
       }
@@ -7528,8 +7529,8 @@ function openWorld3D(mode, focus) {
       // nella texture esistente (zero geometrie/draw call in più).
       g.strokeStyle = 'rgba(30,20,48,.85)'; g.lineWidth = 4;
       g.beginPath(); g.moveTo(18, 624); g.quadraticCurveTo(256, 668, 494, 624); g.stroke();
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16; const bx = 18 + t * 476;
+      for (let i = 0; i <= 20; i++) { // v5.60 festoni edifici più fitti
+        const t = i / 20; const bx = 18 + t * 476;
         const by = 624 + Math.sin(t * Math.PI) * 30;
         const bulb = ['#ffd27d', '#ffb84d', '#ff9d8a', '#a8e6c9'][i % 4];
         g.fillStyle = bulb; g.beginPath(); g.arc(bx, by + 7, 6, 0, Math.PI * 2); g.fill();
@@ -7540,7 +7541,7 @@ function openWorld3D(mode, focus) {
       g.fillStyle = shopGlow; g.fillRect(96, 610, 320, 158);
       for (const px of [72, 408]) {
         g.fillStyle = '#4a3226'; g.fillRect(px, 716, 58, 34);
-        for (let f = 0; f < 6; f++) {
+        for (let f = 0; f < 8; f++) { // v5.60 fioriere vetrine più dense
           g.fillStyle = f % 2 ? '#276b3f' : '#2f7a4a';
           g.beginPath(); g.arc(px + 8 + f * 9, 714 - (f % 2) * 6, 10, 0, Math.PI * 2); g.fill();
           g.fillStyle = ['#ff7a6b', '#ffd93b', '#ffb3d9'][f % 3];
@@ -7552,9 +7553,9 @@ function openWorld3D(mode, focus) {
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
       emissiveMap.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 finestre facciate più nitide
       const material = new THREE.MeshStandardMaterial({
-        map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.72,
-        bumpMap: detailTex, bumpScale: 0.022, roughness: 0.58, metalness: 0.04,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.68
+        map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.84,
+        bumpMap: detailTex, bumpScale: 0.026, roughness: 0.52, metalness: 0.05,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.8 // v5.60 edifici caldi riflettenti concept
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
@@ -7745,7 +7746,7 @@ function openWorld3D(mode, focus) {
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
     for (const [rIn, rOut, col] of [[5.2, 5.42, 0xffe2b2], [10.4, 10.62, 0xc98a5e], [16.2, 16.45, 0x8a5a44], [20.4, 20.72, 0xdceaff]]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 36), mat(col, { roughness: 0.36 })); // v5.58 anelli glossy leggeri
+      const ring = new THREE.Mesh(new THREE.RingGeometry(rIn, rOut, 32), mat(col, { roughness: 0.3 })); // v5.60 anelli bagnati glossy leggeri
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; scene.add(ring);
     }
     for (const [x, z, ry] of [[-5.2, 7.8, 0.5], [5.4, 7.6, -0.5], [-11.8, -0.8, 1.2], [11.8, -0.4, -1.2], [-3.8, -5.8, 0.15], [4.2, -5.6, -0.15]]) {
@@ -7788,7 +7789,7 @@ function openWorld3D(mode, focus) {
       const bush2 = sphereLow(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.material = leafLightMat; bush2.scale.y = 0.7;
       const bush3 = sphereLow(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.material = leafLightMat; bush3.scale.y = 0.7;
       const capSnow = sphereLow(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35; // v5.58 neve cespuglio leggera
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 9; i++) { // v5.60 bacche cespugli più fitte
         const ba = i * 2.4;
         sphereLow(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
           0.045 * s, 0xd63a2f, { emissive: 0x8f1d14 });
@@ -7800,8 +7801,8 @@ function openWorld3D(mode, focus) {
       const px = side * 4.35;
       box(px, 0.28, pz, 1.15, 0.56, 0.62, 0x5d3a2a).material = woodMat; // v5.58 fioriere legno
       box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f).material = woodMat;
-      for (let i = 0; i < 4; i++) {
-        const fx = px - 0.42 + i * 0.28;
+      for (let i = 0; i < 5; i++) { // v5.60 fioriere più dense
+        const fx = px - 0.46 + i * 0.23;
         const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.75;
         sphereLow(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
@@ -7826,7 +7827,7 @@ function openWorld3D(mode, focus) {
       for (const bs of [-1, 1]) { const branch = cyl(x + bs * 0.34 * s, 1.72 * s, z, 0.045 * s, 0.075 * s, 0.95 * s, 0x5d3a2a, 7); branch.rotation.z = bs * -0.72; }
       const root = cyl(x, 0.14 * s, z, 0.34 * s, 0.46 * s, 0.28 * s, 0x5d3a2a, 9); root.scale.z = 0.9;
       const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 8; i++) { // v5.60 luci/bacche chiome più fitte
         const ba = i * 1.7 + x;
         sphereLow(x + Math.cos(ba) * 1.02 * s, (2.1 + (i % 3) * 0.34) * s, z + Math.sin(ba) * 1.02 * s,
           0.05 * s, 0xffd27d, { emissive: 0xcc8f1a });
@@ -7890,15 +7891,15 @@ function openWorld3D(mode, focus) {
     ];
     borderClusters.forEach(([x, z, s], idx) => {
       const greens = [0x1e5a38, 0x276b3f, 0x2f7a4a, 0x3f9142];
-      for (let i = 0; i < 6; i++) {
-        const ox = ((i % 3) - 1) * 0.46 * s;
-        const oz = (i < 3 ? -0.3 : 0.36) * s;
+      for (let i = 0; i < 8; i++) { // v5.60 grappoli bordo più densi
+        const ox = ((i % 4) - 1.5) * 0.38 * s;
+        const oz = (i < 4 ? -0.32 : 0.38) * s;
         const tuft = sphereLow(x + ox, (0.42 + (i % 3) * 0.13) * s, z + oz,
           (0.5 - (i % 3) * 0.05) * s, greens[(idx + i) % greens.length]);
         tuft.scale.y = 0.72;
       }
       const snow = sphereLow(x, 0.82 * s, z, 0.42 * s, 0xeaf2ff); snow.scale.y = 0.3;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 7; i++) { // v5.60 fiori bordo più fitti
         const a = idx * 1.37 + i * 2.25;
         sphereLow(x + Math.cos(a) * 0.62 * s, (0.55 + (i % 3) * 0.16) * s,
           z + Math.sin(a) * 0.55 * s, 0.045 * s,
@@ -7908,7 +7909,7 @@ function openWorld3D(mode, focus) {
       if (s >= 1) block(x, z, 0.72 * s, 0.62 * s);
     });
     // Erba/fiori bassi ai piedi di fioriere e siepi: densità senza ostacoli.
-    for (const side of [-1, 1]) for (const gz of [8.4, 5.0, 1.6, -1.8, -5.2]) {
+    for (const side of [-1, 1]) for (const gz of [8.4, 6.7, 5.0, 3.3, 1.6, -0.1, -1.8, -3.5, -5.2]) { // v5.60 erba/fiori viale più densi
       for (let i = 0; i < 3; i++) {
         const gx = side * (4.95 + i * 0.34);
         const blade = sphereLow(gx, 0.18, gz + (i - 1) * 0.28, 0.16, i % 2 ? 0x1e5a38 : 0x276b3f);
@@ -9741,9 +9742,9 @@ function openWorld3D(mode, focus) {
         anim.speed += ((moving ? 0.95 : 0) - anim.speed) * Math.min(1, safeDt * 5.5);
         if (anim.speed > 0.03) anim.walkPhase += safeDt * (2.4 + anim.speed * 5.6);
         const speedFactor = Math.max(0, Math.min(1, anim.speed / 0.95));
-        const breath = Math.sin(t * 1.55 + a.phase);
+        const breath = Math.sin(t * 1.72 + a.phase); // v5.60 respiro robot più vivo
         const breathSlow = Math.sin(t * 0.62 + a.phase * 1.7);
-        const walkBob = Math.abs(Math.sin(anim.walkPhase)) * 0.058 * speedFactor;
+        const walkBob = Math.abs(Math.sin(anim.walkPhase)) * 0.066 * speedFactor; // v5.60 bob camminata più leggibile
         const concertBounce = a.kind === 'concertRobot'
           ? Math.abs(Math.sin(beat + a.phase)) * 0.11
           : a.kind === 'bandRobot'
@@ -9768,7 +9769,7 @@ function openWorld3D(mode, focus) {
           a.legs[1].rotation.z = -0.025 + weightShift;
         }
         if (a.headGroup) {
-          a.headGroup.rotation.y = Math.sin(t * 0.72 + a.phase) * (moving ? 0.07 : 0.17)
+          a.headGroup.rotation.y = Math.sin(t * 0.78 + a.phase) * (moving ? 0.08 : 0.19) // v5.60 sguardo robot più vivo
             + breathSlow * 0.035 * (1 - speedFactor);
           a.headGroup.rotation.z = Math.sin(t * 1.15 + a.phase) * 0.038
             + Math.sin(anim.walkPhase) * 0.025 * speedFactor;
@@ -9816,7 +9817,7 @@ function openWorld3D(mode, focus) {
             a.arms[1].rotation.x = -Math.sin(t * 3.4 + a.phase) * 0.95;
             a.arms[0].rotation.z = -0.38; a.arms[1].rotation.z = 0.38;
           } else {
-            const armSwing = Math.sin(anim.walkPhase) * 0.58 * speedFactor
+            const armSwing = Math.sin(anim.walkPhase) * 0.64 * speedFactor // v5.60 swing braccia più leggibile
               + breath * 0.055 * (1 - speedFactor);
             a.arms[0].rotation.x = -armSwing - 0.06;
             a.arms[1].rotation.x = armSwing - 0.06;
