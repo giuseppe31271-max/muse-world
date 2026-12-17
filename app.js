@@ -1995,7 +1995,7 @@ const MUSE_WORLD_MAP = {
   kitchenDistrict: { minX: 28, maxX: 50, minZ: -18, maxZ: 4, centerX: 39, centerZ: -7 },
   forestCorridor: { ax: 39, az: -14, bx: 39, bz: -28, halfWidth: 2.6 },
   forestDistrict: { minX: 28, maxX: 50, minZ: -42, maxZ: -22, centerX: 39, centerZ: -32 },
-  lakeCorridor: { ax: -12, az: 12.5, bx: -34, bz: 18, halfWidth: 2.7 },
+  lakeCorridor: { ax: -12, az: 12.5, bx: -30.8, bz: 19, halfWidth: 2.7 },
   lakeDistrict: { minX: -50, maxX: -30, minZ: 6, maxZ: 32, centerX: -40, centerZ: 19 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
@@ -5202,20 +5202,33 @@ function openWorld3D(mode, focus) {
     scene.add(spr); return spr;
   }
   const matCache = new Map();
-  const mat = (color, opts) => {
-    if (!opts || (!opts.emissive && !opts.transparent)) {
-      if (!matCache.has(color)) {
-        matCache.set(color, new THREE.MeshStandardMaterial({
-          color, roughness: 0.60, metalness: 0.08,
-          bumpMap: detailTex, bumpScale: 0.018, envMapIntensity: 0.55
-        }));
-      }
-      return matCache.get(color);
+  const registerEnvMaterial = (material) => {
+    if (!dayNight.envTexture || material.envMap || material.transparent || material.fog === false) return;
+    material.envMap = dayNight.envTexture;
+    material.envMapIntensity = material.roughness < 0.35 ? 0.85 : 0.38;
+    material.needsUpdate = true;
+    if (!material.userData.envRegistered) {
+      material.userData.envRegistered = true;
+      dayNight.envMaterials.push({ material, scale: material.roughness < 0.35 ? 0.85 : 0.38 });
     }
-    return new THREE.MeshStandardMaterial({
-      color, roughness: 0.5, metalness: 0.06,
-      bumpMap: detailTex, bumpScale: 0.01, ...(opts || {})
-    });
+  };
+  const mat = (color, opts) => {
+    const o = opts || {};
+    const key = [color, o.emissive || 0, o.roughness ?? '', o.metalness ?? '',
+      o.transparent ? 1 : 0, o.opacity ?? 1, o.fog === false ? 0 : 1,
+      o.side ?? '', o.polygonOffset ? 1 : 0].join('|');
+    if (!matCache.has(key)) {
+      const material = new THREE.MeshStandardMaterial({
+        color, roughness: o.emissive || o.transparent ? 0.5 : 0.60,
+        metalness: o.emissive || o.transparent ? 0.06 : 0.08,
+        bumpMap: detailTex, bumpScale: o.emissive || o.transparent ? 0.01 : 0.018,
+        envMapIntensity: 0.55, ...o
+      });
+      material.userData.sharedMat = true;
+      matCache.set(key, material);
+      registerEnvMaterial(material);
+    }
+    return matCache.get(key);
   };
   /* v5.33 performance: le lampadine pulsano solo nel materiale, quindi
      condividono 4 fasi per colore e restano statiche/fondibili. Prima ogni
@@ -5229,7 +5242,7 @@ function openWorld3D(mode, focus) {
         color, emissive, roughness: 0.5, metalness: 0.06,
         bumpMap: detailTex, bumpScale: 0.01
       });
-      material.userData.mergeKey = `bulb-${key}`;
+      material.userData.mergeKey = `bulb-${key}`; material.userData.sharedMat = true;
       bulbMaterials.set(key, material);
       animated.push({ obj: { material }, kind: 'bulb', phase: phaseBucket * Math.PI / 2 });
     }
@@ -5276,8 +5289,9 @@ function openWorld3D(mode, focus) {
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function sculptedOrb(x, y, z, r, color, emissive) {
-    const m = sphere(x, y, z, r, color, emissive ? { emissive, roughness: 0.22, metalness: 0.12 } : { roughness: 0.28, metalness: 0.08 });
-    m.scale.y = 0.82; return m;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9),
+      mat(color, emissive ? { emissive, roughness: 0.22, metalness: 0.12 } : { roughness: 0.28, metalness: 0.08 }));
+    m.position.set(x, y, z); m.scale.y = 0.82; scene.add(m); return m;
   }
   function stringLights(x1, y1, z1, x2, y2, z2, sag) {
     const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
@@ -5309,7 +5323,7 @@ function openWorld3D(mode, focus) {
     for (let i = 0; i < 58; i++) {
       const t = i / 58; const a = t * Math.PI * 8.5 + 0.6;
       const r = (1.24 - t * 0.82) * scale;
-      sphere(x + Math.cos(a) * r, (0.78 + t * 3.0) * scale, z + Math.sin(a) * r,
+      sphereLow(x + Math.cos(a) * r, (0.78 + t * 3.0) * scale, z + Math.sin(a) * r,
         (0.045 + (i % 4) * 0.008) * scale, garlandColors[i % garlandColors.length],
         { emissive: garlandColors[i % garlandColors.length], roughness: 0.32, metalness: 0.18 });
     }
@@ -6107,6 +6121,15 @@ function openWorld3D(mode, focus) {
   }
   function gSphereLow(parent, x, y, z, r, color, opts) {
     return gAdd(parent, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(color, opts)), x, y, z);
+  }
+  function gSculptedTrim(parent, x, y, z, len, ry, color = 0xffe9a8, r = 0.08) {
+    const m = gCyl(parent, x, y, z, r, r, len, color, 10);
+    m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
+  }
+  function gSculptedOrb(parent, x, y, z, r, color, emissive) {
+    const m = gSphereLow(parent, x, y, z, r, color,
+      emissive ? { emissive, roughness: 0.22, metalness: 0.12 } : { roughness: 0.28, metalness: 0.08 });
+    m.scale.y = 0.82; return m;
   }
   function gCone(parent, x, y, z, r, h, color, seg) {
     return gAdd(parent, new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), mat(color)), x, y, z);
@@ -7130,9 +7153,11 @@ function openWorld3D(mode, focus) {
       robotVisorMaterial.envMap = envTex;
       robotVisorMaterial.needsUpdate = true;
       dayNight.envMaterials.push({ material: robotVisorMaterial, scale: 1.35 });
+      for (const material of matCache.values()) registerEnvMaterial(material);
+      for (const material of bulbMaterials.values()) registerEnvMaterial(material);
     }
-    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: groundTex, bumpScale: 0.025,
-      roughnessMap: roughTex, roughness: 1, metalness: 0.28,
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.015,
+      roughnessMap: roughTex, roughness: 1, metalness: 0.18,
       envMap: envTex || undefined, envMapIntensity: 1.3 });
     if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.42 });
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72), groundMaterial);
@@ -7148,8 +7173,8 @@ function openWorld3D(mode, focus) {
        il merge statico li fonde in poche draw call. */
     const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.38, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     if (envTex) dayNight.envMaterials.push({ material: pathMaterial, scale: 0.75 });
-    const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06 });
-    const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95 });
+    const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2 });
+    const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
       const len = Math.hypot(tx, tz);
       const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len), pathMaterial);
@@ -7347,17 +7372,10 @@ function openWorld3D(mode, focus) {
           0.42, 1.0, 0.42, 0x7a4a3a);
         chimney.castShadow = true;
       }
-      const facade = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.42, h),
-        facadeMaterial(buildingColors[i % buildingColors.length], i % 5)
-      );
-      facade.position.set(x * 0.925, h / 2, z * 0.925);
-      facade.lookAt(0, h / 2, 0);
-      facade.receiveShadow = true;
-      scene.add(facade);
+      // v5.41: niente piano facciata duplicato sopra il volume (overdraw mobile).
       if (i % 4 === 1) {
         const awning = box(x * 0.895, 1.05, z * 0.895, 2.7, 0.12, 0.85, i % 8 ? 0xd63a2f : 0x2f7a4a);
-        awning.lookAt(0, 1.05, 0); awning.rotation.x = -0.28;
+        awning.lookAt(0, 1.05, 0); awning.rotateX(-0.28);
       }
       /* v5.28 architettura 3D: balconi veri con ringhiera, fioriere al
          davanzale, insegna a bandiera e dormer sul tetto. Tutto statico con
@@ -7535,7 +7553,7 @@ function openWorld3D(mode, focus) {
       const capSnow = sphere(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35;
       for (let i = 0; i < 7; i++) {
         const ba = i * 2.4;
-        sphere(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
+        sphereLow(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
           0.045 * s, 0xd63a2f, { emissive: 0x8f1d14 });
       }
       block(x, z, 0.8 * s, 0.8 * s);
@@ -7547,8 +7565,8 @@ function openWorld3D(mode, focus) {
       box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f);
       for (let i = 0; i < 4; i++) {
         const fx = px - 0.42 + i * 0.28;
-        const tuft = sphere(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.75;
-        sphere(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
+        const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.scale.y = 0.75;
+        sphereLow(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
       }
       block(px, pz, 0.62, 0.38);
@@ -7580,8 +7598,8 @@ function openWorld3D(mode, focus) {
         const tuft = sphereLow(hx, 0.78, hz - 0.9 + i * 0.6, 0.3, i % 2 ? 0x276b3f : 0x2f7a4a);
         tuft.scale.y = 0.62;
       }
-      const snowTop = box(hx, 0.92, hz, 0.5, 0.07, 2.3, 0xeaf2ff);
-      snowTop.rotation.z = side * 0.04;
+      const snowTop = cyl(hx, 0.92, hz, 0.09, 0.09, 2.3, 0xeaf2ff, 8);
+      snowTop.rotation.x = Math.PI / 2; snowTop.rotation.z = side * 0.04;
     }
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + 0.32;
@@ -7637,7 +7655,7 @@ function openWorld3D(mode, focus) {
         tuft.scale.y = 0.72;
       }
       const snow = sphereLow(x, 0.82 * s, z, 0.42 * s, 0xeaf2ff); snow.scale.y = 0.3;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 5; i++) {
         const a = idx * 1.37 + i * 2.25;
         sphereLow(x + Math.cos(a) * 0.62 * s, (0.55 + (i % 3) * 0.16) * s,
           z + Math.sin(a) * 0.55 * s, 0.045 * s,
@@ -7952,7 +7970,7 @@ function openWorld3D(mode, focus) {
       const roadNormal = { x: -roadDz / roadLen, z: roadDx / roadLen };
       // Terreno esterno continuo: strada e quartiere non galleggiano nel vuoto.
       const outerTerrain = new THREE.Mesh(new THREE.PlaneGeometry(190, 150),
-        new THREE.MeshStandardMaterial({ color: 0xcfe0d8, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.96 }));
+        new THREE.MeshStandardMaterial({ color: 0x8fa89a, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.96 }));
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
@@ -7963,7 +7981,7 @@ function openWorld3D(mode, focus) {
         cap.position.set(hx, hh * 0.82, hz); cap.rotation.y = hill.rotation.y; scene.add(cap);
       }
       // Fondo stradale, carreggiata in ciottoli e bordi leggibili.
-      for (const [width, y, color, opacity] of [[7.4, 0.018, 0x3d4a43, 1], [6.2, 0.032, 0x8a6a4a, 1], [5.2, 0.044, 0xc9a06b, 0.92]]) {
+      for (const [width, y, color, opacity] of [[7.4, 0.018, 0x3d4a43, 1], [6.2, 0.032, 0x8a6a4a, 1], [5.2, 0.044, 0xc9a06b, 1]]) {
         const road = new THREE.Mesh(new THREE.PlaneGeometry(width, roadLen + 2.4),
           new THREE.MeshStandardMaterial({ color, bumpMap: detailTex, bumpScale: 0.025,
             roughness: 0.94, transparent: opacity < 1, opacity, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -8071,6 +8089,10 @@ function openWorld3D(mode, focus) {
       dBox(7, 1.0, -9.05, 1.35, 2.0, 0.1, 0x5d3a2a);
       dBox(5.25, 1.55, -9.04, 0.95, 0.95, 0.08, 0xffd27d, { emissive: 0xffc46b });
       dBox(8.75, 1.55, -9.04, 0.95, 0.95, 0.08, 0xffd27d, { emissive: 0xffc46b });
+      gSculptedTrim(district, DX + 7, 2.48, DZ - 9.02, 5.2, 0, 0xffe9a8, 0.08);
+      gSculptedOrb(district, DX + 4.55, 2.48, DZ - 9.02, 0.16, 0xfff3df);
+      gSculptedOrb(district, DX + 9.45, 2.48, DZ - 9.02, 0.16, 0xfff3df);
+      gSculptedTrim(district, DX + 2.8, 2.22, DZ - 9.18, 3.0, 0, 0xffe9a8, 0.07);
       dSign(7, 2.05, -8.76, 3.3, 0.72, '🧺 Dispensa comune', 'il raccolto è di tutti', 0);
       block(DX + 7, DZ - 10.45, 2.7, 1.45);
       // Cassette statiche davanti alla dispensa; contenuto dinamico vero.
@@ -8106,6 +8128,7 @@ function openWorld3D(mode, focus) {
         block(DX - 11, DZ + side * 2.35, 0.42, 0.42);
       }
       dBox(-11, 3.35, 0, 0.28, 0.28, 5.2, 0x7a5638);
+      gSculptedTrim(district, DX - 11, 3.55, DZ, 5.2, Math.PI / 2, 0xffe9a8, 0.07);
       dSign(-11.35, 4.15, 0, 4.8, 1.0, '🌱 Quartiere Orto', 'sei aiuole · dispensa comune', -Math.PI / 2);
       zone(DX - 9.5, DZ, 3.6, '🌱 Quartiere Orto: sei aiuole grandi, acqua, attrezzi e dispensa comune. Lo stato delle colture è quello vero del server.');
       zone(DX, DZ, 4.6, '🌿 Viale dell’Orto Comune: a nord le aiuole 1–3, a sud le aiuole 4–6. Ogni pianta visibile corrisponde a una semina vera.');
@@ -8115,6 +8138,9 @@ function openWorld3D(mode, focus) {
       for (const [tx, tz, s] of [[-10, -10.6, 1], [10, -10.6, 1.1], [-10, 10.7, 1.05], [10, 10.7, 0.95], [-3.55, 10.6, 0.85], [3.55, 10.6, 0.9]]) {
         dCyl(tx, 0.75 * s, tz, 0.16 * s, 0.22 * s, 1.5 * s, 0x5d3a2a, 9);
         const crown = dSphere(tx, 2.05 * s, tz, 1.05 * s, 0x2e6b4a); crown.scale.y = 1.18;
+        const blobA = gSphereLow(district, DX + tx + 0.62 * s, 1.82 * s, DZ + tz + 0.28 * s, 0.62 * s, 0x3f9142); blobA.scale.y = 0.9;
+        const blobB = gSphereLow(district, DX + tx - 0.58 * s, 1.92 * s, DZ + tz - 0.24 * s, 0.58 * s, 0x276b3f); blobB.scale.y = 0.9;
+        gSculptedOrb(district, DX + tx, 3.08 * s, DZ + tz, 0.16 * s, 0xfff3df);
         const snowCap = dSphere(tx, 2.72 * s, tz, 0.72 * s, 0xffffff); snowCap.scale.y = 0.42;
         block(DX + tx, DZ + tz, 0.62 * s, 0.62 * s);
       }
@@ -8172,7 +8198,7 @@ function openWorld3D(mode, focus) {
             if (obj.geometry) obj.geometry.dispose();
             if (obj.material) {
               if (obj.material.map) obj.material.map.dispose();
-              obj.material.dispose();
+              if (!obj.material.userData.sharedMat) obj.material.dispose();
             }
           });
           gardenDynamicGroup.remove(child);
@@ -8367,6 +8393,9 @@ function openWorld3D(mode, focus) {
         kBox(-6, 1.15, -2.68, 1.5, 2.3, 0.12, 0x6e4f36);
         kBox(-9.2, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
         kBox(-2.8, 2.0, -2.68, 1.35, 1.15, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        gSculptedTrim(district, KX - 6, 3.42, KZ - 2.68, 9.5, 0, 0xffe9a8, 0.09);
+        gSculptedOrb(district, KX - 10.55, 3.42, KZ - 2.68, 0.18, 0xfff3df);
+        gSculptedOrb(district, KX - 1.45, 3.42, KZ - 2.68, 0.18, 0xfff3df);
         kSign(-6, 3.05, -2.55, 5.2, 0.95, '🍳 Cucina Comune', 'dal raccolto al piatto', 0);
         block(KX - 6, KZ - 6, 4.9, 3.4);
         // Forno esterno: cupola, bocca con fuoco emissivo, camino e legna.
@@ -8425,6 +8454,9 @@ function openWorld3D(mode, focus) {
         for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [-10,-3.5,0.9]]) {
           kCyl(tx, 0.75 * sc, tz, 0.16 * sc, 0.22 * sc, 1.5 * sc, 0x5d3a2a, 9);
           const crown = kSphere(tx, 2.05 * sc, tz, 1.05 * sc, 0x2e6b4a); crown.scale.y = 1.18;
+          const blobA = gSphereLow(district, KX + tx + 0.62 * sc, 1.82 * sc, KZ + tz + 0.28 * sc, 0.62 * sc, 0x3f9142); blobA.scale.y = 0.9;
+          const blobB = gSphereLow(district, KX + tx - 0.58 * sc, 1.92 * sc, KZ + tz - 0.24 * sc, 0.58 * sc, 0x276b3f); blobB.scale.y = 0.9;
+          gSculptedOrb(district, KX + tx, 3.08 * sc, KZ + tz, 0.16 * sc, 0xfff3df);
           const snowCap = kSphere(tx, 2.72 * sc, tz, 0.72 * sc, 0xffffff); snowCap.scale.y = 0.42;
           block(KX + tx, KZ + tz, 0.62 * sc, 0.62 * sc);
         }
@@ -8445,7 +8477,7 @@ function openWorld3D(mode, focus) {
               if (obj.geometry) obj.geometry.dispose();
               if (obj.material) {
                 if (obj.material.map) obj.material.map.dispose();
-                obj.material.dispose();
+                if (!obj.material.userData.sharedMat) obj.material.dispose();
               }
             });
             kitchenDynamicGroup.remove(child);
@@ -8520,6 +8552,9 @@ function openWorld3D(mode, focus) {
         kBox(7.7, 1.05, -5.22, 1.35, 2.1, 0.12, 0x5d3a2a);
         kBox(6.15, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
         kBox(9.25, 1.85, -5.22, 1.05, 1.0, 0.1, 0xffd27d, { emissive: 0xffc46b });
+        gSculptedTrim(district, KX + 7.7, 2.92, KZ - 5.22, 4.9, 0, 0xffe9a8, 0.08);
+        gSculptedOrb(district, KX + 5.35, 2.92, KZ - 5.22, 0.16, 0xfff3df);
+        gSculptedOrb(district, KX + 10.05, 2.92, KZ - 5.22, 0.16, 0xfff3df);
         kSign(7.7, 2.48, -4.82, 4.15, 0.72, '🪚 Falegnameria Comune', 'dalla legna agli oggetti', 0);
         block(KX + 7.7, KZ - 7.6, 2.65, 2.5);
         // Banco falegname con morsa, sega, martello, pialla e assi.
@@ -8561,7 +8596,7 @@ function openWorld3D(mode, focus) {
               if (obj.geometry) obj.geometry.dispose();
               if (obj.material) {
                 if (obj.material.map) obj.material.map.dispose();
-                obj.material.dispose();
+                if (!obj.material.userData.sharedMat) obj.material.dispose();
               }
             });
             carpentryDynamicGroup.remove(child);
@@ -8687,6 +8722,9 @@ function openWorld3D(mode, focus) {
         // Deposito legna comune vicino all'ingresso.
         fBox(7.6, 0.55, 7.8, 5.4, 1.1, 2.6, 0x8a6844);
         const depotRoof = fBox(7.6, 1.32, 7.8, 5.9, 0.2, 3.1, 0x5d3a2a); depotRoof.rotation.z = -0.04;
+        gSculptedTrim(district, FX + 7.6, 1.48, FZ + 6.42, 5.4, 0, 0xffe9a8, 0.08);
+        gSculptedOrb(district, FX + 5.05, 1.48, FZ + 6.42, 0.16, 0xfff3df);
+        gSculptedOrb(district, FX + 10.15, 1.48, FZ + 6.42, 0.16, 0xfff3df);
         fSign(7.6, 2.05, 6.35, 4.2, 0.78, '🪵 Legna comune', 'materiale per costruire', 0);
         block(FX + 7.6, FZ + 7.8, 2.85, 1.45);
         zone(FX + 7.6, FZ + 5.2, 3.2, '🪵 Deposito legna comune: le cataste visibili sono la quantità vera del server.');
@@ -8718,7 +8756,7 @@ function openWorld3D(mode, focus) {
               if (obj.geometry) obj.geometry.dispose();
               if (obj.material) {
                 if (obj.material.map) obj.material.map.dispose();
-                obj.material.dispose();
+                if (!obj.material.userData.sharedMat) obj.material.dispose();
               }
             });
             forestDynamicGroup.remove(child);
@@ -8947,8 +8985,9 @@ function openWorld3D(mode, focus) {
     // Sentiero di pietre scolpite dal varco ovest al lago.
     for (let i = 0; i <= 22; i++) {
       const t = i / 22;
-      const x = -12 + (-34 + 12) * t + Math.sin(t * Math.PI * 2) * 0.7;
-      const z = 12.5 + (18 - 12.5) * t + Math.cos(t * Math.PI) * 0.5;
+      const taper = Math.sin(Math.min(1, t * 1.15) * Math.PI);
+      const x = -12 + (-30.8 + 12) * t + Math.sin(t * Math.PI * 2) * 0.7 * taper;
+      const z = 12.5 + (19 - 12.5) * t + Math.cos(t * Math.PI) * 0.5 * taper;
       const stone = cyl(x, 0.045, z, 1.15 - (i % 3) * 0.12, 1.28 - (i % 3) * 0.12, 0.09, i % 2 ? 0x8a6a58 : 0x9a7a5e, 18);
       stone.scale.z = 0.72; stone.rotation.y = t * 2.4;
       if (i % 4 === 0) {
@@ -8972,7 +9011,7 @@ function openWorld3D(mode, focus) {
     for(let i=0;i<90;i++){wg.fillStyle=`rgba(255,220,170,${.05+wrnd()*.16})`;wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
     const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding;
     const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 56),
-      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.06, metalness: 0.05, clearcoat:1, clearcoatRoughness:0.06, emissive: 0x0a2748, envMapIntensity: 1.35, transparent: true, opacity: 0.97 }));
+      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.06, metalness: 0.05, clearcoat:1, clearcoatRoughness:0.06, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 1.35, transparent: true, opacity: 0.97 }));
     water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
     water.userData.noMerge = true; scene.add(water);
     // Bordo schiuma sottile solo riva, non anelli concentrici.
@@ -8991,16 +9030,22 @@ function openWorld3D(mode, focus) {
       const seg = cyl(x, 0.06, z, 0.85, 0.95, 0.08, 0x3a8ac4, 16); seg.scale.z = 0.62; seg.rotation.y = -0.5;
       if (i % 3 === 0) sculptedOrb(x + 0.9, 0.22, z + 0.8, 0.28, 0x8a8fa8);
     }
-    // Pontile v5.40 collegato alla riva: rampa est a terra, travi continue, pali in acqua.
-    for (let i = 0; i < 10; i++) {
-      const px=-31.55-i*0.68; const py=i<3?0.10+i*0.055:0.27;
-      const plank=box(px, py, 19, 0.62, 0.13, 2.05, i % 2 ? 0x8a5a3a : 0xa06a42);
-      if(i<3) plank.rotation.z=0.075;
-      box(px, py-0.10, 18.12, 0.58, 0.10, 0.16, 0x5d3a2a);
-      box(px, py-0.10, 19.88, 0.58, 0.10, 0.16, 0x5d3a2a);
+    // Pontile v5.41: passerella continua e allineata sentiero->pontile (asse z=19).
+    // Tavole fitte senza gradini disallineati, longheroni laterali continui.
+    for (let i = 0; i < 14; i++) {
+      const px = -30.55 - i * 0.58;
+      const py = i < 4 ? 0.10 + i * 0.045 : 0.27;
+      box(px, py, 19, 0.56, 0.13, 2.05, i % 2 ? 0x8a5a3a : 0xa06a42);
     }
-    // Soglia pietra/legno dove sentiero incontra rampa: nessun salto visivo.
-    const sill=cyl(-31.15,0.07,19,0.85,0.95,0.14,0x9a7a5e,18); sill.scale.z=1.25;
+    for (const side of [-0.88, 0.88]) {
+      const beam = box(-34.35, 0.16, 19 + side, 8.3, 0.16, 0.18, 0x5d3a2a);
+      beam.rotation.z = 0.018;
+      const rampBeam = box(-30.35, 0.08, 19 + side, 1.7, 0.14, 0.18, 0x6e4f36);
+      rampBeam.rotation.z = 0.06;
+    }
+    // Soglia larga centrata sull'asse: ultima pietra sentiero = prima tavola.
+    const sill = box(-30.15, 0.055, 19, 1.15, 0.11, 2.3, 0x9a7a5e);
+    sill.rotation.y = 0;
     for (const side of [-0.92, 0.92]) {
       sculptedTrim(-34.6, 0.82, 19 + side, 6.4, 0, 0x5d3a2a, 0.06);
       for (let i = 0; i < 7; i++) cyl(-31.7 - i * 1.02, 0.42, 19 + side, 0.065, 0.085, 0.95, 0x5d3a2a, 8);
@@ -9034,6 +9079,40 @@ function openWorld3D(mode, focus) {
       sculptedOrb(x, 3.25 * s, z, 0.16 * s, 0xfff3df);
       block(x, z, 0.55 * s, 0.55 * s);
     }
+    // Cascata in fondo al lago (ovest): scogliera scolpita, velo animato, schiuma.
+    {
+      for (const [x,y,z,r,col] of [[-50.6,2.2,15.2,2.6,0x46506e],[-51.2,3.4,19,3.2,0x39445f],[-50.6,2.2,22.8,2.6,0x46506e],[-49.8,4.6,16.4,1.9,0x525e7c],[-49.8,4.6,21.6,1.9,0x525e7c],[-50.2,5.6,19,2.2,0x424e6c]]) {
+        const rock = sphereLow(x,y,z,r,col); rock.scale.set(0.82,1.05,1);
+      }
+      for (const [x,y,z] of [[-49.6,6.9,16.2],[-50,7.4,19],[-49.6,6.9,21.8]]) {
+        const cap = sphereLow(x,y,z,1.15,0xf4ecff); cap.scale.y=0.38;
+        const blob = sphereLow(x+0.7,y-0.55,z,0.72,0x2e7a4a); blob.scale.y=0.8;
+      }
+      const fc=document.createElement('canvas'); fc.width=128; fc.height=256; const fg=fc.getContext('2d');
+      const fgrad=fg.createLinearGradient(0,0,128,0); fgrad.addColorStop(0,'rgba(120,200,255,.25)'); fgrad.addColorStop(.5,'rgba(230,248,255,.95)'); fgrad.addColorStop(1,'rgba(120,200,255,.25)');
+      fg.fillStyle=fgrad; fg.fillRect(0,0,128,256);
+      let fseed=19; const frnd=()=>{fseed=(fseed*1664525+1013904223)>>>0;return fseed/4294967296;};
+      for(let i=0;i<90;i++){fg.strokeStyle=`rgba(255,255,255,${.25+frnd()*.6})`;fg.lineWidth=1+frnd()*2.5;const x=8+frnd()*112;fg.beginPath();fg.moveTo(x,frnd()*40);fg.lineTo(x+(frnd()-.5)*8,180+frnd()*76);fg.stroke();}
+      const fallTex=new THREE.CanvasTexture(fc); fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping; fallTex.encoding=THREE.sRGBEncoding;
+      for (const [w,x,z,op] of [[4.2,-48.35,19,0.96],[2.0,-48.15,16.9,0.82],[2.0,-48.15,21.1,0.82]]) {
+        const fall=new THREE.Mesh(new THREE.PlaneGeometry(w,7.3,1,8),
+          new THREE.MeshBasicMaterial({map:fallTex.clone(),color:0xa8dcff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
+        fall.material.map.wrapS=fall.material.map.wrapT=THREE.RepeatWrapping; fall.material.map.needsUpdate=true;
+        fall.position.set(x,3.75,z); fall.rotation.y=Math.PI/2; fall.rotation.x=0.06; fall.userData.noMerge=true; fall.renderOrder=3; scene.add(fall);
+        animated.push({obj:fall,kind:'waterfall',phase:z});
+      }
+      const lip=cyl(-48.3,7.28,19,0.28,0.28,4.6,0xeaf7ff,12); lip.rotation.x=Math.PI/2; lip.scale.y=1;
+      for (let i=0;i<14;i++) {
+        const foamBall=sphereLow(-48.2+(i%3)*0.35,0.22,16.7+i*0.36,0.34+(i%4)*0.07,0xeaf7ff,{emissive:0x9fd8ff});
+        foamBall.scale.y=0.42;
+      }
+      for (const [x,z,sc] of [[-47.8,17.4,2.6],[-47.6,19,3.4],[-47.8,20.6,2.6]]) {
+        const mist=glowSprite(x,0.85,z,sc,0.34); mist.material.color.set(0xcfeaff);
+        animated.push({obj:mist,kind:'mist',phase:z,baseY:0.85});
+      }
+      block(-50,19,1.6,4.6);
+      zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
+    }
     // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
     for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
       const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), mat(0x4a5a8a, { roughness: 0.9 }));
@@ -9066,9 +9145,17 @@ function openWorld3D(mode, focus) {
       if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
           && obj.geometry.attributes.position) {
-        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness, obj.material.userData && obj.material.userData.mergeKey ? obj.material.userData.mergeKey : ''].join('|');
-        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [],
-          castShadow: !(obj.material.userData && String(obj.material.userData.mergeKey || '').startsWith('bulb-')) });
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        const bb = obj.geometry.boundingBox;
+        const sx = Math.hypot(obj.matrixWorld.elements[0], obj.matrixWorld.elements[1], obj.matrixWorld.elements[2]);
+        const sy = Math.hypot(obj.matrixWorld.elements[4], obj.matrixWorld.elements[5], obj.matrixWorld.elements[6]);
+        const sz = Math.hypot(obj.matrixWorld.elements[8], obj.matrixWorld.elements[9], obj.matrixWorld.elements[10]);
+        const sizeX = (bb.max.x - bb.min.x) * sx, sizeY = (bb.max.y - bb.min.y) * sy, sizeZ = (bb.max.z - bb.min.z) * sz;
+        const isBulb = obj.material.userData && String(obj.material.userData.mergeKey || '').startsWith('bulb-');
+        const castShadow = !isBulb && (obj.castShadow || (sizeY > 0.85 && sizeX < 16 && sizeZ < 16));
+        const receiveShadow = obj.receiveShadow || (sizeY < 0.22 && (sizeX > 1.2 || sizeZ > 1.2));
+        const key = [obj.material.color.getHex(), obj.material.emissive ? obj.material.emissive.getHex() : 0, obj.material.map ? obj.material.map.uuid : '', obj.material.emissiveMap ? obj.material.emissiveMap.uuid : '', obj.material.bumpMap ? obj.material.bumpMap.uuid : '', obj.material.roughness, obj.material.metalness, obj.material.side, obj.material.polygonOffset ? obj.material.polygonOffsetFactor : '', obj.material.envMap ? obj.material.envMap.uuid : '', castShadow ? 1 : 0, receiveShadow ? 1 : 0, obj.material.userData && obj.material.userData.mergeKey ? obj.material.userData.mergeKey : ''].join('|');
+        if (!buckets.has(key)) buckets.set(key, { material: obj.material, pos: [], nor: [], uv: [], castShadow, receiveShadow });
         const bucket = buckets.get(key);
         const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
         const pos = geo.attributes.position; const nor = geo.attributes.normal; const uv = geo.attributes.uv;
@@ -9096,7 +9183,7 @@ function openWorld3D(mode, focus) {
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.nor), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2));
       const merged = new THREE.Mesh(geo, bucket.material);
-      merged.castShadow = bucket.castShadow !== false; merged.receiveShadow = true;
+      merged.castShadow = bucket.castShadow === true; merged.receiveShadow = bucket.receiveShadow === true;
       root.add(merged);
     });
   }
@@ -9660,6 +9747,8 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
+      else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = -((t * 0.55 + a.phase * 0.03) % 1); }
+      else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
       else if (a.kind === 'beam') { a.obj.material.opacity = 0.1 + Math.sin(t * 1.1) * 0.045; a.obj.rotation.y = t * 0.25; }
@@ -9702,6 +9791,17 @@ function openWorld3D(mode, focus) {
         Math.hypot(player.x - 39, player.z + 7), Math.hypot(player.x - 39, player.z + 32));
       if (gardenDistrictGroup) {
         gardenDistrictGroup.visible = player.x > 6 || districtDist < 38;
+      }
+      {
+        const anchors = [[39, 20], [39, -7], [39, -32], [-40, 19]];
+        let anchor = anchors[0], best = Infinity;
+        for (const a of anchors) { const d = Math.hypot(player.x - a[0], player.z - a[1]); if (d < best) { best = d; anchor = a; } }
+        if (best < 34) {
+          const k = 1 - Math.exp(-dt * 1.5);
+          districtLight.position.x += (anchor[0] - districtLight.position.x) * k;
+          districtLight.position.z += (anchor[1] - districtLight.position.z) * k;
+          districtLight.position.y = 7;
+        }
       }
       if (dayNight.skyMesh) dayNight.skyMesh.position.set(player.x, 0, player.z);
       if (Math.hypot(player.x - dayNight.shadowCenter.x, player.z - dayNight.shadowCenter.z) > 5) {
