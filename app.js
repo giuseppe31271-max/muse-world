@@ -5013,6 +5013,15 @@ function openWorld3D(mode, focus) {
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
     moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
   };
+  /* v5.61 meteo coerente (correzione Giuseppe): pavimentazione bagnata
+     SOLO se piove o nevica davvero. Default asciutto; fonte pubblica
+     Open-Meteo su Roma (Europe/Rome, nessuna chiave, nessun dato
+     personale); se la fonte non risponde la piazza resta asciutta,
+     niente meteo finto. Transizioni graduali in weather.tick. */
+  const weather = { kind: 'asciutto', source: 'default', known: false, label: '',
+    wet: 0, rain: 0, snowAmt: 0, targetWet: 0, targetRain: 0, targetSnow: 0,
+    apply: null, tick: null, setKind: null, snowPoints: null,
+    groundMaterial: null, pathMaterial: null, groundEnvEntry: null, pathEnvEntry: null };
   function updateDayNight(force = false) {
     if (mode !== 'piazza') {
       if (clockBadge) clockBadge.hidden = true;
@@ -5120,8 +5129,8 @@ function openWorld3D(mode, focus) {
     }
     if (clockBadge) {
       clockBadge.hidden = false;
-      clockBadge.textContent = `${state.icon} ${state.clockText} · ${state.phase}`;
-      clockBadge.title = 'Ora reale Europe/Rome: cielo e luce seguono alba, giorno, tramonto e notte';
+      clockBadge.textContent = `${state.icon} ${state.clockText} · ${state.phase}` + (weather.label ? ` · ${weather.label}` : ''); // v5.61 meteo vero nel badge
+      clockBadge.title = 'Ora reale Europe/Rome: cielo e luce seguono alba, giorno, tramonto e notte. Meteo visivo da Open-Meteo (Roma, senza chiave): bagnato solo con pioggia o neve vera; se la fonte non risponde, piazza asciutta';
     }
     return state;
   }
@@ -6261,7 +6270,7 @@ function openWorld3D(mode, focus) {
   }
 
   function snow() {
-    const count = 420; const pos = new Float32Array(count * 3);
+    const count = isSmallScreen ? 240 : 420; const pos = new Float32Array(count * 3); // v5.61 neve leggera su mobile
     for (let i = 0; i < count; i++) {
       pos[i * 3] = 14 + (Math.random() - 0.5) * 76;
       pos[i * 3 + 1] = Math.random() * 12;
@@ -6269,7 +6278,9 @@ function openWorld3D(mode, focus) {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.82 }));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0 }));
+    points.visible = false; points.userData.noMerge = true; // v5.61 nevica solo col meteo neve
+    weather.snowPoints = points;
     scene.add(points);
     animated.push({ obj: points, kind: 'snow', phase: 0 });
   }
@@ -7220,7 +7231,7 @@ function openWorld3D(mode, focus) {
     gg.fillStyle = '#ffd93b'; gg.font = 'bold 72px Georgia'; gg.textAlign = 'center'; gg.fillText('✦', center, center + 25);
     for (let i = 0; i < 850; i++) {
       const a = Math.random() * Math.PI * 2; const r = 120 + Math.random() * 385;
-      gg.fillStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.28})`;
+      gg.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.10})`; // v5.61 solo brina leggera da asciutto
       gg.beginPath(); gg.ellipse(center + Math.cos(a)*r, center + Math.sin(a)*r,
         2 + Math.random()*9, 1 + Math.random()*4, a, 0, Math.PI*2); gg.fill();
     }
@@ -7237,21 +7248,26 @@ function openWorld3D(mode, focus) {
       gg.strokeStyle = 'rgba(255,233,196,.5)'; gg.lineWidth = 3;
       gg.beginPath(); gg.ellipse(cx, cy, ir * 20, ir * 13, 0.4, 0, Math.PI * 2); gg.stroke();
     }
-    /* v5.34 pavimentazione bagnata concept: pozze blu-violetto e strisce
-       di riflesso caldo sotto lampioni/bancarelle dipinte nella stessa
-       texture; la roughness sotto le rende davvero lucide con l'ambiente. */
+    /* v5.61 pozze blu-violetto e strisce di riflesso caldo: dipinte
+       nell'overlay bagnato, visibili solo con pioggia/neve vera. */
     const groundPuddles = [[-4.6, 8.8, 2.2], [4.8, 7.4, 2.5], [-11.5, 1.8, 2.0], [11.8, 0.6, 2.3],
       [-6.2, -4.2, 2.4], [6.4, -3.6, 2.1], [0, -12.8, 2.6], [-13.5, -7.5, 1.8], [13.8, 12.8, 1.9],
       [-2.8, 12.6, 1.7], [3.1, 11.8, 1.55], [-14.8, 5.2, 1.6], [14.6, -3.2, 1.7], [-4.2, -10.6, 1.65], [5.0, -10.2, 1.5]]; // v5.60 pozze bagnate più fitte concept
+    /* v5.61: pozze e scie NON stanno più nella texture base asciutta:
+       vivono in un overlay trasparente la cui opacità segue il meteo
+       vero (0 da asciutto, piena con pioggia/neve, asciugatura lenta). */
+    const wetCanvas = document.createElement('canvas');
+    wetCanvas.width = wetCanvas.height = 1024;
+    const wg = wetCanvas.getContext('2d');
     for (const [ix, iz, ir] of groundPuddles) {
       const [cx, cy] = worldToCanvas(ix, iz);
-      const pg = gg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
+      const pg = wg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
       pg.addColorStop(0, 'rgba(112,154,238,.72)'); pg.addColorStop(0.72, 'rgba(70,92,190,.5)');
       pg.addColorStop(1, 'rgba(64,82,170,0)');
-      gg.fillStyle = pg; gg.beginPath();
-      gg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); gg.fill();
-      gg.strokeStyle = 'rgba(255,214,160,.34)'; gg.lineWidth = 2;
-      gg.beginPath(); gg.ellipse(cx, cy, ir * 19, ir * 10, ix * 0.08, 0.25, Math.PI * 1.25); gg.stroke();
+      wg.fillStyle = pg; wg.beginPath();
+      wg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); wg.fill();
+      wg.strokeStyle = 'rgba(255,214,160,.34)'; wg.lineWidth = 2;
+      wg.beginPath(); wg.ellipse(cx, cy, ir * 19, ir * 10, ix * 0.08, 0.25, Math.PI * 1.25); wg.stroke();
     }
     const warmStreaks = [[-13,11],[13,11],[-13,-6],[13,-6],[-9.4,12.5],[9.4,12.5],[-15.2,7],[15.2,7],[0,13.5],[-8.5,-2.5],[-16,-8],[16,-8],[8.5,2.5],[-3.85,7.6],[3.85,7.6]]; // v5.60 riflessi caldi più densi
     for (const [sx, sz] of warmStreaks) {
@@ -7261,17 +7277,17 @@ function openWorld3D(mode, focus) {
         const d = 16 + i * 21;
         const px = cx + Math.cos(towardCenter) * d;
         const py = cy + Math.sin(towardCenter) * d;
-        gg.fillStyle = `rgba(255,${166 + i * 7},82,${0.46 - i * 0.052})`;
-        gg.beginPath();
-        gg.ellipse(px, py, 46 - i * 4.5, 6.5, towardCenter, 0, Math.PI * 2);
-        gg.fill();
+        wg.fillStyle = `rgba(255,${166 + i * 7},82,${0.46 - i * 0.052})`;
+        wg.beginPath();
+        wg.ellipse(px, py, 46 - i * 4.5, 6.5, towardCenter, 0, Math.PI * 2);
+        wg.fill();
       }
     }
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2; const r = 70 + Math.random() * 400;
-      gg.fillStyle = `rgba(255,${150 + Math.floor(Math.random() * 60)},90,${0.05 + Math.random() * 0.1})`;
-      gg.beginPath(); gg.ellipse(center + Math.cos(a) * r, center + Math.sin(a) * r,
-        14 + Math.random() * 42, 3 + Math.random() * 6, a, 0, Math.PI * 2); gg.fill();
+      wg.fillStyle = `rgba(255,${150 + Math.floor(Math.random() * 60)},90,${0.05 + Math.random() * 0.1})`;
+      wg.beginPath(); wg.ellipse(center + Math.cos(a) * r, center + Math.sin(a) * r,
+        14 + Math.random() * 42, 3 + Math.random() * 6, a, 0, Math.PI * 2); wg.fill();
     }
     /* v5.42 giunti scolpiti: anelli e fughe radiali leggibili sul bagnato */
     for (let ring = 1; ring <= 7; ring++) {
@@ -7309,10 +7325,10 @@ function openWorld3D(mode, focus) {
     roughCanvas.width = roughCanvas.height = 1024;
     {
       const rg = roughCanvas.getContext('2d');
-      rg.fillStyle = '#8f8f8f'; rg.fillRect(0, 0, 1024, 1024); // pietra bagnata
+      rg.fillStyle = '#c9c9c9'; rg.fillRect(0, 0, 1024, 1024); // v5.61 pietra asciutta ruvida di default
       for (const [px, pz] of paths) {
         const [tx, ty] = worldToCanvas(px, pz);
-        rg.strokeStyle = '#555555'; rg.lineWidth = 42; rg.lineCap = 'round';
+        rg.strokeStyle = '#9a9a9a'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
         rg.beginPath(); rg.moveTo(center, center);
         rg.quadraticCurveTo((center + tx) / 2 + (pz * 1.4), (center + ty) / 2 - (px * 1.1), tx, ty); rg.stroke();
       }
@@ -7320,23 +7336,10 @@ function openWorld3D(mode, focus) {
       for (const [ix, iz, ir] of groundInlays) {
         const [cx, cy] = worldToCanvas(ix, iz);
         const ig = rg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
-        ig.addColorStop(0, '#101010'); ig.addColorStop(0.8, '#282828'); ig.addColorStop(1, '#8f8f8f');
+        ig.addColorStop(0, '#383838'); ig.addColorStop(0.8, '#555555'); ig.addColorStop(1, '#c9c9c9'); // v5.61 intarsi lucidi di design, non bagnato
         rg.fillStyle = ig; rg.beginPath(); rg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); rg.fill();
       }
-      for (const [ix, iz, ir] of groundPuddles) {
-        const [cx, cy] = worldToCanvas(ix, iz);
-        const pg = rg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
-        pg.addColorStop(0, '#050505'); pg.addColorStop(0.75, '#181818'); pg.addColorStop(1, '#8f8f8f');
-        rg.fillStyle = pg; rg.beginPath();
-        rg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); rg.fill();
-      }
-      for (const [sx, sz] of warmStreaks) {
-        const [cx, cy] = worldToCanvas(sx, sz);
-        const towardCenter = Math.atan2(center - cy, center - cx);
-        rg.strokeStyle = '#202020'; rg.lineWidth = 13; rg.lineCap = 'round';
-        rg.beginPath(); rg.moveTo(cx, cy);
-        rg.lineTo(cx + Math.cos(towardCenter) * 132, cy + Math.sin(towardCenter) * 132); rg.stroke();
-      }
+      // v5.61 niente roughness da pozze nella base: la lucidità bagnata è dell'overlay meteo.
     }
     const roughTex = new THREE.CanvasTexture(roughCanvas);
     roughTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 riflessi pavimento più nitidi
@@ -7367,9 +7370,10 @@ function openWorld3D(mode, focus) {
       for (const material of bulbMaterials.values()) registerEnvMaterial(material);
     }
     const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.021,
-      roughnessMap: roughTex, roughness: 1, metalness: 0.23,
-      envMap: envTex || undefined, envMapIntensity: 1.52 }); // v5.60 pavimento bagnato più riflettente
-    if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.58 });
+      roughnessMap: roughTex, roughness: 1, metalness: 0.04,
+      envMap: envTex || undefined, envMapIntensity: 0.55 }); // v5.61 pavimento asciutto di default, riflesso sale col bagnato vero
+    weather.groundMaterial = groundMaterial;
+    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.55 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5.61 scala env guidata dal meteo
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40), groundMaterial); // v5.60 pavimento leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 28), // v5.60 neve esterna più leggera
@@ -7381,8 +7385,9 @@ function openWorld3D(mode, focus) {
     /* v5.27 performance: percorsi, pietre e chiazze neve con materiali
        opachi condivisi (colore già miscelato) invece di trasparenti singoli:
        il merge statico li fonde in poche draw call. */
-    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.38, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
-    if (envTex) dayNight.envMaterials.push({ material: pathMaterial, scale: 0.75 });
+    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.72, metalness: 0.02, envMap: envTex || undefined, envMapIntensity: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); // v5.61 percorsi asciutti di default
+    weather.pathMaterial = pathMaterial;
+    if (envTex) { weather.pathEnvEntry = { material: pathMaterial, scale: 0.45 }; dayNight.envMaterials.push(weather.pathEnvEntry); }
     const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2 });
     const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
@@ -7408,6 +7413,132 @@ function openWorld3D(mode, focus) {
       patch.scale.y = 0.55 + Math.random() * 0.5;
       patch.receiveShadow = true; scene.add(patch);
     }
+
+
+    /* v5.61 overlay meteo: bagnato (pozze/scie), accumulo neve ai bordi,
+       pioggia a particelle. Tre draw call al massimo, zero da asciutto
+       (visible=false). Nessun blocker nuovo, percorsi e palco liberi. */
+    const wetTex = new THREE.CanvasTexture(wetCanvas); wetTex.encoding = THREE.sRGBEncoding;
+    wetTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    const wetOverlay = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40),
+      new THREE.MeshStandardMaterial({ map: wetTex, transparent: true, opacity: 0,
+        roughness: 0.06, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 1.7,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    wetOverlay.rotation.x = -Math.PI / 2; wetOverlay.position.y = 0.012;
+    wetOverlay.renderOrder = 2; wetOverlay.userData.noMerge = true;
+    wetOverlay.visible = false; scene.add(wetOverlay);
+    const snowCanvas = document.createElement('canvas');
+    snowCanvas.width = snowCanvas.height = 1024;
+    {
+      const sg = snowCanvas.getContext('2d');
+      let seed = 424242;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < 300; i++) { // accumulo più fitto verso i bordi
+        const a = rnd() * Math.PI * 2; const r = 150 + Math.pow(rnd(), 0.6) * 355;
+        sg.fillStyle = `rgba(238,246,255,${0.14 + rnd() * 0.4})`;
+        sg.beginPath();
+        sg.ellipse(center + Math.cos(a) * r, center + Math.sin(a) * r,
+          8 + rnd() * 30, 4 + rnd() * 12, a, 0, Math.PI * 2);
+        sg.fill();
+      }
+      const edge = sg.createRadialGradient(center, center, 360, center, center, 512);
+      edge.addColorStop(0, 'rgba(238,246,255,0)'); edge.addColorStop(1, 'rgba(238,246,255,.55)');
+      sg.fillStyle = edge; sg.beginPath(); sg.arc(center, center, 512, 0, Math.PI * 2); sg.fill();
+    }
+    const snowTex = new THREE.CanvasTexture(snowCanvas); snowTex.encoding = THREE.sRGBEncoding;
+    const snowOverlay = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40),
+      new THREE.MeshStandardMaterial({ map: snowTex, transparent: true, opacity: 0,
+        roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    snowOverlay.rotation.x = -Math.PI / 2; snowOverlay.position.y = 0.02;
+    snowOverlay.renderOrder = 3; snowOverlay.userData.noMerge = true;
+    snowOverlay.visible = false; scene.add(snowOverlay);
+    const rainCount = isSmallScreen ? 350 : 650;
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 56;
+      rainPos[i * 3 + 1] = Math.random() * 14;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 56;
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({
+      color: 0x9fc4ff, size: 0.14, transparent: true, opacity: 0, depthWrite: false }));
+    rainPoints.visible = false; rainPoints.userData.noMerge = true;
+    scene.add(rainPoints);
+    animated.push({ obj: rainPoints, kind: 'rain', phase: 0 });
+    weather.apply = () => {
+      wetOverlay.visible = weather.wet > 0.01;
+      wetOverlay.material.opacity = weather.wet * 0.92;
+      snowOverlay.visible = weather.snowAmt > 0.01;
+      snowOverlay.material.opacity = weather.snowAmt * 0.88;
+      if (weather.snowPoints) {
+        weather.snowPoints.visible = weather.snowAmt > 0.02;
+        weather.snowPoints.material.opacity = weather.snowAmt * 0.82;
+      }
+      rainPoints.visible = weather.rain > 0.02;
+      rainPoints.material.opacity = weather.rain * 0.72;
+      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.55 + weather.wet * 1.05;
+      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.45 + weather.wet * 0.55;
+      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.72 - weather.wet * 0.42;
+      if (weather.groundMaterial) weather.groundMaterial.metalness = 0.04 + weather.wet * 0.16;
+    };
+    const setWeatherKind = (kind, source, instant = false) => {
+      weather.kind = kind; weather.source = source;
+      weather.known = source !== 'default' && source !== 'non-raggiungibile';
+      weather.label = kind === 'pioggia' ? '🌧️ pioggia' : kind === 'neve' ? '❄️ neve'
+        : weather.known ? '☀️ asciutto' : '';
+      weather.targetWet = kind === 'asciutto' ? 0 : 1;
+      weather.targetRain = kind === 'pioggia' ? 1 : 0;
+      weather.targetSnow = kind === 'neve' ? 1 : 0;
+      if (instant) { weather.wet = weather.targetWet; weather.rain = weather.targetRain; weather.snowAmt = weather.targetSnow; }
+      weather.apply(); updateDayNight(true);
+    };
+    weather.setKind = setWeatherKind;
+    weather.tick = (dt) => { // transizioni graduali, asciugatura lenta
+      const step = (cur, target, up, down) => cur < target
+        ? Math.min(target, cur + up * dt) : Math.max(target, cur - down * dt);
+      const before = weather.wet + weather.rain + weather.snowAmt;
+      weather.wet = step(weather.wet, weather.targetWet, 0.045, 0.012);
+      weather.rain = step(weather.rain, weather.targetRain, 0.25, 0.18);
+      weather.snowAmt = step(weather.snowAmt, weather.targetSnow, 0.08, 0.01);
+      if (Math.abs(weather.wet + weather.rain + weather.snowAmt - before) > 0.00001) weather.apply();
+    };
+    const fetchWeather = async () => {
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=41.9028&longitude=12.4964'
+          + '&current=weather_code,precipitation,rain,snowfall&timezone=Europe%2FRome';
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('meteo ' + res.status);
+        const cur = (await res.json()).current || {};
+        const code = Number(cur.weather_code);
+        const snowCodes = [71, 73, 75, 77, 85, 86];
+        const rainCodes = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+        const kind = snowCodes.includes(code) || Number(cur.snowfall) > 0 ? 'neve'
+          : rainCodes.includes(code) || Number(cur.rain) > 0 ? 'pioggia' : 'asciutto';
+        setWeatherKind(kind, 'open-meteo-roma');
+      } catch (err) { // fonte irraggiungibile: resta asciutto, niente meteo finto
+        weather.source = 'non-raggiungibile'; weather.known = false; weather.label = '';
+      }
+    };
+    const meteoParam = new URLSearchParams(window.location.search).get('meteo');
+    if (['asciutto', 'pioggia', 'neve'].includes(meteoParam)) {
+      setWeatherKind(meteoParam, 'anteprima', true); // anteprima dichiarata, non meteo vero
+    } else {
+      fetchWeather();
+      setInterval(fetchWeather, 15 * 60 * 1000);
+    }
+    if (typeof window !== 'undefined') {
+      window.__museWorldWeatherTest = {
+        set: (kind, instant = true) => setWeatherKind(kind, 'test', instant),
+        state: () => ({ kind: weather.kind, source: weather.source, known: weather.known,
+          label: weather.label, wet: weather.wet, rain: weather.rain, snowAmt: weather.snowAmt,
+          targetWet: weather.targetWet, targetRain: weather.targetRain, targetSnow: weather.targetSnow,
+          wetVisible: wetOverlay.visible, wetOpacity: wetOverlay.material.opacity,
+          snowVisible: snowOverlay.visible, rainVisible: rainPoints.visible,
+          snowPointsVisible: !!(weather.snowPoints && weather.snowPoints.visible) })
+      };
+    }
+    weather.apply();
 
     // Facciate procedurali: intonaco, pietra, finestre con tende, balconi e
     // cornicioni in due canvas cache-abili per variante. Molto più dettaglio
@@ -9639,6 +9770,7 @@ function openWorld3D(mode, focus) {
     };
   }
   const clock = new THREE.Clock();
+  let weatherLastAt = performance.now(); // v5.61 transizioni meteo a tempo reale anche a FPS bassi
   let lastFrameAt = performance.now();
   let frameTimeEma = 16.7;
   let framesSinceResize = 0;
@@ -10071,8 +10203,10 @@ function openWorld3D(mode, focus) {
         a.minuteHand.rotation.z = angles.minuteAngle;
       }
       else if (a.kind === 'snow') { a.obj.position.y = -((t * 0.55) % 3); a.obj.position.x = Math.sin(t * 0.4) * 0.6; }
+      else if (a.kind === 'rain') { a.obj.position.y = -((t * 7) % 14); a.obj.position.x = Math.sin(t * 0.9) * 0.35; } // v5.61 pioggia veloce
     }
     updateDayNight(false);
+    if (weather.tick) { const wNow = performance.now(); weather.tick(Math.min(2, (wNow - weatherLastAt) / 1000)); weatherLastAt = wNow; } // v5.61 transizioni meteo graduali a tempo reale
     const concertState = mode === 'piazza'
       ? updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), t)
       : null;
