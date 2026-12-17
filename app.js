@@ -8089,14 +8089,14 @@ function openWorld3D(mode, focus) {
       const roadNormal = { x: -roadDz / roadLen, z: roadDx / roadLen };
       // Terreno esterno continuo: strada e quartiere non galleggiano nel vuoto.
       const outerTerrain = new THREE.Mesh(new THREE.PlaneGeometry(190, 150),
-        new THREE.MeshStandardMaterial({ color: 0x8fa89a, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.96 }));
+        new THREE.MeshStandardMaterial({ color: 0x66806f, bumpMap: detailTex, bumpScale: 0.035, roughness: 0.98 })); // v5.56 terreno esterno più profondo/materico
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
       for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [18, 52, 17, 8], [-24, 42, 15, 7]]) {
-        const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x516a72));
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
         hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xffffff));
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
         cap.position.set(hx, hh * 0.82, hz); cap.rotation.y = hill.rotation.y; scene.add(cap);
       }
       // Fondo stradale, carreggiata in ciottoli e bordi leggibili.
@@ -8153,8 +8153,8 @@ function openWorld3D(mode, focus) {
       const dSign = (x, y, z, w, h, text, sub, ry) => gSign(district, DX + x, y, DZ + z, w, h, text, sub, ry);
 
       // Terreno del distretto, prato innevato, viale centrale e sentieri.
-      dBox(0, 0.015, 0, 22.6, 0.05, 24.6, 0x3f6244);
-      dBox(0, 0.045, 0, 21.6, 0.035, 3.5, 0xc9a06b);
+      dBox(0, 0.015, 0, 22.6, 0.05, 24.6, 0x2f563b); // v5.56 prato Orto più ricco
+      dBox(0, 0.045, 0, 21.6, 0.035, 3.5, 0xb98a58); // v5.56 viale Orto più materico
       dBox(0, 0.04, -9.35, 21.6, 0.03, 1.25, 0xb08954);
       dBox(0, 0.04, 10.35, 21.6, 0.03, 2.1, 0x8fae7a);
       for (const px of [-3.55, 3.55]) dBox(px, 0.04, 0.4, 1.25, 0.03, 19.2, 0xb08954);
@@ -8168,7 +8168,7 @@ function openWorld3D(mode, focus) {
       // Canali di irrigazione veri ai bordi delle file di aiuole.
       for (const cz of [-2.45, 2.75]) {
         dBox(0, 0.09, cz, 20.4, 0.1, 0.34, 0x4a90b8);
-        dBox(0, 0.15, cz, 20.4, 0.035, 0.2, 0x9fd8ff, { emissive: 0x2a6a9a });
+        dBox(0, 0.15, cz, 20.4, 0.035, 0.2, 0x7fc7ef, { emissive: 0x1d5f8a, roughness: 0.18, metalness: 0.08 }); // v5.56 acqua irrigazione glossy
       }
 
       // Sei aiuole grandi: basi statiche; piante/stato nel gruppo dinamico.
@@ -9126,23 +9126,23 @@ function openWorld3D(mode, focus) {
     // resta solo il cartello giusto al Lago delle Stelle, sentiero libero.
     zone(-19, 11, 4.5, '🌊 Sentiero ovest: porta al Lago delle Stelle, prima geografia esplorabile fuori dalla piazza.');
     // Prato del lago e riva sabbiosa.
-    const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 28), mat(0x2e5a44, { roughness: 0.9 }));
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 24), mat(0x244f3a, { roughness: 0.96 })); // v5.56 prato lago profondo e leggero
     meadow.rotation.x = -Math.PI / 2; meadow.position.set(-40, 0.01, 19); meadow.receiveShadow = true; scene.add(meadow);
-    const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 28), mat(0xd9b98a, { roughness: 0.82 }));
+    const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 24), mat(0xc7a878, { roughness: 0.92 })); // v5.56 riva più naturale e leggera
     shore.rotation.x = -Math.PI / 2; shore.position.set(-41, 0.035, 19); shore.scale.set(1.12, 0.82, 1); scene.add(shore);
     // Acqua v5.40: texture procedurale onde/gradienti, niente cerchi bianchi piatti.
     const wc=document.createElement('canvas'); wc.width=wc.height=512; const wg=wc.getContext('2d');
-    const grad=wg.createRadialGradient(256,256,40,256,256,300); grad.addColorStop(0,'#2a7ab8'); grad.addColorStop(.55,'#1d5f9e'); grad.addColorStop(1,'#143d6e'); wg.fillStyle=grad; wg.fillRect(0,0,512,512);
+    const grad=wg.createRadialGradient(256,256,40,256,256,300); grad.addColorStop(0,'#176b9d'); grad.addColorStop(.48,'#124f82'); grad.addColorStop(.78,'#0d3d6b'); grad.addColorStop(1,'#092f57'); wg.fillStyle=grad; wg.fillRect(0,0,512,512); // v5.56 acqua lago più profonda
     let wseed=7; const wrnd=()=>{wseed=(wseed*1664525+1013904223)>>>0;return wseed/4294967296;};
-    for(let i=0;i<260;i++){wg.strokeStyle=`rgba(${170+wrnd()*70|0},${215+wrnd()*30|0},255,${.08+wrnd()*.22})`;wg.lineWidth=1+wrnd()*2.4;const x=wrnd()*512,y=wrnd()*512,l=18+wrnd()*70;wg.beginPath();wg.moveTo(x,y);wg.quadraticCurveTo(x+l/2,y-4-wrnd()*7,x+l,y);wg.stroke();}
-    for(let i=0;i<90;i++){wg.fillStyle=`rgba(255,220,170,${.05+wrnd()*.16})`;wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
-    const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding; waterTex.anisotropy=Math.min(8, renderer.capabilities.getMaxAnisotropy()); // v5.53 acqua lago più nitida in scorcio
-    const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 36), // v5.51
-      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.06, metalness: 0.05, clearcoat:1, clearcoatRoughness:0.06, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 1.35, transparent: true, opacity: 0.97 }));
+    for(let i=0;i<340;i++){wg.strokeStyle=`rgba(${150+wrnd()*80|0},${205+wrnd()*40|0},255,${.07+wrnd()*.24})`; wg.lineWidth=1+wrnd()*2.4;const x=wrnd()*512,y=wrnd()*512,l=18+wrnd()*70;wg.beginPath();wg.moveTo(x,y);wg.quadraticCurveTo(x+l/2,y-4-wrnd()*7,x+l,y);wg.stroke();}
+    for(let i=0;i<130;i++){wg.fillStyle=`rgba(255,205,145,${.04+wrnd()*.18})`; wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
+    const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding; waterTex.anisotropy=Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.56 acqua lago più nitida in scorcio
+    const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 32), // v5.56 acqua più leggera
+      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.14, metalness: 0.02, clearcoat:0.72, clearcoatRoughness:0.12, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.82, transparent: true, opacity: 0.98 })); // v5.56 superficie lago glossy profonda senza lavare il blu
     water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
     water.userData.noMerge = true; scene.add(water);
     // Bordo schiuma sottile solo riva, non anelli concentrici.
-    const foam=new THREE.Mesh(new THREE.RingGeometry(7.45,7.68,36),new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true, opacity:.38}));
+    const foam=new THREE.Mesh(new THREE.RingGeometry(7.45,7.68,32),new THREE.MeshBasicMaterial({color:0xcfeaff,transparent:true, opacity:.34})); // v5.56 schiuma riva leggera
     foam.rotation.x=-Math.PI/2; foam.position.set(-41,0.115,19); foam.scale.set(1.12,0.82,1); foam.userData.noMerge=true; scene.add(foam);
     // Blocker acqua approssimato a ellisse (pontile resta libero a est).
     for (let i = -3; i <= 3; i++) {
@@ -9190,13 +9190,13 @@ function openWorld3D(mode, focus) {
       if (Math.abs(Math.cos(a)) > 0.86 && Math.cos(a) > 0) continue; // varco pontile
       const x = -41 + Math.cos(a) * 8.9; const z = 19 + Math.sin(a) * 6.7;
       for (let r = 0; r < 3; r++) {
-        const reed = cyl(x + (r - 1) * 0.16, 0.55, z + (r % 2) * 0.14, 0.025, 0.04, 1.1 + (i % 4) * 0.14, r % 2 ? 0x3f8a52 : 0x2e6b44, 6);
+        const reed = cyl(x + (r - 1) * 0.16, 0.55, z + (r % 2) * 0.14, 0.025, 0.04, 1.1 + (i % 4) * 0.14, r % 2 ? 0x357a49 : 0x255c3a, 5); // v5.56 canne più profonde/leggere
         reed.rotation.z = (r - 1) * 0.09;
       }
       if (i % 4 === 0) sculptedOrb(x, 0.34, z, 0.3, 0x8a8fa8);
     }
     for (const [x, z] of [[-44, 16.5], [-39, 21.5], [-43.5, 21], [-37.5, 16.8]]) {
-      const pad = cyl(x, 0.14, z, 0.55, 0.6, 0.06, 0x2e8a5a, 18); pad.scale.z = 0.8;
+      const pad = cyl(x, 0.14, z, 0.55, 0.6, 0.06, 0x24734c, 14); pad.scale.z = 0.8; // v5.56 ninfee più ricche/leggere
       sculptedOrb(x + 0.18, 0.28, z, 0.14, 0xffb3d9, 0x8f4a6b);
     }
     for (const [x, z, s] of [[-49, 10, 1.25], [-48.5, 27, 1.1], [-33, 9.5, 1.0], [-32.5, 28.5, 1.15], [-46, 30.5, 0.95]]) {
@@ -9288,10 +9288,10 @@ function openWorld3D(mode, focus) {
     }
     // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
     for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10), mat(0x4a5a8a, { roughness: 0.9 })); // v5.50
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 9), mat(0x3d4d7d, { roughness: 0.96, flatShading: true })); // v5.56 colline lago profonde/scolpite/leggere
       hill.scale.set(1.25, h / r, 0.9); hill.position.set(x, -0.3, z); scene.add(hill);
-      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,14,9),mat(0x55679a,{roughness:.9})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder); // v5.50
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 14, 8), mat(0xf4ecff)); // v5.50
+      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,12,8),mat(0x46598a,{roughness:.96,flatShading:true})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder); // v5.56 spalla collina scolpita/leggera
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 12, 7), mat(0xe6def2, { roughness: 0.92, flatShading: true })); // v5.56 neve colline lago materica/leggera
       cap.scale.set(1.25,0.42,0.9); cap.position.set(x, h - 0.45, z); scene.add(cap);
     }
     // Panchine vista lago.
