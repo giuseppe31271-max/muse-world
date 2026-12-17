@@ -5277,11 +5277,11 @@ function openWorld3D(mode, focus) {
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function cyl(x, y, z, rTop, rBot, h, color, seg) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 20), mat(color));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg || 16), mat(color)); // v5.48
     m.position.set(x, y, z); scene.add(m); return m;
   }
   function sphere(x, y, z, r, color, opts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color, opts));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat(color, opts)); // v5.48
     m.position.set(x, y, z); scene.add(m); return m;
   }
   // v5.28: micro-dettagli low-poly (icosaedro 80 tri vs sfera 352): stessa
@@ -5327,10 +5327,10 @@ function openWorld3D(mode, focus) {
     cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 16),
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 14), // v5.48
         mat(idx % 2 ? 0x1b6b3a : 0x14532d));
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 16), mat(0xdceaff));
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 14), mat(0xdceaff)); // v5.48
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5414,11 +5414,11 @@ function openWorld3D(mode, focus) {
     const key = [color, kind || 'fabric', emissive || 0, opacity == null ? 1 : opacity].join('|');
     if (!robotMatCache.has(key)) {
       const params = {
-        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.055 }, // v5.44 trama vera
-        fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.06 },
+        fabric: { roughness: 0.94, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.04 }, // v5.48 trama più fine da vicino
+        fur: { roughness: 1.0, metalness: 0.0, bumpMap: weaveTex, bumpScale: 0.045 }, // v5.48
         shell: { roughness: 0.18, metalness: 0.08, envMapIntensity: 0.9 },
         joint: { roughness: 0.42, metalness: 0.38 },
-        shoe: { roughness: 0.42, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.025 },
+        shoe: { roughness: 0.42, metalness: 0.04, bumpMap: weaveTex, bumpScale: 0.02 }, // v5.48
         glow: { roughness: 0.3, metalness: 0.1 }
       }[kind || 'fabric'];
       robotMatCache.set(key, new THREE.MeshStandardMaterial({
@@ -5921,7 +5921,7 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.09, metalness:0.02, clearcoat:1, clearcoatRoughness:0.04, envMap: dayNight.envTexture || undefined, envMapIntensity:1.5 })),
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf6f8fa, roughness:0.08, metalness:0.02, clearcoat:1, clearcoatRoughness:0.03, envMap: dayNight.envTexture || undefined, envMapIntensity:1.65 })), // v5.48 casco più glossy
       visor: robotVisorMaterial,
       joint: sculptedMat('joint', () => std(0x17191d, 0.35, 0.7)),
       metal: sculptedMat('metal', () => std(0x9aa3ad, 0.28, 0.9, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.0 })),
@@ -6291,8 +6291,8 @@ function openWorld3D(mode, focus) {
     const g = new THREE.Group();
     g.position.set(-12.4, 0, -11.2); g.rotation.y = 0.78; g.scale.setScalar(1.04); scene.add(g);
     // Base innevata, paglia e sentiero
-    const base = gCyl(g, 0, 0.09, 0.2, 3.15, 3.35, 0.18, 0xeaf2ff, 28); base.scale.z = 0.8;
-    const straw = gCyl(g, 0, 0.2, 0.1, 2.65, 2.8, 0.07, 0xc9a15e, 24); straw.scale.z = 0.78;
+    const base = gCyl(g, 0, 0.09, 0.2, 3.15, 3.35, 0.18, 0xeaf2ff, 24); base.scale.z = 0.8; // v5.48
+    const straw = gCyl(g, 0, 0.2, 0.1, 2.65, 2.8, 0.07, 0xc9a15e, 20); straw.scale.z = 0.78; // v5.48
     for (let i = 0; i < 5; i++) {
       const stone = gSphere(g, (i % 2 ? 0.22 : -0.18), 0.1, 2.35 + i * 0.52, 0.3, 0x9a8fa8);
       stone.scale.set(1.25, 0.32, 0.9);
@@ -6314,6 +6314,8 @@ function openWorld3D(mode, focus) {
       gCone(g, side * 1.95, 2.36, 0.78, 0.2, 0.18, 0x3a2a63, 10);
     }
     gBox(g, 0, 2.62, 0.62, 4.15, 0.18, 0.2, 0x5d3a2a); // trave frontale
+    gSculptedTrim(g, 0, 2.46, 0.74, 4.0, 0, 0xfff3df, 0.045); // v5.48 doppio profilo capanna presepe
+    gSculptedTrim(g, 0, 0.28, 2.18, 3.4, 0, 0xc9a35c, 0.04); // v5.48 profilo base presepe
     gCyl(g, 0, 3.28, -0.32, 0.09, 0.09, 2.8, 0x7a4a2f, 8).rotation.x = Math.PI / 2; // colmo
     bulbRow(g, -1.95, 2.5, 0.74, 1.95, 0.74, 12, 0.22);
     garland(g, -1.95, 2.38, 0.76, 1.95, 0.76, 12);
@@ -6554,6 +6556,7 @@ function openWorld3D(mode, focus) {
        arrotondati e perle sul colmo, stessi bucket materiali. */
     const stallArch = gAdd(g, new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.075, 7, 16, Math.PI), mat(0xfff3df, { roughness: 0.36 })), 0, 2.02, 1.24);
     gSculptedTrim(g, 0, 0.86, 1.23, 3.0, 0, 0xc9a35c, 0.045); // v5.47 doppio profilo banco bancarella
+    for (const side of [-1, 1]) gSculptedTrim(g, side * 1.56, 0.86, 0.55, 1.7, Math.PI / 2, 0xfff3df, 0.04); // v5.48 profili laterali bancarella
     for (let i = 0; i < 7; i++) gCyl(g, -1.2 + i * 0.4, 0.55, 1.16, 0.055, 0.055, 0.9, i % 2 ? 0x9a6a44 : 0xfff3df, 7);
     for (let i = 0; i < 5; i++) { const bead = gSphere(g, -1.2 + i * 0.6, 3.78, 0.05, 0.09, 0xffd27d, { emissive: 0xffb84d }); bead.scale.y = 0.82; }
     for (const side of [-1, 1]) {
@@ -7424,6 +7427,7 @@ function openWorld3D(mode, focus) {
       sculptedTrim(x * 0.905, h - 0.34, z * 0.905, 4.5, -a + Math.PI / 2, 0xfff3df, 0.1);
       sculptedTrim(x * 0.905, h - 0.58, z * 0.905, 4.5, -a + Math.PI / 2, 0xc9a35c, 0.05); // v5.47 doppio profilo cornice edifici
       sculptedTrim(x * 0.905, 0.72, z * 0.905, 4.5, -a + Math.PI / 2, 0xc9a35c, 0.07);
+      sculptedTrim(x * 0.905, 0.48, z * 0.905, 4.5, -a + Math.PI / 2, 0xfff3df, 0.045); // v5.48 doppio profilo base edifici
       for (const side of [-2.05, 2.05]) {
         sculptedOrb(x * 0.905 - Math.sin(a) * side, h - 0.34, z * 0.905 + Math.cos(a) * side, 0.17, 0xfff3df);
         sculptedOrb(x * 0.905 - Math.sin(a) * side, 0.72, z * 0.905 + Math.cos(a) * side, 0.13, 0xffd27d, 0xffb84d);
@@ -7802,10 +7806,12 @@ function openWorld3D(mode, focus) {
           ivy.scale.y = 1.25;
         }
         glowSprite(side * 3.4, 4.62, 11.05, 1.15, 0.55);
+        sculptedTrim(side * 3.4, 5.08, 11.08, 1.15, 0, 0xfff3df, 0.045); // v5.48 profilo pilastro arco
+        sculptedTrim(side * 3.4, 0.88, 11.08, 1.15, 0, 0xc9a35c, 0.04); // v5.48 profilo base arco
       }
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 12, 36, Math.PI), mat(0x4a3875));
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 12, 32, Math.PI), mat(0x4a3875)); // v5.48
       arch.position.set(0, 5.2, 11.6); arch.castShadow = true; scene.add(arch);
-      const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 8, 36, Math.PI),
+      const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 8, 32, Math.PI), // v5.48
         new THREE.MeshBasicMaterial({ color: 0xffd93b, transparent: true, opacity: 0.85, fog: false }));
       archGlow.position.set(0, 5.2, 11.25); archGlow.userData.noMerge = true; scene.add(archGlow);
       animated.push({ obj: archGlow, kind: 'rune', phase: 0 });
@@ -7824,7 +7830,7 @@ function openWorld3D(mode, focus) {
       }
       // Anelli runici luminosi al centro: pulsano piano, guidano lo sguardo.
       for (const [r, col] of [[3.1, 0xffd93b], [4.4, 0x7dd8ff]]) {
-        const rune = new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r + 0.09, 64),
+        const rune = new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r + 0.09, 48), // v5.48
           new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
         rune.rotation.x = -Math.PI / 2; rune.position.y = 0.06; rune.renderOrder = 3;
         rune.userData.noMerge = true; scene.add(rune);
@@ -7844,14 +7850,16 @@ function openWorld3D(mode, focus) {
       gBox(tower, 0, 8.32, 1.95, 2.2, 0.16, 0.55, 0xe8dcc8);
       for (let rp = -4; rp <= 4; rp++) gBox(tower, rp * 0.24, 8.62, 2.18, 0.045, 0.48, 0.045, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
       gBox(tower, 0, 8.88, 2.18, 2.2, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
+      gSculptedTrim(tower, 0, 8.14, 2.22, 2.2, 0, 0xfff3df, 0.045); // v5.48 profilo balconcino torre
+      gSculptedTrim(tower, 0, 11.14, 1.92, 3.7, 0, 0xfff3df, 0.05); // v5.48 profilo cornice torre
       for (let i = 0; i < 4; i++) {
         gBox(tower, 0, 2.2 + i * 2.4, 1.72, 1.05, 1.45, 0.07, 0xe8dcc8);
         gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffd27d, { emissive: 0xffc46b });
         gBox(tower, 0, 2.2 + i * 2.4, 1.81, 0.07, 1.25, 0.04, 0x5d3a2a);
       }
-      const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 28);
+      const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 24); // v5.48
       clockFace.rotation.x = Math.PI / 2;
-      const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 8, 32), mat(0xffd93b, { emissive: 0xcc8f1a }));
+      const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 8, 28), mat(0xffd93b, { emissive: 0xcc8f1a })); // v5.48
       clockRim.position.set(0, 9.6, 1.86); tower.add(clockRim);
       /* v5.28 dettaglio orologio: tacche radiali pulite e lancette su
          perni esattamente al centro del quadrante. Prima la lancetta dei
@@ -7888,11 +7896,11 @@ function openWorld3D(mode, focus) {
       animated.push({ obj: hourHand, kind: 'towerClock', hourHand, minuteHand, phase: 0 });
       const beacon = sphere(0, 17.3, -21.5, 0.55, 0xffe9a8, { emissive: 0xffd93b, transparent: true, opacity: 0.95, fog: false });
       beacon.userData.noMerge = true; animated.push({ obj: beacon, kind: 'star', phase: 2 });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.5, 26, 16, 1, true),
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 1.5, 26, 12, 1, true), // v5.48
         new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       beam.position.set(0, 29, -21.5); beam.userData.noMerge = true; scene.add(beam);
       animated.push({ obj: beam, kind: 'beam', phase: 0 });
-      sign(0, 6.9, -19.72, 3.6, 1.0, 'Torre delle Stelle', 'il faro della piazza ✦', 0);
+      sign(0, 5.8, -19.68, 3.5, 0.85, 'Torre delle Stelle', 'il faro della piazza ✦', 0); // v5.48 tra le finestre, non coperto (critica Giuseppe)
       /* v5.35 montagne concept: tre creste stratificate con neve sulle
          cime e pendii viola/rosa, una mesh per strato con vertex color.
          Sostituiscono i coni: più profondità, meno draw call. */
