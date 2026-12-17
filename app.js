@@ -5293,7 +5293,12 @@ function openWorld3D(mode, focus) {
   function sign(x, y, z, w, h, text, sub, ry) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ map: signTexture(text, sub) }));
-    m.position.set(x, y, z); m.rotation.y = ry || 0; scene.add(m); return m;
+    m.position.set(x, y, z); m.rotation.y = ry || 0; scene.add(m);
+    // v5.49 cornice scolpita crema/oro: cartelli leggibili e coerenti in
+    // piazza, quartieri e lago, stessi bucket materiali, nessun blocker.
+    sculptedTrim(x, y + h / 2, z, w, ry || 0, 0xfff3df, 0.035);
+    sculptedTrim(x, y - h / 2, z, w, ry || 0, 0xc9a35c, 0.03);
+    return m;
   }
   function block(x, z, hw, hd) { blockers.push({ x, z, hw, hd }); }
   function zone(x, z, r, text) { zones.push({ x, z, r, text }); }
@@ -5301,7 +5306,7 @@ function openWorld3D(mode, focus) {
      su edifici, bancarelle e quartieri: stessa lingua glossy del robot,
      statici e fusi per materiale, nessuna luce nuova. */
   function sculptedTrim(x, y, z, len, ry, color = 0xfff3df, r = 0.09) {
-    const m = cyl(x, y, z, r, r, len, color, 8); // v5.46 micro-profili leggeri
+    const m = cyl(x, y, z, r, r, len, color, 7); // v5.49 micro-profili più leggeri
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function sculptedOrb(x, y, z, r, color, emissive) {
@@ -5872,6 +5877,7 @@ function openWorld3D(mode, focus) {
       lg.beginPath(); lg.arc(x + 2, y + 2, 2.4, 0, 7); lg.fill();
     }
     sculptedTex.led = new THREE.CanvasTexture(led);
+    sculptedTex.led.encoding = THREE.sRGBEncoding; // v5.49 LED più puliti da vicino
     sculptedTex.led.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
     const gg = graf.getContext('2d'); gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
@@ -6153,7 +6159,7 @@ function openWorld3D(mode, focus) {
     return gAdd(parent, new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(color, opts)), x, y, z);
   }
   function gSculptedTrim(parent, x, y, z, len, ry, color = 0xffe9a8, r = 0.08) {
-    const m = gCyl(parent, x, y, z, r, r, len, color, 8); // v5.46
+    const m = gCyl(parent, x, y, z, r, r, len, color, 7); // v5.49
     m.rotation.z = Math.PI / 2; m.rotation.y = ry || 0; return m;
   }
   function gSculptedOrb(parent, x, y, z, r, color, emissive) {
@@ -7027,7 +7033,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 28, 16),
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 24, 14),
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
@@ -7554,7 +7560,7 @@ function openWorld3D(mode, focus) {
       const planter = box(wx, 1.82, -15.12, 1.08, 0.22, 0.3, 0x5d3a2a);
       planter.castShadow = true;
     }
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 10, 24), mat(0x276b3f));
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.09, 8, 20), mat(0x276b3f));
     wreath.position.set(5.2, 2.72, -15.2); scene.add(wreath);
     box(5.2, 0.28, -15.22, 5.15, 0.56, 0.22, 0x6b4a5e); // basamento pietra
     for (const side of [-1, 1]) {
@@ -9093,9 +9099,9 @@ function openWorld3D(mode, focus) {
     cyl(-17.2, 0.95, 8.2, 0.09, 0.12, 1.9, 0x5d3a2a, 9); block(-17.2, 8.2, 0.35, 0.35);
     zone(-19, 11, 4.5, '🌊 Sentiero ovest: porta al Lago delle Stelle, prima geografia esplorabile fuori dalla piazza.');
     // Prato del lago e riva sabbiosa.
-    const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 40), mat(0x2e5a44, { roughness: 0.9 }));
+    const meadow = new THREE.Mesh(new THREE.CircleGeometry(13.5, 36), mat(0x2e5a44, { roughness: 0.9 }));
     meadow.rotation.x = -Math.PI / 2; meadow.position.set(-40, 0.01, 19); meadow.receiveShadow = true; scene.add(meadow);
-    const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 40), mat(0xd9b98a, { roughness: 0.82 }));
+    const shore = new THREE.Mesh(new THREE.CircleGeometry(8.6, 36), mat(0xd9b98a, { roughness: 0.82 }));
     shore.rotation.x = -Math.PI / 2; shore.position.set(-41, 0.035, 19); shore.scale.set(1.12, 0.82, 1); scene.add(shore);
     // Acqua v5.40: texture procedurale onde/gradienti, niente cerchi bianchi piatti.
     const wc=document.createElement('canvas'); wc.width=wc.height=512; const wg=wc.getContext('2d');
@@ -9104,12 +9110,12 @@ function openWorld3D(mode, focus) {
     for(let i=0;i<260;i++){wg.strokeStyle=`rgba(${170+wrnd()*70|0},${215+wrnd()*30|0},255,${.08+wrnd()*.22})`;wg.lineWidth=1+wrnd()*2.4;const x=wrnd()*512,y=wrnd()*512,l=18+wrnd()*70;wg.beginPath();wg.moveTo(x,y);wg.quadraticCurveTo(x+l/2,y-4-wrnd()*7,x+l,y);wg.stroke();}
     for(let i=0;i<90;i++){wg.fillStyle=`rgba(255,220,170,${.05+wrnd()*.16})`;wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
     const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding;
-    const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 48),
+    const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 44),
       new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.06, metalness: 0.05, clearcoat:1, clearcoatRoughness:0.06, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 1.35, transparent: true, opacity: 0.97 }));
     water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
     water.userData.noMerge = true; scene.add(water);
     // Bordo schiuma sottile solo riva, non anelli concentrici.
-    const foam=new THREE.Mesh(new THREE.RingGeometry(7.45,7.68,48),new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.38}));
+    const foam=new THREE.Mesh(new THREE.RingGeometry(7.45,7.68,44),new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.38}));
     foam.rotation.x=-Math.PI/2; foam.position.set(-41,0.115,19); foam.scale.set(1.12,0.82,1); foam.userData.noMerge=true; scene.add(foam);
     // Blocker acqua approssimato a ellisse (pontile resta libero a est).
     for (let i = -3; i <= 3; i++) {
