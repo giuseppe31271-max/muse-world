@@ -5870,17 +5870,18 @@ function openWorld3D(mode, focus) {
   }
   function sculptedTextures() {
     if (sculptedTex.led) return sculptedTex;
-    const led = document.createElement('canvas'); led.width = 128; led.height = 256;
-    const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 128, 256);
+    const led = document.createElement('canvas'); led.width = 256; led.height = 512;
+    const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 256, 512);
     lg.fillStyle = '#fff';
-    for (let y = 2; y < 256; y += 7) for (let x = 2; x < 128; x += 7) { // v5.44 matrice LED a punti
-      lg.beginPath(); lg.arc(x + 2, y + 2, 2.4, 0, 7); lg.fill();
+    for (let y = 4; y < 512; y += 14) for (let x = 4; x < 256; x += 14) { // v5.50 LED nitidi da vicino
+      lg.beginPath(); lg.arc(x + 4, y + 4, 4.8, 0, 7); lg.fill();
     }
     sculptedTex.led = new THREE.CanvasTexture(led);
     sculptedTex.led.encoding = THREE.sRGBEncoding; // v5.49 LED più puliti da vicino
     sculptedTex.led.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const graf = document.createElement('canvas'); graf.width = 512; graf.height = 256;
-    const gg = graf.getContext('2d'); gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
+    const graf = document.createElement('canvas'); graf.width = 1024; graf.height = 512;
+    const gg = graf.getContext('2d'); gg.scale(2, 2); // v5.50 graffiti nitidi da vicino
+    gg.clearRect(0, 0, 512, 256); gg.lineCap = 'round';
     let seed = 42; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const cols = ['#ffd21a', '#19c8ff', '#ff2ea6', '#7c4dff', '#ffffff'];
     for (let i = 0; i < 24; i++) {
@@ -6173,7 +6174,12 @@ function openWorld3D(mode, focus) {
   function gSign(parent, x, y, z, w, h, text, sub, ry, bg, fg) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ map: signTexture(text, sub, bg, fg) }));
-    m.position.set(x, y, z); m.rotation.y = ry || 0; parent.add(m); return m;
+    m.position.set(x, y, z); m.rotation.y = ry || 0; parent.add(m);
+    // v5.50 stessa cornice scolpita anche su cartelli quartieri,
+    // bancarelle e presepe: stessi bucket, nessun blocker nuovo.
+    gSculptedTrim(parent, x, y + h / 2, z, w, ry || 0, 0xfff3df, 0.035);
+    gSculptedTrim(parent, x, y - h / 2, z, w, ry || 0, 0xc9a35c, 0.03);
+    return m;
   }
   function bulbRow(parent, x1, y, z1, x2, z2, n, sag) {
     const colors = [0xffd27d, 0xffb84d, 0xff9d8a, 0xa8e6c9, 0x9fd8ff];
@@ -7229,9 +7235,9 @@ function openWorld3D(mode, focus) {
       roughnessMap: roughTex, roughness: 1, metalness: 0.18,
       envMap: envTex || undefined, envMapIntensity: 1.3 });
     if (envTex) dayNight.envMaterials.push({ material: groundMaterial, scale: 1.42 });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 72), groundMaterial);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 56), groundMaterial); // v5.50
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 64),
+    const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 48), // v5.50
       new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
     outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
     outerSnow.receiveShadow = true; scene.add(outerSnow);
@@ -7253,7 +7259,7 @@ function openWorld3D(mode, focus) {
       path.receiveShadow = true; scene.add(path);
       for (let i = 1; i <= 5; i++) {
         const t = i / 6;
-        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 18), stoneMaterial);
+        const stone = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), stoneMaterial); // v5.50
         stone.rotation.x = -Math.PI / 2;
         stone.position.set(tx * t, 0.026, tz * t);
         stone.receiveShadow = true; scene.add(stone);
@@ -7261,7 +7267,7 @@ function openWorld3D(mode, focus) {
     }
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 20), snowPatchMaterial);
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 14), snowPatchMaterial); // v5.50
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
       patch.scale.y = 0.55 + Math.random() * 0.5;
@@ -9261,10 +9267,10 @@ function openWorld3D(mode, focus) {
     }
     // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
     for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), mat(0x4a5a8a, { roughness: 0.9 }));
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12), mat(0x4a5a8a, { roughness: 0.9 })); // v5.50
       hill.scale.set(1.25, h / r, 0.9); hill.position.set(x, -0.3, z); scene.add(hill);
-      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,22,14),mat(0x55679a,{roughness:.9})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 22, 12), mat(0xf4ecff));
+      const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,16,10),mat(0x55679a,{roughness:.9})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder); // v5.50
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 16, 9), mat(0xf4ecff)); // v5.50
       cap.scale.set(1.25,0.42,0.9); cap.position.set(x, h - 0.45, z); scene.add(cap);
     }
     // Panchine vista lago.
