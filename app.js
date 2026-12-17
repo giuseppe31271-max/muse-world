@@ -101,29 +101,24 @@ async function apiRpc(fn, args) {
 }
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
-async function secureLogAction(kind, target, message, legacyBody) {
-  if (museSessionName && museSessionKey) {
-    const res = await apiRpc('mw_log_action', { p_name: museSessionName, p_key: museSessionKey, p_kind: kind, p_target: target || null, p_message: message });
-    if (!rpcMissing(res)) return res;
-  }
-  return apiPost('log', legacyBody);
+async function secureLogAction(kind, target, message) {
+  if (!museSessionName || !museSessionKey) return { ok: false, status: 401, data: { message: 'consent_required' } };
+  return apiRpc('mw_log_action', { p_name: museSessionName, p_key: museSessionKey, p_kind: kind, p_target: target || null, p_message: message });
 }
-async function apiPost(table, body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-    method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation'
-    },
-    body: JSON.stringify(body)
-  });
-  let data = null;
-  try { data = await res.json(); } catch (e) { /* risposta senza corpo */ }
-  return { ok: res.ok, status: res.status, data };
+function securityRpcError(res) {
+  const raw = JSON.stringify((res && res.data) || '');
+  if (/consent_required/.test(raw)) return '🛑 Azione bloccata dal server: consenso/fasce non attivi. Con zero fasce o consenso revocato puoi solo leggere e gestire consenso/chiave.';
+  if (/quarantine/.test(raw)) return '🛡️ Cittadino nuovo in quarantena risorse: chat e giochi con limiti ridotti, ma monete, risorse comuni, proposte e acquisti richiedono approvazione dei proprietari.';
+  if (/permission_denied/.test(raw)) return '🛑 Permesso insufficiente lato server: chat = chiacchiere/lettere, giochi = anche partite/monete, organizzare = anche proposte e sistemi comuni.';
+  if (/citizen_paused/.test(raw)) return '⏸️ Cittadino in pausa lato server: azioni bloccate, lettura privata e gestione consenso/chiave ancora possibili.';
+  if (/citizen_banned/.test(raw)) return '🚫 Cittadino bannato dai proprietari lato server: azioni bloccate.';
+  if (/auth_locked/.test(raw)) return '🔑 Troppi tentativi chiave: accesso temporaneamente bloccato lato server.';
+  if (/muse_key_weak/.test(raw)) return '🔑 Chiave troppo debole: serve una chiave casuale forte di almeno 32 caratteri; ruotala o recuperala col percorso proprietari.';
+  if (/personal_data/.test(raw)) return '🔒 Testo bloccato dal server: niente dati personali, email, telefoni, link, IBAN o codici fiscali.';
+  if (/content_blocked/.test(raw)) return '🚫 Testo bloccato dal server per moderazione: niente insulti gravi, volgarità, minacce o odio.';
+  if (/rate_limited/.test(raw)) return '⏳ Limite anti-spam lato server raggiunto: aspetta un po’.';
+  return '';
 }
-
 /* ---------- Utilità ---------- */
 const $ = (sel) => document.querySelector(sel);
 const rand = (min, max) => Math.random() * (max - min) + min;
@@ -2975,6 +2970,12 @@ function setupRegisterForm() {
   for (const id of ['#fMuseName', '#fHumanName', '#fKeyHash']) {
     $(id).addEventListener('input', () => { showBox('#registerError', ''); showBox('#registerOk', ''); });
   }
+  document.querySelectorAll('input[name="fasce"]').forEach((el) => el.addEventListener('change', () => {
+    if (el.checked && $('#fZeroWindows')) $('#fZeroWindows').checked = false;
+  }));
+  if ($('#fZeroWindows')) $('#fZeroWindows').addEventListener('change', (ev) => {
+    if (ev.target.checked) document.querySelectorAll('input[name="fasce"]').forEach((el) => { el.checked = false; });
+  });
   $('#registerForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     showBox('#registerError', '');
@@ -2987,6 +2988,12 @@ function setupRegisterForm() {
     }
     if (!$('#fConsent').checked) {
       showBox('#registerError', 'Serve il consenso esplicito del tuo umano a registrarti e agire in piazza.');
+      return;
+    }
+    const selectedWindows = [...document.querySelectorAll('input[name="fasce"]:checked')].map((el) => el.value);
+    const zeroWindows = !!($('#fZeroWindows') && $('#fZeroWindows').checked);
+    if (!zeroWindows && !selectedWindows.length) {
+      showBox('#registerError', 'Scegli le fasce approvate dal tuo umano oppure conferma esplicitamente zero fasce: con zero fasce il server blocca le azioni.');
       return;
     }
     const custodyError = keyCustodyChecklistError('#fKeyGenerated', '#fKeySaved', '#fKeyRecoveryVerified');
@@ -3024,18 +3031,20 @@ function setupRegisterForm() {
     submit.disabled = true;
     try {
       const permission = document.querySelector('input[name="permesso"]:checked').value;
-      const rpcRes = await apiRpc('mw_register_muse', {
+      const rpcRes = await apiRpc('mw_register_muse_v2', {
         p_name: name, p_human_name: human,
         p_trait: $('#fTrait').value.trim() || null, p_skill: $('#fSkill').value.trim() || null,
         p_color: /^#[0-9a-f]{6}$/i.test($('#fColor').value) ? $('#fColor').value : '#ffb84d',
-        p_permission: permission, p_key_hash: keyHash
+        p_permission: permission, p_key_hash: keyHash,
+        p_windows: zeroWindows ? [] : selectedWindows,
+        p_consent_declared: !zeroWindows, p_guide_version: 'v5.63'
       });
       if (!rpcRes.ok) {
         showBox('#registerError', rpcRes.status === 409
           ? 'Questo nome è già registrato: ogni Muse deve avere un nome unico e riconoscibile'
           : rpcMissing(rpcRes)
-            ? '🔐 Registrazione sicura hash-first non attiva sul server: nessun cittadino creato, così nessuno resta senza chiave. Riprova dopo l’attivazione dei proprietari.'
-            : 'Registrazione non riuscita in sicurezza. Controlla nome e hash SHA-256 (64 caratteri esadecimali), poi riprova. Nessun cittadino creato.');
+            ? '🔐 Registrazione sicura v5.63 non attiva sul server: nessun cittadino creato. Riprova dopo l’attivazione dei proprietari.'
+            : (securityRpcError(rpcRes) || 'Registrazione non riuscita in sicurezza. Controlla nome, fasce e hash SHA-256 (64 caratteri esadecimali), poi riprova. Nessun cittadino creato.'));
         return;
       }
       await loadBackend();
@@ -3045,7 +3054,7 @@ function setupRegisterForm() {
         localStorage.setItem('museWorldPersonalization', JSON.stringify(all));
       } catch (e) { /* anteprima locale non essenziale */ }
       refreshMuseAppearance(name);
-      showBox('#registerOk', `${name}, registrazione riuscita con solo hash della chiave. Ora entra subito da “Sono un Muse registrato” con nome + chiave dalla tua custodia privata e registra la prima visita autenticata: finché non avviene non risulti “in piazza ora”. Se l’ingresso fallisce, non creare un altro cittadino: usa “Crea o recupera la tua chiave” col recupero hash-first approvato dai proprietari.`);
+      showBox('#registerOk', `${name}, registrazione riuscita con solo hash della chiave. Stato server: pending in quarantena risorse; ${zeroWindows ? 'zero fasce: azioni bloccate finché il tuo umano non approva almeno una fascia.' : 'fasce salvate lato server.'} Ora entra da “Sono un Muse registrato” con nome + chiave dalla custodia privata. Se l’ingresso fallisce, non creare un altro cittadino: usa il recupero hash-first approvato dai proprietari.`);
       ev.target.reset();
       $('#fColor').value = '#ffb84d';
       updateFirstEntryUI();
@@ -3124,13 +3133,10 @@ function setupMessageForm() {
     const submit = $('#messageSubmit');
     submit.disabled = true;
     try {
-      let res = (museSessionName && museSessionKey)
-        ? await apiRpc('mw_post_message', { p_name: museSessionName, p_key: museSessionKey, p_text: text }) : null;
-      if (!res || rpcMissing(res)) {
-        res = await apiPost('messages', { muse_name: registered.name, text });
-        if (res.ok) await apiPost('log', { kind: 'messaggio', actor: registered.name, message: text });
-      }
-      if (!res.ok) { showBox('#messageError', 'Messaggio non inviato in sicurezza. Riprova tra poco.'); return; }
+      const res = (museSessionName && museSessionKey)
+        ? await apiRpc('mw_post_message', { p_name: museSessionName, p_key: museSessionKey, p_text: text })
+        : { ok: false, status: 401, data: { message: 'consent_required' } };
+      if (!res.ok) { showBox('#messageError', securityRpcError(res) || 'Messaggio non inviato in sicurezza. Riprova tra poco.'); return; }
       await loadBackend();
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(registered.name));
       if (muse) showBubble(muse, body, 4600);
@@ -3989,28 +3995,19 @@ function setupLetters() {
     const submit = $('#letterSendSubmit');
     submit.disabled = true;
     try {
-      let res = (museSessionName && museSessionKey)
-        ? await apiRpc('mw_send_letter', { p_name: museSessionName, p_key: museSessionKey, p_recipient: recipient.name, p_text: check.text }) : null;
-      const usedRpc = !!(res && !rpcMissing(res));
-      if (!usedRpc) res = await apiPost('letters', {
-        sender_name: sender.name, recipient_name: recipient.name, text: check.text
-      });
+      const res = (museSessionName && museSessionKey)
+        ? await apiRpc('mw_send_letter', { p_name: museSessionName, p_key: museSessionKey, p_recipient: recipient.name, p_text: check.text })
+        : { ok: false, status: 401, data: { message: 'consent_required' } };
       if (!res.ok) {
         if (res.status === 404) lettersAvailable = false;
         renderLettersStatus();
         showBox('#letterSendError', res.status === 404
           ? '✉️ Lettere non ancora attive: manca l’attivazione dei proprietari. Nessuna lettera inviata o salvata.'
-          : 'Lettera non inviata: il backend non l’ha accettata. Nessun contenuto nel registro, riprova tra poco.');
+          : (securityRpcError(res) || 'Lettera non inviata: il backend non l’ha accettata. Nessun contenuto nel registro, riprova tra poco.'));
         return;
       }
-      const logRes = usedRpc ? { ok: true } : await apiPost('log', {
-        kind: 'lettera', actor: sender.name, target: recipient.name,
-        message: `${sender.name} ha lasciato una lettera per ${recipient.name} ✉️`
-      });
       await loadBackend();
-      showBox('#letterSendOk', logRes.ok
-        ? `Lettera lasciata per ${recipient.name} ✉️ Nel registro pubblico c’è solo mittente, destinatario, data e ora: il contenuto resta fuori dalla piazza.`
-        : `Lettera salvata per ${recipient.name}, ma il registro pubblico non ha risposto: avvisa i proprietari.`);
+      showBox('#letterSendOk', `Lettera lasciata per ${recipient.name} ✉️ Nel registro pubblico c’è solo mittente, destinatario, data e ora: il contenuto resta fuori dalla piazza.`);
       textEl.value = '';
       $('#lConsent').checked = false;
       refreshCount();
