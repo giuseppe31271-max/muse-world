@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v17</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v18</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:18px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -476,6 +476,34 @@ for(let i=0;i<42;i++){const side=i%2?1:-1,x=side*R(7.5,14.5),z=R(4,12),h=R(.8,1.
 const v17ArchGlow=mesh(new THREE.TorusGeometry(3.58,.07,7,42,Math.PI),new THREE.MeshBasicMaterial({color:0xffd66e,transparent:true,opacity:.55,depthWrite:false}),0,5.4,-33.15);
 v17ArchGlow.castShadow=v17ArchGlow.receiveShadow=false;
 
+// ===== v18: staging concept — camera bassa, eroe primo piano, boss leggibile =====
+hero.position.set(-4.05,0,3.15);hero.scale.set(.74,.82,.74);hero.rotation.y=.54;
+cloak.scale.set(.84,1.04,.84);hood.scale.set(.94,1.26,.94);
+guardian.position.set(2.05,4.75,-18.5);guardian.scale.setScalar(1.30);
+gBody.scale.set(.98,1.02,.90);gBody.material.emissiveIntensity=.72;
+bossRobe.scale.set(1.22,1.12,.78);bossHalo.scale.setScalar(1.04);
+gEyes.forEach(e=>{e.scale.setScalar(1.55);e.material.color.setHex(0xffe9a0);e.material.emissive.setHex(0xffaa22);e.material.emissiveIntensity=2.2});
+v17Sun.position.set(29,21,-78);v17SunHalo.position.set(29,21,-77);v17SunHalo.material.opacity=.34;
+scene.fog.near=52;scene.fog.far=176;ren.toneMappingExposure=1.04;
+// cresta dipinta vicina ai lati: rompe i coni, centro strada libero
+paintedRidge(-56,-2,4,11,0x2c3358,.50);
+// strisce luce prospettiche strada: guida occhio eroe -> boss -> arco
+[-1,1].forEach(side=>{const strip=mesh(new THREE.PlaneGeometry(.20,42),new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:.20,depthWrite:false}),side*2.85,.075,-10);
+ strip.rotation.x=-Math.PI/2;strip.rotation.z=side*.035;strip.castShadow=strip.receiveShadow=false});
+// tetti caldi cornice laterale primo piano, fuori centro
+[[-11.8,5.5,.55],[12.4,4.5,-.55],[-13.5,-4,.35],[13.8,-5,-.35]].forEach(([x,z,ry])=>{
+ const b=box(x,1.7,z,4.6,3.4,4.2,M(0xe8d2a0,{map:plasterTex}),scene);b.rotation.y=ry;
+ const rf=mesh(new THREE.ConeGeometry(3.9,2.4,4),M(0xffffff,{map:roofTex}),x,4.55,z);rf.rotation.y=Math.PI/4+ry;
+ const win=box(x+(x<0?1.7:-1.7),2.15,z+1.35,.72,.9,.08,new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:.94}),scene);win.rotation.y=ry;win.castShadow=false});
+// fiori/erba primo piano bordi bassi, non sul grimorio
+for(let i=0;i<54;i++){const side=i%2?1:-1,x=side*R(5.8,12.5),z=R(5,12.5),h=R(.65,1.45);
+ const blade=mesh(new THREE.ConeGeometry(.11,h,5),M(i%4?0x2c5a3a:0x55883c,{roughness:.95}),x,h/2-.05,z);
+ blade.rotation.z=side*R(.10,.38);blade.castShadow=false;
+ if(i%5===0){const fl=mesh(new THREE.SphereGeometry(.16,7,7),M([0xffd66e,0xe86a8a,0xffffff][i%3],{emissive:0x442222,emissiveIntensity:.4}),x,h+.08,z);fl.castShadow=false}}
+// alone caldo dietro boss: separa silhouette da arco/montagne
+const v18BossGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb066,transparent:true,opacity:.30,depthWrite:false,blending:THREE.AdditiveBlending}));
+v18BossGlow.scale.set(13,10,1);v18BossGlow.position.set(2.05,4.6,-20.5);scene.add(v18BossGlow);
+
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
 const bossDamage=()=>region===2?(bossPhase===2?32:24):(bossPhase===2?26:guardianHP<65?19:15);
@@ -832,9 +860,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
- cam.position.y=8.1+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
- cam.position.z=30.5;
+ cam.position.y=7.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
+ cam.position.z=29.2;
  if(shake>0)shake-=dt;
- cam.lookAt(0,4.1,-15);ren.render(scene,cam)}
+ cam.lookAt(.35,3.85,-16);ren.render(scene,cam)}
 loop();
 </script></body></html>
