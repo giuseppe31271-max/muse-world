@@ -1,8 +1,8 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v6</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v7</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
-#hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 11px;border-radius:20px;font-size:13px}
-#hint{position:fixed;top:48px;left:14px;right:14px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:14px;pointer-events:none;z-index:3}
+#hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
+#hint{position:fixed;top:47px;left:10px;right:10px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:12.5px;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:3}
 #book{position:fixed;left:1%;right:1%;bottom:max(6px,env(safe-area-inset-bottom));height:min(22dvh,196px);min-height:178px;display:flex;filter:drop-shadow(0 14px 24px #000c);z-index:4}
 .page{flex:1 1 0;min-width:0;background:linear-gradient(165deg,#f9ecc9,#e8cd97 55%,#d3ae72);color:#4a2f18;padding:6px 7px;overflow:hidden;position:relative}
 .page:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 15%,#fff8 0 12%,transparent 35%),radial-gradient(circle at 85% 90%,#8a653533 0 18%,transparent 45%);pointer-events:none}
@@ -20,10 +20,14 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #cast{background:linear-gradient(180deg,#d9552c,#9e2c14);color:#fff;width:100%;font-size:13px;white-space:nowrap}
 #repair{background:#2e6b34;color:#fff}#reset{background:#5a4632;color:#ffe9b0}
 #audioBtn{pointer-events:auto;margin:0;padding:5px 9px;background:#1c102acc;border:1px solid #ffd66e88;font-size:14px}
+#gHp{position:fixed;top:76px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
+#gHpBar{display:inline-block;width:74px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#gHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#37d99a,#a8e063);transition:width .5s}
+#seq{cursor:pointer}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%)}
 </style></head><body>
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
-<div id="hint">Scegli l'incantesimo, tocca i segni in ordine, combina i materiali</div>
+<div id="hint">Memorizza i segni · combina i materiali · indebolisci il Guardiano</div>
+<div id="gHp">🛡 Guardiano <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
 <div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="mat">Materiale valle: asciutta</div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
@@ -158,9 +162,16 @@ stall(-7.6,-22,.35,0xb84a32);stall(8.2,-23,-.35,0x3d6b8a);stall(-8.2,-12,.5,0x6b
 [[-6.4,-17],[6.8,-19]].forEach(([x,z])=>{box(x,.55,z,1.15,1.1,1.15,M(0xffffff,{map:woodTex}));box(x,1.6,z,.9,1,.9,M(0xffffff,{map:woodTex}))});
 // guardiano runico avversario centro strada (bersaglio duello)
 const guardian=new THREE.Group();guardian.position.set(3.2,2.5,-15);scene.add(guardian);
-const gBody=mesh(new THREE.SphereGeometry(1.85,20,16),M(0x6fd8c8,{emissive:0x1e7a6a,emissiveIntensity:.85,roughness:.25,transparent:true,opacity:.96}),0,0,0,guardian);
+const gBody=mesh(new THREE.SphereGeometry(1.85,20,16),M(0x35b8a2,{emissive:0x14705e,emissiveIntensity:1.0,roughness:.25,transparent:true,opacity:.96}),0,0,0,guardian);
 gBody.scale.set(1.15,.88,1);
-[-.55,.55].forEach(x=>mesh(new THREE.SphereGeometry(.14,9,9),M(0x1c2a33),x,.18,1.72,guardian));
+const gEyes=[];[-.55,.55].forEach(x=>{const e=mesh(new THREE.SphereGeometry(.17,9,9),M(0x1c2a33,{emissive:0x0a2a22,emissiveIntensity:1}),x,.28,1.72,guardian);gEyes.push(e)});
+[-1,1].forEach(side=>{const horn=mesh(new THREE.ConeGeometry(.34,1.7,8),M(0xe8d9ae,{roughness:.5}),side*1.55,1.35,0,guardian);horn.rotation.z=-side*.75;
+ const arm=mesh(new THREE.ConeGeometry(.42,2.1,8),M(0x4fb8a4,{emissive:0x14584c,emissiveIntensity:.7,roughness:.35}),side*2.25,-.55,.35,guardian);arm.rotation.z=side*1.15;
+ const claw=mesh(new THREE.OctahedronGeometry(.34,0),M(0xffd66e,{emissive:0xaa7711,emissiveIntensity:1}),side*3.05,-1.25,.5,guardian);claw.scale.y=1.7});
+const gCore=mesh(new THREE.OctahedronGeometry(.64,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:2.0,roughness:.2}),0,-.72,1.78,guardian);gCore.scale.y=1.55;
+const gShield=mesh(new THREE.SphereGeometry(2.75,20,14),new THREE.MeshBasicMaterial({color:0xff5a4d,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}),0,0,0,guardian);
+gShield.castShadow=gShield.receiveShadow=false;
+let guardianHP=100,gHitT=0,gHits=0,gLastKind='',gKO=false,gCounterT=0,windT=0;
 const gRing=mesh(new THREE.TorusGeometry(2.35,.09,8,40),new THREE.MeshBasicMaterial({color:0xffd66e}),0,-1.05,0,guardian);gRing.rotation.x=Math.PI/2.6;
 const gLight=new THREE.PointLight(0x6ee8d9,9,15,1.7);guardian.add(gLight);
 
@@ -216,6 +227,17 @@ box(0,.95,0,2.6,.5,1.5,M(0xffffff,{map:woodTex}),cart);
 for(let i=0;i<6;i++)mesh(new THREE.SphereGeometry(.34,8,8),M([0xd9a441,0xb84a32,0x9ac44e][i%3]),R(-1,1),1.45,R(-.45,.45),cart);
 trees.push({g:arch,fall:.38,noGrow:true},{g:bridge,fall:.30,noGrow:true},{g:well,fall:.55,noGrow:true},{g:cart,fall:.7,noGrow:true});
 const birds=[];for(let i=0;i<7;i++){const b=new THREE.Group();[-1,1].forEach(side=>{const w=box(side*.45,0,0,.9,.06,.28,M(0x2c2c44),b);w.rotation.z=side*.45});b.position.set(R(-45,45),R(20,30),R(-70,-45));scene.add(b);birds.push(b)}
+// v7 grafica: lanterne sentiero, staccionate, dettagli eroe
+for(let i=0;i<6;i++){const z=-2-i*6;[-3.9,3.9].forEach(x=>{box(x,.85,z,.16,1.7,.16,M(0x4a3420));
+ const lamp=box(x,1.95,z,.52,.62,.52,M(0xffc95e,{emissive:0xff9a2e,emissiveIntensity:1.9}),scene);lamp.castShadow=false;
+ const cap=mesh(new THREE.ConeGeometry(.55,.5,4),M(0x5a3418),x,2.5,z);cap.rotation.y=Math.PI/4;
+ const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.55,color:0xffb066}));spr.scale.setScalar(2.6);spr.position.set(x,1.95,z);scene.add(spr)})}
+[[-11,-6],[11,-9],[-11,-24],[11,-27]].forEach(([x,z])=>{for(let i=0;i<5;i++)box(x-2.4+i*1.2,.55,z,.14,1.1,.14,M(0xffffff,{map:woodTex}));
+ box(x,.82,z,5.4,.13,.1,M(0xffffff,{map:woodTex}));box(x,.38,z,5.4,.13,.1,M(0xffffff,{map:woodTex}))});
+for(let i=0;i<4;i++){const st=box(.75,2.25+i*.42,.86,.64,.16,.06,M(0xf7ead0),hero);st.rotation.z=.18} // righe sciarpa
+mesh(new THREE.SphereGeometry(.4,10,9),M(0xe8b48c),-1.95,1.72,.35,hero); // mano sinistra
+[-.72,.72].forEach(x=>box(x,.22,1.18,.66,.42,.55,M(0x38220f),hero)); // punte stivali
+const cloakTrim=mesh(new THREE.TorusGeometry(1.28,.07,7,30),M(0xffd66e,{emissive:0x997711,emissiveIntensity:.55}),0,1.35,.35,hero);cloakTrim.rotation.x=Math.PI/2;cloakTrim.scale.set(1,.78,1);
 // ---- sigillo runico shader-feel: texture + anelli + pilastro + shockwave ----
 const seal=new THREE.Group();seal.position.set(0,.22,-13);scene.add(seal);
 const sealDisc=mesh(new THREE.CircleGeometry(8.6,48),new THREE.MeshBasicMaterial({map:sealTex,transparent:true,depthWrite:false,side:THREE.DoubleSide}),0,0,0,seal);
@@ -251,6 +273,10 @@ const dust=makeParticles(650,0xffc37a,.34),sparks=makeParticles(320,0x9fe8a8,.26
 for(let i=0;i<flies.n;i++)flies.pos.set([R(-26,26),R(.6,4.5),R(-36,12)],i*3);
 const rain=makeParticles(900,0xbfe6ff,.22,.75);rain.pts.visible=false;
 const flames=makeParticles(520,0xff8a3c,.42,.95),frost=makeParticles(420,0xdff4ff,.24,.9),steam=makeParticles(360,0xffffff,.85,.4);
+const leaves=makeParticles(460,0xa8d86a,.30,.95);
+const tornado=new THREE.Group();tornado.position.set(3.2,0,-15);tornado.visible=false;scene.add(tornado);
+for(let i=0;i<7;i++){const cone=mesh(new THREE.CylinderGeometry(.7+i*.85,.45+i*.62,1.7,18,1,true),new THREE.MeshBasicMaterial({color:i%2?0xdff4ff:0x9fe8d9,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}),0,.9+i*1.45,0,tornado);cone.castShadow=cone.receiveShadow=false;
+ const ring=mesh(new THREE.TorusGeometry(.8+i*.8,.07,6,36),new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.34}),0,1.6+i*1.45,0,tornado);ring.rotation.x=Math.PI/2;ring.castShadow=false}
 const fireGroup=new THREE.Group();fireGroup.visible=false;scene.add(fireGroup);
 houses.forEach(h=>{for(let i=0;i<4;i++){const f=mesh(new THREE.ConeGeometry(R(.85,1.45),R(2.8,4.6),7),new THREE.MeshBasicMaterial({color:[0xe83c0e,0xff5a1e,0xff9a2e,0xd92e08][i],transparent:true,opacity:.96,depthWrite:false}),h.g.position.x+R(-2.1,2.1),R(3.2,5.6),h.g.position.z+R(-.6,2.4),fireGroup);f.castShadow=f.receiveShadow=false}
  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.9,color:0xff9a4d}));spr.scale.setScalar(8);spr.position.set(h.g.position.x,4,h.g.position.z+1);fireGroup.add(spr)});
@@ -301,6 +327,10 @@ function sfx(name){if(!AC||!audioOn)return;
  else if(name==='fuoco'){noiseSfx(1.6,.34,500,'bandpass',1600);for(let i=0;i<9;i++)setTimeout(()=>noiseSfx(.07,.12,3200,'highpass'),200+i*160+Math.random()*90)}
  else if(name==='gelo'){[1568,1319,1047,784].forEach((f,i)=>setTimeout(()=>tone(f,.8,'sine',.13),i*170));noiseSfx(1.2,.10,6800,'highpass')}
  else if(name==='vapore'){noiseSfx(1.7,.30,3400,'highpass',900)}
+ else if(name==='vento'){noiseSfx(2.2,.34,420,'bandpass',2600);tone(196,1.8,'sine',.10,392)}
+ else if(name==='gHit'){tone(880,.22,'square',.10,440)}
+ else if(name==='gCounter'){tone(220,.7,'sawtooth',.16,110);noiseSfx(.8,.25,900,'bandpass',240)}
+ else if(name==='gKO'){[784,659,523,392].forEach((f,i)=>setTimeout(()=>tone(f,.8,'triangle',.18),i*190))}
  else if(name==='repair'){[392,523,659].forEach((f,i)=>setTimeout(()=>tone(f,.6,'triangle',.15),i*130))}
  else if(name==='wrong'){tone(150,.32,'sawtooth',.14,105)}
  else if(name==='complete'){[659,880,1175].forEach((f,i)=>setTimeout(()=>tone(f,.55,'triangle',.17),i*110))}}
@@ -316,6 +346,15 @@ function spawnDebris(power){const count=Math.round(34+48*power);for(let i=0;i<co
  d.rotation.set(R(0,3),R(0,3),R(0,3));debris.push({m:d,v:new THREE.Vector3(R(-5,5)*power,R(5,13)*power,R(-5,5)*power),av:new THREE.Vector3(R(-4,4),R(-4,4),R(-4,4)),rest:false})}}
 let mode='intact',t=0,shake=0,collapse=0,power=1,shockT=99;
 const stateEl=document.getElementById('state');
+function updateGuardianHp(){const n=document.getElementById('gHpNum'),f=document.getElementById('gHpFill');if(!n)return;
+ n.textContent=Math.max(0,Math.round(guardianHP));f.style.width=Math.max(0,guardianHP)+'%';
+ f.style.background=guardianHP>55?'linear-gradient(90deg,#37d99a,#a8e063)':guardianHP>25?'linear-gradient(90deg,#e8a63e,#ffd66e)':'linear-gradient(90deg,#d93a2c,#ff7a4d)'}
+function guardianHit(dmg,kind){if(gKO)return;const resist=kind===gLastKind&&kind!=='crescita';
+ if(resist)dmg=Math.max(2,Math.round(dmg*.45));gLastKind=kind;guardianHP=Math.max(0,guardianHP-dmg);gHitT=1;gHits++;updateGuardianHp();sfx('gHit');
+ const fbEl=document.getElementById('feedback');
+ if(guardianHP<=0){gKO=true;gCounterT=0;sfx('gKO');stateEl.textContent='🏆 Guardiano sconfitto!';fbEl.className='good';fbEl.textContent='KO! Il Guardiano cade. Ripara/Reset per la rivincita.';burst(sparks,3.2,-15,7,13)}
+ else{fbEl.className=resist?'wrong':'good';fbEl.textContent='Guardiano −'+dmg+' HP'+(resist?' (resiste: stesso verbo, cambia combo!)':'')+' · restano '+Math.round(guardianHP);
+  if(gHits%3===0){gCounterT=1.7;fbEl.textContent+=' ⚠ Il Guardiano prepara il contrattacco!'}}}
 function cast(){audioInit();sfx('cast');if(mode==='casting'||mode==='effect'||!sequenceDone)return;sequenceDone=false;document.getElementById('cast').disabled=true;mode='casting';t=0;seal.visible=true;seal.scale.setScalar(.25);stateEl.textContent='La runa brucia…'}
 function deformCrater(amount){const pos=terrGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=terrHome[i*3],y=terrHome[i*3+1],z=terrHome[i*3+2]-14;const d=Math.hypot(x,z+13);const bowl=-2.15*amount*Math.exp(-(d*d)/(2*Math.pow(4.6*power,2)));const rim=.85*amount*Math.exp(-Math.pow(d-7.2*power,2)/5.5);const fissure=-.55*amount*Math.exp(-Math.pow(x-Math.sin(z*.55)*1.5,2)/1.1)*(z>-31&&z<3?1:0);pos.setY(i,y+bowl+rim+fissure)}pos.needsUpdate=true;terrGeo.computeVertexNormals()}
 function destroy(){const kind=spell.kind||'terra';sfx(kind);
@@ -323,37 +362,44 @@ function destroy(){const kind=spell.kind||'terra';sfx(kind);
   if(materialState==='bagnata'){comboFound.add('acqua+fuoco');sfx('vapore');burst(steam,0,-13,13,8);setMaterial('asciutta','COMBO acqua+fuoco: vapore, valle asciugata');terrain.material.color.setHex(0xffffff);river.position.y=-.28;stateEl.textContent='💨 COMBO: vapore sulla valle'}
   else if(frozen){comboFound.add('gelo+fuoco');sfx('vapore');setFrozen(false);burst(steam,0,-13,12,8);setMaterial('bagnata','COMBO gelo+fuoco: ghiaccio sciolto');stateEl.textContent='💨 COMBO: ghiaccio sciolto'}
   else{setBurning(true);setMaterial('in fiamme','pioggia o gelo la spengono');stateEl.textContent='Valle in fiamme 🔥'}
-  sealLight.intensity=34;shake=Math.max(shake,.8);return}
+  sealLight.intensity=34;shake=Math.max(shake,.8);guardianHit(burning?15:9,'fuoco');return}
  if(kind==='gelo'){mode='effect';effectT=2;shockT=0;burst(frost,0,-13,14,7);
   if(burning){comboFound.add('fuoco+gelo');sfx('vapore');setBurning(false);burst(steam,0,-13,13,8);setMaterial('asciutta','COMBO fuoco+gelo: fiamme spente');stateEl.textContent='💨 COMBO: fiamme spente dal gelo'}
   else if(materialState==='bagnata'){comboFound.add('acqua+gelo');setFrozen(true);setMaterial('gelata','COMBO acqua+gelo: valle di ghiaccio');stateEl.textContent='❄ COMBO: valle gelata'}
   else{setFrozen(true);setMaterial('gelata','brina: bagna prima per ghiaccio vero');stateEl.textContent='Brina sulla valle ❄'}
-  sealLight.intensity=55;return}
+  sealLight.intensity=55;guardianHit(12,'gelo');return}
  if(kind==='pioggia'){mode='effect';effectT=2.1;rain.pts.visible=true;
   if(burning){comboFound.add('fuoco+acqua');sfx('vapore');setBurning(false);burst(steam,0,-13,14,9);setMaterial('bagnata','COMBO fuoco+acqua: spento, vapore');stateEl.textContent='💨 COMBO: fiamme spente'}
   else if(frozen){setFrozen(false);setMaterial('bagnata','ghiaccio sciolto dalla pioggia');stateEl.textContent='Pioggia scioglie il gelo 🌧'}
   else{setMaterial('bagnata','fulmine, gelo e terra reagiscono');stateEl.textContent='Pioggia sulla valle 🌧'}
-  terrain.material.color.setHex(0x86a894);river.position.y=-.05;wellWater.position.y=.95;burst(sparks,0,-13,12,5);sealLight.intensity=35;return}
+  terrain.material.color.setHex(0x86a894);river.position.y=-.05;wellWater.position.y=.95;burst(sparks,0,-13,12,5);sealLight.intensity=35;guardianHit(4,'pioggia');return}
  if(kind==='fulmine'){const wet=materialState==='bagnata'||frozen;if(frozen){comboFound.add('gelo+fulmine');setFrozen(false);spawnDebris(.7)}mode='effect';effectT=.9;bolts.visible=true;bolts.clear();
   makeBolt(3.2,-15);if(wet){houses.slice(0,6).forEach(h=>makeBolt(h.g.position.x,h.g.position.z,17));comboFound.add('acqua+fulmine');setMaterial('elettrificata','COMBO acqua+fulmine!')}
   else setMaterial('asciutta','fulmine singolo: bagna prima la valle');
   shake=wet?2.1:1.1;shockT=0;sealLight.intensity=55;burst(dust,3,-15,wet?11:5,wet?15:9);
   if(wet){spawnDebris(.85);houses.forEach(h=>h.shards.forEach(sh=>sh.m.visible=true));collapse=.55}
-  stateEl.textContent=wet?'⚡ COMBO: fulmine a catena!':'Fulmine sul guardiano';return}
+  stateEl.textContent=wet?'⚡ COMBO: fulmine a catena!':'Fulmine sul guardiano';guardianHit(wet?28:16,'fulmine');return}
+ if(kind==='vento'){mode='effect';effectT=2.3;windT=2.3;tornado.visible=true;shockT=0;burst(leaves,0,-13,14,11);burst(dust,3,-15,8,10);
+  if(burning){comboFound.add('fuoco+vento');burst(flames,0,-13,15,14);setMaterial('in fiamme','COMBO fuoco+vento: inferno!');stateEl.textContent='🌪🔥 COMBO: tempesta di fuoco';guardianHit(22,'vento')}
+  else if(frozen){comboFound.add('gelo+vento');burst(frost,0,-13,15,9);setMaterial('gelata','COMBO gelo+vento: bufera');stateEl.textContent='🌪❄ COMBO: bufera di ghiaccio';guardianHit(18,'vento')}
+  else if(materialState==='bagnata'){comboFound.add('acqua+vento');rain.pts.visible=true;setMaterial('bagnata','COMBO acqua+vento: tempesta, fulmine pronto');stateEl.textContent='🌪🌧 COMBO: tempesta sulla valle';guardianHit(14,'vento')}
+  else if(collapse>0){comboFound.add('terra+vento');debris.forEach(d=>{d.rest=false;d.v.y=R(7,15);d.v.x+=R(-4,4)});setMaterial(materialState,'COMBO terra+vento: tornado di detriti');stateEl.textContent='🌪 COMBO: tornado di detriti';guardianHit(16,'vento')}
+  else{setMaterial('asciutta','vento: alimenta fuoco, spinge gelo e pioggia');stateEl.textContent='🌪 Vento sulla valle';guardianHit(10,'vento')}
+  shake=Math.max(shake,.9);sealLight.intensity=45;return}
  if(kind==='crescita'){mode='effect';effectT=1.7;setBurning(false);setFrozen(false);const wasBroken=mode==='broken'||collapse>0;
   crack.visible=false;deformCrater(0);houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
   trees.forEach(tr=>{tr.g.rotation.z=0;if(!tr.noGrow)tr.g.scale.multiplyScalar(1.06)});debris.forEach(d=>scene.remove(d.m));debris.length=0;collapse=0;
   setMaterial(materialState==='bagnata'?'bagnata e viva':'viva','COMBO crescita ripara');comboFound.add('crescita+riparazione');
-  burst(sparks,0,-13,15,10);sealLight.intensity=55;stateEl.textContent='🌿 La valle ricresce';return}
+  burst(sparks,0,-13,15,10);sealLight.intensity=55;stateEl.textContent='🌿 La valle ricresce';gCounterT=0;guardianHit(6,'crescita');return}
  const wetEarth=materialState==='bagnata';if(frozen){comboFound.add('gelo+terra');setFrozen(false);burst(frost,0,-13,13,10);setMaterial('asciutta','COMBO gelo+terra: ghiaccio in schegge')}if(burning)burst(flames,0,-13,12,11);
  mode='broken';collapse=0;crack.visible=true;crack.scale.setScalar(.72+power*.38);deformCrater(1);shake=1.6*power;shockT=0;burst(dust,0,-13,7,13*power);spawnDebris(power);houses.forEach(h=>h.shards.forEach(sh=>sh.m.visible=true));
  if(wetEarth){comboFound.add('acqua+terra');setMaterial('fangosa','COMBO acqua+terra: vapore e fango');burst(smoke,0,-13,8,7);stateEl.textContent='💨 COMBO: valle spezzata nel fango'}
  else stateEl.textContent='Valle spezzata';
- sealLight.intensity=90;progress=0;renderSpell()}
+ sealLight.intensity=90;guardianHit(Math.round(13*power),'terra');progress=0;renderSpell()}
 function repair(){mode='intact';rain.pts.visible=false;bolts.visible=false;setBurning(false);frozen=false;iceGroup.visible=false;sfx('repair');terrain.material.color.setHex(0xffffff);river.position.y=-.28;wellWater.position.y=.82;setMaterial('asciutta');collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
  houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
  trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
- burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
+ guardianHP=100;gKO=false;gHits=0;gLastKind='';gCounterT=0;gHitT=0;guardian.rotation.set(0,0,0);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
 document.getElementById('cast').onclick=cast;
 // ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
@@ -365,27 +411,30 @@ const SPELLS=[
  {name:'Fulmine',kind:'fulmine',rarity:'Rara · 4 segni',power:1.1,color:0xdff4ff,cast:'⚡ FULMINE A CATENA',desc:'Verbo: <b>folgorare</b>. Su bagnato: catena.',seq:['stella','triangolo','stella','rotondo']},
  {name:'Fiamma',kind:'fuoco',rarity:'Rara · 4 segni',power:1.05,color:0xff7a2e,cast:'🔥 INCENDIA LA VALLE',desc:'Verbo: <b>bruciare</b>. Su bagnato: vapore.',seq:['triangolo','rotondo','triangolo','stella']},
  {name:'Gelo',kind:'gelo',rarity:'Rara · 4 segni',power:.95,color:0xbfeaff,cast:'❄ CONGELA LA VALLE',desc:'Verbo: <b>gelare</b>. Su bagnato: ghiaccio.',seq:['cerchio','quadrato','cerchio','vortice']},
+ {name:'Vento',kind:'vento',rarity:'Rara · 4 segni',power:1,color:0xa8e8d9,cast:'🌪 EVOCA IL VENTO',desc:'Verbo: <b>spazzare</b>. Alimenta fuoco/gelo.',seq:['vortice','cerchio','vortice','stella']},
  {name:'Crescita',kind:'crescita',rarity:'Rara · 4 segni',power:.9,color:0x8ae08a,cast:'🌿 FAI RICRESCERE',desc:'Verbo: <b>ricucire</b>. Ripara e fa crescere.',seq:['rotondo','stella','cerchio','quadrato']}];
-let spell=SPELLS[1],progress=0,sequenceDone=false,heroPulse=0,heroShake=0,heroHop=0;
+let spell=SPELLS[1],progress=0,sequenceDone=false,heroPulse=0,heroShake=0,heroHop=0,seqVisible=true,seqTimer=null;
 const signsEl=document.getElementById('signs'),spellsEl=document.getElementById('spells'),seqEl=document.getElementById('seq'),fb=document.getElementById('feedback'),castBtn=document.getElementById('cast');
 Object.entries(SIGNS).forEach(([key,v])=>{const b=document.createElement('button');b.className='sign';b.dataset.sign=key;b.innerHTML='<b>'+v.icon+'</b>'+v.label;b.onclick=()=>tapSign(key,b);signsEl.appendChild(b)});
 SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell';b.textContent=sp.name;b.onclick=()=>chooseSpell(sp);spellsEl.appendChild(b)});
 function renderSpell(){document.getElementById('spellName').textContent='✦ '+spell.name;
  document.getElementById('spellDesc').innerHTML=spell.desc+'<br><b>'+spell.rarity+'</b> — memorizza l\'ordine:';
- seqEl.textContent=spell.seq.map((k,i)=>(i<progress?'✓':'')+SIGNS[k].icon).join(' → ');
+ seqEl.textContent=spell.seq.map((k,i)=>i<progress?'✓'+SIGNS[k].icon:(seqVisible?SIGNS[k].icon:'？')).join(' → ')+(seqVisible?'':'  👁');seqEl.title='Tocca per sbirciare la sequenza';
  [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));castBtn.disabled=!sequenceDone;castBtn.textContent=spell.cast||'⚡ SCUOTI LA VALLE'}
+function showSeq(ms=3200){seqVisible=true;renderSpell();clearTimeout(seqTimer);seqTimer=setTimeout(()=>{seqVisible=false;renderSpell()},ms)}
 function resetSequence(msg){progress=0;sequenceDone=false;fb.className='';fb.textContent=msg||'Tocca i segni in ordine.';renderSpell()}
-function chooseSpell(sp){if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);crystal.material.color.setHex(sp.color);crystal.material.emissive.setHex(sp.color);crystalLight.color.setHex(sp.color);tone(440,.25,'triangle',.08,660);resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
+function chooseSpell(sp){if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);crystal.material.color.setHex(sp.color);crystal.material.emissive.setHex(sp.color);crystalLight.color.setHex(sp.color);tone(440,.25,'triangle',.08,660);resetSequence('Memorizza la sequenza di '+sp.name+': poi va a memoria!');showSeq(3400)}
 function tapSign(key,btn){if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
- if(key===spell.seq[progress]){progress++;heroPulse=1;tone(520+progress*150,.4,'triangle',.16,780+progress*180);btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
+ if(key===spell.seq[progress]){progress++;if(progress===1){seqVisible=false;clearTimeout(seqTimer)}heroPulse=1;tone(520+progress*150,.4,'triangle',.16,780+progress*180);btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
   crystalLight.intensity=7+progress*5;crystal.material.emissiveIntensity=1.6+progress*.7;
   if(progress===spell.seq.length){sequenceDone=true;heroHop=1;sfx('complete');fb.className='good';fb.textContent='✓ Sequenza corretta! Runa evocata.'}
   else{fb.className='good';fb.textContent='✓ Giusto: '+progress+'/'+spell.seq.length}
- }else{heroShake=1;sfx('wrong');btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);progress=0;fb.className='wrong';fb.textContent='✗ Segno sbagliato: ricomincia dall\'inizio.'}
+ }else{heroShake=1;sfx('wrong');btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);progress=0;fb.className='wrong';fb.textContent='✗ Segno sbagliato: guarda e riprova a memoria.';showSeq(1700)}
  renderSpell()}
 const repairAll=(reset)=>()=>{repair();if(reset)stateEl.textContent='Valle intatta';crystalLight.intensity=7;crystal.material.emissiveIntensity=1.6;resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
 document.getElementById('repair').onclick=repairAll(false);document.getElementById('reset').onclick=repairAll(true);
-power=spell.power;sealRing.material.color.setHex(spell.color);pillar.material.color.setHex(spell.color);shock.material.color.setHex(spell.color);castBeam.material.color.setHex(spell.color);renderSpell();
+seqEl.onclick=()=>{if(!sequenceDone)showSeq(1300)};
+power=spell.power;updateGuardianHp();sealRing.material.color.setHex(spell.color);pillar.material.color.setHex(spell.color);shock.material.color.setHex(spell.color);castBeam.material.color.setHex(spell.color);renderSpell();showSeq(4200);
 // swipe camera + resize
 let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;
 ren.domElement.onpointermove=e=>{if(drag!==null){camX=Math.max(-6,Math.min(9,camX-(e.clientX-drag)*.035));drag=e.clientX}};
@@ -419,7 +468,22 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    smoke.pos.set([h.g.position.x,6.4,h.g.position.z],i*3);smoke.vel[i].set(R(-.4,1),R(1.6,2.6),R(-.4,.4))}}
  if(frozen&&Math.random()<.8){const i=Math.floor(Math.random()*frost.n);
   frost.pos.set([R(-24,24),R(6,13),R(-36,10)],i*3);frost.vel[i].set(R(-.5,.5),R(-1.6,-.7),R(-.5,.5));frost.geo.attributes.position.needsUpdate=true}
- guardian.position.y=2.5+Math.sin(time*1.6)*.35-(mode==='broken'?.9:0);guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0);gBody.scale.y=.88+Math.sin(time*3.2)*.05;gRing.rotation.z+=dt*1.3;
+ gHitT=Math.max(0,gHitT-dt*1.6);windT=Math.max(0,windT-dt);
+ guardian.position.x=3.2+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);
+ guardian.position.y=(gKO?.75:2.5)+Math.sin(time*1.6)*.35-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;
+ guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0)+gHitT*.8;
+ guardian.rotation.z=gKO?1.25:Math.sin(time*36)*.14*gHitT;
+ gBody.scale.set(1.15+gHitT*.22,.88+Math.sin(time*3.2)*.05-gHitT*.18,1+gHitT*.22);
+ gBody.material.emissive.setHex(gHitT>.25?0xa8230e:gCounterT>0?0x8a1e14:0x1e7a6a);
+ gBody.material.opacity=gKO?.55:.96;
+ gEyes.forEach(e=>{e.material.emissive.setHex(gCounterT>0?0xff2a1a:0x0a2a22);e.scale.setScalar(gCounterT>0?1.7:1)});
+ gCore.rotation.y+=dt*(gCounterT>0?7:2);gCore.scale.setScalar(1+Math.sin(time*4)*.12+gHitT*.5);gCore.scale.y=1.55*(1+Math.sin(time*4)*.12);
+ gRing.rotation.z+=dt*(gCounterT>0?5.5:1.3);gRing.material.color.setHex(gCounterT>0?0xff5a4d:0xffd66e);
+ gShield.material.opacity=gCounterT>0?.20+Math.sin(time*14)*.10:gHitT*.18;gShield.scale.setScalar(1+Math.sin(time*10)*.05);
+ gLight.intensity=gCounterT>0?20:9+gHitT*16;gLight.color.setHex(gCounterT>0?0xff6a55:0x6ee8d9);
+ if(gCounterT>0){gCounterT-=dt;if(gCounterT<=0&&!gKO&&(mode==='casting'||mode==='effect'))gCounterT=.35;else if(gCounterT<=0&&!gKO){gCounterT=0;sfx('gCounter');shake=Math.max(shake,1.5);heroShake=1;burst(dust,-2.7,4,4,8);stateEl.textContent='🛡 Il Guardiano contrattacca!';document.getElementById('feedback').textContent='Contrattacco del Guardiano: cambia verbo e combo.'}}
+ if(tornado.visible){tornado.rotation.y+=dt*9;tornado.position.x=3.2+Math.sin(time*2.2)*2.2;tornado.position.z=-15+Math.cos(time*1.7)*2.5;tornado.scale.setScalar(1+Math.sin(time*6)*.10)}
+ banners.forEach((b,i)=>{if(windT>0)b.rotation.y+=Math.sin(time*13+i)*.35});
  crystal.rotation.y+=dt*2.2;crystal.position.y=4.45+Math.sin(time*2.4)*.12;
  const castK=mode==='casting'?Math.min(1,t/1.25):0;
  armR.rotation.z+=(((mode==='casting')?-2.35:-.12)-armR.rotation.z)*Math.min(1,dt*5);
@@ -455,11 +519,11 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  debris.forEach(d=>{if(d.rest)return;d.v.y-=17*dt;d.m.position.addScaledVector(d.v,dt);
   d.m.rotation.x+=d.av.x*dt;d.m.rotation.y+=d.av.y*dt;d.m.rotation.z+=d.av.z*dt;
   if(d.m.position.y<.45){d.m.position.y=.45;d.v.y*=-.32;d.v.x*=.65;d.v.z*=.65;d.av.multiplyScalar(.55);if(Math.abs(d.v.y)<1.1)d.rest=true}});
- stepParticles(dust,dt,10,.985);stepParticles(sparks,dt,-2.2,.99);stepParticles(flames,dt,-3.2,.99);stepParticles(frost,dt,1.4,.995);stepParticles(steam,dt,-1.6,.99);
+ stepParticles(leaves,dt,1.1,.99);stepParticles(dust,dt,10,.985);stepParticles(sparks,dt,-2.2,.99);stepParticles(flames,dt,-3.2,.99);stepParticles(frost,dt,1.4,.995);stepParticles(steam,dt,-1.6,.99);
  if(rain.pts.visible){for(let i=0;i<rain.n;i++){if(rain.pos[i*3+1]<-10||Math.random()<.02)rain.pos.set([R(-30,30),R(14,24),R(-38,14)],i*3);rain.pos[i*3+1]-=dt*26;rain.pos[i*3]+=dt*3}rain.geo.attributes.position.needsUpdate=true}
  if(bolts.visible)bolts.children.forEach((l,i)=>l.material.opacity=(i%2?.14:.55)+Math.random()*.4);
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
-  if(effectT<=0){rain.pts.visible=false;bolts.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
+  if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
  cam.position.y=8+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
