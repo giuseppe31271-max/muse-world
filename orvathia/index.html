@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v18</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v19</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:18px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -504,6 +504,20 @@ for(let i=0;i<54;i++){const side=i%2?1:-1,x=side*R(5.8,12.5),z=R(5,12.5),h=R(.65
 const v18BossGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb066,transparent:true,opacity:.30,depthWrite:false,blending:THREE.AdditiveBlending}));
 v18BossGlow.scale.set(13,10,1);v18BossGlow.position.set(2.05,4.6,-20.5);scene.add(v18BossGlow);
 
+// ===== v19: staging concept — eroe intero, boss lontano, profondità dipinta =====
+hero.position.set(-3.35,0,1.55);hero.scale.set(.70,.78,.70);hero.rotation.y=.50;
+guardian.position.set(3.0,4.15,-22);guardian.scale.setScalar(1.04);
+v18BossGlow.position.set(3.0,4.2,-24);v18BossGlow.scale.set(11,8.5,1);v18BossGlow.material.opacity=.24;
+bossShadow.position.set(3.0,.08,-22);bossShadow.scale.set(.82,.36,1);
+scene.fog.near=46;scene.fog.far=168;ren.toneMappingExposure=1.00;
+// creste dipinte laterali più scure: separano villaggio da montagne coniche
+paintedRidge(-58,-1,4,9,0x241f42,.58);paintedRidge(-54,-1,3,8,0x2a2348,.46);
+// rami foreground agli angoli alti: cornice concept, centro libero
+[-1,1].forEach(side=>{for(let i=0;i<5;i++){const br=mesh(new THREE.CylinderGeometry(.10,.22,5.5-i*.55,6),M(0x24182c,{roughness:.9}),side*(13.5-i*.55),15.0-i*.72,7.5);br.rotation.z=side*(1.05-i*.13);br.rotation.y=side*.25;br.castShadow=false;
+ const leaf=mesh(new THREE.SphereGeometry(.85-i*.08,8,6),M(i%2?0x2c4a3a:0x3a5a42,{roughness:.95}),side*(11.8-i*.8),14.2-i*.62,7.8);leaf.scale.set(1.35,.55,.7);leaf.castShadow=false}});
+// luci calde basse lungo strada, piccole: profondità senza lavare cast
+for(let i=0;i<8;i++){const side=i%2?1:-1;const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc37a,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));spr.scale.setScalar(1.55);spr.position.set(side*3.15,1.05,2-i*4.4);scene.add(spr)}
+
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
 const bossDamage=()=>region===2?(bossPhase===2?32:24):(bossPhase===2?26:guardianHP<65?19:15);
@@ -792,14 +806,14 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   frost.pos.set([R(-24,24),R(6,13),R(-36,10)],i*3);frost.vel[i].set(R(-.5,.5),R(-1.6,-.7),R(-.5,.5));frost.geo.attributes.position.needsUpdate=true}
  gHitT=Math.max(0,gHitT-dt*1.6);windT=Math.max(0,windT-dt);
  if(gKO)gKoT=Math.min(1,gKoT+dt*.55);const koE=gKO?(1-Math.pow(1-gKoT,3)):0;
- guardian.position.x=1.7-koE*2.4+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-17+koE*3.4;
- guardian.position.y=(gKO?4.55+Math.sin(koE*Math.PI)*1.5-koE*1.8:4.55)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
+ guardian.position.x=3.0-koE*2.4+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-22+koE*3.4;
+ guardian.position.y=(gKO?4.15+Math.sin(koE*Math.PI)*1.5-koE*1.8:4.15)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
  guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0)+gHitT*.8;
- guardian.rotation.x=gKO?koE*1.18:0;guardian.rotation.z=gKO?koE*.55:Math.sin(time*36)*.14*gHitT;guardian.scale.setScalar((region===2?1.44:1.24)+koE*.10);
- gBody.scale.set(1.15+gHitT*.22,.88+Math.sin(time*3.2)*.05-gHitT*.18,1+gHitT*.22);
+ guardian.rotation.x=gKO?koE*1.18:0;guardian.rotation.z=gKO?koE*.55:Math.sin(time*36)*.14*gHitT;guardian.scale.setScalar((region===2?1.18:1.04)+koE*.10);
+ gBody.scale.set(.98+gHitT*.22,.96+Math.sin(time*3.2)*.05-gHitT*.18,.90+gHitT*.22);
  gBody.material.emissive.setHex(gHitT>.25?0xa8230e:gCounterT>0?0x8a1e14:(region===2?0x6e2408:0x1e7a6a));
  gBody.material.opacity=gKO?.96-koE*.42:.96;
- gEyes.forEach(e=>{e.material.emissive.setHex(gCounterT>0?0xff2a1a:0x0a2a22);e.scale.setScalar(gCounterT>0?1.7:1)});
+ gEyes.forEach(e=>{e.material.emissive.setHex(gCounterT>0?0xff2a1a:0x0a2a22);e.scale.setScalar(gCounterT>0?1.9:1.45)});
  gCore.rotation.y+=dt*(gCounterT>0?7:2);gCore.scale.setScalar(1+Math.sin(time*4)*.12+gHitT*.5);gCore.scale.y=1.55*(1+Math.sin(time*4)*.12);
  gRing.rotation.z+=dt*(gCounterT>0?5.5:1.3);bossHalo.rotation.z+=dt*(gCounterT>0?2.8:.75);bossHalo.scale.setScalar(1+Math.sin(time*2.6)*.045+gHitT*.12);bossRobe.rotation.z=Math.sin(time*1.7)*.045;bossRobe.scale.x=1.08+Math.sin(time*2.2)*.035;staffHalo.material.opacity=.58+Math.sin(time*3.4)*.14;staffHalo.scale.setScalar(3+Math.sin(time*3.4)*.35);hoodCrescent.material.opacity=.72+Math.sin(time*2.8)*.22;gRing.material.color.setHex(gCounterT>0?0xff5a4d:0xffd66e);
  gShards.forEach((sh,i)=>{if(!sh.visible)return;const a=time*1.6+i/6*Math.PI*2;sh.position.set(Math.cos(a)*3.9,Math.sin(time*2.4+i)*1.1,Math.sin(a)*1.2);sh.rotation.y+=dt*3});
@@ -813,7 +827,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  const castK=mode==='casting'?Math.min(1,t/1.25):0;
  armR.rotation.z+=(((mode==='casting')?-2.35:-.12)-armR.rotation.z)*Math.min(1,dt*5);
  armR.rotation.x=Math.sin(castK*Math.PI)*-.55;
- hero.rotation.x=Math.sin(castK*Math.PI)*.16;cloak.scale.set(1+castK*.16,1-castK*.05,1+castK*.16);hem.scale.setScalar(1+castK*.16);
+ hero.rotation.x=Math.sin(castK*Math.PI)*.16;cloak.scale.set(.84+castK*.14,1.04-castK*.05,.84+castK*.14);hem.scale.setScalar(1+castK*.16);
  cloakPanels.forEach((panel,i)=>{panel.rotation.x=.13+Math.sin(time*3+i)*.045+castK*.48;panel.position.y=1.82+castK*.22});
  staffHalo.material.opacity+=castK*.3;staffHalo.scale.addScalar(castK*1.2);chargeRings.forEach((ring,i)=>{ring.material.opacity=castK*(.75-i*.18);ring.rotation.z+=dt*(2+i);ring.scale.setScalar(1+Math.sin(time*7+i)*.1+castK*.45)});
  if(mode==='casting'){const from=new THREE.Vector3(),to=new THREE.Vector3(0,1.2,-13);crystal.getWorldPosition(from);const mid=from.clone().add(to).multiplyScalar(.5);castBeam.position.copy(mid);castBeam.scale.set(1,from.distanceTo(to)/22,1);castBeam.lookAt(to);castBeam.rotateX(Math.PI/2);castBeam.material.opacity=.07+castK*.30}else castBeam.material.opacity*=Math.pow(.02,dt);
@@ -836,7 +850,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  for(let i=0;i<flies.n;i++){flies.pos[i*3]+=Math.sin(time*1.7+i)*dt*.7;flies.pos[i*3+1]+=Math.cos(time*2.3+i*1.3)*dt*.45}
  flies.geo.attributes.position.needsUpdate=true;
  if(mode==='casting'){t+=dt;const k=Math.min(1,t/1.25);seal.scale.setScalar((.3+k*1.05)*(.72+power*.34));sealDisc.rotation.z+=dt*2.6;
-  sealRing.rotation.z-=dt*1.4;pillar.material.opacity=.04+k*.13;sealLight.intensity=k*42;shake=Math.max(shake,k*.55*power);
+  sealRing.rotation.z-=dt*1.4;pillar.material.opacity=.03+k*.08;sealLight.intensity=k*27;shake=Math.max(shake,k*.55*power);
   burstStep(t);if(t>1.3){seal.visible=false;destroy()}}
  function burstStep(tt){if(Math.random()<.7){const i=Math.floor(Math.random()*dust.n);const a=R(0,6.28),r=R(2,7);
   dust.pos.set([Math.cos(a)*r,.4,-13+Math.sin(a)*r],i*3);dust.vel[i].set(Math.cos(a)*2,R(3,8),Math.sin(a)*2)}}
@@ -860,9 +874,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
- cam.position.y=7.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
- cam.position.z=29.2;
+ cam.position.y=8.0+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
+ cam.position.z=32.5;
  if(shake>0)shake-=dt;
- cam.lookAt(.35,3.85,-16);ren.render(scene,cam)}
+ cam.lookAt(.15,3.55,-18);ren.render(scene,cam)}
 loop();
 </script></body></html>
