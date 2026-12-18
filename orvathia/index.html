@@ -2,19 +2,29 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#1b2436;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none}
 #hud b{font-size:20px;letter-spacing:2px}#state{background:#0008;padding:6px 10px;border-radius:20px}
-#book{position:fixed;left:3%;right:3%;bottom:8px;height:31%;display:flex;filter:drop-shadow(0 10px 20px #000a)}
+#book{position:fixed;left:2%;right:2%;bottom:6px;height:42%;display:flex;filter:drop-shadow(0 10px 20px #000a)}
 .page{flex:1;background:linear-gradient(160deg,#f3e2b8,#d9bd83);color:#4a2f18;padding:12px;box-sizing:border-box;overflow:hidden}
 .page:first-child{border-radius:14px 4px 4px 14px;border-right:3px solid #8a6535}.page:last-child{border-radius:4px 14px 14px 4px}
-.page h2{margin:0 0 6px;font-size:21px}.page p{margin:0;font-size:14px;line-height:1.35}
-#draw{width:100%;height:58%;background:#fff3;border:2px dashed #8a6535;border-radius:10px;touch-action:none}
-button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:9px 13px;background:#6b3f16;color:#ffe9b0;margin-top:7px}
+.page h2{margin:0 0 3px;font-size:17px}.page p{margin:0;font-size:12.5px;line-height:1.3}
+#signs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+.sign{margin:0;padding:7px 2px;border-radius:12px;background:#fff6;border:2px solid #8a6535;color:#4a2f18;font-size:11px;line-height:1.1}
+.sign b{display:block;font-size:24px;line-height:1.05}
+.sign.ok{background:#2e6b34;color:#fff;border-color:#1d4722}
+.sign.bad{background:#b33a1e;color:#fff;border-color:#7a2110}
+.spell{margin:4px 2px 0 0;padding:5px 6px;font-size:11px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
+.spell.sel{background:#6b3f16;color:#ffe9b0;border-color:#ffd66e}
+#seq{font-size:15px;letter-spacing:0;margin:4px 0 1px;white-space:nowrap}
+#feedback{min-height:18px;font-weight:bold;font-size:12.5px}
+#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
+button:disabled{opacity:.38;filter:grayscale(.6)}
+button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:8px 11px;background:#6b3f16;color:#ffe9b0;margin-top:7px}
 button:active{transform:scale(.96)}#cast{background:#b33a1e;color:white}#repair{background:#2e6b34;color:white}
 #hint{position:fixed;top:52px;left:0;right:0;text-align:center;color:#fff;text-shadow:0 2px 6px #000;font-size:15px;pointer-events:none}
 </style></head><body>
 <div id="hud"><b>ORVATHIA</b><span id="state">Valle intatta</span></div>
-<div id="hint">Disegna una runa nella pagina destra, poi SCUOTI LA VALLE</div>
-<div id="book"><section class="page"><h2>✦ Frattura</h2><p>Verbo: <b>spezzare</b>.<br>La terra ricorda ogni peso. Disegna il segno, la valle si apre, le case cadono.</p><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
-<section class="page"><h2>Pagina vuota</h2><canvas id="draw"></canvas><button id="cast">⚡ SCUOTI LA VALLE</button></section></div>
+<div id="hint">Scegli l'incantesimo, poi tocca i segni nell'ordine giusto</div>
+<div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq" aria-label="Sequenza runa"></div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
+<section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xf2a65a);scene.fog=new THREE.Fog(0xf2a65a,45,110);
 const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);cam.position.set(0,16,38);cam.lookAt(0,2,-8);
@@ -62,7 +72,7 @@ pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
 const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:.32}));scene.add(particles);
 let mode='intact',t=0,shake=0;
 function burst(){for(let i=0;i<N;i++){pos.set([(Math.random()-.5)*10,.5,-13+(Math.random()-.5)*14],i*3);vel[i].set((Math.random()-.5)*9,5+Math.random()*10,(Math.random()-.5)*9)}pGeo.attributes.position.needsUpdate=true}
-function cast(){if(mode==='casting')return;mode='casting';t=0;seal.visible=true;arm.rotation.z=-2.4;document.getElementById('state').textContent='La runa brucia…'}
+function cast(){if(mode==='casting'||!sequenceDone)return;mode='casting';t=0;seal.visible=true;arm.rotation.z=-2.4;document.getElementById('state').textContent='La runa brucia…'}
 function destroy(){mode='broken';crack.visible=true;shake=1.4;burst();document.getElementById('state').textContent='Valle spezzata';
  houses.forEach((h,i)=>{h.g.rotation.z=(i%2?1:-1)*(.28+Math.random()*.35);h.g.position.y=-.7-Math.random();h.roof.position.y=3.4;h.roof.rotation.z=.7});
  trees.forEach((tr,i)=>{tr.rotation.z=(i%2?1:-1)*.55});
@@ -71,14 +81,32 @@ function repair(){mode='intact';crack.visible=false;seal.visible=false;arm.rotat
  houses.forEach(h=>{h.g.rotation.set(0,0,0);h.g.position.copy(h.home);h.roof.position.y=5.2;h.roof.rotation.z=0});
  trees.forEach(tr=>tr.rotation.z=0);debris.forEach(d=>scene.remove(d));debris.length=0;burst()}
 document.getElementById('cast').onclick=cast;document.getElementById('repair').onclick=repair;document.getElementById('reset').onclick=repair;
-// disegno runa touch
-const dc=document.getElementById('draw'),ctx=dc.getContext('2d');let drawing=false,last=null;
-function sizeDraw(){dc.width=dc.clientWidth*2;dc.height=dc.clientHeight*2;ctx.lineWidth=7;ctx.lineCap='round';ctx.strokeStyle='#7a2d12'}
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);sizeDraw()});sizeDraw();
-function pt(e){const r=dc.getBoundingClientRect();return[(e.clientX-r.left)*2,(e.clientY-r.top)*2]}
-dc.onpointerdown=e=>{drawing=true;last=pt(e);dc.setPointerCapture(e.pointerId)};
-dc.onpointermove=e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();last=p};
-dc.onpointerup=()=>drawing=false;
+// segni cliccabili: selezionare in ordine per evocare la runa
+const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
+const SPELLS=[
+ {name:'Scossa',rarity:'Comune · 3 segni',desc:'Verbo: <b>scuotere</b>. Una scossa breve fa tremare la valle.',seq:['rotondo','quadrato','triangolo']},
+ {name:'Frattura',rarity:'Rara · 4 segni',desc:'Verbo: <b>spezzare</b>. La terra ricorda ogni peso: la valle si apre e le case cadono.',seq:['triangolo','cerchio','stella','vortice']},
+ {name:'Crollo',rarity:'Epica · 5 segni',desc:'Verbo: <b>crollare</b>. Sequenza lunga, richiamo pesante: tutto trema più forte.',seq:['vortice','stella','quadrato','cerchio','triangolo']}];
+let spell=SPELLS[1],progress=0,sequenceDone=false;
+const signsEl=document.getElementById('signs'),spellsEl=document.getElementById('spells'),seqEl=document.getElementById('seq'),fb=document.getElementById('feedback'),castBtn=document.getElementById('cast');
+Object.entries(SIGNS).forEach(([key,v])=>{const b=document.createElement('button');b.className='sign';b.dataset.sign=key;b.innerHTML='<b>'+v.icon+'</b>'+v.label;b.onclick=()=>tapSign(key,b);signsEl.appendChild(b)});
+SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell';b.textContent=sp.name;b.onclick=()=>chooseSpell(sp);spellsEl.appendChild(b)});
+function renderSpell(){document.getElementById('spellName').textContent='✦ '+spell.name;
+ document.getElementById('spellDesc').innerHTML=spell.desc+'<br><b>'+spell.rarity+'</b> — memorizza l\'ordine:';
+ seqEl.textContent=spell.seq.map((k,i)=>(i<progress?'✓':'')+SIGNS[k].icon).join(' → ');
+ [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));
+ castBtn.disabled=!sequenceDone;}
+function resetSequence(msg){progress=0;sequenceDone=false;fb.className='';fb.textContent=msg||'Tocca i segni in ordine.';renderSpell()}
+function chooseSpell(sp){spell=sp;resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
+function tapSign(key,btn){if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
+ if(key===spell.seq[progress]){progress++;btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
+  if(progress===spell.seq.length){sequenceDone=true;fb.className='good';fb.textContent='✓ Sequenza corretta! Runa evocata.'}
+  else{fb.className='good';fb.textContent='✓ Giusto: '+progress+'/'+spell.seq.length}
+ }else{btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);progress=0;fb.className='wrong';fb.textContent='✗ Segno sbagliato: ricomincia dall\'inizio.'}
+ renderSpell()}
+const _repair=repair;repair=function(){_repair();resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
+document.getElementById('repair').onclick=repair;document.getElementById('reset').onclick=repair;
+renderSpell();
 // swipe camera
 let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;ren.domElement.onpointermove=e=>{if(drag!==null){cam.position.x=Math.max(-10,Math.min(10,cam.position.x-(e.clientX-drag)*.03));drag=e.clientX}};ren.domElement.onpointerup=()=>drag=null;
 const clock=new THREE.Clock();
