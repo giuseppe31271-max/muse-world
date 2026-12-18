@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v12</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v13</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -30,7 +30,8 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #comboPanel{position:fixed;left:3%;right:3%;bottom:calc(min(27dvh,228px) + 14px);z-index:6;display:none;max-height:46dvh;overflow:auto;background:linear-gradient(165deg,#f9ecc9,#e0bd7e);color:#4a2f18;border:3px solid #7a5228;border-radius:16px;padding:10px 14px;box-shadow:0 16px 34px #000c;font-size:12.5px;line-height:1.45}
 #comboPanel h3{margin:0 0 5px;font-size:15px}#comboPanel .found{color:#2e6b34;font-weight:bold}#comboPanel .hiddenCombo{color:#8a7350;font-style:italic}
 #regionBtn{position:fixed;top:140px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ff9a5a88;font-size:11.5px;color:#ffe9c9}
-#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%)}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%),linear-gradient(180deg,rgba(255,140,70,.10),transparent 34%,transparent 68%,rgba(24,10,44,.20))}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#regionBtn,#comboBookBtn{min-height:40px}#audioBtn{min-width:44px;min-height:40px}
 </style></head><body>
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
 <div id="hint">Memorizza segni · combina materiali · para col segno</div>
@@ -309,20 +310,57 @@ for(let i=0;i<5;i++){const a=R(-.7,.7);const lava=box(Math.sin(a)*13,16,7.5,1.5,
 const lavaRiver=mesh(new THREE.PlaneGeometry(5.2,64),new THREE.MeshBasicMaterial({color:0xff6a22,transparent:true,opacity:.9}),15,-.14,-14);
 lavaRiver.rotation.x=-Math.PI/2;lavaRiver.castShadow=false;lavaRiver.visible=false;
 const ashMotes=(()=>{const n=170,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=R(-24,24);pos[i*3+1]=R(.5,14);pos[i*3+2]=R(-38,10)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(g,new THREE.PointsMaterial({map:glowTex,color:0xffa63e,size:.4,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));pts.visible=false;scene.add(pts);return pts})();
-const ashGear=new THREE.Group();ashGear.visible=false;guardian.add(ashGear);
+const ashGear=new THREE.Group();ashGear.visible=false;guardian.add(ashGear);const ashWings=[];
 [-1,1].forEach(side=>{const wing=mesh(new THREE.ConeGeometry(1.15,4.6,6),M(0x4a2430,{emissive:0x661a08,emissiveIntensity:.9,roughness:.4}),side*3.1,1.5,-.7,ashGear);
- wing.scale.z=.22;wing.rotation.z=side*-1.95;
+ wing.scale.set(1.3,1.25,.22);wing.rotation.z=side*-1.95;wing.userData.side=side;ashWings.push(wing);
  const bigHorn=mesh(new THREE.ConeGeometry(.42,2.6,8),M(0x2c1c22,{emissive:0x551505,emissiveIntensity:.8}),side*1.9,2.3,-.2,ashGear);bigHorn.rotation.z=-side*1.05;
  const shoulderSpike=mesh(new THREE.ConeGeometry(.34,1.9,6),M(0xff7a2e,{emissive:0xaa3300,emissiveIntensity:1.5}),side*2.35,1.35,.3,ashGear);shoulderSpike.rotation.z=-side*.5});
 const ashCrown=mesh(new THREE.TorusGeometry(1.05,.14,8,26),new THREE.MeshBasicMaterial({color:0xffa63e}),0,2.55,0,ashGear);ashCrown.rotation.x=Math.PI/2.25;
 for(let i=0;i<7;i++){const a=i/7*Math.PI*2;const spike=mesh(new THREE.ConeGeometry(.17,.95,6),M(0xff7a2e,{emissive:0xaa3300,emissiveIntensity:1.6}),Math.cos(a)*1.05,3.05,Math.sin(a)*.5,ashGear);spike.rotation.z=-Math.cos(a)*.4}
+
+// ===== v13: seconda regione leggibile + boss cenere + cornice concept =====
+const ashScene=new THREE.Group();ashScene.visible=false;scene.add(ashScene);
+// spuntoni ossidiana ai bordi strada
+for(let i=0;i<22;i++){const side=i%2?1:-1,x=side*R(6.5,19),z=R(-36,8),h=R(1.6,5.2);
+ const sp=mesh(new THREE.ConeGeometry(R(.55,1.15),h,6),M(0x2c1e28,{emissive:0x3d1206,emissiveIntensity:.55,roughness:.42}),x,h/2-.25,z,ashScene);
+ sp.rotation.set(R(-.16,.16),R(0,3),side*R(.06,.28));
+ const tipGlow=mesh(new THREE.OctahedronGeometry(.17,0),M(0xff8a3c,{emissive:0xcc4400,emissiveIntensity:2}),x,h-.15,z,ashScene);tipGlow.scale.y=1.8;tipGlow.castShadow=false}
+// crepe lava nel terreno (linee luminose ramificate)
+const lavaCracks=[];
+for(let i=0;i<26;i++){const z=10-i*1.85,x=Math.sin(i*1.35)*5.2+R(-1.4,1.4);
+ const c=box(x,.07,z,R(.38,.72),.07,R(1.7,2.9),new THREE.MeshBasicMaterial({color:i%3?0xff6a22:0xffa63e}),ashScene);
+ c.rotation.y=R(-.7,.7);c.castShadow=c.receiveShadow=false;lavaCracks.push(c);
+ if(i%3===0){const br=box(x+R(-1.6,1.6),.07,z+R(-.8,.8),R(1,2),.07,.28,new THREE.MeshBasicMaterial({color:0xff7a2e}),ashScene);br.rotation.y=R(-1.2,1.2);br.castShadow=false;lavaCracks.push(br)}}
+// pilastri di brace + aloni
+const emberPillars=[];
+[[-7.5,-4],[8,-11],[-8.5,-20],[8.5,-27]].forEach(([x,z])=>{
+ const pil=mesh(new THREE.CylinderGeometry(.85,1.25,4.6,8),M(0x38242c,{emissive:0x551505,emissiveIntensity:.8}),x,2.1,z,ashScene);
+ const top=mesh(new THREE.OctahedronGeometry(.62,0),M(0xff8a3c,{emissive:0xcc4400,emissiveIntensity:2.2}),x,4.85,z,ashScene);top.scale.y=1.65;top.castShadow=false;
+ const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff8a4d,transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending}));spr.scale.setScalar(5.2);spr.position.set(x,4.8,z);ashScene.add(spr);
+ emberPillars.push({top,spr})});
+// anello arena boss a terra
+const ashArena=mesh(new THREE.RingGeometry(4.4,5.15,48),new THREE.MeshBasicMaterial({map:sealTex,color:0xff8a3c,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}),3.2,.12,-15,ashScene);
+ashArena.rotation.x=-Math.PI/2;ashArena.castShadow=ashArena.receiveShadow=false;
+// cascata lava dal vulcano
+const lavaFall=mesh(new THREE.PlaneGeometry(3.4,25),new THREE.MeshBasicMaterial({map:fallsTex.clone(),color:0xff7a2e,transparent:true,opacity:.78,depthWrite:false,side:THREE.DoubleSide}),24,17,-76,ashScene);
+lavaFall.material.map.repeat.set(1,2.2);lavaFall.rotation.z=.18;lavaFall.castShadow=false;
+// fili di lanterne sopra la strada (villaggio concept, entrambe regioni)
+const lanternStrings=[];
+[-6,-16,-26].forEach((z,row)=>{const pts=[];
+ for(let i=0;i<=14;i++){const x=-6.4+i*(12.8/14),y=6.15-Math.sin(i/14*Math.PI)*1.05;pts.push(new THREE.Vector3(x,y,z));
+  if(i%2===0){const bulb=mesh(new THREE.SphereGeometry(.19,8,8),M(row%2?0x9fe8ff:0xffc95e,{emissive:row%2?0x2e7ab8:0xff9a2e,emissiveIntensity:2.1}),x,y-.28,z);bulb.castShadow=false;lanternStrings.push(bulb)}}
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x2c1e18,transparent:true,opacity:.75}));scene.add(line)});
+// ciuffi primo piano ai bordi bassi (profondita')
+const fgTufts=new THREE.InstancedMesh(new THREE.ConeGeometry(.16,1.25,5),M(0x2c5a34),90);
+{const d=new THREE.Object3D();for(let i=0;i<90;i++){const side=i%2?1:-1;d.position.set(side*R(5.5,13),.45,R(5,13));d.rotation.set(R(-.3,.3),R(0,3),R(-.3,.3));d.scale.setScalar(R(.9,2));d.updateMatrix();fgTufts.setMatrixAt(i,d.matrix)}}
+scene.add(fgTufts);
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
 const bossDamage=()=>region===2?(bossPhase===2?32:24):(bossPhase===2?26:guardianHP<65?19:15);
-function applyRegion(){const r2=region===2;volcano.visible=r2;lavaRiver.visible=r2;ashMotes.visible=r2;ashGear.visible=r2;
- river.visible=!r2;scene.fog.color.setHex(r2?0x6e3540:0x9a5f74);scene.fog.near=r2?62:80;
+function applyRegion(){const r2=region===2;volcano.visible=r2;lavaRiver.visible=r2;ashMotes.visible=r2;ashGear.visible=r2;ashScene.visible=r2;grassInst.visible=!r2;flowerInst.visible=!r2;fgTufts.visible=!r2;falls.forEach(f=>f.visible=!r2);magicMotes.material.color.setHex(r2?0xffa63e:0xffd98a);sunHalo.material.color.setHex(r2?0xff7a3c:0xffb066);
+ river.visible=!r2;scene.fog.color.setHex(r2?0x6e3540:0x9a5f74);scene.fog.near=r2?50:80;
  sun.color.setHex(r2?0xff8a4d:0xffb066);sun.intensity=r2?1.75:2.0;rim.color.setHex(r2?0xff7a55:0x7aa2ff);
- terrain.material.color.setHex(r2?0xb08a76:0xffffff);
+ terrain.material.color.setHex(r2?0x8a5a48:0xffffff);
  houses.forEach(h=>{h.roof.material.color.setHex(r2?0x9a6a5a:0xffffff)});
  gBody.material.color.setHex(r2?0x8a3a2e:0x35b8a2);
  gCore.material.color.setHex(r2?0xff7a2e:0xffd66e);gCore.material.emissive.setHex(r2?0xcc4400:0xcc8822);
@@ -635,6 +673,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  isles.forEach((g,i)=>{g.position.y+=Math.sin(time*.55+i*2.1)*dt*.55;g.rotation.y+=dt*.03*(i%2?1:-1)});
  godRays.forEach((r,i)=>r.material.opacity=.04+Math.sin(time*.7+i*1.6)*.022);
  runeStones.forEach((g,i)=>g.material.opacity=.65+Math.sin(time*2.4+i*1.1)*.3);
+ lanternStrings.forEach((b,i)=>{b.position.y+=Math.sin(time*2.4+i*1.3)*dt*.12;b.material.emissiveIntensity=1.85+Math.sin(time*3.2+i)*.45});
+ if(region===2){ashWings.forEach(w=>{w.rotation.z=w.userData.side*-1.95+Math.sin(time*(bossPhase===2?5.2:3.1))*w.userData.side*(bossPhase===2?.34:.20)});ashCrown.rotation.z+=dt*(bossPhase===2?2.6:1.2);ashArena.rotation.z+=dt*.55;lavaRiver.material.opacity=.78+Math.sin(time*3.4)*.16;lavaFall.material.map.offset.y-=dt*.85;lavaCracks.forEach((c,i)=>{c.material.color.setHSL(.055,.96,.52+Math.sin(time*3.8+i*1.7)*.13)});emberPillars.forEach((e,i)=>{e.top.rotation.y+=dt*1.8;e.top.position.y=4.85+Math.sin(time*2.6+i*1.9)*.18;e.spr.material.opacity=.58+Math.sin(time*3.4+i)*.18})}
  if(ashMotes.visible){ashMotes.rotation.y=Math.sin(time*.16)*.05;ashMotes.position.y=Math.sin(time*.9)*.4}
  if(volcano.visible)volcTop.material.emissiveIntensity=1.35+Math.sin(time*3.1)*.45;
  lamps.forEach((l,i)=>{if(l.intensity>0)l.intensity=13+Math.sin(time*9+i*2.1)*2.2});sunHalo.material.opacity=.34+Math.sin(time*.8)*.05;magicMotes.rotation.y=Math.sin(time*.12)*.04;magicMotes.position.y=Math.sin(time*.7)*.25;
