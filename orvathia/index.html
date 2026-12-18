@@ -1,8 +1,8 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v14</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v15</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
-#hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
-#hint{position:fixed;top:47px;left:10px;right:10px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:12.5px;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:3}
+#hud b{font-size:18px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
+#hint{position:fixed;top:42px;left:10px;right:10px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:12.5px;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:3}
 #book{position:fixed;left:1%;right:1%;bottom:calc(6px + env(safe-area-inset-bottom));height:min(27dvh,228px);min-height:0;display:flex;filter:drop-shadow(0 14px 24px #000c);z-index:10;pointer-events:auto}
 .page{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;background:linear-gradient(165deg,#f9ecc9,#e8cd97 55%,#d3ae72);color:#4a2f18;padding:6px 7px;overflow:hidden;position:relative}
 .page:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 15%,#fff8 0 12%,transparent 35%),radial-gradient(circle at 85% 90%,#8a653533 0 18%,transparent 45%);pointer-events:none}
@@ -20,16 +20,16 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #cast{background:linear-gradient(180deg,#d9552c,#9e2c14);color:#fff;width:100%;font-size:13px;white-space:nowrap}
 #repair{background:#2e6b34;color:#fff}#reset{background:#5a4632;color:#ffe9b0}
 #audioBtn{pointer-events:auto;margin:0;padding:5px 9px;background:#1c102acc;border:1px solid #ffd66e88;font-size:14px}
-#hHp{position:fixed;top:76px;left:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #ffd66e88;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}#hHpBar{display:inline-block;width:58px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#hHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd66e,#ff9a3c);transition:width .5s}#comboHud{position:fixed;top:112px;left:12px;z-index:3;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:3px 8px;font-size:11px;pointer-events:none}#gHp{position:fixed;top:76px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
+#hHp{position:fixed;top:66px;left:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #ffd66e88;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}#hHpBar{display:inline-block;width:58px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#hHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd66e,#ff9a3c);transition:width .5s}#comboHud{position:fixed;top:102px;left:12px;z-index:3;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:3px 8px;font-size:11px;pointer-events:none}#gHp{position:fixed;top:66px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
 #gHpBar{display:inline-block;width:74px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#gHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#37d99a,#a8e063);transition:width .5s}
 #seq{cursor:pointer}
 .sign.parry{animation:parryPulse .45s infinite alternate;border-color:#ff3b2e;background:#ffe1d6;box-shadow:0 0 0 3px #ff5a4d88,0 0 18px #ff5a4d}
 @keyframes parryPulse{from{transform:scale(1)}to{transform:scale(1.09)}}
-#parryPrompt{position:fixed;top:174px;left:50%;transform:translateX(-50%);z-index:5;display:none;color:#fff;background:linear-gradient(180deg,#c93a22,#8e1f12);border:2px solid #ffd66e;border-radius:22px;padding:7px 14px;font-size:15px;font-weight:bold;text-shadow:0 2px 6px #000;box-shadow:0 8px 24px #000a;white-space:nowrap;pointer-events:none}
-#comboBookBtn{position:fixed;top:140px;left:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ffd66e88;font-size:11.5px}
+#parryPrompt{position:fixed;top:168px;left:50%;transform:translateX(-50%);z-index:5;display:none;color:#fff;background:linear-gradient(180deg,#c93a22,#8e1f12);border:2px solid #ffd66e;border-radius:22px;padding:7px 14px;font-size:15px;font-weight:bold;text-shadow:0 2px 6px #000;box-shadow:0 8px 24px #000a;white-space:nowrap;pointer-events:none}
+#comboBookBtn{position:fixed;top:128px;left:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ffd66e88;font-size:11.5px}
 #comboPanel{position:fixed;left:3%;right:3%;bottom:calc(min(27dvh,228px) + 14px);z-index:6;display:none;max-height:46dvh;overflow:auto;background:linear-gradient(165deg,#f9ecc9,#e0bd7e);color:#4a2f18;border:3px solid #7a5228;border-radius:16px;padding:10px 14px;box-shadow:0 16px 34px #000c;font-size:12.5px;line-height:1.45}
 #comboPanel h3{margin:0 0 5px;font-size:15px}#comboPanel .found{color:#2e6b34;font-weight:bold}#comboPanel .hiddenCombo{color:#8a7350;font-style:italic}
-#regionBtn{position:fixed;top:140px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ff9a5a88;font-size:11.5px;color:#ffe9c9}
+#regionBtn{position:fixed;top:128px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ff9a5a88;font-size:11.5px;color:#ffe9c9}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%),linear-gradient(180deg,rgba(255,140,70,.10),transparent 34%,transparent 68%,rgba(24,10,44,.20))}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#regionBtn,#comboBookBtn{min-height:40px}#audioBtn{min-width:44px;min-height:40px}
 </style></head><body>
@@ -40,7 +40,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#region
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" type="button" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x9a5f74,80,210);
-const cam=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,400);let camX=.8;cam.position.set(.8,7.4,28.5);
+const cam=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,400);let camX=1.3;cam.position.set(1.3,8.1,30.5);
 const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.25));
 ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
 document.body.prepend(ren.domElement);
@@ -63,7 +63,7 @@ sealTex.wrapS=sealTex.wrapT=THREE.ClampToEdgeWrapping;
 // ---- cielo tramonto shader + sole + nuvole ----
 const sky=new THREE.Mesh(new THREE.SphereGeometry(190,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.16,.16,.38);vec3 mid=vec3(.72,.32,.42);vec3 low=vec3(1.,.58,.30);vec3 c=h>.22?mix(mid,top,smoothstep(.22,.75,h)):mix(low,mid,smoothstep(-.05,.22,h));vec3 sd=normalize(vec3(.42,.14,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.62,.28)*pow(s,90.)*1.5+vec3(1.,.5,.25)*pow(s,7.)*.42;vec3 md=normalize(vec3(-.55,.62,-1.));float m=max(dot(normalize(vP),md),0.);c+=vec3(.92,.95,1.)*smoothstep(.9993,.9997,m)*1.2+vec3(.6,.7,1.)*pow(m,60.)*.25;vec3 sp=floor(normalize(vP)*160.);float hash=fract(sin(dot(sp,vec3(12.9898,78.233,37.719)))*43758.5453);c+=vec3(1.)*step(.997,hash)*smoothstep(.25,.7,h)*.8;gl_FragColor=vec4(c,1.);}'}));
+ fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.10,.12,.34);vec3 mid=vec3(.62,.26,.42);vec3 low=vec3(1.,.52,.24);vec3 c=h>.22?mix(mid,top,smoothstep(.22,.75,h)):mix(low,mid,smoothstep(-.05,.22,h));vec3 sd=normalize(vec3(.42,.14,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.62,.28)*pow(s,90.)*1.5+vec3(1.,.5,.25)*pow(s,7.)*.42;vec3 md=normalize(vec3(-.55,.62,-1.));float m=max(dot(normalize(vP),md),0.);c+=vec3(.92,.95,1.)*smoothstep(.9993,.9997,m)*1.2+vec3(.6,.7,1.)*pow(m,60.)*.25;vec3 sp=floor(normalize(vP)*160.);float hash=fract(sin(dot(sp,vec3(12.9898,78.233,37.719)))*43758.5453);c+=vec3(1.)*step(.997,hash)*smoothstep(.25,.7,h)*.8;gl_FragColor=vec4(c,1.);}'}));
 scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xffd9b0,0x33406e,.85));
 const sun=new THREE.DirectionalLight(0xffb066,2.0);sun.position.set(-30,26,-40);sun.castShadow=true;
@@ -115,7 +115,7 @@ function house(x,z,rot=0,tint=0xffffff){const g=new THREE.Group();g.position.set
  const shards=[];for(let i=0;i<16;i++){const side=i%4,sh=box(side<2?R(-2.5,2.5):(side===2?-2.72:2.72),R(.6,4.6),side<2?(side?2.78:-2.78):R(-2.4,2.4),R(.5,1.5),R(.4,1.2),R(.14,.5),M([0xe8d2a0,0x9a6a3a,0xb04727,0x8d8578][i%4],{map:[plasterTex,woodTex,roofTex,stoneTex][i%4]}),g);sh.visible=false;shards.push({m:sh,home:sh.position.clone(),vx:R(-3.4,3.4),vy:R(-.4,2.4),vz:R(-3.2,3.8),spin:R(-3.2,3.2)})}
  const parts=g.children.map(c=>({m:c,p:c.position.clone(),r:c.rotation.clone()}));
  houses.push({g,roof,chim,walls,parts,shards,tint,home:g.position.clone(),rot,fall:R(.3,.62)*(Math.random()<.5?-1:1),sink:R(.6,1.3)});return g}
-house(-12,-19,.14);house(-12.5,-7,-.1,0xf3dfc2);house(8.5,-21,-.16);house(9,-9,.1,0xf6e7c8);house(-6,-29,.05);house(4.5,-30,-.06,0xf3dfc2);house(-19,-26,.3);house(-14.5,3.5,.5,0xf6e7c8);house(14.5,1.5,-.45);
+house(-12,-19,.14);house(-12.5,-7,-.1,0xf3dfc2);house(8.5,-21,-.16);house(9,-9,.1,0xf6e7c8);house(-6,-29,.05);house(4.5,-30,-.06,0xf3dfc2);house(-19,-26,.3);house(-17.5,-1,.5,0xf6e7c8);house(17.5,-3,-.45);
 function tree(x,z,s=1,pine=false){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
  const trunk=mesh(new THREE.CylinderGeometry(.32,.55,2.8,7),M(0xffffff,{map:woodTex}),0,1.4,0,g);
  if(pine){[3.4,4.7,5.9].forEach((y,i)=>mesh(new THREE.ConeGeometry(2.2-i*.5,2.6,8),M(i%2?0x24543a:0x2c6644),0,y,0,g))}
@@ -169,7 +169,7 @@ stall(-7.6,-22,.35,0xb84a32);stall(8.2,-23,-.35,0x3d6b8a);stall(-8.2,-12,.5,0x6b
  [.25,1].forEach(y=>{const ring=mesh(new THREE.TorusGeometry(.66,.05,6,16),M(0x4a3420),x,y,z);ring.rotation.x=Math.PI/2})});
 [[-6.4,-17],[6.8,-19]].forEach(([x,z])=>{box(x,.55,z,1.15,1.1,1.15,M(0xffffff,{map:woodTex}));box(x,1.6,z,.9,1,.9,M(0xffffff,{map:woodTex}))});
 // guardiano runico avversario centro strada (bersaglio duello)
-const guardian=new THREE.Group();guardian.position.set(2.7,3.05,-15.5);scene.add(guardian);
+const guardian=new THREE.Group();guardian.position.set(1.7,4.55,-17);scene.add(guardian);
 const gBody=mesh(new THREE.SphereGeometry(1.85,20,16),M(0x35b8a2,{emissive:0x14705e,emissiveIntensity:1.0,roughness:.25,transparent:true,opacity:.96}),0,0,0,guardian);
 gBody.scale.set(1.15,.88,1);
 const gEyes=[];[-.55,.55].forEach(x=>{const e=mesh(new THREE.SphereGeometry(.17,9,9),M(0x1c2a33,{emissive:0x0a2a22,emissiveIntensity:1}),x,.28,1.72,guardian);gEyes.push(e)});
@@ -181,7 +181,7 @@ const gShield=mesh(new THREE.SphereGeometry(2.75,20,14),new THREE.MeshBasicMater
 gShield.castShadow=gShield.receiveShadow=false;
 let parrySign=null,parryActive=false,guardianHP=100,gHitT=0,gHits=0,gLastKind='',gKO=false,gCounterT=0,windT=0,gKoT=0,heroHP=100,heroDown=false,heroHitT=0;
 const gRing=mesh(new THREE.TorusGeometry(2.35,.09,8,40),new THREE.MeshBasicMaterial({color:0xffd66e}),0,-1.05,0,guardian);gRing.rotation.x=Math.PI/2.6;
-const gLight=new THREE.PointLight(0x6ee8d9,9,15,1.7);guardian.add(gLight);guardian.scale.setScalar(1.24);
+const gLight=new THREE.PointLight(0x6ee8d9,9,15,1.7);guardian.add(gLight);guardian.scale.setScalar(1.38);
 for(let i=0;i<5;i++){const a=(i-2)*.38;const spike=mesh(new THREE.ConeGeometry(.20,1.05,6),M(0xffd66e,{emissive:0xaa7711,emissiveIntensity:.9}),Math.sin(a)*1.25,2.05,Math.cos(a)*.25,guardian);spike.rotation.z=-a*.55}
 [-1,1].forEach(side=>{const pad=mesh(new THREE.SphereGeometry(.72,10,8),M(0x1e7a6a,{emissive:0x0d4a40,emissiveIntensity:.8,roughness:.3}),side*1.95,.55,.25,guardian);pad.scale.set(1,.62,.9)});
 const gRunes=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const r=mesh(new THREE.OctahedronGeometry(.16,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:1.8}),Math.cos(a)*3.15,Math.sin(a)*1.15,Math.sin(a)*.7,guardian);gRunes.push(r)}
@@ -190,7 +190,7 @@ const gAura=mesh(new THREE.TorusGeometry(3.4,.07,8,56),new THREE.MeshBasicMateri
 let bossPhase=1;
 
 // ---- eroe: mantello pieghe, cappuccio, sciarpa, borsa, bastone cristallo ----
-const hero=new THREE.Group();hero.position.set(-3.15,0,3.4);hero.scale.set(.92,.80,.90);hero.rotation.y=.38;scene.add(hero);
+const hero=new THREE.Group();hero.position.set(-3.7,0,2.4);hero.scale.set(.80,.74,.80);hero.rotation.y=.38;scene.add(hero);
 const cloakPts=[];for(let i=0;i<=8;i++){const t=i/8;cloakPts.push(new THREE.Vector2(1.62-.88*Math.pow(t,1.35)+Math.sin(t*9)*.05,t*3.7))}
 const cloak=mesh(new THREE.LatheGeometry(cloakPts,14),M(0xffffff,{map:cloakTex}),0,.25,0,hero);
 const hem=mesh(new THREE.TorusGeometry(1.58,.12,8,28),M(0xe8d9ae),0,.34,0,hero);hem.rotation.x=Math.PI/2;
@@ -382,6 +382,28 @@ const ashDeadTrees=new THREE.Group();ashScene.add(ashDeadTrees);
 for(let i=0;i<12;i++){const side=i%2?1:-1,h=R(1.8,5.8);const col=mesh(new THREE.CylinderGeometry(R(.45,.8),R(.65,1.05),h,6),M(0x2a202c,{emissive:0x351006,emissiveIntensity:.5,roughness:.55}),side*R(6,15),h/2-.2,R(-34,5),ashScene);col.rotation.y=R(0,3)}
 const lavaPool=mesh(new THREE.CircleGeometry(3.6,36),new THREE.MeshBasicMaterial({color:0xff6a22,transparent:true,opacity:.82,depthWrite:false}),8.7,.09,-18,ashScene);
 lavaPool.rotation.x=-Math.PI/2;lavaPool.scale.set(1,.58,1);lavaPool.castShadow=lavaPool.receiveShadow=false;
+
+// ===== v15: composizione concept, silhouette leggibili, profondità dipinta =====
+bag.scale.set(.80,.84,.80);bag.position.x=1.62;hood.scale.set(.94,1.10,.94);tip.scale.set(.82,.88,.82);
+scarf.material.color.setHex(0xc94f2e);gBody.material.emissiveIntensity=.55;cloak.material.color.setHex(0xdfe8ff);
+const bossShadow=mesh(new THREE.CircleGeometry(3.1,32),new THREE.MeshBasicMaterial({color:0x180c22,transparent:true,opacity:.34,depthWrite:false}),1.7,.08,-17);
+bossShadow.rotation.x=-Math.PI/2;bossShadow.scale.set(1,.42,1);bossShadow.castShadow=bossShadow.receiveShadow=false;
+const bossCoreGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd66e,transparent:true,opacity:.36,depthWrite:false,blending:THREE.AdditiveBlending}));
+bossCoreGlow.scale.setScalar(3.2);bossCoreGlow.position.set(0,-.72,2.05);guardian.add(bossCoreGlow);
+const bossBackRing=mesh(new THREE.TorusGeometry(3.25,.10,8,64),new THREE.MeshBasicMaterial({color:0x2a1c3e,transparent:true,opacity:.55,depthWrite:false}),0,.35,-1.35,guardian);
+bossBackRing.castShadow=bossBackRing.receiveShadow=false;
+// creste montane secondarie: coni sfalsati più scuri davanti alle vette, neve a chiazze
+[[-34,-78,11,17],[-12,-84,13,20],[8,-82,11,17],[28,-80,12,18],[48,-76,10,15]].forEach(([x,z,r,h],i)=>{
+ const ridge=mesh(new THREE.ConeGeometry(r,h,7),M(i%2?0x3d4a7d:0x33406e,{roughness:.95}),x,h/2-2.4,z);ridge.rotation.y=R(0,3);ridge.scale.z=.48;ridge.castShadow=false;
+ for(let k=0;k<4;k++){const patch=mesh(new THREE.ConeGeometry(r*R(.10,.18),h*R(.10,.16),6),M(0xf3e6d2,{roughness:.7}),x+R(-r*.28,r*.28),h*R(.55,.82)-2,z+1.2);patch.scale.z=.35;patch.castShadow=false}});
+// villaggio lontano in silhouette ai piedi delle montagne
+for(let i=0;i<14;i++){const x=-42+i*6.4+R(-1.4,1.4),z=-62+R(-3,3);if(Math.abs(x)<8)continue;
+ const base=box(x,1.5,z,R(2.6,4),3,2.6,M(0x4a3a5e),scene);base.castShadow=false;
+ const rf=mesh(new THREE.ConeGeometry(R(2,2.8),1.8,4),M(0x6e3428),x,3.9,z);rf.rotation.y=Math.PI/4;rf.castShadow=false;
+ const win=box(x+R(-.8,.8),1.7,z+1.36,.34,.44,.06,M(0xffc95e,{emissive:0xff9a2e,emissiveIntensity:2.2}),scene);win.castShadow=false}
+// cornice primo piano: rocce scure e ciuffi ai bordi bassi, centro libero
+[[-10.5,9.5,2.6],[11,8.5,3],[-13,4,1.8],[13.5,3,2]].forEach(([x,z,sc])=>{
+ const rock=mesh(new THREE.IcosahedronGeometry(sc,0),M(0x3c344e,{roughness:.95}),x,-sc*.35,z);rock.scale.y=.58;rock.rotation.y=R(0,3)});
 
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
@@ -595,7 +617,7 @@ function destroy(){const kind=spell.kind||'terra';sfx(kind);
 function repair(){mode='intact';rain.pts.visible=false;bolts.visible=false;setBurning(false);frozen=false;iceGroup.visible=false;sfx('repair');terrain.material.color.setHex(0xffffff);river.position.y=-.28;wellWater.position.y=.82;setMaterial('asciutta');collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
  houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
  trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
- endParry();bossPhase=1;gShards.forEach(sh=>sh.visible=false);gAura.material.opacity=0;guardianHP=bossMax;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=maxHeroHp();heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(2.7,3.05,-15.5);guardian.scale.setScalar(region===2?1.44:1.24);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
+ endParry();bossPhase=1;gShards.forEach(sh=>sh.visible=false);gAura.material.opacity=0;guardianHP=bossMax;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=maxHeroHp();heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(1.7,4.55,-17);guardian.scale.setScalar(region===2?1.58:1.38);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
 document.getElementById('cast').onclick=cast;
 // ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
@@ -648,7 +670,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  riverMat.uniforms.uT.value=time;banners.forEach((b,i)=>{b.rotation.y=Math.sin(time*2.2+i)*.16});birds.forEach((b,i)=>{b.position.x+=dt*(2.2+i*.25);b.position.y+=Math.sin(time*3+i)*dt*.7;if(b.position.x>55)b.position.x=-55});clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
  heroPulse=Math.max(0,heroPulse-dt*2.2);heroShake=Math.max(0,heroShake-dt*2.6);heroHop=Math.max(0,heroHop-dt*1.5);
  heroHitT=Math.max(0,heroHitT-dt*1.8);hero.position.y=(heroDown?-.55:Math.sin(time*1.9)*.09+Math.sin(heroHop*Math.PI)*.55)-heroHitT*.25;heroRune.rotation.y+=dt*3;heroRune.position.y=3.15+Math.sin(time*3)*.10;
- hero.position.z=3.4-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
+ hero.position.z=2.4-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
  hero.rotation.y=.38+Math.sin(time*.7)*.05+Math.sin(time*42)*.16*heroShake;
  hero.rotation.z=heroDown?.92:Math.sin(time*1.3)*.022+Math.sin(time*40)*.10*heroHitT;
  hood.rotation.y=Math.sin(time*.7)*.10+Math.sin(time*38)*.30*heroShake;
@@ -671,8 +693,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   frost.pos.set([R(-24,24),R(6,13),R(-36,10)],i*3);frost.vel[i].set(R(-.5,.5),R(-1.6,-.7),R(-.5,.5));frost.geo.attributes.position.needsUpdate=true}
  gHitT=Math.max(0,gHitT-dt*1.6);windT=Math.max(0,windT-dt);
  if(gKO)gKoT=Math.min(1,gKoT+dt*.55);const koE=gKO?(1-Math.pow(1-gKoT,3)):0;
- guardian.position.x=2.7-koE*2.4+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-15.5+koE*3.4;
- guardian.position.y=(gKO?3.05+Math.sin(koE*Math.PI)*1.5-koE*1.8:3.05)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
+ guardian.position.x=1.7-koE*2.4+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-17+koE*3.4;
+ guardian.position.y=(gKO?4.55+Math.sin(koE*Math.PI)*1.5-koE*1.8:4.55)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
  guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0)+gHitT*.8;
  guardian.rotation.x=gKO?koE*1.18:0;guardian.rotation.z=gKO?koE*.55:Math.sin(time*36)*.14*gHitT;guardian.scale.setScalar((region===2?1.44:1.24)+koE*.10);
  gBody.scale.set(1.15+gHitT*.22,.88+Math.sin(time*3.2)*.05-gHitT*.18,1+gHitT*.22);
@@ -696,7 +718,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  cloakPanels.forEach((panel,i)=>{panel.rotation.x=.13+Math.sin(time*3+i)*.045+castK*.48;panel.position.y=1.82+castK*.22});
  staffHalo.material.opacity+=castK*.3;staffHalo.scale.addScalar(castK*1.2);chargeRings.forEach((ring,i)=>{ring.material.opacity=castK*(.75-i*.18);ring.rotation.z+=dt*(2+i);ring.scale.setScalar(1+Math.sin(time*7+i)*.1+castK*.45)});
  if(mode==='casting'){const from=new THREE.Vector3(),to=new THREE.Vector3(0,1.2,-13);crystal.getWorldPosition(from);const mid=from.clone().add(to).multiplyScalar(.5);castBeam.position.copy(mid);castBeam.scale.set(1,from.distanceTo(to)/22,1);castBeam.lookAt(to);castBeam.rotateX(Math.PI/2);castBeam.material.opacity=.07+castK*.30}else castBeam.material.opacity*=Math.pow(.02,dt);
- cam.fov=58+Math.sin(castK*Math.PI)*7*power;cam.updateProjectionMatrix();
+ cam.fov=54+Math.sin(castK*Math.PI)*7*power;cam.updateProjectionMatrix();
  heroAura.rotation.z+=dt*.7;heroAura.material.opacity=.42+Math.sin(time*2.6)*.16;ribbon.rotation.x=Math.sin(time*3.4)*.35;ribbon2.rotation.x=Math.cos(time*2.9)*.3;
  falls.forEach((f,i)=>{f.material.map.offset.y-=dt*(.55+i*.12);f.material.opacity=.54+Math.sin(time*1.8+i*2)*.09});
  isles.forEach((g,i)=>{g.position.y+=Math.sin(time*.55+i*2.1)*dt*.55;g.rotation.y+=dt*.03*(i%2?1:-1)});
@@ -739,9 +761,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
- cam.position.y=7.4+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
- cam.position.z=28.5;
+ cam.position.y=8.1+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
+ cam.position.z=30.5;
  if(shake>0)shake-=dt;
- cam.lookAt(0,3.7,-15);ren.render(scene,cam)}
+ cam.lookAt(0,4.1,-15);ren.render(scene,cam)}
 loop();
 </script></body></html>
