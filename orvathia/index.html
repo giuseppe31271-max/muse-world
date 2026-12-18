@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v30</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v31</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -29,22 +29,22 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #comboBookBtn{position:fixed;top:117px;left:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ffd66e88;font-size:11.5px}
 #comboPanel{position:fixed;left:3%;right:3%;bottom:calc(min(27dvh,228px) + 14px);z-index:6;display:none;max-height:46dvh;overflow:auto;background:linear-gradient(165deg,#f9ecc9,#e0bd7e);color:#4a2f18;border:3px solid #7a5228;border-radius:16px;padding:10px 14px;box-shadow:0 16px 34px #000c;font-size:12.5px;line-height:1.45}
 #comboPanel h3{margin:0 0 5px;font-size:15px}#comboPanel .found{color:#2e6b34;font-weight:bold}#comboPanel .hiddenCombo{color:#8a7350;font-style:italic}
-#exploreBtn{position:fixed;top:163px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #6ee8d988;font-size:11.5px;color:#ffe9c9;min-height:40px}#pad{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:11;display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px);gap:6px}#pad button{margin:0;font-size:22px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;touch-action:none}#pad .up{grid-column:2}#pad .left{grid-column:1}#pad .down{grid-column:2}#pad .right{grid-column:3}#exploreHint{position:fixed;left:12px;right:12px;bottom:calc(126px + env(safe-area-inset-bottom));z-index:11;display:none;text-align:center;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:5px 10px;font-size:12px;pointer-events:none}
+#exploreBtn{position:fixed;top:163px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #6ee8d988;font-size:11.5px;color:#ffe9c9;min-height:40px}#pad{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:11;display:none;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px);gap:6px}#pad button{margin:0;font-size:22px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;touch-action:none}#pad .up{grid-column:2}#pad .left{grid-column:1}#pad .down{grid-column:2}#pad .right{grid-column:3}#exploreHint{position:fixed;left:12px;right:12px;bottom:calc(216px + env(safe-area-inset-bottom));z-index:11;display:none;text-align:center;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:5px 10px;font-size:12px;pointer-events:none}
 #regionBtn{position:fixed;top:117px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ff9a5a88;font-size:11.5px;color:#ffe9c9}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 40%,rgba(255,190,110,.10) 0,transparent 46%,rgba(20,8,28,.50) 100%),linear-gradient(180deg,rgba(70,40,110,.16),transparent 30%,transparent 62%,rgba(24,10,44,.30))}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#regionBtn,#comboBookBtn{min-height:40px}#audioBtn{min-width:44px;min-height:40px}
 #cast.comboReady{background:linear-gradient(180deg,#ffb03a,#d9552c);box-shadow:0 0 0 2px #ffe9a0,0 0 18px #ffb03acc;animation:comboPulse .55s infinite alternate}@keyframes comboPulse{from{transform:scale(1)}to{transform:scale(1.035)}}
 .dmgNum{position:fixed;z-index:7;pointer-events:none;font-weight:bold;font-size:24px;color:#ffe9a0;text-shadow:0 2px 0 #7a2c12,0 4px 14px #000;transform:translate(-50%,0);transition:transform .95s ease-out,opacity .95s ease-out}.dmgNum.hero{color:#ff9a8a;font-size:20px}.dmgNum.focus{color:#bfeaff}.dmgNum.weak{color:#ffd66e;font-size:30px;text-shadow:0 2px 0 #8e1f12,0 0 18px #ffb03a,0 4px 14px #000}#gWeak{background:#8e1f12;border:1px solid #ffd66e;border-radius:12px;padding:1px 6px;font-size:11px}
-</style></head><body>
+#questHud{position:fixed;top:126px;left:12px;z-index:4;display:none;max-width:calc(100vw - 24px);color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:16px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none}#interactBtn{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 16px;background:linear-gradient(180deg,#2e7a6a,#174f45);border:2px solid #ffd66e;color:#fff;font-size:15px;box-shadow:0 8px 24px #000a}#runBtn{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 14px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;font-size:14px}</style></head><body>
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
-<div id="hint">Memorizza segni · combina materiali · para col segno</div>
-<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><button id="regionBtn" type="button">🌋 Seconda regione</button><button id="exploreBtn" type="button">🌍 Esplora valle</button><div id="exploreHint">🌍 Esplora: muoviti nella valle, scopri i luoghi ✦</div><div id="pad"><button class="up" data-dx="0" data-dz="-1" type="button">▲</button><button class="left" data-dx="-1" data-dz="0" type="button">◀</button><button class="down" data-dx="0" data-dz="1" type="button">▼</button><button class="right" data-dx="1" data-dz="0" type="button">▶</button></div><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 <span id="gName">Guardiano</span> <span id="gWeak" title="Debolezza">🎯🔥</span> <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
+<div id="hint">Open world · esplora · parla · scopri · duella</div>
+<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><button id="regionBtn" type="button">🌋 Seconda regione</button><button id="exploreBtn" type="button">🌍 Esplora valle</button><div id="questHud"></div><button id="runBtn" type="button">🏃 Corri</button><button id="interactBtn" type="button">💬 Parla</button><div id="exploreHint">🌍 Open world: pad per camminare · trascina sullo schermo per ruotare la camera · parla con gli abitanti ✦</div><div id="pad"><button class="up" data-dx="0" data-dz="-1" type="button">▲</button><button class="left" data-dx="-1" data-dz="0" type="button">◀</button><button class="down" data-dx="0" data-dz="1" type="button">▼</button><button class="right" data-dx="1" data-dz="0" type="button">▶</button></div><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 <span id="gName">Guardiano</span> <span id="gWeak" title="Debolezza">🎯🔥</span> <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
 <div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="mat">Materiale valle: asciutta</div><div id="feedback">Tocca i segni in ordine.</div><div id="actions"><button id="repair" type="button">🌱 Ripara</button><button id="reset" type="button">↺ Reset</button></div></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" type="button" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x9a5f74,58,190);
 const cam=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,400);let camX=.20;cam.position.set(.20,6.35,29.2);
-const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.25));
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.15));
 ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.06;
 document.body.prepend(ren.domElement);
 // ---- texture procedurali riusabili (canvas) ----
@@ -824,11 +824,11 @@ function gainXp(n,why){const before=levelOf();xp+=n;saveProgress();if(levelOf()>
  const unlocked=Object.keys(SPELL_UNLOCK).filter(k=>SPELL_UNLOCK[k]===levelOf());
  const fbEl=document.getElementById('feedback');fbEl.className='good';fbEl.textContent='⭐ Livello '+levelOf()+'! +'+n+' XP ('+why+')'+(unlocked.length?' · Sbloccati: '+unlocked.join(', ')+'!':'')+' HP max '+maxHeroHp()+'.';
  if(typeof renderSpell==='function')renderSpell()}}
-function objectiveText(){if(typeof exploreMode!=='undefined'&&exploreMode)return '🌍 esplora · luoghi '+discovered.size+'/4';if(gCounterT>0)return '⚔ PARA COL SEGNO!';if(bossBroken)return '💠 SPEZZATO: +60% ora!';if(gHits%3===2)return '⚠ boss carica contrattacco';if(comboFound.size<3)return '🎯 scopri 3 combo';if(wins<1)return '🎯 sconfiggi il Guardiano';if(region===1)return '🎯 prova la Seconda regione';if(comboFound.size<14)return '🎯 completa le combo';return '🎯 maestro delle rune'}
+function objectiveText(){if(typeof exploreMode!=='undefined'&&exploreMode)return '🌍 open world · luoghi '+discovered.size+'/8 · 💠 '+shardsFound+'/3';if(gCounterT>0)return '⚔ PARA COL SEGNO!';if(bossBroken)return '💠 SPEZZATO: +60% ora!';if(gHits%3===2)return '⚠ boss carica contrattacco';if(comboFound.size<3)return '🎯 scopri 3 combo';if(wins<1)return '🎯 sconfiggi il Guardiano';if(region===1)return '🎯 prova la Seconda regione';if(comboFound.size<14)return '🎯 completa le combo';return '🎯 maestro delle rune'}
 function updateComboHud(){const el=document.getElementById('comboHud');if(el)el.textContent='⭐ Lv '+levelOf()+' · ✦ '+comboFound.size+'/14 · 🔮 '+focus+'/3 · 🎵 '+resonance.length+'/3 · 🔰 '+runeShield+' · 💠 '+(bossBroken?'SPEZZATO':sealCracks+'/3')+' · '+objectiveText()}
 const _comboAdd=comboFound.add.bind(comboFound);comboFound.add=v=>{const isNew=!comboFound.has(v);_comboAdd(v);if(isNew){saveProgress();gainXp(25,'combo scoperta')}return comboFound};
 const COMBO_BOOK=[['acqua+fulmine','⚡ Fulmine a catena','bagna, poi folgora'],['acqua+fuoco','💨 Vapore','fuoco su valle bagnata'],['fuoco+acqua','💨 Fiamme spente','pioggia sul fuoco'],['acqua+gelo','❄ Valle di ghiaccio','gelo su valle bagnata'],['gelo+fuoco','💨 Ghiaccio sciolto','fuoco sul ghiaccio'],['fuoco+gelo','💨 Fiamme spente dal gelo','gelo sul fuoco'],['fuoco+vento','🌪🔥 Tempesta di fuoco','vento sulle fiamme'],['gelo+vento','🌪❄ Bufera di ghiaccio','vento sul gelo'],['acqua+vento','🌪🌧 Tempesta','vento sulla pioggia'],['terra+vento','🌪 Tornado di detriti','vento sulle macerie'],['acqua+terra','💨 Fango e vapore','terra su valle bagnata'],['gelo+terra','❄ Ghiaccio in schegge','terra sul ghiaccio'],['gelo+fulmine','⚡ Ghiaccio folgorato','fulmine sul ghiaccio'],['crescita+riparazione','🌿 Ricucitura','crescita che ripara']];
-function renderComboPanel(){const el=document.getElementById('comboPanel');el.innerHTML='<h3>📖 Grimorio delle combo · Lv '+levelOf()+' · '+xp+' XP · parate '+parries+'</h3>'+COMBO_BOOK.map(([k,name,hint])=>comboFound.has(k)?'<div class="found">✦ '+name+' <small>('+hint+')</small></div>':'<div class="hiddenCombo">？ Combo non scoperta <small>— indizio: '+hint+'</small></div>').join('')+'<div><small>🎯 Debolezza boss (icona in alto): verbo giusto +50% danno e +1 Focus, poi ruota. 🔮 Focus: sequenza perfetta +1 (max 3), errore azzera, cast +15% danno per Focus. 🎵 Risonanza: 3 verbi diversi di fila = +12 danno e +1 Focus; ripetere un verbo la riavvia. 🔰 Scudo runico: sequenza perfetta senza errori = 1 scudo (max 1) che dimezza il prossimo contrattacco non parato. 💠 Frattura del sigillo: debolezza, Risonanza o parata perfetta = +1 frattura; a 3 il boss è SPEZZATO: salta il contrattacco e il prossimo incantesimo fa +60% danno. 🌍 Esplora valle: cammina col pad, scopri 4 luoghi (+10 XP ciascuno), poi torna al duello. XP: combo +25 · parata multi-segno +20/25 · vittoria +100. Sblocchi: Lv2 Frattura/Fulmine · Lv3 Gelo/Vento/Crescita · Lv4 Crollo. HP max cresce col livello.</small></div>'}
+function renderComboPanel(){const el=document.getElementById('comboPanel');el.innerHTML='<h3>📖 Grimorio delle combo · Lv '+levelOf()+' · '+xp+' XP · parate '+parries+'</h3>'+COMBO_BOOK.map(([k,name,hint])=>comboFound.has(k)?'<div class="found">✦ '+name+' <small>('+hint+')</small></div>':'<div class="hiddenCombo">？ Combo non scoperta <small>— indizio: '+hint+'</small></div>').join('')+'<div><small>🎯 Debolezza boss (icona in alto): verbo giusto +50% danno e +1 Focus, poi ruota. 🔮 Focus: sequenza perfetta +1 (max 3), errore azzera, cast +15% danno per Focus. 🎵 Risonanza: 3 verbi diversi di fila = +12 danno e +1 Focus; ripetere un verbo la riavvia. 🔰 Scudo runico: sequenza perfetta senza errori = 1 scudo (max 1) che dimezza il prossimo contrattacco non parato. 💠 Frattura del sigillo: debolezza, Risonanza o parata perfetta = +1 frattura; a 3 il boss è SPEZZATO: salta il contrattacco e il prossimo incantesimo fa +60% danno. 🌍 Open world: parti in esplorazione, camera libera col dito, 8 luoghi (+10 XP), NPC con quest dei 3 frammenti runici, poi torna al duello quando vuoi. XP: combo +25 · parata multi-segno +20/25 · vittoria +100. Sblocchi: Lv2 Frattura/Fulmine · Lv3 Gelo/Vento/Crescita · Lv4 Crollo. HP max cresce col livello.</small></div>'}
 document.getElementById('comboBookBtn').onclick=()=>{const el=document.getElementById('comboPanel');const open=el.style.display!=='block';if(open)renderComboPanel();el.style.display=open?'block':'none'};
 // ---- audio procedurale (niente file): segni, cast, elementi, ambiente ----
 let AC=null,master=null,audioOn=true;
@@ -996,24 +996,127 @@ function tapSign(key,btn){if(parryActive&&!heroDown&&!gKO){tryParry(key,btn);ret
 const repairAll=(reset)=>()=>{try{repair()}catch(e){console.error('repair',e);mode='intact';collapse=0;heroDown=false;gKO=false;guardianHP=bossMax;heroHP=maxHeroHp();updateHeroHp();updateGuardianHp()}if(reset)stateEl.textContent='Valle intatta';crystalLight.intensity=7;crystal.material.emissiveIntensity=1.6;resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
 [['repair',false],['reset',true]].forEach(([id,isReset])=>{const b=document.getElementById(id);b.disabled=false;b.addEventListener('click',repairAll(isReset))});
 seqEl.onclick=()=>{if(!sequenceDone)showSeq(1300)};
-// ===== v30: seme open world — esplora la valle a piedi =====
-let exploreMode=false;const heroPos={x:-3.55,z:2.92};const held={x:0,z:0};const discovered=new Set();
-const DISCOVERIES=[['pozzo',-6,-4,'💧 Pozzo del villaggio'],['mercato',9,-12,'🏮 Lanterne del mercato'],['soglia',0,-21,'🛡 Soglia del Guardiano'],['fiume',13,-24,'🌊 Riva del fiume']];
-function setExplore(on){exploreMode=on;document.getElementById('book').style.display=on?'none':'flex';document.getElementById('pad').style.display=on?'grid':'none';document.getElementById('exploreHint').style.display=on?'block':'none';document.getElementById('exploreBtn').textContent=on?'⚔ Torna al duello':'🌍 Esplora valle';if(!on){heroPos.x=-3.55;heroPos.z=2.92;hero.rotation.y=.46}stateEl.textContent=on?'🌍 Esplorazione valle':'Valle intatta';updateComboHud()}
+// ===== v31: open world — mondo esplorabile, NPC, quest, camera libera =====
+let exploreMode=false;const heroPos={x:-2,z:9};const held={x:0,z:0};const discovered=new Set();
+let camYaw=0,camPitch=.48,runMode=false,questStage=0,shardsFound=0,nearNpc=null,questTick=0;
+const DISCOVERIES=[['pozzo',-6,-4,'💧 Pozzo del villaggio'],['mercato',9,-12,'🏮 Lanterne del mercato'],['soglia',0,-21,'🛡 Soglia del Guardiano'],['fiume',13,-24,'🌊 Riva del fiume'],['bosco',-27,-24,'🌲 Bosco dei Pini'],['santuario',0,-46,'✦ Santuario Runico'],['campo',2,12,'⛺ Campo dei Viandanti'],['molo',18,-18,'⚓ Molo sul fiume']];
+function groundH(x,z){const lz=z+14;let y=Math.max(0,(Math.abs(x)-24))*.10+Math.max(0,(-lz-30))*.16+Math.sin(x*.16)*Math.cos(lz*.13)*.5;if(Math.abs(x)<7&&lz>-38&&lz<16)y*=.12;return Math.max(0,y)}
+// --- espansione mondo: sentieri, foresta ovest, santuario nord, campo sud, molo est ---
+const colliders=houses.map(h=>({x:h.home.x,z:h.home.z,r:3.7}));
+{const d=new THREE.Object3D();const stoneInst=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1.15,.16,7),M(0xa8906a,{map:stoneTex}),240);let si=0;
+ const path=(x1,z1,x2,z2,n,w=2.2)=>{for(let i=0;i<n&&si<240;i++){const t=i/(n-1);d.position.set(x1+(x2-x1)*t+R(-w,w)*.45,.10,x1*0+z1+(z2-z1)*t+R(-w,w)*.3);d.rotation.y=R(0,3);d.scale.set(R(.8,1.35),1,R(.65,.95));d.updateMatrix();stoneInst.setMatrixAt(si++,d.matrix)}};
+ path(0,14,0,-46,80);path(0,-8,-27,-24,42);path(0,-14,18,-18,34);path(-6,-4,-20,6,30);path(9,-12,22,-34,36);stoneInst.count=si;scene.add(stoneInst);
+ const trunkI=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.55,2.8,7),M(0xffffff,{map:woodTex}),44);
+ const pineI=new THREE.InstancedMesh(new THREE.ConeGeometry(2.1,5.6,8),M(0x27543c),44);
+ const pine2I=new THREE.InstancedMesh(new THREE.ConeGeometry(1.45,4.2,8),M(0x326848),44);
+ for(let i=0;i<44;i++){const x=R(-38,-20),z=R(-44,8);if(Math.abs(z-(-8+(x+27)*.55))<2.4){d.position.set(x,-30,z)}else d.position.set(x,groundH(x,z)+1.4,z);d.rotation.set(0,R(0,3),0);d.scale.setScalar(R(.85,1.55));d.updateMatrix();trunkI.setMatrixAt(i,d.matrix);
+  d.position.y+=3.6*d.scale.y;d.updateMatrix();pineI.setMatrixAt(i,d.matrix);d.position.y+=2.2*d.scale.y;d.updateMatrix();pine2I.setMatrixAt(i,d.matrix);
+  if(i%3===0)colliders.push({x,z,r:1.0})}
+ [trunkI,pineI,pine2I,stoneInst].forEach(o=>{o.castShadow=false;o.receiveShadow=true});scene.add(trunkI,pineI,pine2I);
+ const rockI=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),M(0x7d7a8c),46);
+ for(let i=0;i<46;i++){let x=R(-40,40);if(Math.abs(x)<4.6)x+=Math.sign(x||1)*5.5;const z=R(-52,16);d.position.set(x,groundH(x,z)+.25,z);d.rotation.set(R(0,3),R(0,3),R(0,3));d.scale.set(R(.28,.95),R(.22,.6),R(.28,.95));d.updateMatrix();rockI.setMatrixAt(i,d.matrix)}
+ rockI.castShadow=false;scene.add(rockI);
+ const grass2=new THREE.InstancedMesh(new THREE.ConeGeometry(.10,.85,5),M(0x679a4c),420);
+ for(let i=0;i<420;i++){const x=R(-40,40),z=R(-52,17);d.position.set(x,groundH(x,z)+.35,z);d.rotation.set(R(-.25,.25),R(0,3),R(-.25,.25));d.scale.setScalar(R(.7,1.9));d.updateMatrix();grass2.setMatrixAt(i,d.matrix)}
+ grass2.castShadow=false;grass2.receiveShadow=false;scene.add(grass2);
+ // funghi luminosi nel bosco
+ for(let i=0;i<26;i++){const x=R(-36,-21),z=R(-40,4);mesh(new THREE.CylinderGeometry(.09,.13,.5,6),M(0xe8dcc0),x,groundH(x,z)+.25,z);
+  mesh(new THREE.ConeGeometry(.42,.45,8),M(i%2?0x6ee8d9:0xb48ae0,{emissive:i%2?0x1a8a7a:0x5a2a8a,emissiveIntensity:1.4}),x,groundH(x,z)+.68,z)}
+}
+// santuario nord
+const shrine=new THREE.Group();shrine.position.set(0,groundH(0,-46),-46);scene.add(shrine);
+for(let i=0;i<4;i++)box(0,.25+i*.28,4.6-i*1.05,7-i*.8,.55,1.1,M(0xffffff,{map:stoneTex}),shrine);
+box(0,1.1,0,6.4,1,5.4,M(0xffffff,{map:stoneTex}),shrine);
+[[-2.8,-2.2],[2.8,-2.2],[-2.8,2.2],[2.8,2.2]].forEach(([x,z])=>{mesh(new THREE.CylinderGeometry(.42,.52,5.6,9),M(0xffffff,{map:stoneTex}),x,3.9,z,shrine);colliders.push({x,z:-46+z,r:.8})});
+box(0,6.9,0,7,.7,5.8,M(0xffffff,{map:roofTex}),shrine);
+const shrineCrystal=mesh(new THREE.OctahedronGeometry(1.05,0),M(0x7ad9ff,{emissive:0x2e9ad9,emissiveIntensity:2.2,transparent:true,opacity:.94}),0,3.4,0,shrine);shrineCrystal.scale.y=1.8;
+const shrineLight=new THREE.PointLight(0x55c8ff,18,20,1.7);shrineLight.position.set(0,3.6,0);shrine.add(shrineLight);
+// campo sud: tende + fuoco
+[[-9.5,14,.5],[9.5,14.5,-.6],[12,8,.9]].forEach(([x,z,r])=>{const t=mesh(new THREE.ConeGeometry(2.3,3.1,4),M(0xb89a68,{map:plasterTex}),x,groundH(x,z)+1.55,z);t.rotation.y=r+Math.PI/4;colliders.push({x,z,r:2.1})});
+const campfire=new THREE.Group();campfire.position.set(2,groundH(2,11),11);scene.add(campfire);
+for(let i=0;i<7;i++){const a=i/7*6.28;mesh(new THREE.IcosahedronGeometry(.34,0),M(0x6a6678),Math.cos(a)*1.05,.25,Math.sin(a)*1.05,campfire)}
+const fireCore=mesh(new THREE.ConeGeometry(.72,1.7,8),M(0xff8a3a,{emissive:0xcc4400,emissiveIntensity:2.4,transparent:true,opacity:.92}),0,.95,0,campfire);
+const fireLight=new THREE.PointLight(0xff8a4d,16,16,1.7);fireLight.position.set(0,1.6,0);campfire.add(fireLight);
+// molo + barca est
+for(let i=0;i<6;i++)box(16.5+i*1.05,.45,-18,1.05,.22,2.6,M(0xffffff,{map:woodTex}));
+const boat=new THREE.Group();boat.position.set(21,.15,-15.5);boat.rotation.y=.5;scene.add(boat);
+box(0,.55,0,4.6,.8,1.7,M(0xffffff,{map:woodTex}),boat);mesh(new THREE.CylinderGeometry(.09,.11,3.6,7),M(0xffffff,{map:woodTex}),0,2.3,0,boat);
+const sail=mesh(new THREE.ConeGeometry(1.25,2.7,3),M(0xf3e6c8),.65,2.5,0,boat);sail.scale.z=.16;
+// NPC abitanti
+const npcs=[];
+function npc(x,z,color,name,line){const g=new THREE.Group();g.position.set(x,groundH(x,z),z);scene.add(g);
+ const robe=mesh(new THREE.ConeGeometry(.95,2.9,10),M(color),0,1.45,0,g);
+ mesh(new THREE.SphereGeometry(.52,12,10),M(0xe8b48c),0,3.15,0,g);
+ const hoodN=mesh(new THREE.ConeGeometry(.66,1.25,9),M(color),0,3.72,-.08,g);hoodN.rotation.x=-.18;
+ mesh(new THREE.CylinderGeometry(.06,.08,3.1,7),M(0xffffff,{map:woodTex}),.85,1.75,.25,g);
+ const orb=mesh(new THREE.OctahedronGeometry(.2,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:1.8}),.85,3.45,.25,g);
+ const marker=mesh(new THREE.OctahedronGeometry(.28,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:2.2}),0,4.85,0,g);marker.scale.y=1.7;
+ npcs.push({g,x,z,homeX:x,homeZ:z,name,line,phase:R(0,6.28),marker,orb});return g}
+npc(-4,-1.5,0x6b4a8a,'Anziana Mira','I frammenti runici si sono sparsi: bosco, santuario e riva nord. Riportameli, giovane mago.');
+npc(7,-14.5,0x8a4a2a,'Fabbro Torin','Se il Guardiano ti concia, riposati: ti rimetto in sesto io.');
+npc(11.5,-19,0x2a6b8a,'Pescatrice Lina','Il fiume si attraversa dal ponte o dal molo. A nord l acqua canta rune.');
+npc(3.8,9.5,0x3d7a4a,'Viandante Elio','Ho visto il Santuario Runico a nord: il cristallo cura chi lo tocca.');
+// frammenti runici quest
+const worldShards=[];
+[[-27,-30],[3.6,-43],[21,-36]].forEach(([x,z],i)=>{const m=mesh(new THREE.OctahedronGeometry(.62,0),M(0x9fe8ff,{emissive:0x2e9ad9,emissiveIntensity:2.4,transparent:true,opacity:.96}),x,groundH(x,z)+1.7,z);m.scale.y=1.9;
+ const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.9,color:0x9fe8ff}));spr.scale.setScalar(4.6);spr.position.copy(m.position);scene.add(spr);
+ worldShards.push({m,spr,x,z,taken:false,phase:i*2.1})});
+function questText(){if(questStage===0)return '📜 Parla con l Anziana Mira al pozzo';if(questStage===1)return '📜 Frammenti runici 💠 '+shardsFound+'/3 — bosco · santuario · riva nord';return '📜 Quest completata ✦ esplora o sfida il Guardiano'}
+function updateQuestHud(){const el=document.getElementById('questHud');if(!exploreMode){el.style.display='none';return}el.style.display='block';
+ let best=null,bd=1e9;DISCOVERIES.forEach(([id,x,z,name])=>{if(discovered.has(id))return;const dd=Math.hypot(heroPos.x-x,heroPos.z-z);if(dd<bd){bd=dd;best={x,z,name}}});
+ let arrow='✦';if(best){const bearing=Math.atan2(-(best.x-heroPos.x),-(best.z-heroPos.z));let rel=bearing-camYaw;while(rel>Math.PI)rel-=6.283;while(rel<-Math.PI)rel+=6.283;
+  arrow=['⬆','⬈','➡','⬘','⬇','⬙','⬅','⬖'][Math.round(((rel+6.283)%6.283)/.785)%8]}
+ el.innerHTML=questText()+(best?'<br>'+arrow+' '+best.name+' · '+Math.max(1,Math.round(bd))+'m':'<br>✦ Tutti i luoghi scoperti!')}
+function setExplore(on){exploreMode=on;document.getElementById('book').style.display=on?'none':'flex';document.getElementById('pad').style.display=on?'grid':'none';
+ document.getElementById('exploreHint').style.display=on?'block':'none';document.getElementById('runBtn').style.display=on?'block':'none';
+ document.getElementById('comboBookBtn').style.display=on?'none':'block';document.getElementById('regionBtn').style.display=on?'none':'block';
+ document.getElementById('gHp').style.display=on?'none':'block';guardian.visible=!on;
+ document.getElementById('exploreBtn').textContent=on?'⚔ Torna al duello':'🌍 Esplora mondo';
+ if(!on){heroPos.x=-2;heroPos.z=9;hero.rotation.y=.46;document.getElementById('interactBtn').style.display='none'}
+ else{cam.position.set(heroPos.x+Math.sin(camYaw)*21,groundH(heroPos.x,heroPos.z)+9.5,heroPos.z+Math.cos(camYaw)*21)}
+ stateEl.textContent=on?'🌍 Open world ORVATHIA':'Duello col Guardiano';updateComboHud();updateQuestHud()}
 document.getElementById('exploreBtn').addEventListener('click',()=>{audioInit();setExplore(!exploreMode)});
+document.getElementById('runBtn').addEventListener('click',()=>{runMode=!runMode;document.getElementById('runBtn').textContent=runMode?'🚶 Cammina':'🏃 Corri'});
+document.getElementById('interactBtn').addEventListener('click',()=>{audioInit();if(!nearNpc)return;const n=nearNpc;sfx('complete');
+ if(n.name==='Anziana Mira'){if(questStage===0){questStage=1;stateEl.textContent='📜 Quest: 3 frammenti runici';document.getElementById('exploreHint').textContent='💬 Mira: «'+n.line+'»'}
+  else if(questStage===1&&shardsFound>=3){questStage=2;heroHP=maxHeroHp();updateHeroHp();gainXp(60,'quest frammenti');stateEl.textContent='✦ Quest completata! +60 XP, HP pieni';document.getElementById('exploreHint').textContent='💬 Mira: «Le rune cantano di nuovo. Il Guardiano ti teme, ora.»';burst(sparks,heroPos.x,heroPos.z,7,16)}
+  else if(questStage===1){document.getElementById('exploreHint').textContent='💬 Mira: «Frammenti '+shardsFound+'/3. Segui la bussola, giovane mago.»'}
+  else document.getElementById('exploreHint').textContent='💬 Mira: «La valle respira grazie a te.»'}
+ else if(n.name==='Fabbro Torin'){heroHP=maxHeroHp();updateHeroHp();stateEl.textContent='🔨 Torin ti ha rimesso in sesto: HP pieni';document.getElementById('exploreHint').textContent='💬 Torin: «'+n.line+'»'}
+ else document.getElementById('exploreHint').textContent='💬 '+n.name+': «'+n.line+'»';
+ updateQuestHud()});
 document.querySelectorAll('#pad button').forEach(b=>{const dx=+b.dataset.dx,dz=+b.dataset.dz;const on=e=>{e.preventDefault();held.x=dx;held.z=dz};const off=()=>{if(held.x===dx)held.x=0;if(held.z===dz)held.z=0};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
-addEventListener('keydown',e=>{if(!exploreMode)return;const k=e.key.toLowerCase();if(k==='arrowup'||k==='w')held.z=-1;if(k==='arrowdown'||k==='s')held.z=1;if(k==='arrowleft'||k==='a')held.x=-1;if(k==='arrowright'||k==='d')held.x=1});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','w','s'].includes(k))held.z=0;if(['arrowleft','arrowright','a','d'].includes(k))held.x=0});
-function stepExplore(dt){if(!exploreMode)return;const len=Math.hypot(held.x,held.z);if(len>0){heroPos.x=Math.max(-15,Math.min(15,heroPos.x+held.x/len*7.5*dt));heroPos.z=Math.max(-25,Math.min(9,heroPos.z+held.z/len*7.5*dt));hero.rotation.y=Math.atan2(held.x,held.z)+Math.PI;heroHop=Math.max(heroHop,.35)}
- DISCOVERIES.forEach(([id,x,z,name])=>{if(!discovered.has(id)&&Math.hypot(heroPos.x-x,heroPos.z-z)<3.2){discovered.add(id);stateEl.textContent='✦ Scoperto: '+name+' ('+discovered.size+'/4)';sfx('complete');burst(sparks,heroPos.x,heroPos.z,6,10);gainXp(10,'luogo scoperto')}})}
+addEventListener('keydown',e=>{if(!exploreMode)return;const k=e.key.toLowerCase();if(k==='arrowup'||k==='w')held.z=-1;if(k==='arrowdown'||k==='s')held.z=1;if(k==='arrowleft'||k==='a')held.x=-1;if(k==='arrowright'||k==='d')held.x=1;if(k==='shift')runMode=true});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','w','s'].includes(k))held.z=0;if(['arrowleft','arrowright','a','d'].includes(k))held.x=0;if(k==='shift')runMode=false});
+function stepExplore(dt,time){const tt=time||0;
+ npcs.forEach(n=>{const wx=n.homeX+Math.sin(tt*.22+n.phase)*1.6,wz=n.homeZ+Math.cos(tt*.17+n.phase)*1.6;n.x=wx;n.z=wz;
+  n.g.position.set(wx,groundH(wx,wz)+Math.abs(Math.sin(tt*2.2+n.phase))*.10,wz);n.g.rotation.y=Math.sin(tt*.22+n.phase+1.57);
+  n.marker.rotation.y+=dt*3;n.marker.position.y=4.85+Math.sin(tt*2.6+n.phase)*.18;n.orb.rotation.y+=dt*2});
+ shrineCrystal.rotation.y+=dt*1.6;shrineCrystal.position.y=3.4+Math.sin(tt*1.8)*.22;
+ fireCore.scale.set(1+Math.sin(tt*11)*.16,1+Math.sin(tt*13)*.24,1);fireLight.intensity=15+Math.sin(tt*9)*3.5;
+ worldShards.forEach(sh=>{if(sh.taken)return;sh.m.rotation.y+=dt*2.6;sh.m.position.y=groundH(sh.x,sh.z)+1.7+Math.sin(tt*2.4+sh.phase)*.28;sh.spr.position.y=sh.m.position.y;
+  if(exploreMode&&Math.hypot(heroPos.x-sh.x,heroPos.z-sh.z)<2.6){sh.taken=true;sh.m.visible=false;sh.spr.visible=false;shardsFound++;sfx('complete');burst(sparks,sh.x,sh.z,7,14);
+   stateEl.textContent='💠 Frammento runico '+shardsFound+'/3';if(questStage===0)questStage=1;updateComboHud();updateQuestHud()}});
+ if(!exploreMode)return;const len=Math.hypot(held.x,held.z);
+ if(len>0){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),rx=Math.cos(camYaw),rz=-Math.sin(camYaw);
+  let mx=(rx*held.x+fx*(-held.z))/len,mz=(rz*held.x+fz*(-held.z))/len;const sp=(runMode?13.5:8.2)*dt;
+  const px=heroPos.x,pz=heroPos.z;heroPos.x=Math.max(-38,Math.min(38,heroPos.x+mx*sp));heroPos.z=Math.max(-52,Math.min(16,heroPos.z+mz*sp));
+  colliders.forEach(c=>{const dx=heroPos.x-c.x,dz=heroPos.z-c.z,dd=Math.hypot(dx,dz);if(dd<c.r&&dd>.01){heroPos.x=c.x+dx/dd*c.r;heroPos.z=c.z+dz/dd*c.r}});
+  if(heroPos.x>12.4&&heroPos.x<17.6&&!(heroPos.z>-8.6&&heroPos.z<-3.4)&&!(heroPos.z>-19.6&&heroPos.z<-16.4)){heroPos.x=px;heroPos.z=pz}
+  hero.rotation.y=Math.atan2(mx,mz)+Math.PI;heroHop=Math.max(heroHop,runMode?.5:.35)}
+ DISCOVERIES.forEach(([id,x,z,name])=>{if(!discovered.has(id)&&Math.hypot(heroPos.x-x,heroPos.z-z)<3.6){discovered.add(id);stateEl.textContent='✦ Scoperto: '+name+' ('+discovered.size+'/8)';sfx('complete');burst(sparks,heroPos.x,heroPos.z,6,10);gainXp(10,'luogo scoperto');updateQuestHud()}});
+ nearNpc=null;let nd=4.4;npcs.forEach(n=>{const dd=Math.hypot(heroPos.x-n.x,heroPos.z-n.z);if(dd<nd){nd=dd;nearNpc=n}});
+ const ib=document.getElementById('interactBtn');if(nearNpc){ib.style.display='block';ib.textContent='💬 '+nearNpc.name}else ib.style.display='none';
+ if((questTick++%18)===0)updateQuestHud()}
+setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
  fb.className='good';fb.textContent=region===2?'Secondo boss: parate da 3 segni, contrattacchi piu\' forti. Combo restano la chiave!':'Sei tornato nella Valle. Il Guardiano ti aspetta.';
  resetSequence('Nuova regione: memorizza la sequenza.');showSeq(3200)});
 power=spell.power;heroHP=maxHeroHp();updateGuardianHp();updateHeroHp();updateComboHud();sealRing.material.color.setHex(spell.color);pillar.material.color.setHex(spell.color);shock.material.color.setHex(spell.color);castBeam.material.color.setHex(spell.color);renderSpell();showSeq(4200);
 // swipe camera + resize
-let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;
-ren.domElement.onpointermove=e=>{if(drag!==null){camX=Math.max(-6,Math.min(9,camX-(e.clientX-drag)*.035));drag=e.clientX}};
+let drag=null;ren.domElement.onpointerdown=e=>drag={x:e.clientX,y:e.clientY};
+ren.domElement.onpointermove=e=>{if(drag!==null){if(exploreMode){camYaw+=(e.clientX-drag.x)*.009;camPitch=Math.max(.22,Math.min(.85,camPitch+(e.clientY-drag.y)*.004))}else camX=Math.max(-6,Math.min(9,camX-(e.clientX-drag.x)*.035));drag={x:e.clientX,y:e.clientY}}};
 ren.domElement.onpointerup=()=>drag=null;
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
 const clock=new THREE.Clock();let smokeTimer=0;
@@ -1024,7 +1127,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  riverMat.uniforms.uT.value=time;banners.forEach((b,i)=>{b.rotation.y=Math.sin(time*2.2+i)*.16});birds.forEach((b,i)=>{b.position.x+=dt*(2.2+i*.25);b.position.y+=Math.sin(time*3+i)*dt*.7;if(b.position.x>55)b.position.x=-55});clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
  heroPulse=Math.max(0,heroPulse-dt*2.2);heroShake=Math.max(0,heroShake-dt*2.6);heroHop=Math.max(0,heroHop-dt*1.5);
  heroHitT=Math.max(0,heroHitT-dt*1.8);hero.position.y=(heroDown?-.55:Math.sin(time*1.9)*.09+Math.sin(heroHop*Math.PI)*.55)-heroHitT*.25;heroRune.rotation.y+=dt*3;heroRune.position.y=3.15+Math.sin(time*3)*.10;
- stepExplore(dt);hero.position.x=exploreMode?heroPos.x:-3.55;hero.position.z=exploreMode?heroPos.z:2.92-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
+ stepExplore(dt,time);if(exploreMode)hero.position.y+=groundH(heroPos.x,heroPos.z);hero.position.x=exploreMode?heroPos.x:-3.55;hero.position.z=exploreMode?heroPos.z:2.92-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
  if(!exploreMode)hero.rotation.y=.46+Math.sin(time*.7)*.05+Math.sin(time*42)*.16*heroShake;
  hero.rotation.z=heroDown?.92:Math.sin(time*1.3)*.022+Math.sin(time*40)*.10*heroHitT;
  hood.rotation.y=Math.sin(time*.7)*.10+Math.sin(time*38)*.30*heroShake;
@@ -1072,7 +1175,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  cloakPanels.forEach((panel,i)=>{panel.rotation.x=.13+Math.sin(time*3+i)*.045+castK*.48;panel.position.y=1.82+castK*.22});
  staffHalo.material.opacity+=castK*.3;staffHalo.scale.addScalar(castK*1.2);chargeRings.forEach((ring,i)=>{ring.material.opacity=castK*(.75-i*.18);ring.rotation.z+=dt*(2+i);ring.scale.setScalar(1+Math.sin(time*7+i)*.1+castK*.45)});
  if(mode==='casting'){const from=new THREE.Vector3(),to=new THREE.Vector3(0,1.2,-13);crystal.getWorldPosition(from);const mid=from.clone().add(to).multiplyScalar(.5);castBeam.position.copy(mid);castBeam.scale.set(1,from.distanceTo(to)/22,1);castBeam.lookAt(to);castBeam.rotateX(Math.PI/2);castBeam.material.opacity=.07+castK*.30}else castBeam.material.opacity*=Math.pow(.02,dt);
- cam.fov=48+Math.sin(castK*Math.PI)*6*power;cam.updateProjectionMatrix();
+ cam.fov=(exploreMode?57:48)+Math.sin(castK*Math.PI)*6*power;cam.updateProjectionMatrix();
  heroAura.rotation.z+=dt*.7;heroAura.material.opacity=.42+Math.sin(time*2.6)*.16;ribbon.rotation.x=Math.sin(time*3.4)*.35;ribbon2.rotation.x=Math.cos(time*2.9)*.3;
  falls.forEach((f,i)=>{f.material.map.offset.y-=dt*(.55+i*.12);f.material.opacity=.54+Math.sin(time*1.8+i*2)*.09});
  isles.forEach((g,i)=>{g.position.y+=Math.sin(time*.55+i*2.1)*dt*.55;g.rotation.y+=dt*.03*(i%2?1:-1)});
@@ -1114,7 +1217,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){cam.position.x+=(heroPos.x*.82-cam.position.x)*Math.min(1,dt*3);cam.position.y+=(7.2-cam.position.y)*Math.min(1,dt*3);cam.position.z+=((heroPos.z+15.5)-cam.position.z)*Math.min(1,dt*3);cam.lookAt(heroPos.x,2.6,heroPos.z-7)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=21,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+5.5+camPitch*9,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*7,gy+2.4,heroPos.z+fz*7)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
