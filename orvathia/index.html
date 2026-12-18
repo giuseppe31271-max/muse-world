@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v24</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v25</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -30,14 +30,14 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #comboPanel{position:fixed;left:3%;right:3%;bottom:calc(min(27dvh,228px) + 14px);z-index:6;display:none;max-height:46dvh;overflow:auto;background:linear-gradient(165deg,#f9ecc9,#e0bd7e);color:#4a2f18;border:3px solid #7a5228;border-radius:16px;padding:10px 14px;box-shadow:0 16px 34px #000c;font-size:12.5px;line-height:1.45}
 #comboPanel h3{margin:0 0 5px;font-size:15px}#comboPanel .found{color:#2e6b34;font-weight:bold}#comboPanel .hiddenCombo{color:#8a7350;font-style:italic}
 #regionBtn{position:fixed;top:117px;right:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ff9a5a88;font-size:11.5px;color:#ffe9c9}
-#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%),linear-gradient(180deg,rgba(255,140,70,.10),transparent 34%,transparent 68%,rgba(24,10,44,.20))}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 40%,rgba(255,190,110,.10) 0,transparent 46%,rgba(20,8,28,.50) 100%),linear-gradient(180deg,rgba(70,40,110,.16),transparent 30%,transparent 62%,rgba(24,10,44,.30))}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#regionBtn,#comboBookBtn{min-height:40px}#audioBtn{min-width:44px;min-height:40px}
 #cast.comboReady{background:linear-gradient(180deg,#ffb03a,#d9552c);box-shadow:0 0 0 2px #ffe9a0,0 0 18px #ffb03acc;animation:comboPulse .55s infinite alternate}@keyframes comboPulse{from{transform:scale(1)}to{transform:scale(1.035)}}
-.dmgNum{position:fixed;z-index:7;pointer-events:none;font-weight:bold;font-size:24px;color:#ffe9a0;text-shadow:0 2px 0 #7a2c12,0 4px 14px #000;transform:translate(-50%,0);transition:transform .95s ease-out,opacity .95s ease-out}.dmgNum.hero{color:#ff9a8a;font-size:20px}.dmgNum.focus{color:#bfeaff}
+.dmgNum{position:fixed;z-index:7;pointer-events:none;font-weight:bold;font-size:24px;color:#ffe9a0;text-shadow:0 2px 0 #7a2c12,0 4px 14px #000;transform:translate(-50%,0);transition:transform .95s ease-out,opacity .95s ease-out}.dmgNum.hero{color:#ff9a8a;font-size:20px}.dmgNum.focus{color:#bfeaff}.dmgNum.weak{color:#ffd66e;font-size:30px;text-shadow:0 2px 0 #8e1f12,0 0 18px #ffb03a,0 4px 14px #000}#gWeak{background:#8e1f12;border:1px solid #ffd66e;border-radius:12px;padding:1px 6px;font-size:11px}
 </style></head><body>
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
 <div id="hint">Memorizza segni · combina materiali · para col segno</div>
-<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><button id="regionBtn" type="button">🌋 Seconda regione</button><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 <span id="gName">Guardiano</span> <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
+<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><button id="regionBtn" type="button">🌋 Seconda regione</button><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 <span id="gName">Guardiano</span> <span id="gWeak" title="Debolezza">🎯🔥</span> <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
 <div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="mat">Materiale valle: asciutta</div><div id="feedback">Tocca i segni in ordine.</div><div id="actions"><button id="repair" type="button">🌱 Ripara</button><button id="reset" type="button">↺ Reset</button></div></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" type="button" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
@@ -663,6 +663,33 @@ sun.intensity=2.15;rim.intensity=.42;
 gBody.material.color.setHex(0x1f8a7a);bossRobe.material.color.setHex(0x0f332e);
 cloak.material.color.setHex(0xc9d8ff);hood.material.color.setHex(0xd6e2ff);
 
+// ===== v25: verso 10/10 — sole dipinto, silhouette, eroe/boss leggibili =====
+// sole basso a destra con disco + alone stratificato (separato dalle montagne)
+const v25SunDisc=mesh(new THREE.CircleGeometry(6.2,40),new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:.92,fog:false}),17,25,-118);
+v25SunDisc.castShadow=v25SunDisc.receiveShadow=false;
+const v25SunCore=mesh(new THREE.CircleGeometry(3.6,36),new THREE.MeshBasicMaterial({color:0xfff3d0,transparent:true,opacity:.95,fog:false}),17,25,-117);
+v25SunCore.castShadow=v25SunCore.receiveShadow=false;
+// bande nuvola tramonto piatte e scure in alto: cielo dipinto, non vuoto rosa
+for(let i=0;i<7;i++){const cl=mesh(new THREE.SphereGeometry(R(7,13),14,10),new THREE.MeshBasicMaterial({color:i%2?0x6a4470:0x8a5578,transparent:true,opacity:.34,fog:false}),R(-72,72),R(30,52),-112);
+ cl.scale.set(1.9,.20,.5);cl.castShadow=cl.receiveShadow=false}
+// stelle precoci in alto a sinistra
+for(let i=0;i<46;i++){const st=mesh(new THREE.OctahedronGeometry(R(.10,.24),0),new THREE.MeshBasicMaterial({color:0xfff3d0,transparent:true,opacity:R(.35,.9),fog:false}),R(-85,15),R(38,78),-115);
+ st.castShadow=st.receiveShadow=false}
+// eroe: controluce caldo dietro + cristallo bastone più leggibile, sciarpa viva
+const v25HeroRim=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb066,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));
+v25HeroRim.scale.set(6.4,7.6,1);v25HeroRim.position.set(-.4,3.4,-1.15);hero.add(v25HeroRim);
+scarf.material.color.setHex(0xe0552e);v22ScarfKnot.material.color.setHex(0xf06a3a);
+// boss: gonna-robe più ampia a terra + braccia abbassate leggibili + alone nucleo caldo
+bossRobe.scale.set(1.18,1.34,.74);
+const v25BossSkirt=mesh(new THREE.ConeGeometry(3.05,2.6,18,1,true),M(0x0d2e2a,{emissive:0x06231f,emissiveIntensity:.7,roughness:.5,side:THREE.DoubleSide}),0,-3.55,-.1,guardian);
+v25BossSkirt.scale.set(1.12,1,.72);v25BossSkirt.castShadow=false;
+// primo piano: ciuffi/rocce silhouette agli angoli bassi, centro libero
+[[-10.5,9.5],[10.8,9.0],[-12.5,4.5],[12.8,4.0]].forEach(([x,z])=>{for(let i=0;i<7;i++){
+ const blade=mesh(new THREE.ConeGeometry(.16,R(1.4,2.6),5),M(0x24351f,{roughness:.95}),x+R(-1.4,1.4),.55,z+R(-.8,.8));
+ blade.rotation.z=R(-.35,.35);blade.castShadow=false}});
+// strada: luce calda centrale prospettica verso boss
+const v25RoadGlow=mesh(new THREE.PlaneGeometry(5.2,44),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:.10,depthWrite:false}),.1,.07,-9);
+v25RoadGlow.rotation.x=-Math.PI/2;v25RoadGlow.castShadow=v25RoadGlow.receiveShadow=false;
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
 const bossDamage=()=>region===2?(bossPhase===2?32:24):(bossPhase===2?26:guardianHP<65?19:15);
@@ -747,7 +774,7 @@ function objectiveText(){if(comboFound.size<3)return '🎯 scopri 3 combo';if(wi
 function updateComboHud(){const el=document.getElementById('comboHud');if(el)el.textContent='⭐ Lv '+levelOf()+' · '+xp+' XP · ✦ '+comboFound.size+'/14 · 🔮 Focus '+focus+'/3 · '+objectiveText()}
 const _comboAdd=comboFound.add.bind(comboFound);comboFound.add=v=>{const isNew=!comboFound.has(v);_comboAdd(v);if(isNew){saveProgress();gainXp(25,'combo scoperta')}return comboFound};
 const COMBO_BOOK=[['acqua+fulmine','⚡ Fulmine a catena','bagna, poi folgora'],['acqua+fuoco','💨 Vapore','fuoco su valle bagnata'],['fuoco+acqua','💨 Fiamme spente','pioggia sul fuoco'],['acqua+gelo','❄ Valle di ghiaccio','gelo su valle bagnata'],['gelo+fuoco','💨 Ghiaccio sciolto','fuoco sul ghiaccio'],['fuoco+gelo','💨 Fiamme spente dal gelo','gelo sul fuoco'],['fuoco+vento','🌪🔥 Tempesta di fuoco','vento sulle fiamme'],['gelo+vento','🌪❄ Bufera di ghiaccio','vento sul gelo'],['acqua+vento','🌪🌧 Tempesta','vento sulla pioggia'],['terra+vento','🌪 Tornado di detriti','vento sulle macerie'],['acqua+terra','💨 Fango e vapore','terra su valle bagnata'],['gelo+terra','❄ Ghiaccio in schegge','terra sul ghiaccio'],['gelo+fulmine','⚡ Ghiaccio folgorato','fulmine sul ghiaccio'],['crescita+riparazione','🌿 Ricucitura','crescita che ripara']];
-function renderComboPanel(){const el=document.getElementById('comboPanel');el.innerHTML='<h3>📖 Grimorio delle combo · Lv '+levelOf()+' · '+xp+' XP · parate '+parries+'</h3>'+COMBO_BOOK.map(([k,name,hint])=>comboFound.has(k)?'<div class="found">✦ '+name+' <small>('+hint+')</small></div>':'<div class="hiddenCombo">？ Combo non scoperta <small>— indizio: '+hint+'</small></div>').join('')+'<div><small>🔮 Focus: sequenza perfetta +1 (max 3), errore azzera, cast +15% danno per Focus. XP: combo +25 · parata multi-segno +20/25 · vittoria +100. Sblocchi: Lv2 Frattura/Fulmine · Lv3 Gelo/Vento/Crescita · Lv4 Crollo. HP max cresce col livello.</small></div>'}
+function renderComboPanel(){const el=document.getElementById('comboPanel');el.innerHTML='<h3>📖 Grimorio delle combo · Lv '+levelOf()+' · '+xp+' XP · parate '+parries+'</h3>'+COMBO_BOOK.map(([k,name,hint])=>comboFound.has(k)?'<div class="found">✦ '+name+' <small>('+hint+')</small></div>':'<div class="hiddenCombo">？ Combo non scoperta <small>— indizio: '+hint+'</small></div>').join('')+'<div><small>🎯 Debolezza boss (icona in alto): verbo giusto +50% danno e +1 Focus, poi ruota. 🔮 Focus: sequenza perfetta +1 (max 3), errore azzera, cast +15% danno per Focus. XP: combo +25 · parata multi-segno +20/25 · vittoria +100. Sblocchi: Lv2 Frattura/Fulmine · Lv3 Gelo/Vento/Crescita · Lv4 Crollo. HP max cresce col livello.</small></div>'}
 document.getElementById('comboBookBtn').onclick=()=>{const el=document.getElementById('comboPanel');const open=el.style.display!=='block';if(open)renderComboPanel();el.style.display=open?'block':'none'};
 // ---- audio procedurale (niente file): segni, cast, elementi, ambiente ----
 let AC=null,master=null,audioOn=true;
@@ -812,11 +839,13 @@ function heroHit(dmg){if(heroDown||gKO)return;heroHP=Math.max(0,heroHP-dmg);dmgN
  const fbEl=document.getElementById('feedback');
  if(heroHP<=0){heroDown=true;losses++;saveProgress();sfx('heroDown');stateEl.textContent='💀 Sei caduto!';fbEl.className='wrong';fbEl.textContent='Sconfitta: il Guardiano vince. Ripara/Reset per la rivincita.';document.getElementById('cast').disabled=true}
  else{sfx('heroHit');stateEl.textContent='🛡 Contrattacco! Eroe −'+dmg+' HP';fbEl.className='wrong';fbEl.textContent='Eroe −'+dmg+' HP · restano '+Math.round(heroHP)+'. Varia combo per chiudere in fretta!'}}
-function guardianHit(dmg,kind){if(gKO)return;const resist=kind===gLastKind&&kind!=='crescita';const focusUsed=(kind!=='parata'&&pendingFocus>0)?pendingFocus:0;if(focusUsed){dmg=Math.round(dmg*(1+focusUsed*.15));pendingFocus=0}
- if(resist)dmg=Math.max(2,Math.round(dmg*.45));dmgNumber('−'+dmg+(focusUsed?' 🔮':''),false,!!focusUsed);gLastKind=kind;guardianHP=Math.max(0,guardianHP-dmg);gHitT=1;gHits++;updateGuardianHp();sfx('gHit');
+let bossWeakness='fuoco';const WEAK_ICON={terra:'⛰ terra',pioggia:'🌧 pioggia',fulmine:'⚡ fulmine',fuoco:'🔥 fuoco',gelo:'❄ gelo',vento:'🌪 vento'};
+function rotateWeakness(exclude){const ks=Object.keys(WEAK_ICON).filter(k=>k!==exclude);bossWeakness=ks[Math.floor(Math.random()*ks.length)];const el=document.getElementById('gWeak');if(el)el.textContent='🎯'+WEAK_ICON[bossWeakness].split(' ')[0]}
+function guardianHit(dmg,kind){if(gKO)return;const resist=kind===gLastKind&&kind!=='crescita';const weakHit=kind===bossWeakness&&kind!=='parata';const focusUsed=(kind!=='parata'&&pendingFocus>0)?pendingFocus:0;if(focusUsed){dmg=Math.round(dmg*(1+focusUsed*.15));pendingFocus=0}if(weakHit&&!resist){dmg=Math.round(dmg*1.5);focus=Math.min(3,focus+1);updateComboHud();burst(sparks,.35,-25,5,12);rotateWeakness(kind)}
+ if(resist)dmg=Math.max(2,Math.round(dmg*.45));dmgNumber('−'+dmg+(weakHit&&!resist?' 🎯':'')+(focusUsed?' 🔮':''),false,!!focusUsed);if(weakHit&&!resist)document.querySelector('.dmgNum:last-of-type')?.classList.add('weak');gLastKind=kind;guardianHP=Math.max(0,guardianHP-dmg);gHitT=1;gHits++;updateGuardianHp();sfx('gHit');
  const fbEl=document.getElementById('feedback');
  if(guardianHP<=0){gKO=true;gKoT=0;gCounterT=0;endParry();wins++;saveProgress();gainXp(region===2?150:100,'vittoria');sfx('gKO');shake=Math.max(shake,2.2);burst(flames,3.2,-15,8,15);burst(dust,3.2,-15,9,12);stateEl.textContent='🏆 '+bossName()+' sconfitto!';fbEl.className='good';fbEl.textContent='KO! '+bossName()+' cade. '+(region===1?'Prova la 🌋 Seconda regione!':'Ripara/Reset per la rivincita.');burst(sparks,3.2,-15,7,13)}
- else{fbEl.className=resist?'wrong':'good';fbEl.textContent='Boss −'+dmg+' HP'+(focusUsed?' (Focus +'+(focusUsed*15)+'%)':'')+(resist?' (resiste: stesso verbo, cambia combo!)':'')+' · restano '+Math.round(guardianHP);
+ else{fbEl.className=resist?'wrong':'good';fbEl.textContent='Boss −'+dmg+' HP'+(weakHit&&!resist?' 🎯 DEBOLEZZA +50% e +1 Focus!':'')+(focusUsed?' (Focus +'+(focusUsed*15)+'%)':'')+(resist?' (resiste: stesso verbo, cambia combo!)':'')+' · restano '+Math.round(guardianHP)+(weakHit&&!resist?' · nuova debolezza: '+WEAK_ICON[bossWeakness]:' · debole a '+WEAK_ICON[bossWeakness]);
   if(bossPhase===1&&guardianHP<=bossMax/2){bossPhase=2;gShards.forEach(sh=>sh.visible=true);sfx('gCounter');shake=Math.max(shake,1.4);burst(flames,3.2,-15,8,12);stateEl.textContent='🔥 FASE 2: '+bossName()+' si infuria!';fbEl.textContent+=' FASE 2: pattern parata da 3 segni!'}
   if(gHits%3===0)startParry()}}
 let parrySeq=[],parryIdx=0;
