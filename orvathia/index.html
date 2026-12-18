@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v4</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v5</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 11px;border-radius:20px;font-size:13px}
@@ -11,10 +11,10 @@
 #signs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:3px}
 .sign{margin:0;min-width:0;padding:2px 1px;border-radius:12px;background:#fff7;border:2px solid #8a6535;color:#4a2f18;font-size:10px;line-height:1.1;overflow:hidden;white-space:nowrap}
 .sign b{display:block;font-size:16px;line-height:1}.sign.ok{background:#2e6b34;color:#fff}.sign.bad{background:#b33a1e;color:#fff}
-.spell{margin:3px 2px 0 0;padding:2px 5px;font-size:10.5px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
+.spell{margin:2px 1px 0 0;padding:1px 4px;font-size:9.5px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
 .spell.sel{background:#6b3f16;color:#ffe9b0;border-color:#ffd66e}
 #seq{font-size:13px;margin:2px 0 0;white-space:nowrap;overflow:hidden}
-#feedback{min-height:13px;font-weight:bold;font-size:10.5px}#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
+#mat{font-size:9.5px;font-weight:bold;color:#31556e}#feedback{min-height:13px;font-weight:bold;font-size:10.5px}#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
 button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:5px 8px;background:#6b3f16;color:#ffe9b0;margin-top:4px;cursor:pointer}
 button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.96)}
 #cast{background:linear-gradient(180deg,#d9552c,#9e2c14);color:#fff;width:100%;font-size:13px;white-space:nowrap}
@@ -22,12 +22,12 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 </style></head><body>
 <div id="hud"><b>ORVATHIA</b><span id="state">Valle intatta</span></div>
 <div id="hint">Scegli l'incantesimo, tocca i segni in ordine, scuoti la valle</div>
-<div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
+<div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="mat">Materiale valle: asciutta</div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x9a5f74,80,210);
 const cam=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,400);let camX=1.2;cam.position.set(1.2,8,27);
-const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
 ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
 document.body.prepend(ren.domElement);
 // ---- texture procedurali riusabili (canvas) ----
@@ -40,7 +40,7 @@ const woodTex=tex((g,w,h)=>{g.fillStyle='#7a5228';g.fillRect(0,0,w,h);for(let i=
 const roofTex=tex((g,w,h)=>{g.fillStyle='#9e3b20';g.fillRect(0,0,w,h);for(let y=0;y<8;y++)for(let x=0;x<8;x++){g.fillStyle=['#b04727','#8c3319','#c25532'][(x+y)%3];g.beginPath();g.arc(x*32+16,y*32+30,17,Math.PI,0);g.fill();g.strokeStyle='#6e2712';g.stroke()}});
 roofTex.repeat.set(2,2);
 const plasterTex=tex((g,w,h)=>{g.fillStyle='#f0dcb2';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=i%2?'#e6cf9f':'#f7e8c4';g.fillRect(Math.random()*w,Math.random()*h,R(4,18),R(2,6))}});
-const cloakTex=tex((g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3d5480');gr.addColorStop(1,'#22345c');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='#33497a';for(let i=0;i<15;i++){g.lineWidth=R(1,2.5);g.beginPath();g.moveTo(i*10,0);g.bezierCurveTo(i*10+8,h*.4,i*10-8,h*.7,i*10+4,h);g.stroke()}g.strokeStyle='#d9b96a';g.lineWidth=3;g.beginPath();g.moveTo(0,h-12);g.lineTo(w,h-12);g.stroke()});
+const cloakTex=tex((g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3d5480');gr.addColorStop(1,'#22345c');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='rgba(90,120,175,.35)';for(let i=0;i<15;i++){g.lineWidth=R(1,2.5);g.beginPath();g.moveTo(i*10,0);g.bezierCurveTo(i*10+8,h*.4,i*10-8,h*.7,i*10+4,h);g.stroke()}g.strokeStyle='#d9b96a';g.lineWidth=3;g.beginPath();g.moveTo(0,h-12);g.lineTo(w,h-12);g.stroke()});
 const sealTex=tex((g,w,h)=>{g.clearRect(0,0,w,h);g.translate(w/2,h/2);g.strokeStyle='#ffd66e';g.shadowColor='#ff9a3c';g.shadowBlur=14;
  [118,96,64].forEach(r=>{g.lineWidth=r===96?6:10;g.beginPath();g.arc(0,0,r,0,7);g.stroke()});
  g.lineWidth=7;g.beginPath();for(let i=0;i<=5;i++){const a=-Math.PI/2+i*4*Math.PI/5;const x=Math.cos(a)*96,y=Math.sin(a)*96;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
@@ -55,7 +55,7 @@ scene.add(new THREE.HemisphereLight(0xffd9b0,0x33406e,.85));
 const sun=new THREE.DirectionalLight(0xffb066,2.0);sun.position.set(-30,26,-40);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
 const rim=new THREE.DirectionalLight(0x7aa2ff,.55);rim.position.set(18,14,30);scene.add(rim);
-const clouds=[];const cloudMat=new THREE.MeshBasicMaterial({color:0xffc9a8,transparent:true,opacity:.5});
+const clouds=[];const cloudMat=new THREE.MeshBasicMaterial({color:0xffc9a8,transparent:true,opacity:.34});
 for(let i=0;i<9;i++){const g=new THREE.Group();for(let j=0;j<4;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(R(2.5,5),10,8),cloudMat);s.position.set(j*R(2.5,4)-5,R(-.6,.6),0);s.scale.y=.42;g.add(s)}g.position.set(R(-70,70),R(26,44),R(-95,-60));scene.add(g);clouds.push(g)}
 // ---- materiali / helper ----
 const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.88,flatShading:true,...o});
@@ -84,7 +84,7 @@ for(let i=0;i<7;i++){const a=(i-3)/3;box(a*3.4,1.15-Math.abs(a)*.85,0,1.05,.28,3
 [[-46,-92,19,26],[-24,-98,15,20],[-4,-102,20,29],[16,-98,16,22],[36,-94,19,25],[56,-88,15,19]].forEach(([x,z,r,h],i)=>{
  const m=mesh(new THREE.ConeGeometry(r,h,9),M(i%2?0x55639a:0x46548c),x,h/2-2,z);m.rotation.y=R(0,3);m.scale.z=.55;
  const cap=mesh(new THREE.ConeGeometry(r*.36,h*.34,9),M(0xf8ecdc,{roughness:.6}),x,h*.83-2,z);cap.rotation.y=m.rotation.y;cap.scale.z=.55});
-const sunDisc=mesh(new THREE.CircleGeometry(5.5,32),new THREE.MeshBasicMaterial({color:0xffe3a0,fog:false}),24,15,-96);sunDisc.castShadow=sunDisc.receiveShadow=false;
+const sunDisc=mesh(new THREE.CircleGeometry(4.2,32),new THREE.MeshBasicMaterial({color:0xffc46a,fog:false,transparent:true,opacity:.92}),27,13,-96);sunDisc.castShadow=sunDisc.receiveShadow=false;
 const houses=[],trees=[],lamps=[];
 function house(x,z,rot=0,tint=0xffffff){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
  const walls=box(0,2,0,5.2,4,5.2,M(tint,{map:plasterTex}),g);
@@ -97,9 +97,9 @@ function house(x,z,rot=0,tint=0xffffff){const g=new THREE.Group();g.position.set
  const winMat=M(0xffc95e,{emissive:0xff9a2e,emissiveIntensity:1.5,roughness:.3});
  [-1.55,1.55].forEach(wx=>{box(wx,2.6,2.64,1.05,1.15,.12,winMat,g);box(wx,2.6,2.72,.1,1.15,.05,M(0x5a3418),g);box(wx,2.6,2.72,1.05,.1,.05,M(0x5a3418),g);box(wx,1.95,2.8,1.3,.16,.4,M(0xffffff,{map:woodTex}),g);
   for(let f=0;f<4;f++)mesh(new THREE.SphereGeometry(.14,7,7),M([0xe86a8a,0xffd66e,0xffffff][f%3]),wx-.45+f*.3,2.14,2.85,g)});
- const lamp=new THREE.PointLight(0xffa64d,.0,9);lamp.position.set(0,2.6,3.4);g.add(lamp);lamps.push(lamp);
+ 
  const shards=[];for(let i=0;i<7;i++){const sh=box(R(-2.4,2.4),R(.7,3.6),2.78,R(.55,1.25),R(.45,1.05),.16,M(i%2?0xe8d2a0:0x9a6a3a,{map:i%2?plasterTex:woodTex}),g);sh.visible=false;shards.push({m:sh,home:sh.position.clone(),vx:R(-2.6,2.6),vy:R(-.4,1.8),vz:R(1.2,3.4),spin:R(-2.4,2.4)})}
- const parts=g.children.filter(c=>c!==lamp).map(c=>({m:c,p:c.position.clone(),r:c.rotation.clone()}));
+ const parts=g.children.map(c=>({m:c,p:c.position.clone(),r:c.rotation.clone()}));
  houses.push({g,roof,chim,walls,parts,shards,home:g.position.clone(),rot,fall:R(.3,.62)*(Math.random()<.5?-1:1),sink:R(.6,1.3)});return g}
 house(-12,-19,.14);house(-12.5,-7,-.1,0xf3dfc2);house(8.5,-21,-.16);house(9,-9,.1,0xf6e7c8);house(-6,-29,.05);house(4.5,-30,-.06,0xf3dfc2);house(-19,-26,.3);house(-14.5,3.5,.5,0xf6e7c8);house(14.5,1.5,-.45);
 function tree(x,z,s=1,pine=false){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
@@ -178,6 +178,27 @@ const castBeam=mesh(new THREE.CylinderGeometry(.13,.34,22,10,1,true),new THREE.M
 castBeam.castShadow=castBeam.receiveShadow=false;
 const heroGlow=mesh(new THREE.CircleGeometry(2.7,28),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:.20,depthWrite:false}),0,.06,0,hero);
 heroGlow.rotation.x=-Math.PI/2;heroGlow.castShadow=heroGlow.receiveShadow=false;
+// dettagli eroe v5: volto in ombra, occhi, cintura, spallaccio, rune bastone
+const face=mesh(new THREE.SphereGeometry(.82,14,12),M(0x2a2438,{roughness:.65}),0,4.42,.58,hero);face.scale.set(.92,1.05,.78);
+[-.3,.3].forEach(x=>{const eye=mesh(new THREE.SphereGeometry(.09,8,8),M(0xffd66e,{emissive:0xffaa22,emissiveIntensity:2.4}),x,4.55,1.28,hero);eye.castShadow=false});
+const belt=mesh(new THREE.TorusGeometry(1.52,.17,8,26),M(0x5a3418,{map:woodTex}),0,2.55,.18,hero);belt.rotation.x=Math.PI/2;belt.scale.set(1,.82,1);
+box(0,2.55,1.62,.55,.42,.12,M(0xffd66e,{emissive:0xaa7711,emissiveIntensity:.7}),hero);
+const pauldron=mesh(new THREE.SphereGeometry(.88,12,9),M(0x8a6a3a,{roughness:.45,metalness:.35}),-1.38,4.05,.12,hero);pauldron.scale.set(1,.62,.95);
+for(let i=0;i<5;i++){const rune=mesh(new THREE.TorusGeometry(.17,.035,6,14),new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.75}),0,1.2+i*1.05,0,staff);rune.rotation.x=Math.PI/2}
+// valle v5: pozzo, stendardi, carretta, uccelli
+const well=new THREE.Group();well.position.set(-6.2,0,-3.5);scene.add(well);
+mesh(new THREE.CylinderGeometry(1.05,1.18,1,12,1,true),M(0xffffff,{map:stoneTex,side:THREE.DoubleSide}),0,.5,0,well);
+const wellWater=mesh(new THREE.CircleGeometry(.92,18),M(0x2e7ab8,{emissive:0x114466,emissiveIntensity:.5,roughness:.2}),0,.82,0,well);wellWater.rotation.x=-Math.PI/2;
+[-1,1].forEach(x=>box(x,1.55,0,.16,3.1,.16,M(0xffffff,{map:woodTex}),well));
+const wellRoof=mesh(new THREE.ConeGeometry(1.65,1,4),M(0xffffff,{map:roofTex}),0,3.45,0,well);wellRoof.rotation.y=Math.PI/4;
+const banners=[];[[-4.9,-8,0xb84a32],[4.9,-14,0x3d6b8a],[-4.9,-20,0x6b8a3d],[4.9,-26,0xd9a441]].forEach(([x,z,col])=>{
+ box(x,2.4,z,.14,4.8,.14,M(0x4a3420));const b=box(x+(x<0?.62:-.62),3.85,z,1.15,1.7,.07,M(col),scene);banners.push(b);
+ const sig=mesh(new THREE.CircleGeometry(.34,18),new THREE.MeshBasicMaterial({color:0xffe9a0}),x+(x<0?.62:-.62),3.95,z+.06);sig.castShadow=false;banners.push(sig)});
+const cart=new THREE.Group();cart.position.set(6.7,0,-6.5);cart.rotation.y=-.5;scene.add(cart);
+box(0,.95,0,2.6,.5,1.5,M(0xffffff,{map:woodTex}),cart);
+[-.95,.95].forEach(x=>{const wh=mesh(new THREE.TorusGeometry(.62,.13,8,18),M(0x5a3a1c,{map:woodTex}),x,.62,.82,cart)});
+for(let i=0;i<6;i++)mesh(new THREE.SphereGeometry(.34,8,8),M([0xd9a441,0xb84a32,0x9ac44e][i%3]),R(-1,1),1.45,R(-.45,.45),cart);
+const birds=[];for(let i=0;i<7;i++){const b=new THREE.Group();[-1,1].forEach(side=>{const w=box(side*.45,0,0,.9,.06,.28,M(0x2c2c44),b);w.rotation.z=side*.45});b.position.set(R(-45,45),R(20,30),R(-70,-45));scene.add(b);birds.push(b)}
 // ---- sigillo runico shader-feel: texture + anelli + pilastro + shockwave ----
 const seal=new THREE.Group();seal.position.set(0,.22,-13);scene.add(seal);
 const sealDisc=mesh(new THREE.CircleGeometry(8.6,48),new THREE.MeshBasicMaterial({map:sealTex,transparent:true,depthWrite:false,side:THREE.DoubleSide}),0,0,0,seal);
@@ -211,6 +232,17 @@ function makeParticles(n,color,size,opacity=.95){const geo=new THREE.BufferGeome
  return {geo,pos,vel,n,pts}}
 const dust=makeParticles(650,0xffc37a,.34),sparks=makeParticles(320,0x9fe8a8,.26),smoke=makeParticles(180,0xd9c9c0,.55,.34),flies=makeParticles(90,0xffe98a,.20,.9);
 for(let i=0;i<flies.n;i++)flies.pos.set([R(-26,26),R(.6,4.5),R(-36,12)],i*3);
+const rain=makeParticles(900,0xbfe6ff,.22,.75);rain.pts.visible=false;
+const bolts=new THREE.Group();bolts.visible=false;scene.add(bolts);
+function makeBolt(x,z,h=24){const pts=[];let px=x,pz=z;for(let i=0;i<=9;i++){pts.push(new THREE.Vector3(px,h-(h/9)*i,pz));px+=R(-1.1,1.1);pz+=R(-.7,.7)}
+ for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],len=a.distanceTo(b);
+  const seg=new THREE.Mesh(new THREE.CylinderGeometry(.10,.16,len,6),new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.95}));
+  seg.position.copy(a).add(b).multiplyScalar(.5);seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());bolts.add(seg);
+  const glow=new THREE.Mesh(new THREE.CylinderGeometry(.30,.42,len,6,1,true),new THREE.MeshBasicMaterial({color:0x55b8ff,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+  glow.position.copy(seg.position);glow.quaternion.copy(seg.quaternion);bolts.add(glow)}}
+let materialState='asciutta',effectT=0,comboFound=new Set();
+const matEl=document.getElementById('mat');
+function setMaterial(m,note){materialState=m;matEl.textContent='Materiale valle: '+m+(note?' · '+note:'')}
 function burst(sys,cx,cz,spread,up){for(let i=0;i<sys.n;i++){sys.pos.set([cx+R(-spread,spread),R(.3,1.4),cz+R(-spread,spread)],i*3);
  sys.vel[i].set(R(-6,6),R(up*.45,up),R(-6,6))}sys.geo.attributes.position.needsUpdate=true}
 // detriti con fisica semplice (gravità, rimbalzo, rotazione)
@@ -219,11 +251,28 @@ function spawnDebris(power){const count=Math.round(34+48*power);for(let i=0;i<co
  d.rotation.set(R(0,3),R(0,3),R(0,3));debris.push({m:d,v:new THREE.Vector3(R(-5,5)*power,R(5,13)*power,R(-5,5)*power),av:new THREE.Vector3(R(-4,4),R(-4,4),R(-4,4)),rest:false})}}
 let mode='intact',t=0,shake=0,collapse=0,power=1,shockT=99;
 const stateEl=document.getElementById('state');
-function cast(){if(mode==='casting'||!sequenceDone)return;mode='casting';t=0;seal.visible=true;seal.scale.setScalar(.25);stateEl.textContent='La runa brucia…'}
+function cast(){if(mode==='casting'||mode==='effect'||!sequenceDone)return;sequenceDone=false;document.getElementById('cast').disabled=true;mode='casting';t=0;seal.visible=true;seal.scale.setScalar(.25);stateEl.textContent='La runa brucia…'}
 function deformCrater(amount){const pos=terrGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=terrHome[i*3],y=terrHome[i*3+1],z=terrHome[i*3+2]-14;const d=Math.hypot(x,z+13);const bowl=-2.15*amount*Math.exp(-(d*d)/(2*Math.pow(4.6*power,2)));const rim=.85*amount*Math.exp(-Math.pow(d-7.2*power,2)/5.5);const fissure=-.55*amount*Math.exp(-Math.pow(x-Math.sin(z*.55)*1.5,2)/1.1)*(z>-31&&z<3?1:0);pos.setY(i,y+bowl+rim+fissure)}pos.needsUpdate=true;terrGeo.computeVertexNormals()}
-function destroy(){mode='broken';collapse=0;crack.visible=true;crack.scale.setScalar(.72+power*.38);deformCrater(1);shake=1.6*power;shockT=0;burst(dust,0,-13,7,13*power);spawnDebris(power);houses.forEach(h=>h.shards.forEach(sh=>sh.m.visible=true));
- sealLight.intensity=90;stateEl.textContent='Valle spezzata'}
-function repair(){mode='intact';collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
+function destroy(){const kind=spell.kind||'terra';
+ if(kind==='pioggia'){mode='effect';effectT=2.1;rain.pts.visible=true;setMaterial('bagnata','fulmine e terra reagiscono');stateEl.textContent='Pioggia sulla valle 🌧';
+  terrain.material.color.setHex(0x86a894);river.position.y=-.05;wellWater.position.y=.95;burst(sparks,0,-13,12,5);sealLight.intensity=35;return}
+ if(kind==='fulmine'){const wet=materialState==='bagnata';mode='effect';effectT=.9;bolts.visible=true;bolts.clear();
+  makeBolt(3.2,-15);if(wet){houses.slice(0,6).forEach(h=>makeBolt(h.g.position.x,h.g.position.z,17));comboFound.add('acqua+fulmine');setMaterial('elettrificata','COMBO acqua+fulmine!')}
+  else setMaterial('asciutta','fulmine singolo: bagna prima la valle');
+  shake=wet?2.1:1.1;shockT=0;sealLight.intensity=55;burst(dust,3,-15,wet?11:5,wet?15:9);
+  if(wet){spawnDebris(.85);houses.forEach(h=>h.shards.forEach(sh=>sh.m.visible=true));collapse=.55}
+  stateEl.textContent=wet?'⚡ COMBO: fulmine a catena!':'Fulmine sul guardiano';return}
+ if(kind==='crescita'){mode='effect';effectT=1.7;const wasBroken=mode==='broken'||collapse>0;
+  crack.visible=false;deformCrater(0);houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
+  trees.forEach(tr=>{tr.g.rotation.z=0;tr.g.scale.multiplyScalar(1.06)});debris.forEach(d=>scene.remove(d.m));debris.length=0;collapse=0;
+  setMaterial(materialState==='bagnata'?'bagnata e viva':'viva','COMBO crescita ripara');comboFound.add('crescita+riparazione');
+  burst(sparks,0,-13,15,10);sealLight.intensity=55;stateEl.textContent='🌿 La valle ricresce';return}
+ const wetEarth=materialState==='bagnata';
+ mode='broken';collapse=0;crack.visible=true;crack.scale.setScalar(.72+power*.38);deformCrater(1);shake=1.6*power;shockT=0;burst(dust,0,-13,7,13*power);spawnDebris(power);houses.forEach(h=>h.shards.forEach(sh=>sh.m.visible=true));
+ if(wetEarth){comboFound.add('acqua+terra');setMaterial('fangosa','COMBO acqua+terra: vapore e fango');burst(smoke,0,-13,8,7);stateEl.textContent='💨 COMBO: valle spezzata nel fango'}
+ else stateEl.textContent='Valle spezzata';
+ sealLight.intensity=90;progress=0;renderSpell()}
+function repair(){mode='intact';rain.pts.visible=false;bolts.visible=false;terrain.material.color.setHex(0xffffff);river.position.y=-.28;wellWater.position.y=.82;setMaterial('asciutta');collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
  houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
  trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
  burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
@@ -231,9 +280,12 @@ document.getElementById('cast').onclick=cast;
 // ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
 const SPELLS=[
- {name:'Scossa',rarity:'Comune · 3 segni',power:.65,color:0x9fe8ff,desc:'Verbo: <b>scuotere</b>. La valle trema, poco crolla.',seq:['rotondo','quadrato','triangolo']},
- {name:'Frattura',rarity:'Rara · 4 segni',power:1,color:0xffb066,desc:'Verbo: <b>spezzare</b>. La valle si apre, le case cadono.',seq:['triangolo','cerchio','stella','vortice']},
- {name:'Crollo',rarity:'Epica · 5 segni',power:1.45,color:0xd98cff,desc:'Verbo: <b>crollare</b>. Richiamo pesante, distruzione ampia.',seq:['vortice','stella','quadrato','cerchio','triangolo']}];
+ {name:'Scossa',kind:'terra',rarity:'Comune · 3 segni',power:.65,color:0x9fe8ff,cast:'⚡ SCUOTI LA VALLE',desc:'Verbo: <b>scuotere</b>. Poco crolla.',seq:['rotondo','quadrato','triangolo']},
+ {name:'Frattura',kind:'terra',rarity:'Rara · 4 segni',power:1,color:0xffb066,cast:'⚡ SCUOTI LA VALLE',desc:'Verbo: <b>spezzare</b>. Case cadono.',seq:['triangolo','cerchio','stella','vortice']},
+ {name:'Crollo',kind:'terra',rarity:'Epica · 5 segni',power:1.45,color:0xd98cff,cast:'⚡ SCUOTI LA VALLE',desc:'Verbo: <b>crollare</b>. Distruzione ampia.',seq:['vortice','stella','quadrato','cerchio','triangolo']},
+ {name:'Pioggia',kind:'pioggia',rarity:'Comune · 3 segni',power:.7,color:0x6ec8ff,cast:'🌧 BAGNA LA VALLE',desc:'Verbo: <b>bagnare</b>. Prepara combo.',seq:['cerchio','vortice','cerchio']},
+ {name:'Fulmine',kind:'fulmine',rarity:'Rara · 4 segni',power:1.1,color:0xdff4ff,cast:'⚡ FULMINE A CATENA',desc:'Verbo: <b>folgorare</b>. Su bagnato: catena.',seq:['stella','triangolo','stella','rotondo']},
+ {name:'Crescita',kind:'crescita',rarity:'Rara · 4 segni',power:.9,color:0x8ae08a,cast:'🌿 FAI RICRESCERE',desc:'Verbo: <b>ricucire</b>. Ripara e fa crescere.',seq:['rotondo','stella','cerchio','quadrato']}];
 let spell=SPELLS[1],progress=0,sequenceDone=false;
 const signsEl=document.getElementById('signs'),spellsEl=document.getElementById('spells'),seqEl=document.getElementById('seq'),fb=document.getElementById('feedback'),castBtn=document.getElementById('cast');
 Object.entries(SIGNS).forEach(([key,v])=>{const b=document.createElement('button');b.className='sign';b.dataset.sign=key;b.innerHTML='<b>'+v.icon+'</b>'+v.label;b.onclick=()=>tapSign(key,b);signsEl.appendChild(b)});
@@ -241,10 +293,10 @@ SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell'
 function renderSpell(){document.getElementById('spellName').textContent='✦ '+spell.name;
  document.getElementById('spellDesc').innerHTML=spell.desc+'<br><b>'+spell.rarity+'</b> — memorizza l\'ordine:';
  seqEl.textContent=spell.seq.map((k,i)=>(i<progress?'✓':'')+SIGNS[k].icon).join(' → ');
- [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));castBtn.disabled=!sequenceDone}
+ [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));castBtn.disabled=!sequenceDone;castBtn.textContent=spell.cast||'⚡ SCUOTI LA VALLE'}
 function resetSequence(msg){progress=0;sequenceDone=false;fb.className='';fb.textContent=msg||'Tocca i segni in ordine.';renderSpell()}
-function chooseSpell(sp){spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
-function tapSign(key,btn){if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
+function chooseSpell(sp){if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
+function tapSign(key,btn){if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
  if(key===spell.seq[progress]){progress++;btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
   crystalLight.intensity=7+progress*5;crystal.material.emissiveIntensity=1.6+progress*.7;
   if(progress===spell.seq.length){sequenceDone=true;fb.className='good';fb.textContent='✓ Sequenza corretta! Runa evocata.'}
@@ -264,7 +316,7 @@ function stepParticles(sys,dt,grav,dragK=1){for(let i=0;i<sys.n;i++){if(sys.pos[
  sys.pos[i*3]+=sys.vel[i].x*dt;sys.pos[i*3+1]+=sys.vel[i].y*dt;sys.pos[i*3+2]+=sys.vel[i].z*dt;
  sys.vel[i].multiplyScalar(dragK);if(sys.pos[i*3+1]<0&&grav>0)sys.pos[i*3+1]=-20}}sys.geo.attributes.position.needsUpdate=true}
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.25),time=clock.elapsedTime;
- riverMat.uniforms.uT.value=time;clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
+ riverMat.uniforms.uT.value=time;banners.forEach((b,i)=>{b.rotation.y=Math.sin(time*2.2+i)*.16});birds.forEach((b,i)=>{b.position.x+=dt*(2.2+i*.25);b.position.y+=Math.sin(time*3+i)*dt*.7;if(b.position.x>55)b.position.x=-55});clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
  hero.position.y=Math.sin(time*1.9)*.09;hero.rotation.y=.38+Math.sin(time*.7)*.05;
  guardian.position.y=2.5+Math.sin(time*1.6)*.35-(mode==='broken'?.9:0);guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0);gBody.scale.y=.88+Math.sin(time*3.2)*.05;gRing.rotation.z+=dt*1.3;
  crystal.rotation.y+=dt*2.2;crystal.position.y=4.45+Math.sin(time*2.4)*.12;
@@ -298,6 +350,10 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   d.m.rotation.x+=d.av.x*dt;d.m.rotation.y+=d.av.y*dt;d.m.rotation.z+=d.av.z*dt;
   if(d.m.position.y<.45){d.m.position.y=.45;d.v.y*=-.32;d.v.x*=.65;d.v.z*=.65;d.av.multiplyScalar(.55);if(Math.abs(d.v.y)<1.1)d.rest=true}});
  stepParticles(dust,dt,10,.985);stepParticles(sparks,dt,-2.2,.99);
+ if(rain.pts.visible){for(let i=0;i<rain.n;i++){if(rain.pos[i*3+1]<-10||Math.random()<.02)rain.pos.set([R(-30,30),R(14,24),R(-38,14)],i*3);rain.pos[i*3+1]-=dt*26;rain.pos[i*3]+=dt*3}rain.geo.attributes.position.needsUpdate=true}
+ if(bolts.visible)bolts.children.forEach((l,i)=>l.material.opacity=(i%2?.14:.55)+Math.random()*.4);
+ if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
+  if(effectT<=0){rain.pts.visible=false;bolts.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
  cam.position.y=8+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
