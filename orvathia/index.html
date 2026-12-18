@@ -1,8 +1,8 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v21</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v22</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
-#hint{position:fixed;top:37px;opacity:.92;left:10px;right:10px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:11px;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:3}
+#hint{position:fixed;top:36px;opacity:.78;left:10px;right:10px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:11px;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:3}
 #book{position:fixed;left:1%;right:1%;bottom:calc(6px + env(safe-area-inset-bottom));height:min(27dvh,228px);min-height:0;display:flex;filter:drop-shadow(0 14px 24px #000c);z-index:10;pointer-events:auto}
 .page{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;background:linear-gradient(165deg,#f9ecc9,#e8cd97 55%,#d3ae72);color:#4a2f18;padding:6px 7px;overflow:hidden;position:relative}
 .page:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 15%,#fff8 0 12%,transparent 35%),radial-gradient(circle at 85% 90%,#8a653533 0 18%,transparent 45%);pointer-events:none}
@@ -20,7 +20,7 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #cast{background:linear-gradient(180deg,#d9552c,#9e2c14);color:#fff;width:100%;font-size:13px;white-space:nowrap}
 #repair{background:#2e6b34;color:#fff}#reset{background:#5a4632;color:#ffe9b0}
 #audioBtn{pointer-events:auto;margin:0;padding:5px 9px;background:#1c102acc;border:1px solid #ffd66e88;font-size:14px}
-#hHp{position:fixed;top:57px;left:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #ffd66e88;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}#hHpBar{display:inline-block;width:58px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#hHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd66e,#ff9a3c);transition:width .5s}#comboHud{position:fixed;top:91px;opacity:.94;left:12px;z-index:3;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:3px 8px;font-size:11px;pointer-events:none}#gHp{position:fixed;top:57px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
+#hHp{position:fixed;top:57px;left:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #ffd66e88;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}#hHpBar{display:inline-block;width:58px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#hHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd66e,#ff9a3c);transition:width .5s}#comboHud{position:fixed;top:90px;opacity:.86;left:12px;z-index:3;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:3px 8px;font-size:11px;pointer-events:none}#gHp{position:fixed;top:57px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
 #gHpBar{display:inline-block;width:74px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#gHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#37d99a,#a8e063);transition:width .5s}
 #seq{cursor:pointer}
 .sign.parry{animation:parryPulse .45s infinite alternate;border-color:#ff3b2e;background:#ffe1d6;box-shadow:0 0 0 3px #ff5a4d88,0 0 18px #ff5a4d}
@@ -572,6 +572,37 @@ const v21BossCrown=mesh(new THREE.TorusGeometry(1.28,.09,8,40,Math.PI*1.35),new 
 // profondità dipinta: cresta bassa centrale + tetti lontani scuri, coni meno protagonisti
 paintedRidge(-46,-1,2,5,0x332a58,.34);
 scene.fog.near=38;scene.fog.far=150;ren.toneMappingExposure=1.05;
+
+
+// ===== v22: staging concept — eroe/boss leggibili, centro libero, profondità dipinta =====
+hero.position.set(-3.85,0,2.45);hero.scale.set(.66,.77,.66);hero.rotation.y=.52;
+cloak.scale.set(.70,1.12,.70);hood.scale.set(.86,1.30,.86);hem.scale.set(.72,1,.72);
+bag.scale.set(.60,.66,.60);bag.position.set(1.42,1.70,.52);
+v21StaffGlow.scale.setScalar(1.85);v21StaffGlow.material.opacity=.42;
+guardian.position.set(.95,4.15,-25.5);guardian.scale.setScalar(.90);
+gBody.scale.set(.84,1.14,.80);bossRobe.scale.set(.92,1.28,.66);
+bossShadow.position.set(.95,.08,-25.5);bossShadow.scale.set(.66,.30,1);
+v20BossArena.position.set(.95,.10,-25.5);v20BossArena.scale.setScalar(.92);v20BossArena.material.opacity=.42;
+v18BossGlow.position.set(.95,4.15,-27.5);v18BossGlow.scale.set(7.8,6.2,1);v18BossGlow.material.opacity=.13;
+arch.position.set(.2,0,-48);arch.scale.setScalar(.62);
+// cornice villaggio ancora più laterale: strada, boss e arco respirano
+houses.forEach(h=>{const side=h.home.x<0?-1:1;if(Math.abs(h.home.x)>5.5){h.g.position.x=h.home.x+side*1.35;h.g.position.z=h.home.z-1.15;h.home.copy(h.g.position)}});
+// eroe: bordo crema centrale e spalla calda separano mantello da strada/case
+const v22HeroTrim=box(0,2.18,1.08,.14,2.65,.07,M(0xe8d9ae,{emissive:0x775511,emissiveIntensity:.45,roughness:.6}),hero);v22HeroTrim.rotation.z=.06;v22HeroTrim.castShadow=false;
+const v22HeroShoulder=mesh(new THREE.SphereGeometry(.72,12,9),M(0x8a6a3a,{roughness:.42,metalness:.30}),-1.28,4.02,.28,hero);v22HeroShoulder.scale.set(1.05,.58,.92);
+const v22ScarfKnot=mesh(new THREE.SphereGeometry(.42,10,8),M(0xd9552c,{roughness:.75}),.72,3.78,.72,hero);v22ScarfKnot.scale.set(1.15,.72,.72);
+// boss: volto scuro incassato, occhi/nucleo leggibili senza anelli da ruota panoramica
+const v22BossFace=mesh(new THREE.SphereGeometry(1.02,18,14),M(0x102f2c,{emissive:0x06231f,emissiveIntensity:.65,roughness:.38}),0,.18,1.18,guardian);v22BossFace.scale.set(.92,1.08,.52);v22BossFace.castShadow=false;
+gEyes.forEach(e=>{e.position.z=1.78;e.scale.setScalar(1.22)});
+gCore.position.z=1.72;gCore.scale.set(.82,1.42,.82);bossCoreGlow.material.opacity=.20;bossCoreGlow.scale.setScalar(2.55);
+bossHalo.material.opacity=.08;bossBackRing.material.opacity=.03;gRing.material.opacity=.18;v21BossCrown.material.opacity=.16;
+// profondità: cresta viola bassa + silhouette tetti lontani, coni montagna meno protagonisti
+paintedRidge(-42,-1,2,4.5,0x3a2c5c,.30);
+paintedRidge(-38,-1,1.5,3.5,0x2e244c,.24);
+scene.fog.near=40;scene.fog.far=145;ren.toneMappingExposure=1.02;
+// pietre guida calde lungo strada: occhio eroe -> boss senza coprire centro
+for(let i=0;i<7;i++){const z=4-i*4.4;[-2.55,2.55].forEach(x=>{const st=mesh(new THREE.OctahedronGeometry(.20,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:1.15,roughness:.35}),x,.28,z);st.scale.y=1.55;st.castShadow=false})}
+
 
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
