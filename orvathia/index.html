@@ -1,92 +1,203 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Prova valle</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#1b2436;font-family:Georgia,serif}canvas{display:block}
-#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none}
-#hud b{font-size:20px;letter-spacing:2px}#state{background:#0008;padding:6px 10px;border-radius:20px}
-#book{position:fixed;left:2%;right:2%;bottom:6px;height:42%;display:flex;filter:drop-shadow(0 10px 20px #000a)}
-.page{flex:1;background:linear-gradient(160deg,#f3e2b8,#d9bd83);color:#4a2f18;padding:12px;box-sizing:border-box;overflow:hidden}
-.page:first-child{border-radius:14px 4px 4px 14px;border-right:3px solid #8a6535}.page:last-child{border-radius:4px 14px 14px 4px}
-.page h2{margin:0 0 3px;font-size:17px}.page p{margin:0;font-size:12.5px;line-height:1.3}
-#signs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
-.sign{margin:0;padding:7px 2px;border-radius:12px;background:#fff6;border:2px solid #8a6535;color:#4a2f18;font-size:11px;line-height:1.1}
-.sign b{display:block;font-size:24px;line-height:1.05}
-.sign.ok{background:#2e6b34;color:#fff;border-color:#1d4722}
-.sign.bad{background:#b33a1e;color:#fff;border-color:#7a2110}
-.spell{margin:4px 2px 0 0;padding:5px 6px;font-size:11px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#241a33;font-family:Georgia,serif}canvas{display:block}
+#hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
+#hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 11px;border-radius:20px;font-size:13px}
+#hint{position:fixed;top:50px;left:14px;right:14px;text-align:center;color:#ffe9c9;text-shadow:0 2px 8px #000;font-size:14px;pointer-events:none;z-index:3}
+#book{position:fixed;left:1.5%;right:1.5%;bottom:5px;height:36%;display:flex;filter:drop-shadow(0 14px 24px #000c);z-index:4}
+.page{flex:1 1 0;min-width:0;background:linear-gradient(165deg,#f7e7c0,#e3c68d 55%,#cfa96d);color:#4a2f18;padding:10px 9px;overflow:hidden;position:relative}
+.page:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 20% 15%,#fff8 0 12%,transparent 35%),radial-gradient(circle at 85% 90%,#8a653533 0 18%,transparent 45%);pointer-events:none}
+.page:first-child{border-radius:16px 5px 5px 16px;border-right:4px solid #7a5228}.page:last-child{border-radius:5px 16px 16px 5px}
+.page h2{margin:0 0 3px;font-size:16px;white-space:nowrap;overflow:hidden}.page p{margin:0;font-size:12px;line-height:1.28}
+#signs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+.sign{margin:0;min-width:0;padding:6px 1px;border-radius:12px;background:#fff7;border:2px solid #8a6535;color:#4a2f18;font-size:10px;line-height:1.1;overflow:hidden;white-space:nowrap}
+.sign b{display:block;font-size:22px;line-height:1.05}.sign.ok{background:#2e6b34;color:#fff}.sign.bad{background:#b33a1e;color:#fff}
+.spell{margin:5px 3px 0 0;padding:5px 7px;font-size:11px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
 .spell.sel{background:#6b3f16;color:#ffe9b0;border-color:#ffd66e}
-#seq{font-size:15px;letter-spacing:0;margin:4px 0 1px;white-space:nowrap}
-#feedback{min-height:18px;font-weight:bold;font-size:12.5px}
-#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
-button:disabled{opacity:.38;filter:grayscale(.6)}
-button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:8px 11px;background:#6b3f16;color:#ffe9b0;margin-top:7px}
-button:active{transform:scale(.96)}#cast{background:#b33a1e;color:white}#repair{background:#2e6b34;color:white}
-#hint{position:fixed;top:52px;left:0;right:0;text-align:center;color:#fff;text-shadow:0 2px 6px #000;font-size:15px;pointer-events:none}
+#seq{font-size:15px;margin:5px 0 1px;white-space:nowrap;overflow:hidden}
+#feedback{min-height:17px;font-weight:bold;font-size:12px}#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
+button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:8px 10px;background:#6b3f16;color:#ffe9b0;margin-top:7px;cursor:pointer}
+button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.96)}
+#cast{background:linear-gradient(180deg,#d9552c,#9e2c14);color:#fff;width:100%;font-size:13px;white-space:nowrap}
+#repair{background:#2e6b34;color:#fff}#reset{background:#5a4632;color:#ffe9b0}
 </style></head><body>
 <div id="hud"><b>ORVATHIA</b><span id="state">Valle intatta</span></div>
-<div id="hint">Scegli l'incantesimo, poi tocca i segni nell'ordine giusto</div>
-<div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq" aria-label="Sequenza runa"></div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
+<div id="hint">Scegli l'incantesimo, tocca i segni in ordine, scuoti la valle</div>
+<div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
-const scene=new THREE.Scene();scene.background=new THREE.Color(0xf2a65a);scene.fog=new THREE.Fog(0xf2a65a,45,110);
-const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);cam.position.set(0,16,38);cam.lookAt(0,2,-8);
-const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.shadowMap.enabled=true;document.body.prepend(ren.domElement);
-scene.add(new THREE.HemisphereLight(0xffe0b3,0x334466,.75));
-const sun=new THREE.DirectionalLight(0xffc37a,1.25);sun.position.set(-18,28,12);sun.castShadow=true;scene.add(sun);
-const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:true});
-function box(x,y,z,w,h,d,c,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
-function cone(x,y,z,r,h,c,seg=7){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),M(c));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m}
-// valle
-const ground=box(0,-.6,-12,70,1.2,58,0x5d8a45);
-box(0,.02,-10,10,.08,48,0xc9a86a); // strada
-const river=box(14,.05,-12,5,.1,52,0x3f8fbf);river.material.transparent=true;river.material.opacity=.85;
-[-26,-17,-8,8,18,27].forEach((x,i)=>cone(x,7,-38-(i%2)*5,10,16,0x6b7fa3,6));
-const houses=[],trees=[],debris=[];
-function house(x,z,c){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const walls=box(0,2,0,5,4,5,c,g);const roof=new THREE.Mesh(new THREE.ConeGeometry(4.2,2.6,4),M(0xa83c22));roof.position.y=5.2;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
- box(0,1.1,2.56,1.1,2.2,.12,0x5a3418,g);box(-1.4,2.5,2.56,1,1,.12,0xffd66e,g);box(1.4,2.5,2.56,1,1,.12,0xffd66e,g);
- houses.push({g,walls,roof,home:g.position.clone()});return g}
-house(-13,-18,0xf2d8a7);house(-13,-7,0xe8c39a);house(12,-20,0xf6e3b4);house(13,-8,0xecc9a0);house(-6,-27,0xf2d8a7);house(6,-28,0xe8c39a);
-function tree(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(0,1.2,0,.7,2.4,.7,0x6b4423,g);
- const top=new THREE.Mesh(new THREE.IcosahedronGeometry(2.1,0),M(0x2e6b34));top.position.y=4;top.castShadow=true;g.add(top);trees.push(g)}
-[[-20,-24],[-19,-10],[-8,-15],[19,-16],[20,-27],[8,-16],[-22,2],[22,0]].forEach(p=>tree(p[0],p[1]));
-// personaggio di spalle sinistra, cappuccio/mantello/borsa
-const hero=new THREE.Group();hero.position.set(-6.5,0,9);hero.scale.setScalar(.82);hero.rotation.y=.25;scene.add(hero);
-const cloak=new THREE.Mesh(new THREE.CylinderGeometry(1.15,2.1,3.6,9),M(0x35486e));cloak.position.y=2.2;cloak.castShadow=true;hero.add(cloak);
-const hood=new THREE.Mesh(new THREE.SphereGeometry(1.35,10,8),M(0x2b3a5c));hood.position.y=4.7;hood.scale.set(1,1.15,1);hero.add(hood);
-const tip=new THREE.Mesh(new THREE.ConeGeometry(.55,1.7,7),M(0x2b3a5c));tip.position.set(-.7,5.9,-.2);tip.rotation.z=.8;hero.add(tip);
-box(0,1.15,1.55,3.4,.35,.18,0xf3e2b8,hero); // orlo crema davanti camera
-const bag=box(1.65,2.2,.7,1.15,1.35,.65,0x8a5a2b,hero);
-const arm=box(1.55,3.5,.3,.65,2.4,.65,0x35486e,hero);arm.rotation.z=-.25;
-// sigillo
-const seal=new THREE.Group();seal.position.set(0,.18,-13);seal.rotation.x=-Math.PI/2;scene.add(seal);
-[3,4.6,6.2].forEach(r=>{const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.09,6,64),new THREE.MeshBasicMaterial({color:0xffd66e}));seal.add(ring)});
-for(let i=0;i<5;i++){const a=i/5*Math.PI*2,b=i*2/5*Math.PI*2;const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(Math.cos(a)*6,Math.sin(a)*6,0),new THREE.Vector3(Math.cos(b)*6,Math.sin(b)*6,0)]);seal.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffe9a0})))}
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x8a5570,68,175);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,400);let camX=0;cam.position.set(0,13.5,38);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.75));
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
+document.body.prepend(ren.domElement);
+// ---- texture procedurali riusabili (canvas) ----
+function tex(draw,w=256,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t}
+const R=(a,b)=>a+Math.random()*(b-a);
+const grassTex=tex((g,w,h)=>{g.fillStyle='#4e7d3a';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){g.fillStyle=['#5d9046','#3f6b30','#6da354','#87b45e'][i%4];g.fillRect(Math.random()*w,Math.random()*h,2,R(3,7))}for(let i=0;i<40;i++){g.fillStyle=['#ffd66e','#fff3f6','#e8a2c0'][i%3];g.beginPath();g.arc(Math.random()*w,Math.random()*h,2,0,7);g.fill()}});
+grassTex.repeat.set(10,8);
+const stoneTex=tex((g,w,h)=>{g.fillStyle='#8d8578';g.fillRect(0,0,w,h);for(let y=0;y<6;y++)for(let x=0;x<4;x++){g.fillStyle=['#9a9284','#7d7668','#a89f8e'][(x+y)%3];g.fillRect(x*64+((y%2)*30)-20,y*43,60,39);g.strokeStyle='#5d574c';g.strokeRect(x*64+((y%2)*30)-20,y*43,60,39)}});
+const woodTex=tex((g,w,h)=>{g.fillStyle='#7a5228';g.fillRect(0,0,w,h);for(let i=0;i<44;i++){g.strokeStyle=i%2?'#65421f':'#8f6535';g.lineWidth=R(1,3);g.beginPath();g.moveTo(0,i*6+R(-2,2));g.bezierCurveTo(w*.3,i*6+4,w*.7,i*6-4,w,i*6);g.stroke()}});
+const roofTex=tex((g,w,h)=>{g.fillStyle='#9e3b20';g.fillRect(0,0,w,h);for(let y=0;y<8;y++)for(let x=0;x<8;x++){g.fillStyle=['#b04727','#8c3319','#c25532'][(x+y)%3];g.beginPath();g.arc(x*32+16,y*32+30,17,Math.PI,0);g.fill();g.strokeStyle='#6e2712';g.stroke()}});
+roofTex.repeat.set(2,2);
+const plasterTex=tex((g,w,h)=>{g.fillStyle='#f0dcb2';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=i%2?'#e6cf9f':'#f7e8c4';g.fillRect(Math.random()*w,Math.random()*h,R(4,18),R(2,6))}});
+const cloakTex=tex((g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3d5480');gr.addColorStop(1,'#22345c');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='#2c4066';for(let i=0;i<15;i++){g.lineWidth=R(2,5);g.beginPath();g.moveTo(i*10,0);g.bezierCurveTo(i*10+8,h*.4,i*10-8,h*.7,i*10+4,h);g.stroke()}g.strokeStyle='#d9b96a';g.lineWidth=3;g.beginPath();g.moveTo(0,h-12);g.lineTo(w,h-12);g.stroke()});
+const sealTex=tex((g,w,h)=>{g.clearRect(0,0,w,h);g.translate(w/2,h/2);g.strokeStyle='#ffd66e';g.shadowColor='#ff9a3c';g.shadowBlur=14;
+ [118,96,64].forEach(r=>{g.lineWidth=r===96?6:10;g.beginPath();g.arc(0,0,r,0,7);g.stroke()});
+ g.lineWidth=7;g.beginPath();for(let i=0;i<=5;i++){const a=-Math.PI/2+i*4*Math.PI/5;const x=Math.cos(a)*96,y=Math.sin(a)*96;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+ g.fillStyle='#ffe9a0';g.font='bold 20px Georgia';const glyphs='●▲○■★🌀✦◆';for(let i=0;i<12;i++){const a=i/12*Math.PI*2;g.save();g.translate(Math.cos(a)*107,Math.sin(a)*107);g.rotate(a+Math.PI/2);g.textAlign='center';g.fillText(glyphs[i%glyphs.length],0,7);g.restore()}},512,512);
+sealTex.wrapS=sealTex.wrapT=THREE.ClampToEdgeWrapping;
+// ---- cielo tramonto shader + sole + nuvole ----
+const sky=new THREE.Mesh(new THREE.SphereGeometry(190,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+ vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.16,.16,.38);vec3 mid=vec3(.72,.32,.42);vec3 low=vec3(1.,.58,.30);vec3 c=h>.22?mix(mid,top,smoothstep(.22,.75,h)):mix(low,mid,smoothstep(-.05,.22,h));vec3 sd=normalize(vec3(-.45,.16,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.62,.28)*pow(s,90.)*1.5+vec3(1.,.5,.25)*pow(s,7.)*.42;gl_FragColor=vec4(c,1.);}'}));
+scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xffd9b0,0x33406e,.85));
+const sun=new THREE.DirectionalLight(0xffb066,2.0);sun.position.set(-30,26,-40);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+const rim=new THREE.DirectionalLight(0x7aa2ff,.55);rim.position.set(18,14,30);scene.add(rim);
+const clouds=[];const cloudMat=new THREE.MeshBasicMaterial({color:0xffc9a8,transparent:true,opacity:.5});
+for(let i=0;i<9;i++){const g=new THREE.Group();for(let j=0;j<4;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(R(2.5,5),10,8),cloudMat);s.position.set(j*R(2.5,4)-5,R(-.6,.6),0);s.scale.y=.42;g.add(s)}g.position.set(R(-70,70),R(26,44),R(-95,-60));scene.add(g);clouds.push(g)}
+// ---- materiali / helper ----
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.88,flatShading:true,...o});
+function mesh(geo,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const box=(x,y,z,w,h,d,mat,parent=scene)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z,parent);
+// ---- terreno collinare vertex-color + sentiero pietre ----
+const terrGeo=new THREE.PlaneGeometry(110,90,56,44);terrGeo.rotateX(-Math.PI/2);
+{const p=terrGeo.attributes.position,cols=[];const cA=new THREE.Color(0x466f36),cB=new THREE.Color(0x74984a),cC=new THREE.Color(0xc9a86a);
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);let y=Math.max(0,(Math.abs(x)-24))*.10+Math.max(0,(-z-30))*.16+Math.sin(x*.16)*Math.cos(z*.13)*.5;
+  if(Math.abs(x)<7&&z>-38&&z<16)y*=.12; if(Math.abs(x-15)<3.4)y-=.55; p.setY(i,y);
+  const c=cA.clone().lerp(cB,Math.random()*.7); if(Math.abs(x)<3.2&&z>-36&&z<15)c.lerp(cC,.85); cols.push(c.r,c.g,c.b)}
+ terrGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));terrGeo.computeVertexNormals()}
+const terrain=mesh(terrGeo,new THREE.MeshStandardMaterial({map:grassTex,vertexColors:true,roughness:1,flatShading:true}),0,0,-14);terrain.castShadow=false;
+for(let i=0;i<26;i++){const s=mesh(new THREE.CylinderGeometry(R(.8,1.4),R(1,1.6),.16,7),M(0xb8a888,{map:stoneTex}),R(-2.2,2.2),.09,12-i*1.9);s.rotation.y=R(0,3)}
+// fiume shader animato
+const riverMat=new THREE.ShaderMaterial({transparent:true,uniforms:{uT:{value:0}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform float uT;varying vec2 vUv;void main(){float w=sin(vUv.y*90.-uT*2.6+sin(vUv.x*14.)*1.6)*.5+.5;vec3 c=mix(vec3(.10,.34,.55),vec3(.45,.72,.88),w*.55);c+=vec3(1.,.55,.25)*pow(w,6.)*.45;gl_FragColor=vec4(c,.88);}'} );
+const river=mesh(new THREE.PlaneGeometry(5.4,64,1,24),riverMat,15,-.28,-14);river.rotation.x=-Math.PI/2;river.castShadow=false;
+// ponte
+const bridge=new THREE.Group();bridge.position.set(15,.1,-6);scene.add(bridge);
+for(let i=0;i<7;i++){const a=(i-3)/3;box(a*3.4,1.15-Math.abs(a)*.85,0,1.05,.28,3.2,M(0xffffff,{map:woodTex}),bridge)}
+[-1.45,1.45].forEach(z=>{box(0,1.85,z,7.4,.16,.16,M(0xffffff,{map:woodTex}),bridge);[-3.2,0,3.2].forEach(x=>box(x,1.35,z,.18,1.1,.18,M(0x6b4423),bridge))});
+// montagne innevate stratificate
+[[-42,-78,16,24],[-22,-84,13,19],[-4,-88,17,27],[14,-84,14,21],[32,-80,16,24],[50,-74,13,18]].forEach(([x,z,r,h],i)=>{
+ const m=mesh(new THREE.ConeGeometry(r,h,7),M(i%2?0x4a5a86:0x3c4c78),x,h/2-2,z);m.rotation.y=R(0,3);
+ const cap=mesh(new THREE.ConeGeometry(r*.42,h*.4,7),M(0xf6e8dc,{roughness:.6}),x,h*.8-2,z);cap.rotation.y=m.rotation.y});
+const houses=[],trees=[],lamps=[];
+function house(x,z,rot=0,tint=0xffffff){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ const walls=box(0,2,0,5.2,4,5.2,M(tint,{map:plasterTex}),g);
+ [[-2.55,-2.55],[2.55,-2.55],[-2.55,2.55],[2.55,2.55]].forEach(([bx,bz])=>box(bx,2,bz,.34,4.1,.34,M(0xffffff,{map:woodTex}),g));
+ box(0,4.02,2.62,5.4,.3,.14,M(0xffffff,{map:woodTex}),g);box(0,.35,2.62,5.4,.7,.14,M(0xffffff,{map:stoneTex}),g);
+ const roof=mesh(new THREE.ConeGeometry(4.5,2.9,4),M(0xffffff,{map:roofTex}),0,5.45,0,g);roof.rotation.y=Math.PI/4;
+ const chim=box(1.5,6.1,-1,.8,1.7,.8,M(0xffffff,{map:stoneTex}),g);
+ box(0,1.15,2.66,1.15,2.3,.14,M(0xffffff,{map:woodTex}),g);
+ const knob=mesh(new THREE.SphereGeometry(.09,8,8),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:.6}),.38,1.15,2.76,g);
+ const winMat=M(0xffc95e,{emissive:0xff9a2e,emissiveIntensity:1.5,roughness:.3});
+ [-1.55,1.55].forEach(wx=>{box(wx,2.6,2.64,1.05,1.15,.12,winMat,g);box(wx,2.6,2.72,.1,1.15,.05,M(0x5a3418),g);box(wx,2.6,2.72,1.05,.1,.05,M(0x5a3418),g);box(wx,1.95,2.8,1.3,.16,.4,M(0xffffff,{map:woodTex}),g);
+  for(let f=0;f<4;f++)mesh(new THREE.SphereGeometry(.14,7,7),M([0xe86a8a,0xffd66e,0xffffff][f%3]),wx-.45+f*.3,2.14,2.85,g)});
+ const lamp=new THREE.PointLight(0xffa64d,.0,9);lamp.position.set(0,2.6,3.4);g.add(lamp);lamps.push(lamp);
+ houses.push({g,roof,chim,home:g.position.clone(),rot,fall:R(.3,.62)*(Math.random()<.5?-1:1),sink:R(.6,1.3)});return g}
+house(-12,-19,.14);house(-12.5,-7,-.1,0xf3dfc2);house(8.5,-21,-.16);house(9,-9,.1,0xf6e7c8);house(-6,-29,.05);house(4.5,-30,-.06,0xf3dfc2);house(-19,-26,.3);
+function tree(x,z,s=1,pine=false){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+ const trunk=mesh(new THREE.CylinderGeometry(.32,.55,2.8,7),M(0xffffff,{map:woodTex}),0,1.4,0,g);
+ if(pine){[3.4,4.7,5.9].forEach((y,i)=>mesh(new THREE.ConeGeometry(2.2-i*.5,2.6,8),M(i%2?0x24543a:0x2c6644),0,y,0,g))}
+ else{[[0,4.3,0,2.15],[-1.2,3.5,.3,1.45],[1.25,3.6,-.2,1.55],[.2,5.3,-.4,1.35]].forEach(([tx,ty,tz,r],i)=>
+   mesh(new THREE.IcosahedronGeometry(r,1),M([0x2e6b34,0x3d7d3a,0x55883c,0x6d9440][i]),tx,ty,tz,g));
+  for(let i=0;i<7;i++)mesh(new THREE.SphereGeometry(.13,7,7),M(0xe86a5a),R(-1.8,1.8),R(3.2,5.2),R(-1.4,1.6),g)}
+ trees.push({g,fall:R(.5,.9)*(Math.random()<.5?-1:1)});return g}
+[[-20,-24,1.15,0],[-19,-9,1,0],[-7.5,-15,.9,0],[20,-17,1.1,1],[21,-28,1.2,1],[6,-16,.85,0],[-23,1,1.2,1],[23,-2,1,0],[-16,-33,1.3,1],[12,-34,1.25,1],[-26,-16,1,0],[26,-12,1.1,1]].forEach(p=>tree(p[0],p[1],p[2],!!p[3]));
+// recinti + lampioni + fiori/erba instanziati
+const fenceMat=M(0xffffff,{map:woodTex});
+for(let i=0;i<9;i++){box(-5.6,.55,4-i*2.6,.16,1.1,.16,fenceMat);box(5.6,.55,2-i*2.6,.16,1.1,.16,fenceMat)}
+box(-5.6,.85,-6.4,.12,.14,21,fenceMat);box(5.6,.85,-8.4,.12,.14,21,fenceMat);
+[[-4.6,2],[4.6,-4],[-4.6,-12],[4.6,-18]].forEach(([x,z])=>{box(x,1.5,z,.2,3,.2,M(0x3a2c1c));
+ const bulb=mesh(new THREE.SphereGeometry(.34,10,10),M(0xffd98a,{emissive:0xffa63e,emissiveIntensity:2.2}),x,3.25,z);
+ mesh(new THREE.ConeGeometry(.62,.55,6),M(0x2c2c38),x,3.75,z);const l=new THREE.PointLight(0xffa64d,14,13,1.8);l.position.set(x,3.25,z);scene.add(l);lamps.push(l)});
+const grassInst=new THREE.InstancedMesh(new THREE.ConeGeometry(.09,.75,5),M(0x5d9046),420);
+{const d=new THREE.Object3D();for(let i=0;i<420;i++){let x=R(-30,30),z=R(-40,14);if(Math.abs(x)<3.4)x+=Math.sign(x||1)*4;d.position.set(x,.32,z);d.rotation.set(R(-.25,.25),R(0,3),R(-.25,.25));d.scale.setScalar(R(.7,1.7));d.updateMatrix();grassInst.setMatrixAt(i,d.matrix)}}
+scene.add(grassInst);
+const flowerInst=new THREE.InstancedMesh(new THREE.SphereGeometry(.14,7,7),M(0xffffff,{emissive:0x442222,emissiveIntensity:.35}),130);
+{const d=new THREE.Object3D(),cols=[new THREE.Color(0xffd66e),new THREE.Color(0xe86a8a),new THREE.Color(0xffffff),new THREE.Color(0xb48ae0)];
+ for(let i=0;i<130;i++){let x=R(-28,28);if(Math.abs(x)<3.4)x+=Math.sign(x||1)*4;d.position.set(x,.28,R(-38,13));d.scale.setScalar(R(.7,1.4));d.updateMatrix();flowerInst.setMatrixAt(i,d.matrix);flowerInst.setColorAt(i,cols[i%4])}}
+scene.add(flowerInst);
+// ---- eroe: mantello pieghe, cappuccio, sciarpa, borsa, bastone cristallo ----
+const hero=new THREE.Group();hero.position.set(-4.6,0,3.5);hero.scale.setScalar(1.02);hero.rotation.y=.32;scene.add(hero);
+const cloakPts=[];for(let i=0;i<=8;i++){const t=i/8;cloakPts.push(new THREE.Vector2(2.15-1.05*Math.pow(t,1.4)+Math.sin(t*9)*.05,t*3.7))}
+const cloak=mesh(new THREE.LatheGeometry(cloakPts,14),M(0xffffff,{map:cloakTex}),0,.25,0,hero);
+const hem=mesh(new THREE.TorusGeometry(2.08,.13,8,28),M(0xe8d9ae),0,.34,0,hero);hem.rotation.x=Math.PI/2;
+const hood=mesh(new THREE.SphereGeometry(1.32,16,13),M(0xffffff,{map:cloakTex}),0,4.55,0,hero);hood.scale.set(1,1.14,1.05);
+const hoodRim=mesh(new THREE.TorusGeometry(1.02,.17,9,24),M(0xe8d9ae),0,4.5,.72,hero);hoodRim.rotation.x=.35;
+const tip=mesh(new THREE.ConeGeometry(.5,1.9,9),M(0x2b3f68,{map:cloakTex}),-.85,5.75,-.25,hero);tip.rotation.z=.95;
+const scarf=mesh(new THREE.TorusGeometry(.92,.3,9,20),M(0xb84a32),0,3.72,.12,hero);scarf.rotation.x=Math.PI/2-.18;
+const scarfTail=box(.75,2.85,.75,.62,1.7,.14,M(0xa83c22),hero);scarfTail.rotation.z=.18;
+const strap=box(0,2.75,1.28,3.1,.34,.16,M(0x6b4423,{map:woodTex}),hero);strap.rotation.z=.5;
+const bag=box(1.62,1.95,.55,1.25,1.45,.7,M(0x8a5a2b,{map:woodTex}),hero);
+box(1.78,2.62,1.12,1.3,.5,.1,M(0x6e4420),hero);mesh(new THREE.SphereGeometry(.13,8,8),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:.8}),1.78,2.5,1.2,hero);
+[-.72,.72].forEach(x=>{box(x,.28,.55,.62,.55,1.15,M(0x4a2f18),hero)}); // stivali
+const armL=mesh(new THREE.CylinderGeometry(.34,.42,2.3,9),M(0xffffff,{map:cloakTex}),-1.55,2.9,.25,hero);armL.rotation.z=.38;
+const armR=new THREE.Group();armR.position.set(1.35,3.65,.3);hero.add(armR);
+const armMesh=mesh(new THREE.CylinderGeometry(.34,.44,2.4,9),M(0xffffff,{map:cloakTex}),.45,-.95,0,armR);armMesh.rotation.z=.42;
+mesh(new THREE.SphereGeometry(.42,10,9),M(0xe8b48c),.95,-1.95,.1,armR); // mano
+const staff=new THREE.Group();staff.position.set(1.05,-1.95,.15);staff.rotation.z=.12;armR.add(staff);
+mesh(new THREE.CylinderGeometry(.11,.15,6.4,8),M(0xffffff,{map:woodTex}),0,.9,0,staff);
+const crystal=mesh(new THREE.OctahedronGeometry(.62,0),M(0x7ad9ff,{emissive:0x2e9ad9,emissiveIntensity:1.6,roughness:.15,transparent:true,opacity:.94}),0,4.45,0,staff);
+crystal.scale.y=1.7;
+const crystalLight=new THREE.PointLight(0x55c8ff,7,14,1.7);crystalLight.position.set(0,4.45,.4);staff.add(crystalLight);
+const heroGlow=mesh(new THREE.CircleGeometry(2.7,28),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:.20,depthWrite:false}),0,.06,0,hero);
+heroGlow.rotation.x=-Math.PI/2;heroGlow.castShadow=heroGlow.receiveShadow=false;
+// ---- sigillo runico shader-feel: texture + anelli + pilastro + shockwave ----
+const seal=new THREE.Group();seal.position.set(0,.22,-13);scene.add(seal);
+const sealDisc=mesh(new THREE.CircleGeometry(8.6,48),new THREE.MeshBasicMaterial({map:sealTex,transparent:true,depthWrite:false,side:THREE.DoubleSide}),0,0,0,seal);
+sealDisc.rotation.x=-Math.PI/2;sealDisc.castShadow=sealDisc.receiveShadow=false;
+const sealRing=mesh(new THREE.TorusGeometry(8.6,.16,8,72),new THREE.MeshBasicMaterial({color:0xffd66e}),0,.05,0,seal);sealRing.rotation.x=Math.PI/2;
+const pillar=mesh(new THREE.CylinderGeometry(2.6,4.6,17,24,1,true),new THREE.MeshBasicMaterial({color:0xffb066,transparent:true,opacity:.20,side:THREE.DoubleSide,depthWrite:false}),0,8.5,0,seal);
+pillar.castShadow=pillar.receiveShadow=false;
+const sealLight=new THREE.PointLight(0xffa63e,0,34,1.5);sealLight.position.set(0,3,-13);scene.add(sealLight);
 seal.visible=false;
-// crepa/cratere
+const shock=mesh(new THREE.TorusGeometry(1,.16,8,64),new THREE.MeshBasicMaterial({color:0xffe0a8,transparent:true,opacity:0}),0,.35,-13);
+shock.rotation.x=Math.PI/2;shock.castShadow=shock.receiveShadow=false;
+// crepa luminosa + cratere + lastre sollevate
 const crack=new THREE.Group();scene.add(crack);
-for(let i=0;i<26;i++){const s=box((Math.random()-.5)*3,.12,-26+i*1.15,1.4+Math.random()*2.4,.18,1.5,0x241812,crack);s.rotation.y=(Math.random()-.5)*.8}
-const crater=new THREE.Mesh(new THREE.CylinderGeometry(6.5,2.5,1.6,18),M(0x3a2818));crater.position.set(0,-.5,-13);crack.add(crater);crack.visible=false;
-// particelle
-const pGeo=new THREE.BufferGeometry(),N=500,pos=new Float32Array(N*3),vel=[];
-for(let i=0;i<N;i++){pos.set([0,-10,0],i*3);vel.push(new THREE.Vector3())}
-pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:.32}));scene.add(particles);
-let mode='intact',t=0,shake=0;
-function burst(){for(let i=0;i<N;i++){pos.set([(Math.random()-.5)*10,.5,-13+(Math.random()-.5)*14],i*3);vel[i].set((Math.random()-.5)*9,5+Math.random()*10,(Math.random()-.5)*9)}pGeo.attributes.position.needsUpdate=true}
-function cast(){if(mode==='casting'||!sequenceDone)return;mode='casting';t=0;seal.visible=true;arm.rotation.z=-2.4;document.getElementById('state').textContent='La runa brucia…'}
-function destroy(){mode='broken';crack.visible=true;shake=1.4;burst();document.getElementById('state').textContent='Valle spezzata';
- houses.forEach((h,i)=>{h.g.rotation.z=(i%2?1:-1)*(.28+Math.random()*.35);h.g.position.y=-.7-Math.random();h.roof.position.y=3.4;h.roof.rotation.z=.7});
- trees.forEach((tr,i)=>{tr.rotation.z=(i%2?1:-1)*.55});
- for(let i=0;i<70;i++){const d=box((Math.random()-.5)*30,.5,-24+Math.random()*28,.6+Math.random(),.6,0.6,[0x8a6535,0xa83c22,0xf2d8a7][i%3]);d.rotation.set(Math.random()*3,Math.random()*3,0);debris.push(d)}}
-function repair(){mode='intact';crack.visible=false;seal.visible=false;arm.rotation.z=-.25;document.getElementById('state').textContent='Valle riparata 🌱';
- houses.forEach(h=>{h.g.rotation.set(0,0,0);h.g.position.copy(h.home);h.roof.position.y=5.2;h.roof.rotation.z=0});
- trees.forEach(tr=>tr.rotation.z=0);debris.forEach(d=>scene.remove(d));debris.length=0;burst()}
-document.getElementById('cast').onclick=cast;document.getElementById('repair').onclick=repair;document.getElementById('reset').onclick=repair;
-// segni cliccabili: selezionare in ordine per evocare la runa
+const crackMat=new THREE.MeshBasicMaterial({color:0xff7a2e});
+for(let i=0;i<30;i++){const z=-30+i*1.25,x=Math.sin(i*.7)*1.7;
+ const s=box(x,.10,z,R(1.2,3),.2,1.5,M(0x2a1a10),crack);s.rotation.y=R(-.5,.5);
+ const glow=box(x,.23,z,R(.5,1.1),.07,1.3,crackMat,crack);glow.rotation.y=s.rotation.y;glow.castShadow=false}
+const crater=mesh(new THREE.CylinderGeometry(7,2.6,1.9,20),M(0x3d2a18),0,-.75,-13,crack);
+const craterGlow=mesh(new THREE.CircleGeometry(3.4,24),new THREE.MeshBasicMaterial({color:0xff8a3c,transparent:true,opacity:.75}),0,.16,-13,crack);
+craterGlow.rotation.x=-Math.PI/2;craterGlow.castShadow=false;
+const slabs=[];for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const s=box(Math.cos(a)*6.4,.7,-13+Math.sin(a)*6.4,R(1.6,2.8),.5,R(1.2,2),M(0x6b5a44,{map:stoneTex}),crack);
+ s.rotation.set(R(-.7,-.25),-a,R(-.3,.3));slabs.push(s)}
+crack.visible=false;
+// particelle: polvere/fuoco + scintille riparazione + fumo camini + lucciole
+function makeParticles(n,color,size,opacity=.95){const geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),vel=[];
+ for(let i=0;i<n;i++){pos.set([0,-20,0],i*3);vel.push(new THREE.Vector3())}
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pts=new THREE.Points(geo,new THREE.PointsMaterial({color,size,transparent:true,opacity,depthWrite:false}));scene.add(pts);
+ return {geo,pos,vel,n,pts}}
+const dust=makeParticles(650,0xffc37a,.34),sparks=makeParticles(320,0x9fe8a8,.26),smoke=makeParticles(180,0xd9c9c0,.55,.34),flies=makeParticles(90,0xffe98a,.20,.9);
+for(let i=0;i<flies.n;i++)flies.pos.set([R(-26,26),R(.6,4.5),R(-36,12)],i*3);
+function burst(sys,cx,cz,spread,up){for(let i=0;i<sys.n;i++){sys.pos.set([cx+R(-spread,spread),R(.3,1.4),cz+R(-spread,spread)],i*3);
+ sys.vel[i].set(R(-6,6),R(up*.45,up),R(-6,6))}sys.geo.attributes.position.needsUpdate=true}
+// detriti con fisica semplice (gravità, rimbalzo, rotazione)
+const debris=[];const debrisMats=[M(0xffffff,{map:woodTex}),M(0xffffff,{map:roofTex}),M(0xffffff,{map:stoneTex}),M(0xf2d8a7)];
+function spawnDebris(power){for(let i=0;i<90;i++){const s=R(.35,1.15);const d=box(R(-14,14),R(1,5),R(-30,2),s,s*R(.5,1),s,debrisMats[i%4]);
+ d.rotation.set(R(0,3),R(0,3),R(0,3));debris.push({m:d,v:new THREE.Vector3(R(-5,5)*power,R(5,13)*power,R(-5,5)*power),av:new THREE.Vector3(R(-4,4),R(-4,4),R(-4,4)),rest:false})}}
+let mode='intact',t=0,shake=0,collapse=0,power=1,shockT=99;
+const stateEl=document.getElementById('state');
+function cast(){if(mode==='casting'||!sequenceDone)return;mode='casting';t=0;seal.visible=true;seal.scale.setScalar(.25);stateEl.textContent='La runa brucia…'}
+function destroy(){mode='broken';collapse=0;crack.visible=true;shake=1.6*power;shockT=0;burst(dust,0,-13,7,13*power);spawnDebris(power);
+ sealLight.intensity=90;stateEl.textContent='Valle spezzata'}
+function repair(){mode='intact';collapse=0;crack.visible=false;seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;
+ houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.roof.position.y=5.45;h.roof.rotation.z=0;h.chim.rotation.z=0});
+ trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
+ burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
+document.getElementById('cast').onclick=cast;
+// ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
 const SPELLS=[
- {name:'Scossa',rarity:'Comune · 3 segni',desc:'Verbo: <b>scuotere</b>. Una scossa breve fa tremare la valle.',seq:['rotondo','quadrato','triangolo']},
- {name:'Frattura',rarity:'Rara · 4 segni',desc:'Verbo: <b>spezzare</b>. La terra ricorda ogni peso: la valle si apre e le case cadono.',seq:['triangolo','cerchio','stella','vortice']},
- {name:'Crollo',rarity:'Epica · 5 segni',desc:'Verbo: <b>crollare</b>. Sequenza lunga, richiamo pesante: tutto trema più forte.',seq:['vortice','stella','quadrato','cerchio','triangolo']}];
+ {name:'Scossa',rarity:'Comune · 3 segni',power:.65,desc:'Verbo: <b>scuotere</b>. Scossa breve: la valle trema, poco crolla.',seq:['rotondo','quadrato','triangolo']},
+ {name:'Frattura',rarity:'Rara · 4 segni',power:1,desc:'Verbo: <b>spezzare</b>. La terra ricorda ogni peso: la valle si apre, le case cadono.',seq:['triangolo','cerchio','stella','vortice']},
+ {name:'Crollo',rarity:'Epica · 5 segni',power:1.45,desc:'Verbo: <b>crollare</b>. Sequenza lunga, richiamo pesante: distruzione ampia.',seq:['vortice','stella','quadrato','cerchio','triangolo']}];
 let spell=SPELLS[1],progress=0,sequenceDone=false;
 const signsEl=document.getElementById('signs'),spellsEl=document.getElementById('spells'),seqEl=document.getElementById('seq'),fb=document.getElementById('feedback'),castBtn=document.getElementById('cast');
 Object.entries(SIGNS).forEach(([key,v])=>{const b=document.createElement('button');b.className='sign';b.dataset.sign=key;b.innerHTML='<b>'+v.icon+'</b>'+v.label;b.onclick=()=>tapSign(key,b);signsEl.appendChild(b)});
@@ -94,27 +205,59 @@ SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell'
 function renderSpell(){document.getElementById('spellName').textContent='✦ '+spell.name;
  document.getElementById('spellDesc').innerHTML=spell.desc+'<br><b>'+spell.rarity+'</b> — memorizza l\'ordine:';
  seqEl.textContent=spell.seq.map((k,i)=>(i<progress?'✓':'')+SIGNS[k].icon).join(' → ');
- [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));
- castBtn.disabled=!sequenceDone;}
+ [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));castBtn.disabled=!sequenceDone}
 function resetSequence(msg){progress=0;sequenceDone=false;fb.className='';fb.textContent=msg||'Tocca i segni in ordine.';renderSpell()}
-function chooseSpell(sp){spell=sp;resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
+function chooseSpell(sp){spell=sp;power=sp.power;resetSequence('Incantesimo scelto: '+sp.name+'. Tocca i segni in ordine.')}
 function tapSign(key,btn){if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
  if(key===spell.seq[progress]){progress++;btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
+  crystalLight.intensity=7+progress*5;crystal.material.emissiveIntensity=1.6+progress*.7;
   if(progress===spell.seq.length){sequenceDone=true;fb.className='good';fb.textContent='✓ Sequenza corretta! Runa evocata.'}
   else{fb.className='good';fb.textContent='✓ Giusto: '+progress+'/'+spell.seq.length}
  }else{btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);progress=0;fb.className='wrong';fb.textContent='✗ Segno sbagliato: ricomincia dall\'inizio.'}
  renderSpell()}
-const _repair=repair;repair=function(){_repair();resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
-document.getElementById('repair').onclick=repair;document.getElementById('reset').onclick=repair;
-renderSpell();
-// swipe camera
-let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;ren.domElement.onpointermove=e=>{if(drag!==null){cam.position.x=Math.max(-10,Math.min(10,cam.position.x-(e.clientX-drag)*.03));drag=e.clientX}};ren.domElement.onpointerup=()=>drag=null;
-const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05),time=clock.elapsedTime;
- hero.position.y=Math.sin(time*2)*.08;river.position.x=14+Math.sin(time)*.15;
- if(mode==='casting'){t+=dt;seal.rotation.z+=dt*2.2;seal.scale.setScalar(1+t*.7);shake=Math.max(shake,t*.45);if(t>1.15){seal.visible=false;destroy()}}
- if(shake>0){shake-=dt;cam.position.y=16+(Math.random()-.5)*shake*1.6;cam.position.x+=(Math.random()-.5)*shake*.5}else cam.position.y=16;
- for(let i=0;i<N;i++){if(pos[i*3+1]>-9){vel[i].y-=14*dt;pos[i*3]+=vel[i].x*dt;pos[i*3+1]+=vel[i].y*dt;pos[i*3+2]+=vel[i].z*dt;if(pos[i*3+1]<0)pos[i*3+1]=-10}}
- pGeo.attributes.position.needsUpdate=true;cam.lookAt(0,2,-8);ren.render(scene,cam)}
+const repairAll=()=>{repair();crystalLight.intensity=7;crystal.material.emissiveIntensity=1.6;resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
+document.getElementById('repair').onclick=repairAll;document.getElementById('reset').onclick=repairAll;
+power=spell.power;renderSpell();
+// swipe camera + resize
+let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;
+ren.domElement.onpointermove=e=>{if(drag!==null){camX=Math.max(-9,Math.min(9,camX-(e.clientX-drag)*.035));drag=e.clientX}};
+ren.domElement.onpointerup=()=>drag=null;
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock();let smokeTimer=0;
+function stepParticles(sys,dt,grav,dragK=1){for(let i=0;i<sys.n;i++){if(sys.pos[i*3+1]>-19){sys.vel[i].y-=grav*dt;
+ sys.pos[i*3]+=sys.vel[i].x*dt;sys.pos[i*3+1]+=sys.vel[i].y*dt;sys.pos[i*3+2]+=sys.vel[i].z*dt;
+ sys.vel[i].multiplyScalar(dragK);if(sys.pos[i*3+1]<0&&grav>0)sys.pos[i*3+1]=-20}}sys.geo.attributes.position.needsUpdate=true}
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.12),time=clock.elapsedTime;
+ riverMat.uniforms.uT.value=time;clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
+ hero.position.y=Math.sin(time*1.9)*.09;hero.rotation.y=.32+Math.sin(time*.7)*.05;
+ crystal.rotation.y+=dt*2.2;crystal.position.y=4.45+Math.sin(time*2.4)*.12;
+ armR.rotation.z+=(((mode==='casting')?-2.15:-.12)-armR.rotation.z)*Math.min(1,dt*5);
+ lamps.forEach((l,i)=>{if(l.intensity>0)l.intensity=13+Math.sin(time*9+i*2.1)*2.2});
+ // fumo camini continuo
+ smokeTimer-=dt;if(smokeTimer<0&&mode!=='broken'){smokeTimer=.14;const h=houses[Math.floor(Math.random()*houses.length)];
+  for(let k=0;k<3;k++){const i=Math.floor(Math.random()*smoke.n);const p=new THREE.Vector3(1.5,7,-1).applyMatrix4(h.g.matrixWorld);
+   smoke.pos.set([p.x,p.y,p.z],i*3);smoke.vel[i].set(R(-.3,.7),R(1.1,1.9),R(-.3,.3))}}
+ stepParticles(smoke,dt,-.25,.995);
+ for(let i=0;i<flies.n;i++){flies.pos[i*3]+=Math.sin(time*1.7+i)*dt*.7;flies.pos[i*3+1]+=Math.cos(time*2.3+i*1.3)*dt*.45}
+ flies.geo.attributes.position.needsUpdate=true;
+ if(mode==='casting'){t+=dt;const k=Math.min(1,t/1.25);seal.scale.setScalar(.3+k*1.05);sealDisc.rotation.z+=dt*2.6;
+  sealRing.rotation.z-=dt*1.4;pillar.material.opacity=.10+k*.24;sealLight.intensity=k*70;shake=Math.max(shake,k*.55*power);
+  burstStep(t);if(t>1.3){seal.visible=false;destroy()}}
+ function burstStep(tt){if(Math.random()<.7){const i=Math.floor(Math.random()*dust.n);const a=R(0,6.28),r=R(2,7);
+  dust.pos.set([Math.cos(a)*r,.4,-13+Math.sin(a)*r],i*3);dust.vel[i].set(Math.cos(a)*2,R(3,8),Math.sin(a)*2)}}
+ if(mode==='broken'&&collapse<1){collapse=Math.min(1,collapse+dt*.85);const e=1-Math.pow(1-collapse,3);
+  houses.forEach(h=>{h.g.rotation.z=h.fall*e*power;h.g.position.y=-h.sink*e*power;h.roof.position.y=5.45-1.9*e;h.roof.rotation.z=.75*e;h.chim.rotation.z=.5*e});
+  trees.forEach(tr=>tr.g.rotation.z=tr.fall*e);
+  crackMat.color.setHSL(.06,1,.45+Math.sin(time*5)*.12)}
+ if(shockT<1.4){shockT+=dt;const k=shockT/1.4;shock.scale.setScalar(1+k*30*power);shock.material.opacity=.85*(1-k)}
+ debris.forEach(d=>{if(d.rest)return;d.v.y-=17*dt;d.m.position.addScaledVector(d.v,dt);
+  d.m.rotation.x+=d.av.x*dt;d.m.rotation.y+=d.av.y*dt;d.m.rotation.z+=d.av.z*dt;
+  if(d.m.position.y<.45){d.m.position.y=.45;d.v.y*=-.32;d.v.x*=.65;d.v.z*=.65;d.av.multiplyScalar(.55);if(Math.abs(d.v.y)<1.1)d.rest=true}});
+ stepParticles(dust,dt,10,.985);stepParticles(sparks,dt,-2.2,.99);
+ sealLight.intensity*=Math.pow(.35,dt);
+ cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
+ cam.position.y=13.5+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.25);
+ if(shake>0)shake-=dt;
+ cam.lookAt(0,2.2,-10);ren.render(scene,cam)}
 loop();
 </script></body></html>
