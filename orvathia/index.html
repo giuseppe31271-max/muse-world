@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v19</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v20</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:18px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -40,7 +40,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#region
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" type="button" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x9a5f74,58,190);
-const cam=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,400);let camX=1.3;cam.position.set(1.3,8.1,30.5);
+const cam=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,400);let camX=.65;cam.position.set(.65,7.4,31);
 const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,1.25));
 ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.06;
 document.body.prepend(ren.domElement);
@@ -518,6 +518,38 @@ paintedRidge(-58,-1,4,9,0x241f42,.58);paintedRidge(-54,-1,3,8,0x2a2348,.46);
 // luci calde basse lungo strada, piccole: profondità senza lavare cast
 for(let i=0;i<8;i++){const side=i%2?1:-1;const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc37a,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));spr.scale.setScalar(1.55);spr.position.set(side*3.15,1.05,2-i*4.4);scene.add(spr)}
 
+
+// ===== v20: staging concept — leggibilità eroe/boss, cornice arretrata, profondità dipinta =====
+hero.position.set(-2.75,0,2.2);hero.scale.set(.70,.80,.70);hero.rotation.y=.42;
+cloak.scale.set(.78,1.08,.78);hood.scale.set(.92,1.24,.92);hem.scale.set(.80,1,.80);
+cloak.material.color.setHex(0xf2f6ff);hood.material.color.setHex(0xf2f6ff);
+bag.scale.set(.68,.74,.68);bag.position.set(1.48,1.72,.55);
+guardian.position.set(1.45,4.35,-23.5);guardian.scale.setScalar(.98);
+gBody.scale.set(.92,1.06,.86);gBody.material.color.setHex(0x25b39b);gBody.material.emissiveIntensity=.62;
+bossRobe.scale.set(1.02,1.16,.70);bossHalo.scale.setScalar(.88);bossHalo.material.opacity=.58;
+bossBackRing.material.opacity=.34;bossCoreGlow.material.opacity=.26;
+v18BossGlow.position.set(1.45,4.35,-25.5);v18BossGlow.scale.set(9.5,7.5,1);v18BossGlow.material.opacity=.20;
+bossShadow.position.set(1.45,.08,-23.5);bossShadow.scale.set(.72,.32,1);
+scene.fog.color.setHex(0x8a5570);scene.fog.near=42;scene.fog.far=160;ren.toneMappingExposure=1.03;
+v17Sun.position.set(25,19,-78);v17SunHalo.position.set(25,19,-77);v17SunHalo.material.opacity=.30;
+// case cornice più indietro/laterali: villaggio resta, centro e boss respirano
+houses.forEach((h,i)=>{const side=h.home.x<0?-1:1;if(Math.abs(h.home.x)>7){h.g.position.x=h.home.x+side*2.6;h.g.position.z=h.home.z-2.2;h.home.copy(h.g.position)}});
+// sagome tetti lontani più scure e cresta centrale bassa: coni meno protagonisti
+paintedRidge(-60,-1,3,8,0x1f1b3c,.62);
+paintedRidge(-50,-1,2,6,0x2b2450,.42);
+// controluce eroe e bordo mantello: silhouette blu leggibile contro strada chiara
+const v20HeroRim=new THREE.PointLight(0x8fc7ff,10,13,1.8);v20HeroRim.position.set(-6.5,5.5,5.5);scene.add(v20HeroRim);
+const v20HeroHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb066,transparent:true,opacity:.20,depthWrite:false,blending:THREE.AdditiveBlending}));
+v20HeroHalo.scale.set(7,8,1);v20HeroHalo.position.set(-2.75,3.2,.8);scene.add(v20HeroHalo);
+// anello arena boss a terra: bersaglio leggibile senza coprire corpo
+const v20BossArena=mesh(new THREE.RingGeometry(3.1,3.55,48),new THREE.MeshBasicMaterial({map:sealTex,color:0x6ee8d9,transparent:true,opacity:.52,depthWrite:false,side:THREE.DoubleSide}),1.45,.10,-23.5);
+v20BossArena.rotation.x=-Math.PI/2;v20BossArena.castShadow=v20BossArena.receiveShadow=false;
+
+
+arch.position.set(0,0,-39);arch.scale.setScalar(.82);
+bossHalo.scale.setScalar(.72);bossHalo.material.opacity=.36;bossBackRing.material.opacity=.16;
+gRing.material.transparent=true;gRing.material.opacity=.55;gRing.scale.setScalar(.86);
+
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
 const bossDamage=()=>region===2?(bossPhase===2?32:24):(bossPhase===2?26:guardianHP<65?19:15);
@@ -730,7 +762,7 @@ function destroy(){const kind=spell.kind||'terra';sfx(kind);
 function repair(){mode='intact';rain.pts.visible=false;bolts.visible=false;setBurning(false);frozen=false;iceGroup.visible=false;sfx('repair');terrain.material.color.setHex(0xffffff);river.position.y=-.28;wellWater.position.y=.82;setMaterial('asciutta');collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
  houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
  trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
- endParry();bossPhase=1;gShards.forEach(sh=>sh.visible=false);gAura.material.opacity=0;guardianHP=bossMax;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=maxHeroHp();heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(1.7,4.55,-17);guardian.scale.setScalar(region===2?1.58:1.38);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
+ endParry();bossPhase=1;gShards.forEach(sh=>sh.visible=false);gAura.material.opacity=0;guardianHP=bossMax;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=maxHeroHp();heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(1.45,4.35,-23.5);guardian.scale.setScalar(region===2?1.12:.98);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
 document.getElementById('cast').onclick=cast;
 // ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
@@ -783,8 +815,8 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  riverMat.uniforms.uT.value=time;banners.forEach((b,i)=>{b.rotation.y=Math.sin(time*2.2+i)*.16});birds.forEach((b,i)=>{b.position.x+=dt*(2.2+i*.25);b.position.y+=Math.sin(time*3+i)*dt*.7;if(b.position.x>55)b.position.x=-55});clouds.forEach((c,i)=>{c.position.x+=dt*(.35+i*.05);if(c.position.x>85)c.position.x=-85});
  heroPulse=Math.max(0,heroPulse-dt*2.2);heroShake=Math.max(0,heroShake-dt*2.6);heroHop=Math.max(0,heroHop-dt*1.5);
  heroHitT=Math.max(0,heroHitT-dt*1.8);hero.position.y=(heroDown?-.55:Math.sin(time*1.9)*.09+Math.sin(heroHop*Math.PI)*.55)-heroHitT*.25;heroRune.rotation.y+=dt*3;heroRune.position.y=3.15+Math.sin(time*3)*.10;
- hero.position.z=2.4-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
- hero.rotation.y=.38+Math.sin(time*.7)*.05+Math.sin(time*42)*.16*heroShake;
+ hero.position.z=2.2-(mode==='casting'?Math.sin(Math.min(1,t/1.25)*Math.PI)*.75:0);
+ hero.rotation.y=.42+Math.sin(time*.7)*.05+Math.sin(time*42)*.16*heroShake;
  hero.rotation.z=heroDown?.92:Math.sin(time*1.3)*.022+Math.sin(time*40)*.10*heroHitT;
  hood.rotation.y=Math.sin(time*.7)*.10+Math.sin(time*38)*.30*heroShake;
  hood.position.y=4.62+Math.sin(time*1.9)*.05;
@@ -806,10 +838,10 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   frost.pos.set([R(-24,24),R(6,13),R(-36,10)],i*3);frost.vel[i].set(R(-.5,.5),R(-1.6,-.7),R(-.5,.5));frost.geo.attributes.position.needsUpdate=true}
  gHitT=Math.max(0,gHitT-dt*1.6);windT=Math.max(0,windT-dt);
  if(gKO)gKoT=Math.min(1,gKoT+dt*.55);const koE=gKO?(1-Math.pow(1-gKoT,3)):0;
- guardian.position.x=3.0-koE*2.4+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-22+koE*3.4;
- guardian.position.y=(gKO?4.15+Math.sin(koE*Math.PI)*1.5-koE*1.8:4.15)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
+ guardian.position.x=1.45-koE*2.0+Math.sin(time*42)*.30*gHitT+(gKO?0:Math.sin(time*.9)*.22);guardian.position.z=-23.5+koE*3.2;
+ guardian.position.y=(gKO?4.35+Math.sin(koE*Math.PI)*1.5-koE*1.8:4.35)+Math.sin(time*1.6)*.35*(1-koE)-(mode==='broken'&&!gKO?.9:0)+gHitT*.5;if(gKO&&gKoT<1&&Math.random()<.55)burst(sparks,guardian.position.x,guardian.position.z,5,10);gRunes.forEach((r,i)=>{const a=time*(gCounterT>0?3.2:1.1)+i/8*Math.PI*2;r.position.set(Math.cos(a)*3.15,Math.sin(a)*1.15+koE*1.4,Math.sin(a)*.7);r.rotation.y+=dt*4;r.scale.setScalar(1+koE*.8)});
  guardian.rotation.y=Math.sin(time*.8)*.25+(mode==='broken'?.7:0)+gHitT*.8;
- guardian.rotation.x=gKO?koE*1.18:0;guardian.rotation.z=gKO?koE*.55:Math.sin(time*36)*.14*gHitT;guardian.scale.setScalar((region===2?1.18:1.04)+koE*.10);
+ guardian.rotation.x=gKO?koE*1.18:0;guardian.rotation.z=gKO?koE*.55:Math.sin(time*36)*.14*gHitT;guardian.scale.setScalar((region===2?1.12:.98)+koE*.10);
  gBody.scale.set(.98+gHitT*.22,.96+Math.sin(time*3.2)*.05-gHitT*.18,.90+gHitT*.22);
  gBody.material.emissive.setHex(gHitT>.25?0xa8230e:gCounterT>0?0x8a1e14:(region===2?0x6e2408:0x1e7a6a));
  gBody.material.opacity=gKO?.96-koE*.42:.96;
@@ -827,7 +859,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  const castK=mode==='casting'?Math.min(1,t/1.25):0;
  armR.rotation.z+=(((mode==='casting')?-2.35:-.12)-armR.rotation.z)*Math.min(1,dt*5);
  armR.rotation.x=Math.sin(castK*Math.PI)*-.55;
- hero.rotation.x=Math.sin(castK*Math.PI)*.16;cloak.scale.set(.84+castK*.14,1.04-castK*.05,.84+castK*.14);hem.scale.setScalar(1+castK*.16);
+ hero.rotation.x=Math.sin(castK*Math.PI)*.16;cloak.scale.set(.78+castK*.12,1.08-castK*.05,.78+castK*.12);hem.scale.set(.80+castK*.12,1,.80+castK*.12);
  cloakPanels.forEach((panel,i)=>{panel.rotation.x=.13+Math.sin(time*3+i)*.045+castK*.48;panel.position.y=1.82+castK*.22});
  staffHalo.material.opacity+=castK*.3;staffHalo.scale.addScalar(castK*1.2);chargeRings.forEach((ring,i)=>{ring.material.opacity=castK*(.75-i*.18);ring.rotation.z+=dt*(2+i);ring.scale.setScalar(1+Math.sin(time*7+i)*.1+castK*.45)});
  if(mode==='casting'){const from=new THREE.Vector3(),to=new THREE.Vector3(0,1.2,-13);crystal.getWorldPosition(from);const mid=from.clone().add(to).multiplyScalar(.5);castBeam.position.copy(mid);castBeam.scale.set(1,from.distanceTo(to)/22,1);castBeam.lookAt(to);castBeam.rotateX(Math.PI/2);castBeam.material.opacity=.07+castK*.30}else castBeam.material.opacity*=Math.pow(.02,dt);
@@ -850,7 +882,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  for(let i=0;i<flies.n;i++){flies.pos[i*3]+=Math.sin(time*1.7+i)*dt*.7;flies.pos[i*3+1]+=Math.cos(time*2.3+i*1.3)*dt*.45}
  flies.geo.attributes.position.needsUpdate=true;
  if(mode==='casting'){t+=dt;const k=Math.min(1,t/1.25);seal.scale.setScalar((.3+k*1.05)*(.72+power*.34));sealDisc.rotation.z+=dt*2.6;
-  sealRing.rotation.z-=dt*1.4;pillar.material.opacity=.03+k*.08;sealLight.intensity=k*27;shake=Math.max(shake,k*.55*power);
+  sealRing.rotation.z-=dt*1.4;pillar.material.opacity=.015+k*.055;sealLight.intensity=k*20;shake=Math.max(shake,k*.55*power);
   burstStep(t);if(t>1.3){seal.visible=false;destroy()}}
  function burstStep(tt){if(Math.random()<.7){const i=Math.floor(Math.random()*dust.n);const a=R(0,6.28),r=R(2,7);
   dust.pos.set([Math.cos(a)*r,.4,-13+Math.sin(a)*r],i*3);dust.vel[i].set(Math.cos(a)*2,R(3,8),Math.sin(a)*2)}}
@@ -874,9 +906,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
  cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);
- cam.position.y=8.0+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
- cam.position.z=32.5;
+ cam.position.y=7.4+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.18);
+ cam.position.z=31;
  if(shake>0)shake-=dt;
- cam.lookAt(.15,3.55,-18);ren.render(scene,cam)}
+ cam.lookAt(0,3.3,-18);ren.render(scene,cam)}
 loop();
 </script></body></html>
