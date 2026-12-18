@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v8</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Valle al tramonto v10</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:21px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -12,7 +12,7 @@
 .sign{margin:0;min-width:0;padding:2px 1px;border-radius:12px;background:#fff7;border:2px solid #8a6535;color:#4a2f18;font-size:10px;line-height:1.1;overflow:hidden;white-space:nowrap}
 .sign b{display:block;font-size:16px;line-height:1}.sign.ok{background:#2e6b34;color:#fff}.sign.bad{background:#b33a1e;color:#fff}
 .spell{margin:2px 1px 0 0;padding:1px 3px;font-size:9px;background:#e8cf9a;color:#4a2f18;border:2px solid transparent}
-.spell.sel{background:#6b3f16;color:#ffe9b0;border-color:#ffd66e}
+.spell.sel{background:#6b3f16;color:#ffe9b0;border-color:#ffd66e}.spell.locked{opacity:.45;filter:grayscale(.8);background:#c9b183}
 #seq{font-size:13px;margin:2px 0 0;white-space:nowrap;overflow:hidden}
 #mat{font-size:9.5px;font-weight:bold;color:#31556e}#feedback{min-height:13px;font-weight:bold;font-size:10.5px}#feedback.good{color:#2e6b34}#feedback.wrong{color:#b33a1e}
 button{font:inherit;font-weight:bold;border:0;border-radius:20px;padding:5px 8px;background:#6b3f16;color:#ffe9b0;margin-top:4px;cursor:pointer}
@@ -23,11 +23,17 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 #hHp{position:fixed;top:76px;left:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #ffd66e88;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}#hHpBar{display:inline-block;width:58px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#hHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd66e,#ff9a3c);transition:width .5s}#comboHud{position:fixed;top:112px;left:12px;z-index:3;color:#ffe9c9;background:#1c102a99;border:1px solid #ffd66e55;border-radius:16px;padding:3px 8px;font-size:11px;pointer-events:none}#gHp{position:fixed;top:76px;right:12px;z-index:3;color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:20px;padding:5px 10px;font-size:12px;text-shadow:0 1px 4px #000;pointer-events:none}
 #gHpBar{display:inline-block;width:74px;height:9px;background:#3a2438;border-radius:6px;vertical-align:middle;overflow:hidden}#gHpFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#37d99a,#a8e063);transition:width .5s}
 #seq{cursor:pointer}
+.sign.parry{animation:parryPulse .45s infinite alternate;border-color:#ff3b2e;background:#ffe1d6;box-shadow:0 0 0 3px #ff5a4d88,0 0 18px #ff5a4d}
+@keyframes parryPulse{from{transform:scale(1)}to{transform:scale(1.09)}}
+#parryPrompt{position:fixed;top:174px;left:50%;transform:translateX(-50%);z-index:5;display:none;color:#fff;background:linear-gradient(180deg,#c93a22,#8e1f12);border:2px solid #ffd66e;border-radius:22px;padding:7px 14px;font-size:15px;font-weight:bold;text-shadow:0 2px 6px #000;box-shadow:0 8px 24px #000a;white-space:nowrap;pointer-events:none}
+#comboBookBtn{position:fixed;top:140px;left:12px;z-index:4;margin:0;padding:4px 10px;background:#1c102acc;border:1px solid #ffd66e88;font-size:11.5px}
+#comboPanel{position:fixed;left:3%;right:3%;bottom:calc(min(22dvh,196px) + 14px);z-index:6;display:none;max-height:46dvh;overflow:auto;background:linear-gradient(165deg,#f9ecc9,#e0bd7e);color:#4a2f18;border:3px solid #7a5228;border-radius:16px;padding:10px 14px;box-shadow:0 16px 34px #000c;font-size:12.5px;line-height:1.45}
+#comboPanel h3{margin:0 0 5px;font-size:15px}#comboPanel .found{color:#2e6b34;font-weight:bold}#comboPanel .hiddenCombo{color:#8a7350;font-style:italic}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(20,8,28,.42) 100%)}
 </style></head><body>
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
-<div id="hint">Memorizza i segni · combina i materiali · indebolisci il Guardiano</div>
-<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo scoperte 0/13</div><div id="gHp">🛡 Guardiano <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
+<div id="hint">Memorizza segni · combina materiali · para col segno</div>
+<div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 Guardiano <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
 <div id="book"><section class="page"><h2 id="spellName">✦ Frattura</h2><p id="spellDesc"></p><div id="spells"></div><div id="seq"></div><div id="mat">Materiale valle: asciutta</div><div id="feedback">Tocca i segni in ordine.</div><button id="repair">🌱 Ripara</button> <button id="reset">↺ Reset</button></section>
 <section class="page"><h2>Segni della runa</h2><div id="signs"></div><button id="cast" disabled>⚡ SCUOTI LA VALLE</button></section></div>
 <script src="three.min.js"></script><script>
@@ -171,27 +177,32 @@ const gEyes=[];[-.55,.55].forEach(x=>{const e=mesh(new THREE.SphereGeometry(.17,
 const gCore=mesh(new THREE.OctahedronGeometry(.64,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:2.0,roughness:.2}),0,-.72,1.78,guardian);gCore.scale.y=1.55;
 const gShield=mesh(new THREE.SphereGeometry(2.75,20,14),new THREE.MeshBasicMaterial({color:0xff5a4d,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}),0,0,0,guardian);
 gShield.castShadow=gShield.receiveShadow=false;
-let guardianHP=100,gHitT=0,gHits=0,gLastKind='',gKO=false,gCounterT=0,windT=0,gKoT=0,heroHP=100,heroDown=false,heroHitT=0;
+let parrySign=null,parryActive=false,guardianHP=100,gHitT=0,gHits=0,gLastKind='',gKO=false,gCounterT=0,windT=0,gKoT=0,heroHP=100,heroDown=false,heroHitT=0;
 const gRing=mesh(new THREE.TorusGeometry(2.35,.09,8,40),new THREE.MeshBasicMaterial({color:0xffd66e}),0,-1.05,0,guardian);gRing.rotation.x=Math.PI/2.6;
 const gLight=new THREE.PointLight(0x6ee8d9,9,15,1.7);guardian.add(gLight);guardian.scale.setScalar(1.16);
 for(let i=0;i<5;i++){const a=(i-2)*.38;const spike=mesh(new THREE.ConeGeometry(.20,1.05,6),M(0xffd66e,{emissive:0xaa7711,emissiveIntensity:.9}),Math.sin(a)*1.25,2.05,Math.cos(a)*.25,guardian);spike.rotation.z=-a*.55}
 [-1,1].forEach(side=>{const pad=mesh(new THREE.SphereGeometry(.72,10,8),M(0x1e7a6a,{emissive:0x0d4a40,emissiveIntensity:.8,roughness:.3}),side*1.95,.55,.25,guardian);pad.scale.set(1,.62,.9)});
 const gRunes=[];for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const r=mesh(new THREE.OctahedronGeometry(.16,0),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:1.8}),Math.cos(a)*3.15,Math.sin(a)*1.15,Math.sin(a)*.7,guardian);gRunes.push(r)}
+const gShards=[];for(let i=0;i<6;i++){const sh=mesh(new THREE.OctahedronGeometry(.34,0),M(0x2e8a7a,{emissive:0x0d5a4c,emissiveIntensity:1.2,roughness:.25}),0,0,0,guardian);sh.scale.y=2.2;sh.visible=false;gShards.push(sh)}
+const gAura=mesh(new THREE.TorusGeometry(3.4,.07,8,56),new THREE.MeshBasicMaterial({color:0xff5a4d,transparent:true,opacity:0}),0,-1.9,0,guardian);gAura.rotation.x=Math.PI/2;gAura.castShadow=false;
+let bossPhase=1;
 
 // ---- eroe: mantello pieghe, cappuccio, sciarpa, borsa, bastone cristallo ----
-const hero=new THREE.Group();hero.position.set(-2.7,0,4.2);hero.scale.setScalar(.96);hero.rotation.y=.38;scene.add(hero);
+const hero=new THREE.Group();hero.position.set(-2.7,0,4.2);hero.scale.set(1.06,.90,1.02);hero.rotation.y=.38;scene.add(hero);
 const cloakPts=[];for(let i=0;i<=8;i++){const t=i/8;cloakPts.push(new THREE.Vector2(1.88-1.02*Math.pow(t,1.35)+Math.sin(t*9)*.06,t*3.7))}
 const cloak=mesh(new THREE.LatheGeometry(cloakPts,14),M(0xffffff,{map:cloakTex}),0,.25,0,hero);
 const hem=mesh(new THREE.TorusGeometry(1.82,.13,8,28),M(0xe8d9ae),0,.34,0,hero);hem.rotation.x=Math.PI/2;
-const hood=mesh(new THREE.SphereGeometry(1.30,16,13),M(0xffffff,{map:cloakTex}),0,4.62,0,hero);hood.scale.set(1.05,1.18,1.08);
+const hood=mesh(new THREE.SphereGeometry(1.30,16,13),M(0xffffff,{map:cloakTex}),0,4.62,0,hero);hood.scale.set(1.16,1.22,1.14);
 const hoodRim=mesh(new THREE.TorusGeometry(.96,.10,9,24),M(0x2b3f68),0,4.42,-.70,hero);hoodRim.rotation.x=.5;
-const tip=mesh(new THREE.ConeGeometry(.5,1.9,9),M(0x2b3f68,{map:cloakTex}),-.85,5.75,-.25,hero);tip.rotation.z=.95;
+const tip=mesh(new THREE.ConeGeometry(.58,2.15,9),M(0x2b3f68,{map:cloakTex}),-1.02,5.82,-.28,hero);tip.rotation.z=1.08;
 const scarf=mesh(new THREE.TorusGeometry(.92,.3,9,20),M(0xb84a32),0,3.72,.12,hero);scarf.rotation.x=Math.PI/2-.18;
 const scarfTail=box(.75,2.85,.75,.62,1.7,.14,M(0xa83c22),hero);scarfTail.rotation.z=.18;
 const strap=box(0,2.75,1.28,3.1,.34,.16,M(0x6b4423,{map:woodTex}),hero);strap.rotation.z=.5;
-const bag=box(1.62,1.95,.55,1.25,1.45,.7,M(0x8a5a2b,{map:woodTex}),hero);
+const bag=box(1.78,1.78,.62,1.48,1.68,.82,M(0x8a5a2b,{map:woodTex}),hero);
 box(1.78,2.62,1.12,1.3,.5,.1,M(0x6e4420),hero);mesh(new THREE.SphereGeometry(.13,8,8),M(0xffd66e,{emissive:0xcc8822,emissiveIntensity:.8}),1.78,2.5,1.2,hero);
-[-.72,.72].forEach(x=>{box(x,.28,.55,.62,.55,1.15,M(0x4a2f18),hero)}); // stivali
+const legs=[];[-.78,.78].forEach(x=>{const leg=new THREE.Group();leg.position.set(x,1.55,.25);hero.add(leg);
+ mesh(new THREE.CylinderGeometry(.34,.40,1.25,8),M(0x3a4668),0,-.55,.05,leg);
+ box(0,-1.25,.38,.78,.60,1.35,M(0x4a2f18),leg);box(0,-1.32,1.05,.82,.46,.62,M(0x38220f),leg);legs.push(leg)}); // gambe riggate + stivali tozzi
 const armL=mesh(new THREE.CylinderGeometry(.34,.42,2.3,9),M(0xffffff,{map:cloakTex}),-1.55,2.9,.25,hero);armL.rotation.z=.38;
 const armR=new THREE.Group();armR.position.set(1.35,3.65,.3);hero.add(armR);
 const armMesh=mesh(new THREE.CylinderGeometry(.34,.44,2.4,9),M(0xffffff,{map:cloakTex}),.45,-.95,0,armR);armMesh.rotation.z=.42;
@@ -202,7 +213,7 @@ const crystal=mesh(new THREE.OctahedronGeometry(.46,0),M(0x7ad9ff,{emissive:0x2e
 crystal.scale.y=1.7;
 const crystalLight=new THREE.PointLight(0x55c8ff,7,14,1.7);crystalLight.position.set(0,4.45,.4);staff.add(crystalLight);
 const cloakPanels=[];for(let i=0;i<7;i++){const a=(i-3)*.34;const panel=mesh(new THREE.ConeGeometry(.78,2.75,6),M(i%2?0x334e7d:0x3d5a8f,{map:cloakTex}),Math.sin(a)*1.38,1.82,Math.cos(a)*.72+.58,hero);panel.scale.z=.22;panel.rotation.set(.13,0,-a*.55);cloakPanels.push(panel)}
-[-1,1].forEach(side=>{const sh=mesh(new THREE.SphereGeometry(.72,11,9),M(0x465f8c,{map:cloakTex}),side*1.25,3.92,.05,hero);sh.scale.set(1,.72,.9)});
+[-1,1].forEach(side=>{const sh=mesh(new THREE.SphereGeometry(.84,11,9),M(0x465f8c,{map:cloakTex}),side*1.38,3.92,.05,hero);sh.scale.set(1.08,.74,.95)});
 const chargeRings=[];for(let i=0;i<3;i++){const ring=mesh(new THREE.TorusGeometry(.72+i*.24,.045,7,36),new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0}),0,4.45,.15,staff);ring.rotation.x=Math.PI/2;chargeRings.push(ring)}
 const castBeam=mesh(new THREE.CylinderGeometry(.13,.34,22,10,1,true),new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}),0,0,0);
 castBeam.castShadow=castBeam.receiveShadow=false;
@@ -239,10 +250,12 @@ for(let i=0;i<6;i++){const z=-2-i*6;[-3.9,3.9].forEach(x=>{box(x,.85,z,.16,1.7,.
  box(x,.82,z,5.4,.13,.1,M(0xffffff,{map:woodTex}));box(x,.38,z,5.4,.13,.1,M(0xffffff,{map:woodTex}))});
 for(let i=0;i<4;i++){const st=box(.75,2.25+i*.42,.86,.64,.16,.06,M(0xf7ead0),hero);st.rotation.z=.18} // righe sciarpa
 mesh(new THREE.SphereGeometry(.4,10,9),M(0xe8b48c),-1.95,1.72,.35,hero); // mano sinistra
-[-.72,.72].forEach(x=>box(x,.22,1.18,.66,.42,.55,M(0x38220f),hero)); // punte stivali
 const cloakTrim=mesh(new THREE.TorusGeometry(1.28,.07,7,30),M(0xffd66e,{emissive:0x997711,emissiveIntensity:.55}),0,1.35,.35,hero);cloakTrim.rotation.x=Math.PI/2;cloakTrim.scale.set(1,.78,1);
 [-1,1].forEach(side=>{const trim=box(side*1.02,2.15,1.18,.12,2.5,.08,M(0xd9b96a,{emissive:0x775511,emissiveIntensity:.5}),hero);trim.rotation.z=side*.20});
 const heroRune=mesh(new THREE.OctahedronGeometry(.24,0),M(0x9fe8ff,{emissive:0x3388cc,emissiveIntensity:1.8}),0,3.15,1.42,hero);heroRune.scale.y=1.6;
+// v9 grafica: pannello mantello laterale svolazzante + cristalli valle
+const sidePanel=mesh(new THREE.ConeGeometry(.95,3.1,6),M(0x334e7d,{map:cloakTex}),-1.85,2.05,.75,hero);sidePanel.scale.z=.20;sidePanel.rotation.set(.18,0,.42);
+for(let i=0;i<9;i++){const cx=(i%2?1:-1)*R(8,20),cz=R(-34,-4);const cr=mesh(new THREE.OctahedronGeometry(R(.28,.62),0),M(0x9fe8ff,{emissive:0x2e7ab8,emissiveIntensity:1.1,transparent:true,opacity:.9}),cx,R(.5,1.1),cz);cr.scale.y=2.1;cr.rotation.z=R(-.35,.35)}
 // ---- sigillo runico shader-feel: texture + anelli + pilastro + shockwave ----
 const seal=new THREE.Group();seal.position.set(0,.22,-13);scene.add(seal);
 const sealDisc=mesh(new THREE.CircleGeometry(8.6,48),new THREE.MeshBasicMaterial({map:sealTex,transparent:true,depthWrite:false,side:THREE.DoubleSide}),0,0,0,seal);
@@ -299,11 +312,21 @@ function makeBolt(x,z,h=24){const pts=[];let px=x,pz=z;for(let i=0;i<=9;i++){pts
   seg.position.copy(a).add(b).multiplyScalar(.5);seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());bolts.add(seg);
   const glow=new THREE.Mesh(new THREE.CylinderGeometry(.30,.42,len,6,1,true),new THREE.MeshBasicMaterial({color:0x55b8ff,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
   glow.position.copy(seg.position);glow.quaternion.copy(seg.quaternion);bolts.add(glow)}}
-let materialState='asciutta',effectT=0,comboFound=new Set(),wins=0,losses=0;
-try{const saved=JSON.parse(localStorage.getItem('orvathia-v8')||'{}');comboFound=new Set(saved.combos||[]);wins=saved.wins||0;losses=saved.losses||0}catch(e){}
-function saveProgress(){try{localStorage.setItem('orvathia-v8',JSON.stringify({combos:[...comboFound],wins,losses}))}catch(e){}updateComboHud()}
-function updateComboHud(){const el=document.getElementById('comboHud');if(el)el.textContent='✦ Combo '+comboFound.size+'/13 · 🏆'+wins+' 💀'+losses}
-const _comboAdd=comboFound.add.bind(comboFound);comboFound.add=v=>{const isNew=!comboFound.has(v);_comboAdd(v);if(isNew)saveProgress();return comboFound};
+let materialState='asciutta',effectT=0,comboFound=new Set(),wins=0,losses=0,xp=0,parries=0;
+try{const saved=JSON.parse(localStorage.getItem('orvathia-v10')||localStorage.getItem('orvathia-v9')||localStorage.getItem('orvathia-v8')||'{}');comboFound=new Set(saved.combos||[]);wins=saved.wins||0;losses=saved.losses||0;xp=saved.xp||0;parries=saved.parries||0}catch(e){}
+const levelOf=()=>1+Math.floor(Math.sqrt(xp/60));
+function saveProgress(){try{localStorage.setItem('orvathia-v10',JSON.stringify({combos:[...comboFound],wins,losses,xp,parries}))}catch(e){}updateComboHud()}
+const SPELL_UNLOCK={Scossa:1,Pioggia:1,Fiamma:1,Frattura:2,Fulmine:2,Gelo:3,Vento:3,Crescita:3,Crollo:4};
+const maxHeroHp=()=>100+(levelOf()-1)*10;
+function gainXp(n,why){const before=levelOf();xp+=n;saveProgress();if(levelOf()>before){sfx('complete');burst(sparks,-2.7,4,10,12);heroHP=Math.min(maxHeroHp(),heroHP+20);updateHeroHp();
+ const unlocked=Object.keys(SPELL_UNLOCK).filter(k=>SPELL_UNLOCK[k]===levelOf());
+ const fbEl=document.getElementById('feedback');fbEl.className='good';fbEl.textContent='⭐ Livello '+levelOf()+'! +'+n+' XP ('+why+')'+(unlocked.length?' · Sbloccati: '+unlocked.join(', ')+'!':'')+' HP max '+maxHeroHp()+'.';
+ if(typeof renderSpell==='function')renderSpell()}}
+function updateComboHud(){const el=document.getElementById('comboHud');if(el)el.textContent='⭐ Lv '+levelOf()+' · '+xp+' XP · ✦ Combo '+comboFound.size+'/14 · 🏆'+wins+' 💀'+losses}
+const _comboAdd=comboFound.add.bind(comboFound);comboFound.add=v=>{const isNew=!comboFound.has(v);_comboAdd(v);if(isNew){saveProgress();gainXp(25,'combo scoperta')}return comboFound};
+const COMBO_BOOK=[['acqua+fulmine','⚡ Fulmine a catena','bagna, poi folgora'],['acqua+fuoco','💨 Vapore','fuoco su valle bagnata'],['fuoco+acqua','💨 Fiamme spente','pioggia sul fuoco'],['acqua+gelo','❄ Valle di ghiaccio','gelo su valle bagnata'],['gelo+fuoco','💨 Ghiaccio sciolto','fuoco sul ghiaccio'],['fuoco+gelo','💨 Fiamme spente dal gelo','gelo sul fuoco'],['fuoco+vento','🌪🔥 Tempesta di fuoco','vento sulle fiamme'],['gelo+vento','🌪❄ Bufera di ghiaccio','vento sul gelo'],['acqua+vento','🌪🌧 Tempesta','vento sulla pioggia'],['terra+vento','🌪 Tornado di detriti','vento sulle macerie'],['acqua+terra','💨 Fango e vapore','terra su valle bagnata'],['gelo+terra','❄ Ghiaccio in schegge','terra sul ghiaccio'],['gelo+fulmine','⚡ Ghiaccio folgorato','fulmine sul ghiaccio'],['crescita+riparazione','🌿 Ricucitura','crescita che ripara']];
+function renderComboPanel(){const el=document.getElementById('comboPanel');el.innerHTML='<h3>📖 Grimorio delle combo · Lv '+levelOf()+' · '+xp+' XP · parate '+parries+'</h3>'+COMBO_BOOK.map(([k,name,hint])=>comboFound.has(k)?'<div class="found">✦ '+name+' <small>('+hint+')</small></div>':'<div class="hiddenCombo">？ Combo non scoperta <small>— indizio: '+hint+'</small></div>').join('')+'<div><small>XP: combo +25 · parata multi-segno +20/25 · vittoria +100. Sblocchi: Lv2 Frattura/Fulmine · Lv3 Gelo/Vento/Crescita · Lv4 Crollo. HP max cresce col livello.</small></div>'}
+document.getElementById('comboBookBtn').onclick=()=>{const el=document.getElementById('comboPanel');const open=el.style.display!=='block';if(open)renderComboPanel();el.style.display=open?'block':'none'};
 // ---- audio procedurale (niente file): segni, cast, elementi, ambiente ----
 let AC=null,master=null,audioOn=true;
 function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}
@@ -344,6 +367,7 @@ function sfx(name){if(!AC||!audioOn)return;
  else if(name==='gKO'){[784,659,523,392].forEach((f,i)=>setTimeout(()=>tone(f,.8,'triangle',.18),i*190))}
  else if(name==='repair'){[392,523,659].forEach((f,i)=>setTimeout(()=>tone(f,.6,'triangle',.15),i*130))}
  else if(name==='wrong'){tone(150,.32,'sawtooth',.14,105)}
+ else if(name==='parry'){[1047,1319,1568].forEach((f,i)=>setTimeout(()=>tone(f,.5,'triangle',.18),i*80));noiseSfx(.35,.22,4200,'highpass')}
  else if(name==='complete'){[659,880,1175].forEach((f,i)=>setTimeout(()=>tone(f,.55,'triangle',.17),i*110))}}
 document.getElementById('audioBtn').onclick=e=>{audioInit();audioOn=!audioOn;e.target.textContent=audioOn?'🔊':'🔇';if(master)master.gain.value=audioOn?.5:0};
 addEventListener('pointerdown',audioInit);
@@ -360,7 +384,7 @@ const stateEl=document.getElementById('state');
 function updateGuardianHp(){const n=document.getElementById('gHpNum'),f=document.getElementById('gHpFill');if(!n)return;
  n.textContent=Math.max(0,Math.round(guardianHP));f.style.width=Math.max(0,guardianHP)+'%';
  f.style.background=guardianHP>55?'linear-gradient(90deg,#37d99a,#a8e063)':guardianHP>25?'linear-gradient(90deg,#e8a63e,#ffd66e)':'linear-gradient(90deg,#d93a2c,#ff7a4d)'}
-function updateHeroHp(){const n=document.getElementById('hHpNum'),f=document.getElementById('hHpFill');if(!n)return;n.textContent=Math.max(0,Math.round(heroHP));f.style.width=Math.max(0,heroHP)+'%';f.style.background=heroHP>55?'linear-gradient(90deg,#ffd66e,#ff9a3c)':heroHP>25?'linear-gradient(90deg,#e8a63e,#ff7a4d)':'linear-gradient(90deg,#d93a2c,#ff5a4d)'}
+function updateHeroHp(){const n=document.getElementById('hHpNum'),f=document.getElementById('hHpFill');if(!n)return;n.textContent=Math.max(0,Math.round(heroHP));f.style.width=Math.max(0,Math.min(100,heroHP/maxHeroHp()*100))+'%';f.style.background=heroHP>55?'linear-gradient(90deg,#ffd66e,#ff9a3c)':heroHP>25?'linear-gradient(90deg,#e8a63e,#ff7a4d)':'linear-gradient(90deg,#d93a2c,#ff5a4d)'}
 function heroHit(dmg){if(heroDown||gKO)return;heroHP=Math.max(0,heroHP-dmg);heroHitT=1;heroShake=1;shake=Math.max(shake,1.6);updateHeroHp();burst(dust,-2.7,4,4,9);burst(flames,-2.7,4,3,7);
  const fbEl=document.getElementById('feedback');
  if(heroHP<=0){heroDown=true;losses++;saveProgress();sfx('heroDown');stateEl.textContent='💀 Sei caduto!';fbEl.className='wrong';fbEl.textContent='Sconfitta: il Guardiano vince. Ripara/Reset per la rivincita.';document.getElementById('cast').disabled=true}
@@ -368,9 +392,24 @@ function heroHit(dmg){if(heroDown||gKO)return;heroHP=Math.max(0,heroHP-dmg);hero
 function guardianHit(dmg,kind){if(gKO)return;const resist=kind===gLastKind&&kind!=='crescita';
  if(resist)dmg=Math.max(2,Math.round(dmg*.45));gLastKind=kind;guardianHP=Math.max(0,guardianHP-dmg);gHitT=1;gHits++;updateGuardianHp();sfx('gHit');
  const fbEl=document.getElementById('feedback');
- if(guardianHP<=0){gKO=true;gKoT=0;gCounterT=0;wins++;saveProgress();sfx('gKO');shake=Math.max(shake,2.2);burst(flames,3.2,-15,8,15);burst(dust,3.2,-15,9,12);stateEl.textContent='🏆 Guardiano sconfitto!';fbEl.className='good';fbEl.textContent='KO! Il Guardiano cade. Ripara/Reset per la rivincita.';burst(sparks,3.2,-15,7,13)}
+ if(guardianHP<=0){gKO=true;gKoT=0;gCounterT=0;endParry();wins++;saveProgress();gainXp(100,'vittoria');sfx('gKO');shake=Math.max(shake,2.2);burst(flames,3.2,-15,8,15);burst(dust,3.2,-15,9,12);stateEl.textContent='🏆 Guardiano sconfitto!';fbEl.className='good';fbEl.textContent='KO! Il Guardiano cade. Ripara/Reset per la rivincita.';burst(sparks,3.2,-15,7,13)}
  else{fbEl.className=resist?'wrong':'good';fbEl.textContent='Guardiano −'+dmg+' HP'+(resist?' (resiste: stesso verbo, cambia combo!)':'')+' · restano '+Math.round(guardianHP);
-  if(gHits%3===0){gCounterT=1.7;fbEl.textContent+=' ⚠ Il Guardiano prepara il contrattacco!'}}}
+  if(bossPhase===1&&guardianHP<=50){bossPhase=2;gShards.forEach(sh=>sh.visible=true);sfx('gCounter');shake=Math.max(shake,1.4);burst(flames,3.2,-15,8,12);stateEl.textContent='🔥 FASE 2: il Guardiano si infuria!';fbEl.textContent+=' FASE 2: pattern parata da 3 segni!'}
+  if(gHits%3===0)startParry()}}
+let parrySeq=[],parryIdx=0;
+function parryPromptText(){const pp=document.getElementById('parryPrompt');pp.style.display='block';
+ pp.textContent='⚔ PARATA '+parrySeq.map((k,i)=>i<parryIdx?'✓':SIGNS[k].icon).join(' → ')+' ('+parryIdx+'/'+parrySeq.length+')';
+ document.querySelectorAll('.sign').forEach(b=>b.classList.toggle('parry',b.dataset.sign===parrySeq[parryIdx]))}
+function startParry(){const keys=Object.keys(SIGNS);const len=bossPhase===2?3:2;parrySeq=[];parryIdx=0;
+ for(let i=0;i<len;i++){let k;do{k=keys[Math.floor(Math.random()*keys.length)]}while(i>0&&k===parrySeq[i-1]);parrySeq.push(k)}
+ parrySign=parrySeq[0];parryActive=true;gCounterT=bossPhase===2?5.2:4.4;parryPromptText();
+ const fbEl=document.getElementById('feedback');fbEl.className='wrong';fbEl.textContent='⚠ Contrattacco: para la sequenza '+parrySeq.map(k=>SIGNS[k].icon+' '+SIGNS[k].label).join(' → ')+'!'}
+function endParry(){parryActive=false;parrySign=null;parrySeq=[];parryIdx=0;const pp=document.getElementById('parryPrompt');if(pp)pp.style.display='none';document.querySelectorAll('.sign.parry').forEach(b=>b.classList.remove('parry'))}
+function tryParry(key,btn){if(key===parrySeq[parryIdx]){parryIdx++;heroPulse=1;tone(700+parryIdx*220,.35,'triangle',.16,1050+parryIdx*220);
+  btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),300);
+  if(parryIdx<parrySeq.length){parrySign=parrySeq[parryIdx];parryPromptText();const fbEl=document.getElementById('feedback');fbEl.className='good';fbEl.textContent='✓ Parata '+parryIdx+'/'+parrySeq.length+': prossimo '+SIGNS[parrySign].icon+' '+SIGNS[parrySign].label;return}
+  const len=parrySeq.length;endParry();gCounterT=0;parries++;saveProgress();sfx('parry');heroHop=1;burst(sparks,-2.7,4,9,11);stateEl.textContent='⚔ Parata perfetta x'+len+'!';guardianHit(6+4*len,'parata');const fbEl=document.getElementById('feedback');fbEl.className='good';fbEl.textContent='⚔ Sequenza parata! Nessun danno, Guardiano −'+(6+4*len)+' HP riflessi.';gainXp(10+5*len,'parata multi-segno')}
+ else{endParry();gCounterT=0;btn.classList.add('bad');setTimeout(()=>btn.classList.remove('bad'),450);sfx('wrong');heroHit(bossPhase===2?26:guardianHP<65?19:15);const fbEl=document.getElementById('feedback');fbEl.textContent+=' Parata sbagliata!'}}
 function cast(){audioInit();if(heroDown||gKO)return;sfx('cast');if(mode==='casting'||mode==='effect'||!sequenceDone)return;sequenceDone=false;document.getElementById('cast').disabled=true;mode='casting';t=0;seal.visible=true;seal.scale.setScalar(.25);stateEl.textContent='La runa brucia…'}
 function deformCrater(amount){const pos=terrGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=terrHome[i*3],y=terrHome[i*3+1],z=terrHome[i*3+2]-14;const d=Math.hypot(x,z+13);const bowl=-2.15*amount*Math.exp(-(d*d)/(2*Math.pow(4.6*power,2)));const rim=.85*amount*Math.exp(-Math.pow(d-7.2*power,2)/5.5);const fissure=-.55*amount*Math.exp(-Math.pow(x-Math.sin(z*.55)*1.5,2)/1.1)*(z>-31&&z<3?1:0);pos.setY(i,y+bowl+rim+fissure)}pos.needsUpdate=true;terrGeo.computeVertexNormals()}
 function destroy(){const kind=spell.kind||'terra';sfx(kind);
@@ -415,7 +454,9 @@ function destroy(){const kind=spell.kind||'terra';sfx(kind);
 function repair(){mode='intact';rain.pts.visible=false;bolts.visible=false;setBurning(false);frozen=false;iceGroup.visible=false;sfx('repair');terrain.material.color.setHex(0xffffff);river.position.y=-.28;wellWater.position.y=.82;setMaterial('asciutta');collapse=0;crack.visible=false;deformCrater(0);seal.visible=false;sealLight.intensity=0;shock.material.opacity=0;shock2.material.opacity=0;castBeam.material.opacity=0;
  houses.forEach(h=>{h.g.rotation.set(0,h.rot,0);h.g.position.copy(h.home);h.parts.forEach(pt=>{pt.m.position.copy(pt.p);pt.m.rotation.copy(pt.r)});h.shards.forEach(sh=>{sh.m.visible=false;sh.m.position.copy(sh.home);sh.m.rotation.set(0,0,0)})});
  trees.forEach(tr=>tr.g.rotation.z=0);debris.forEach(d=>scene.remove(d.m));debris.length=0;
- guardianHP=100;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=100;heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(3.2,2.5,-15);guardian.scale.setScalar(1.16);gBody.material.opacity=.96;gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
+ endParry();bossPhase=1;gShards.forEach(sh=>sh.visible=false);gAura.material.opacity=0;guardianHP=100;gKO=false;gKoT=0;gHits=0;gLastKind='';gCounterT=0;gHitT=0;heroHP=maxHeroHp();heroDown=false;heroHitT=0;hero.rotation.x=0;updateHeroHp();guardian.rotation.set(0,0,0);guardian.position.set(3.2,2.5,-15);guardian.scale.setScalar(1.16);gBody.material.opacity=.96;gShards.forEach((sh,i)=>{if(!sh.visible)return;const a=time*1.6+i/6*Math.PI*2;sh.position.set(Math.cos(a)*3.9,Math.sin(time*2.4+i)*1.1,Math.sin(a)*1.2);sh.rotation.y+=dt*3});
+ gAura.material.opacity=bossPhase===2?.55+Math.sin(time*6)*.25:0;gAura.rotation.z+=dt*1.8;gAura.scale.setScalar(1+Math.sin(time*4)*.06);
+ gShield.material.opacity=0;tornado.visible=false;windT=0;updateGuardianHp();burst(sparks,0,-13,13,8);stateEl.textContent='Valle riparata 🌱'}
 document.getElementById('cast').onclick=cast;
 // ---- segni cliccabili (idea Giuseppe) ----
 const SIGNS={rotondo:{icon:'●',label:'Rotondo'},triangolo:{icon:'▲',label:'Triangolo'},cerchio:{icon:'○',label:'Cerchio'},quadrato:{icon:'■',label:'Quadrato'},stella:{icon:'★',label:'Stella'},vortice:{icon:'🌀',label:'Vortice'}};
@@ -429,18 +470,18 @@ const SPELLS=[
  {name:'Gelo',kind:'gelo',rarity:'Rara · 4 segni',power:.95,color:0xbfeaff,cast:'❄ CONGELA LA VALLE',desc:'Verbo: <b>gelare</b>. Su bagnato: ghiaccio.',seq:['cerchio','quadrato','cerchio','vortice']},
  {name:'Vento',kind:'vento',rarity:'Rara · 4 segni',power:1,color:0xa8e8d9,cast:'🌪 EVOCA IL VENTO',desc:'Verbo: <b>spazzare</b>. Alimenta fuoco/gelo.',seq:['vortice','cerchio','vortice','stella']},
  {name:'Crescita',kind:'crescita',rarity:'Rara · 4 segni',power:.9,color:0x8ae08a,cast:'🌿 FAI RICRESCERE',desc:'Verbo: <b>ricucire</b>. Ripara e fa crescere.',seq:['rotondo','stella','cerchio','quadrato']}];
-let spell=SPELLS[1],progress=0,sequenceDone=false,heroPulse=0,heroShake=0,heroHop=0,seqVisible=true,seqTimer=null;
+let spell=SPELLS[levelOf()>=2?1:0],progress=0,sequenceDone=false,heroPulse=0,heroShake=0,heroHop=0,seqVisible=true,seqTimer=null;
 const signsEl=document.getElementById('signs'),spellsEl=document.getElementById('spells'),seqEl=document.getElementById('seq'),fb=document.getElementById('feedback'),castBtn=document.getElementById('cast');
 Object.entries(SIGNS).forEach(([key,v])=>{const b=document.createElement('button');b.className='sign';b.dataset.sign=key;b.innerHTML='<b>'+v.icon+'</b>'+v.label;b.onclick=()=>tapSign(key,b);signsEl.appendChild(b)});
-SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell';b.textContent=sp.name;b.onclick=()=>chooseSpell(sp);spellsEl.appendChild(b)});
+SPELLS.forEach(sp=>{const b=document.createElement('button');b.className='spell';b.onclick=()=>chooseSpell(sp);spellsEl.appendChild(b)});
 function renderSpell(){document.getElementById('spellName').textContent='✦ '+spell.name;
  document.getElementById('spellDesc').innerHTML=spell.desc+'<br><b>'+spell.rarity+'</b> — memorizza l\'ordine:';
  seqEl.textContent=spell.seq.map((k,i)=>i<progress?'✓'+SIGNS[k].icon:(seqVisible?SIGNS[k].icon:'？')).join(' → ')+(seqVisible?'':'  👁');seqEl.title='Tocca per sbirciare la sequenza';
- [...spellsEl.children].forEach((b,i)=>b.classList.toggle('sel',SPELLS[i]===spell));castBtn.disabled=!sequenceDone;castBtn.textContent=spell.cast||'⚡ SCUOTI LA VALLE'}
+ [...spellsEl.children].forEach((b,i)=>{const locked=levelOf()<(SPELL_UNLOCK[SPELLS[i].name]||1);b.classList.toggle('sel',SPELLS[i]===spell);b.classList.toggle('locked',locked);b.textContent=locked?'🔒'+SPELLS[i].name+' Lv'+SPELL_UNLOCK[SPELLS[i].name]:SPELLS[i].name});castBtn.disabled=!sequenceDone;castBtn.textContent=spell.cast||'⚡ SCUOTI LA VALLE'}
 function showSeq(ms=3200){seqVisible=true;renderSpell();clearTimeout(seqTimer);seqTimer=setTimeout(()=>{seqVisible=false;renderSpell()},ms)}
 function resetSequence(msg){progress=0;sequenceDone=false;fb.className='';fb.textContent=msg||'Tocca i segni in ordine.';renderSpell()}
-function chooseSpell(sp){if(heroDown||gKO){fb.className='wrong';fb.textContent='Duello finito: Ripara/Reset per la rivincita.';return}if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);crystal.material.color.setHex(sp.color);crystal.material.emissive.setHex(sp.color);crystalLight.color.setHex(sp.color);tone(440,.25,'triangle',.08,660);resetSequence('Memorizza la sequenza di '+sp.name+': poi va a memoria!');showSeq(3400)}
-function tapSign(key,btn){if(heroDown||gKO){fb.className='wrong';fb.textContent='Duello finito: Ripara/Reset per la rivincita.';return}if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
+function chooseSpell(sp){if(levelOf()<(SPELL_UNLOCK[sp.name]||1)){fb.className='wrong';fb.textContent='🔒 '+sp.name+' si sblocca al livello '+SPELL_UNLOCK[sp.name]+' (ora Lv '+levelOf()+'): scopri combo, para, vinci per XP.';sfx('wrong');return}if(heroDown||gKO){fb.className='wrong';fb.textContent='Duello finito: Ripara/Reset per la rivincita.';return}if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}spell=sp;power=sp.power;sealRing.material.color.setHex(sp.color);pillar.material.color.setHex(sp.color);shock.material.color.setHex(sp.color);sealLight.color.setHex(sp.color);castBeam.material.color.setHex(sp.color);crystal.material.color.setHex(sp.color);crystal.material.emissive.setHex(sp.color);crystalLight.color.setHex(sp.color);tone(440,.25,'triangle',.08,660);resetSequence('Memorizza la sequenza di '+sp.name+': poi va a memoria!');showSeq(3400)}
+function tapSign(key,btn){if(parryActive&&!heroDown&&!gKO){tryParry(key,btn);return}if(heroDown||gKO){fb.className='wrong';fb.textContent='Duello finito: Ripara/Reset per la rivincita.';return}if(mode==='casting'||mode==='effect'){fb.className='wrong';fb.textContent='Aspetta: la runa sta agendo.';return}if(sequenceDone){fb.className='good';fb.textContent='Runa completa: ora puoi evocarla.';return}
  if(key===spell.seq[progress]){progress++;if(progress===1){seqVisible=false;clearTimeout(seqTimer)}heroPulse=1;tone(520+progress*150,.4,'triangle',.16,780+progress*180);btn.classList.add('ok');setTimeout(()=>btn.classList.remove('ok'),350);
   crystalLight.intensity=7+progress*5;crystal.material.emissiveIntensity=1.6+progress*.7;
   if(progress===spell.seq.length){sequenceDone=true;heroHop=1;sfx('complete');fb.className='good';fb.textContent='✓ Sequenza corretta! Runa evocata.'}
@@ -450,7 +491,7 @@ function tapSign(key,btn){if(heroDown||gKO){fb.className='wrong';fb.textContent=
 const repairAll=(reset)=>()=>{repair();if(reset)stateEl.textContent='Valle intatta';crystalLight.intensity=7;crystal.material.emissiveIntensity=1.6;resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
 document.getElementById('repair').onclick=repairAll(false);document.getElementById('reset').onclick=repairAll(true);
 seqEl.onclick=()=>{if(!sequenceDone)showSeq(1300)};
-power=spell.power;updateGuardianHp();updateHeroHp();updateComboHud();sealRing.material.color.setHex(spell.color);pillar.material.color.setHex(spell.color);shock.material.color.setHex(spell.color);castBeam.material.color.setHex(spell.color);renderSpell();showSeq(4200);
+power=spell.power;heroHP=maxHeroHp();updateGuardianHp();updateHeroHp();updateComboHud();sealRing.material.color.setHex(spell.color);pillar.material.color.setHex(spell.color);shock.material.color.setHex(spell.color);castBeam.material.color.setHex(spell.color);renderSpell();showSeq(4200);
 // swipe camera + resize
 let drag=null;ren.domElement.onpointerdown=e=>drag=e.clientX;
 ren.domElement.onpointermove=e=>{if(drag!==null){camX=Math.max(-6,Math.min(9,camX-(e.clientX-drag)*.035));drag=e.clientX}};
@@ -470,10 +511,11 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  hood.rotation.y=Math.sin(time*.7)*.10+Math.sin(time*38)*.30*heroShake;
  hood.position.y=4.62+Math.sin(time*1.9)*.05;
  tip.rotation.z=.95+Math.sin(time*2.3)*.15+(mode==='casting'?.35:0);
- scarfTail.rotation.x=Math.sin(time*3.1)*.28+(mode==='casting'?.85:0);
+ sidePanel.rotation.z=.42+Math.sin(time*2.6)*.16+(mode==='casting'?.55:0);scarfTail.rotation.x=Math.sin(time*3.1)*.28+(mode==='casting'?.85:0);
  armL.rotation.z=.38+Math.sin(time*1.9)*.13-(mode==='casting'?2.05:0);
  armL.rotation.x=Math.sin(time*1.4)*.10-(mode==='casting'?.5:0);
  const blink=(time%3.7)<.12?.12:1;heroEyes.forEach(e=>e.scale.y=blink);
+ legs.forEach((leg,i)=>{const ph=i?Math.PI:0;leg.rotation.x=heroDown?.5:Math.sin(time*2.1+ph)*.16+Math.sin(heroHop*Math.PI)*-.55-heroHitT*.4+(mode==='casting'?(i?.38:-.30):0)});
  crystal.scale.setScalar(1+heroPulse*.55);crystal.scale.y=1.7*(1+heroPulse*.4);
  mists.forEach((mp,i)=>{mp.position.x+=Math.sin(time*.11+i*1.7)*dt*1.1;mp.material.opacity=.07+Math.sin(time*.4+i)*.035});
  if(burning){fireGroup.children.forEach((f,i)=>{if(f.isSprite){f.scale.setScalar(8+Math.sin(time*9+i)*1.4)}else{f.scale.set(1+Math.sin(time*11+i*2.4)*.22,1+Math.sin(time*13+i*1.7)*.34,1);f.rotation.y+=dt*3}});
@@ -498,7 +540,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  gRing.rotation.z+=dt*(gCounterT>0?5.5:1.3);gRing.material.color.setHex(gCounterT>0?0xff5a4d:0xffd66e);
  gShield.material.opacity=gCounterT>0?.20+Math.sin(time*14)*.10:gHitT*.18;gShield.scale.setScalar(1+Math.sin(time*10)*.05);
  gLight.intensity=gCounterT>0?20:9+gHitT*16;gLight.color.setHex(gCounterT>0?0xff6a55:0x6ee8d9);
- if(gCounterT>0){gCounterT-=dt;if(gCounterT<=0&&!gKO&&(mode==='casting'||mode==='effect'))gCounterT=.35;else if(gCounterT<=0&&!gKO){gCounterT=0;sfx('gCounter');heroHit(guardianHP<35?24:guardianHP<65?19:15)}}
+ if(gCounterT>0&&mode!=='casting'&&mode!=='effect'){gCounterT-=dt;if(gCounterT<=0&&!gKO){gCounterT=0;endParry();sfx('gCounter');heroHit(bossPhase===2?26:guardianHP<65?19:15)}}
  if(tornado.visible){tornado.rotation.y+=dt*9;tornado.position.x=3.2+Math.sin(time*2.2)*2.2;tornado.position.z=-15+Math.cos(time*1.7)*2.5;tornado.scale.setScalar(1+Math.sin(time*6)*.10)}
  banners.forEach((b,i)=>{if(windT>0)b.rotation.y+=Math.sin(time*13+i)*.35});
  crystal.rotation.y+=dt*2.2;crystal.position.y=4.45+Math.sin(time*2.4)*.12;
