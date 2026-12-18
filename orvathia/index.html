@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v16</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v17</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:18px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -443,6 +443,38 @@ for(let i=0;i<18;i++){const side=i%2?1:-1,z=9-i*2.55,x=side*(3.55+Math.max(0,-z)
 // finestre calde extra in profondità senza nuove luci reali
 for(let i=0;i<22;i++){const x=(i%2?1:-1)*R(7,24),z=R(-48,-34),y=R(1.2,4.6);
  const win=box(x,y,z,.30,.42,.06,new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:.86}),scene);win.castShadow=false}
+
+// ===== v17: staging concept — silhouette, profondità dipinta, villaggio vivo =====
+// eroe più alto/stretto e laterale: meno campana, strada e boss liberi
+hero.position.x=-4.25;hero.scale.set(.68,.75,.68);hero.rotation.y=.50;
+cloak.scale.set(.88,1,.88);hood.scale.set(.96,1.22,.96);hem.scale.set(.88,1,.88);
+gBody.material.color.setHex(0x2a9a8c);bossRobe.scale.set(1.14,1.06,.76);
+scene.fog.near=48;scene.fog.far=168;ren.toneMappingExposure=1.02;
+// sole basso dipinto + alone caldo dietro creste, lato destro concept
+const v17Sun=mesh(new THREE.CircleGeometry(7.5,40),new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:.72,depthWrite:false,fog:false}),34,17,-78);
+v17Sun.castShadow=v17Sun.receiveShadow=false;
+const v17SunHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff9a5a,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+v17SunHalo.scale.setScalar(42);v17SunHalo.position.set(34,17,-77);scene.add(v17SunHalo);
+// bande nuvole dipinte tramonto: ellissi traslucide stratificate
+[[-34,31,-76,34,3.2,0x7a4a7e,.30],[18,35,-77,42,3.8,0x8a527e,.26],[-8,26,-75,28,2.5,0xff9a7a,.22],[42,24,-76,24,2.2,0xffb37a,.20]].forEach(([x,y,z,w,h,c,o])=>{
+ const cl=mesh(new THREE.CircleGeometry(1,28),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,fog:false}),x,y,z);
+ cl.scale.set(w,h,1);cl.castShadow=cl.receiveShadow=false});
+// tetti villaggio in profondità: silhouette scure con finestre, centro libero
+for(let i=0;i<12;i++){const side=i%2?1:-1,x=side*R(13,34),z=R(-52,-38),w=R(3.2,5.2),h=R(3.4,6.2);
+ const b=box(x,h/2,z,w,h,3,M(0x3e3358),scene);b.castShadow=false;
+ const rf=mesh(new THREE.ConeGeometry(w*.78,R(1.5,2.4),4),M(0x5e2f2c),x,h+1,z);rf.rotation.y=Math.PI/4;rf.castShadow=false;
+ for(let j=0;j<3;j++){const win=box(x+R(-w/3,w/3),R(1,h-.6),z+1.56,.32,.44,.06,new THREE.MeshBasicMaterial({color:0xffc95e,transparent:true,opacity:.9}),scene);win.castShadow=false}}
+// fili di lanterne tra case: catenarie luminose ai lati, non sul boss
+function v17Lanterns(x1,y1,z1,x2,y2,z2,n=9){for(let i=0;i<=n;i++){const t=i/n,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t-Math.sin(t*Math.PI)*.85,z=z1+(z2-z1)*t;
+ const s=mesh(new THREE.SphereGeometry(.16,8,7),new THREE.MeshBasicMaterial({color:i%3?0xffd98a:0xff9a5a,transparent:true,opacity:.92}),x,y,z);s.castShadow=false}}
+v17Lanterns(-11,6.4,-6,-6,7.2,-24,11);v17Lanterns(10.5,6.6,-7,5.5,7.4,-25,11);v17Lanterns(-13,5.8,3,-11,6.4,-6,8);
+// ciuffi primo piano ai bordi bassi: cornice concept senza coprire grimorio/strada
+for(let i=0;i<42;i++){const side=i%2?1:-1,x=side*R(7.5,14.5),z=R(4,12),h=R(.8,1.9);
+ const blade=mesh(new THREE.ConeGeometry(.13,h,5),M(i%3?0x2c5a3a:0x3a6e42,{roughness:.95}),x,h/2-.08,z);
+ blade.rotation.z=side*R(.08,.34);blade.castShadow=false}
+// bordo dorato arco e pietre runiche più leggibili verso boss
+const v17ArchGlow=mesh(new THREE.TorusGeometry(3.58,.07,7,42,Math.PI),new THREE.MeshBasicMaterial({color:0xffd66e,transparent:true,opacity:.55,depthWrite:false}),0,5.4,-33.15);
+v17ArchGlow.castShadow=v17ArchGlow.receiveShadow=false;
 
 let region=1,bossMax=100;
 const bossName=()=>region===2?'Custode di Cenere':'Guardiano';
