@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v31</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v32</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -275,6 +275,15 @@ const ribbon2=box(-.3,2.65,.08,.28,1.15,.05,M(0xb84a32),staff);ribbon2.rotation.
 for(let i=0;i<2;i++){const cage=mesh(new THREE.TorusGeometry(.62,.045,7,28),M(0xd9b96a,{emissive:0x775511,emissiveIntensity:.8,metalness:.5,roughness:.35}),0,4.45,0,staff);cage.rotation.set(i?Math.PI/2.4:.35,i?.5:0,0)}
 const heroAura=mesh(new THREE.RingGeometry(2.15,2.55,40),new THREE.MeshBasicMaterial({map:sealTex,color:0xffd66e,transparent:true,opacity:.55,depthWrite:false,side:THREE.DoubleSide}),0,.09,.2,hero);
 heroAura.rotation.x=-Math.PI/2;heroAura.castShadow=heroAura.receiveShadow=false;
+// v32 grafica concept: silhouette eroe pulita (via clutter accumulato), luce dorata morbida
+[strap,pauldron,sidePanel,cape].forEach(o=>o.visible=false);
+bag.scale.set(.62,.62,.62);bag.position.set(1.55,1.55,.55);
+scarfTail.scale.set(.55,.72,.55);scarfTail.position.set(.72,2.05,.42);
+heroAura.material.opacity=.22;magicMotes.material.opacity=.38;magicMotes.material.size=.3;
+cloakPanels.forEach((pn,i)=>{pn.visible=i>0&&i<6});
+ren.toneMappingExposure=1.10;sun.intensity=2.25;rim.intensity=.75;
+scene.fog.color.setHex(0xa66a7c);scene.fog.near=52;scene.fog.far=175;
+
 // cornice primo piano: rocce scure + pini ai bordi (profondita' concept)
 [[-10.5,9,1.25],[11,8,1.1],[-12.5,2,.9],[13,1,.85]].forEach(([x,z,sc])=>{
  const rock=mesh(new THREE.IcosahedronGeometry(2.1,0),M(0x4a4258),x,.4,z);rock.scale.set(sc,sc*.62,sc);rock.rotation.set(R(0,3),R(0,3),0);
@@ -996,7 +1005,7 @@ function tapSign(key,btn){if(parryActive&&!heroDown&&!gKO){tryParry(key,btn);ret
 const repairAll=(reset)=>()=>{try{repair()}catch(e){console.error('repair',e);mode='intact';collapse=0;heroDown=false;gKO=false;guardianHP=bossMax;heroHP=maxHeroHp();updateHeroHp();updateGuardianHp()}if(reset)stateEl.textContent='Valle intatta';crystalLight.intensity=7;crystal.material.emissiveIntensity=1.6;resetSequence('Valle ripristinata. Tocca i segni in ordine.')};
 [['repair',false],['reset',true]].forEach(([id,isReset])=>{const b=document.getElementById(id);b.disabled=false;b.addEventListener('click',repairAll(isReset))});
 seqEl.onclick=()=>{if(!sequenceDone)showSeq(1300)};
-// ===== v31: open world — mondo esplorabile, NPC, quest, camera libera =====
+// ===== v32: open world — mondo esplorabile, NPC, quest, camera libera =====
 let exploreMode=false;const heroPos={x:-2,z:9};const held={x:0,z:0};const discovered=new Set();
 let camYaw=0,camPitch=.48,runMode=false,questStage=0,shardsFound=0,nearNpc=null,questTick=0;
 const DISCOVERIES=[['pozzo',-6,-4,'💧 Pozzo del villaggio'],['mercato',9,-12,'🏮 Lanterne del mercato'],['soglia',0,-21,'🛡 Soglia del Guardiano'],['fiume',13,-24,'🌊 Riva del fiume'],['bosco',-27,-24,'🌲 Bosco dei Pini'],['santuario',0,-46,'✦ Santuario Runico'],['campo',2,12,'⛺ Campo dei Viandanti'],['molo',18,-18,'⚓ Molo sul fiume']];
