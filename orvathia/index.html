@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v60</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v61</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -2006,6 +2006,44 @@ trees.forEach(t=>{t.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){co
 // Guardiano lontano: silhouette piu scura contro montagne viola, occhi/nucleo leggibili
 gBody.material.color.setHex(0x17685c);bossCoreGlow.material.opacity=.30;
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:22vw;font-size:12px;background:#160e2a33}body.explore #pad{opacity:.42}';document.head.appendChild(css)}
+
+// ===== v61 concept via di mezzo: contrasto dipinto, sentiero pietra calda, HUD quest leggibile =====
+// grade meno candy, piu dipinto: saturazione sobria, contrasto vero
+ren.domElement.style.filter='saturate(1.16) contrast(1.09) brightness(1.00)';
+ren.toneMappingExposure=1.04;scene.fog.color.setHex(0x8a6a9e);scene.fog.near=60;scene.fog.far=235;
+// sentiero: vertex-color della banda centrale scurito verso pietra calda (niente striscia pallida)
+{const pos=terrGeo.attributes.position,col=terrGeo.attributes.color;const warm=new THREE.Color(0x7d5f3e),edge=new THREE.Color(0x5f7a3e);
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);if(z>-38&&z<30&&Math.abs(x)<4.4){
+  const c=new THREE.Color(col.getX(i),col.getY(i),col.getZ(i));
+  c.lerp(Math.abs(x)<3.2?warm:edge,Math.abs(x)<3.2?.62:.45);
+  col.setXYZ(i,c.r,c.g,c.b)}}
+ col.needsUpdate=true}
+// montagne: viola profondo con contrasto contro cielo rosa, cappucci neve tenuti chiari
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-60&&o.position.y>3){
+ o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.94;
+ if(o.material.color&&o.material.color.getHex()!==0xf8ecdc)o.material.color.setHex(0x4f4488)}});
+// Guardiano gigante lontano: un passo piu vicino e scuro, focale concept leggibile
+scene.traverse(o=>{if(o.isGroup&&o.position.z<-100){o.position.z=-116;o.position.x=3;
+ o.traverse(m=>{if(m.isMesh&&m.material&&m.material.color){m.material=m.material.clone();m.material.transparent=true;
+  if(m.material.opacity>.4)m.material.opacity=.66;m.material.color.lerp(new THREE.Color(0x3d3260),.35)}})}});
+// eroe: blu profondo concept, sciarpa arancio calda leggibile da dietro, niente bande chiare
+cloak.material.color.setHex(0x274b9e);hood.material.color.setHex(0x274b9e);
+v60ScarfTail.material.color.setHex(0xe05a2c);scarf.material.color.setHex(0xd9552c);
+// villaggio: tetti terracotta piu saturi, pareti crema calde tenute
+houses.forEach((h,i)=>{h.roof.material=h.roof.material.clone();
+ h.roof.material.color.setHex(i%3===2?0x3f5f96:0xa84a28)});
+// primo piano: ancora meno coriandoli, prato respira
+flowerInst.count=54;
+// HUD quest leggibile (v60 la schiacciava a 22vw) + pad toccabile a vista
+{const css=document.createElement('style');
+ css.textContent='body.explore #questHud{max-width:54vw;font-size:12px;line-height:1.4;background:#160e2acc;border:1px solid #ffd66e55}body.explore #pad{opacity:.88}';
+ document.head.appendChild(css)}
+
+// nastro strada: pietra calda scura, non striscia pallida sotto il sole
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>4&&o.geometry.parameters.width<6&&Math.abs(o.position.x)<2&&o.geometry.parameters.height>50&&o.position.y<.1){
+ o.material=o.material.clone();if(o.material.color)o.material.color.setHex(o.geometry.parameters.width<5?0x77573a:0x63482e)}});
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&Math.abs(o.geometry.parameters.width-.55)<.01&&o.geometry.parameters.height>50){
+ o.material=o.material.clone();if(o.material.color)o.material.color.setHex(0x4f3a26)}});
 
 loop();
 </script></body></html>
