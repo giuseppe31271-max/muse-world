@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v94</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v95</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -5269,7 +5269,7 @@ hero.scale.set(.40,.56,.40);hero.rotation.y=.12;heroPos.x=-1.05;heroPos.z=9.2;ca
 scene.updateMatrixWorld(true);
 
 
-// ===== v94 concept via di mezzo: sentiero vero, bastone protagonista, Guardiano velato, cornice concept =====
+// ===== v95 concept via di mezzo: sentiero vero, bastone protagonista, Guardiano velato, cornice concept =====
 scene.updateMatrixWorld(true);
 const B94=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
 const T94=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
@@ -5533,6 +5533,130 @@ hero.scale.set(.39,.545,.39);hero.rotation.y=.10;heroPos.x=-1.02;heroPos.z=9.2;c
   const full=Math.max(0,Math.min(5,Math.round(hp/20)));
   hud.textContent='❤️'.repeat(full)+'🖤'.repeat(5-full);hud.style.display=(typeof exploreMode!=='undefined'&&exploreMode)?'block':'none'};
  upd();setInterval(upd,700);
+}
+scene.updateMatrixWorld(true);
+
+// ===== v95 concept via di mezzo: mantello dipinto volumetrico, creste stratificate, villaggio vivo =====
+scene.updateMatrixWorld(true);
+const B95=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T95=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S95=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.92,flatShading:true,...o});
+ren.domElement.style.filter='saturate(1.24) contrast(1.10) brightness(1.02)';
+// ---- eroe: mantello dipinto su canvas (gradiente, pieghe, orlo oro, emblema) sopra la lastra piatta ----
+{const cv=document.createElement('canvas');cv.width=512;cv.height=640;const g=cv.getContext('2d');
+ const grad=g.createLinearGradient(0,0,512,640);
+ grad.addColorStop(0,'#2c56a8');grad.addColorStop(.45,'#1e3f86');grad.addColorStop(1,'#12265c');
+ g.beginPath();g.moveTo(150,18);g.quadraticCurveTo(256,-14,362,18);
+ g.bezierCurveTo(398,190,428,420,452,596);g.lineTo(392,548);g.lineTo(338,612);g.lineTo(282,556);
+ g.lineTo(228,616);g.lineTo(176,552);g.lineTo(118,600);g.lineTo(62,590);
+ g.bezierCurveTo(88,410,116,190,150,18);g.closePath();
+ g.fillStyle=grad;g.fill();g.save();g.clip();
+ for(let i=0;i<9;i++){const x=86+i*44;
+  g.strokeStyle=i%2?'rgba(8,18,48,.55)':'rgba(120,170,255,.34)';g.lineWidth=i%2?17:11;
+  g.beginPath();g.moveTo(x,26);g.bezierCurveTo(x-16,220,x+18,420,x-8,626);g.stroke()}
+ const warm=g.createLinearGradient(330,0,512,0);warm.addColorStop(0,'rgba(255,150,70,0)');warm.addColorStop(1,'rgba(255,150,70,.42)');
+ g.fillStyle=warm;g.fillRect(0,0,512,640);
+ const shade=g.createLinearGradient(0,0,170,0);shade.addColorStop(0,'rgba(4,10,34,.55)');shade.addColorStop(1,'rgba(4,10,34,0)');
+ g.fillStyle=shade;g.fillRect(0,0,512,640);
+ g.strokeStyle='#e8c56e';g.lineWidth=9;g.beginPath();g.arc(256,268,62,0,7);g.stroke();
+ g.lineWidth=6;g.beginPath();g.moveTo(256,214);g.lineTo(306,300);g.lineTo(206,300);g.closePath();g.stroke();
+ g.fillStyle='#35d6f5';g.beginPath();g.moveTo(256,238);g.lineTo(278,272);g.lineTo(256,306);g.lineTo(234,272);g.closePath();g.fill();
+ g.strokeStyle='rgba(232,197,110,.9)';g.lineWidth=8;
+ g.beginPath();g.moveTo(66,584);g.lineTo(120,594);g.lineTo(178,546);g.lineTo(230,610);g.lineTo(284,550);g.lineTo(340,606);g.lineTo(394,542);g.lineTo(448,590);g.stroke();
+ g.restore();
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ const cloak=mesh(new THREE.PlaneGeometry(3.38,4.12),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,fog:false,toneMapped:false}),0,2.34,1.02,hero);
+ cloak.castShadow=false;
+ const hoodRim=mesh(new THREE.TorusGeometry(.86,.13,8,20,Math.PI),B95(0x3a68c4),0,4.62,1.0,hero);
+ hoodRim.castShadow=false;
+ const hoodShade=mesh(new THREE.BoxGeometry(.18,1.15,.05),B95(0x12265c),-.55,4.45,1.04,hero);
+ hoodShade.rotation.z=.28;hoodShade.castShadow=false;
+ const sh=new THREE.Shape();
+ sh.moveTo(-.35,3.62);sh.bezierCurveTo(-1.5,3.42,-2.3,3.02,-3.25,3.02);
+ sh.lineTo(-2.95,2.72);sh.lineTo(-3.45,2.60);
+ sh.bezierCurveTo(-2.35,2.42,-1.35,2.78,-.42,3.05);sh.closePath();
+ const tail=mesh(new THREE.ShapeGeometry(sh),B95(0x0e8296),0,0,.97,hero);tail.castShadow=false;
+ [[-3.28,2.86],[-3.05,2.72],[-2.82,2.66]].forEach(p=>{
+  const fr=mesh(new THREE.BoxGeometry(.09,.42,.04),B95(0x17a8bc),p[0],p[1]-.18,.99,hero);
+  fr.rotation.z=.35;fr.castShadow=false});
+ [-.62,.62].forEach(x=>{
+  const boot=mesh(new THREE.BoxGeometry(.52,.62,1.05),S95(0x3a2817),x,.30,.42,hero);boot.castShadow=false;
+  const cuff=mesh(new THREE.BoxGeometry(.60,.24,.72),S95(0x6b4423),x,.66,.30,hero);cuff.castShadow=false});
+}
+// ---- creste stratificate ai lati con bordo caldo, varco centrale per il Guardiano ----
+function ridge95(pts,color,z,rim){
+ const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);
+ for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);
+ sh.lineTo(pts[pts.length-1][0],-6);sh.lineTo(pts[0][0],-6);sh.closePath();
+ const m=mesh(new THREE.ShapeGeometry(sh),B95(color),0,0,z,scene);m.castShadow=false;
+ if(rim){for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const seg=mesh(new THREE.BoxGeometry(len,.16,.1),T95(0xffb37a,.28),(a[0]+b[0])/2,(a[1]+b[1])/2+.12,z+.15,scene);
+  seg.rotation.z=Math.atan2(b[1]-a[1],b[0]-a[0]);seg.castShadow=false}}
+ return m;
+}
+ridge95([[-70,10],[-54,24],[-42,15],[-30,27],[-19,16],[-11,21]],0x6a5aa8,-78,true);
+ridge95([[11,20],[20,15],[31,26],[43,14],[55,23],[70,11]],0x6a5aa8,-78,true);
+ridge95([[-64,4],[-48,15],[-36,7],[-24,17],[-14,8]],0x4c3f82,-68,false);
+ridge95([[14,8],[25,16],[37,6],[49,14],[64,4]],0x4c3f82,-68,false);
+// cascata più leggibile a destra con schiuma
+{const falls=mesh(new THREE.PlaneGeometry(2.6,19),T95(0xcfeaff,.62),16.2,7.5,-66,scene);falls.castShadow=false;
+ const core=mesh(new THREE.PlaneGeometry(1.0,19),T95(0xffffff,.55),16.2,7.5,-65.8,scene);core.castShadow=false;
+ for(let i=0;i<6;i++){const foam=mesh(new THREE.SphereGeometry(.8+((i*37)%10)/14,9,7),T95(0xffffff,.5),15.2+i*.42,-1.6,-65.4,scene);
+  foam.scale.y=.45;foam.castShadow=false}
+}
+// ---- villaggio vivo: tende a strisce, aloni finestre ----
+function awning95(x,z,rotY,c1,c2){
+ const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');
+ for(let i=0;i<8;i++){g.fillStyle=i%2?c1:c2;g.fillRect(i*32,0,32,128)}
+ g.fillStyle='rgba(60,30,10,.18)';g.fillRect(0,104,256,24);
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+ const G=new THREE.Group();G.position.set(x,groundH(x,z),z);G.rotation.y=rotY;scene.add(G);
+ const top=mesh(new THREE.BoxGeometry(2.7,.12,1.9),new THREE.MeshBasicMaterial({map:tex,fog:false,toneMapped:false}),0,2.05,.25,G);
+ top.rotation.x=.34;top.castShadow=false;
+ [[-1.25,.95],[1.25,.95]].forEach(p=>{const post=mesh(new THREE.BoxGeometry(.14,2.0,.14),S95(0x5f3d1e),p[0],1.0,p[1],G);post.castShadow=false});
+ const counter=mesh(new THREE.BoxGeometry(2.5,.85,1.15),S95(0x7a5028),0,.45,.35,G);counter.castShadow=false;
+ [[-.75,0xff9a4a],[0,0xffd66e],[.75,0xc46ae8]].forEach(p=>{
+  const goods=mesh(new THREE.SphereGeometry(.34,9,7),S95(p[1]),p[0],1.02,.35,G);goods.scale.y=.72;goods.castShadow=false});
+ return G;
+}
+awning95(-4.35,-6.2,.28,'#2e5aa8','#f2e2c2');
+awning95(5.45,-11.2,-.32,'#b85a34','#f2e2c2');
+awning95(-5.1,-13.5,.18,'#b85a34','#ffe9c4');
+[[-5.55,-1.2,2.1],[7.4,-5.2,1.9],[-8.6,-9.8,1.8],[5.2,-13,1.7],[-4.2,-17,1.6]].forEach(p=>{
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb35e,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.scale.setScalar(3.1);glow.position.set(p[0],groundH(p[0],p[1])+p[2],p[1]);scene.add(glow)});
+// ---- primo piano: pietre di bordo e ciuffi 3D lungo il sentiero ----
+{let seed=955;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let i=0;i<44;i++){const z=13.5-i*.62,t=(13.5-z)/27;
+  [-1,1].forEach(sd=>{
+   const x=sd*(1.85+t*.9)+(rnd()-.5)*.35;
+   const stone=mesh(new THREE.DodecahedronGeometry(.13+rnd()*.10,0),S95([0x6e6658,0x5f584c,0x7a7264][i%3]),x,groundH(x,z)+.10,z,scene);
+   stone.scale.y=.62;stone.rotation.set(rnd(),rnd()*3,rnd());stone.castShadow=false;
+   if(i%2===0){const gx=x+sd*.55;const tuft=mesh(new THREE.ConeGeometry(.22+rnd()*.12,.52+rnd()*.3,7),S95(i%4?0x2f612c:0x417a3a),gx,groundH(gx,z)+.30,z+(rnd()-.5)*.8,scene);
+    tuft.castShadow=false}
+  })}
+ [[-4.6,12.6],[4.7,12.2],[-5.2,9.8],[5.3,9.4]].forEach((c,ci)=>{
+  for(let i=0;i<16;i++){const x=c[0]+(rnd()-.5)*1.9,z=c[1]+(rnd()-.5)*1.5;
+   const fl=mesh(new THREE.SphereGeometry(.13+rnd()*.10,8,7),S95([0xff9ab8,0xffd66e,0xffffff,0xc49ae8][(i+ci)%4]),x,groundH(x,z)+.30+rnd()*.22,z,scene);
+   fl.castShadow=false;
+   const stem=mesh(new THREE.CylinderGeometry(.025,.035,.34,5),S95(0x2f6b30),x,groundH(x,z)+.15,z,scene);stem.castShadow=false}
+ });
+}
+// ---- cielo: prime stelle e uccelli ----
+{const n=140,pos=new Float32Array(n*3);let seed=31;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let i=0;i<n;i++){const a=(rnd()-.5)*2.2,y=26+rnd()*46;
+  pos[i*3]=Math.sin(a)*110;pos[i*3+1]=y;pos[i*3+2]=-Math.cos(a)*110}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const stars=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.55,transparent:true,opacity:.75,fog:false,toneMapped:false}));
+ scene.add(stars);
+ [[-16,30,-88],[-11,33,-90],[14,32,-89],[19,29,-87],[-22,27,-86]].forEach(p=>{
+  [-1,1].forEach(sd=>{const wing=mesh(new THREE.BoxGeometry(1.7,.14,.14),B95(0x2c2450),p[0]+sd*.78,p[1]+.28,p[2],scene);
+   wing.rotation.z=sd*.5;wing.castShadow=false})});
+}
+{const css=document.createElement('style');
+ css.textContent='body.explore #questHud{background:rgba(24,20,54,.52);backdrop-filter:blur(3px);border:1px solid rgba(255,205,130,.35);border-radius:14px}';
+ document.head.appendChild(css);
 }
 scene.updateMatrixWorld(true);
 
