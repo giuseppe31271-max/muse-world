@@ -8969,4 +8969,109 @@ window.__orv121={hidden:0,stones:0,tufts:0};
  console.log('v121 composition',window.__orv121);
 }
 
+// ===== v122: libreria CC0 selezionata, composizione concept, mondo vivo =====
+document.title='ORVATHIA — Valle al tramonto v122';
+window.__orv122={grass:0,flowers:0,rocks:0};
+{
+ const M=(c,r=.92,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?.7:0,flatShading:true});
+ const add=(geo,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ // Terreno stratificato: colline morbide ai lati, valle leggibile, niente piatto verde.
+ [[-28,-34,34,7,0x3f7a3a],[30,-42,38,9,0x356b35],[-38,-78,52,14,0x4a6b4f],[42,-86,56,16,0x425f52]].forEach(([x,z,w,h,c])=>{
+  const hill=add(new THREE.SphereGeometry(1,24,12),M(c),x,-h*.55,z);hill.scale.set(w,h,w*.62);hill.castShadow=false;
+ });
+ // Erba/fiori primo piano istanziati leggeri, bordi sentiero e cornice bassa.
+ const blade=new THREE.ConeGeometry(.09,.72,4);
+ const grassMat=new THREE.MeshBasicMaterial({color:0x275c2a});
+ const grass=new THREE.InstancedMesh(blade,grassMat,650);const dummy=new THREE.Object3D();
+ for(let i=0;i<650;i++){
+  const z=11-Math.pow((i%97)/97,1.25)*64,side=i%2?1:-1;
+  const pathX=1.2+Math.sin(((10-z)/58)*5.2)*2.4+((10-z)/58)*4.8;
+  const x=pathX+side*(2.2+((i*41)%53)/4.2);
+  dummy.position.set(x,.34,z);dummy.rotation.set(side*.14,i*1.7,side*.18);
+  dummy.scale.setScalar(.42+((i*17)%19)/34);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);window.__orv122.grass++;
+ }
+ grass.instanceMatrix.needsUpdate=true;scene.add(grass);
+ const flowerGeo=new THREE.SphereGeometry(.13,7,5);
+ [0xff8fb8,0xffd166,0xc39bff,0xfff3d6].forEach((c,ci)=>{
+  const fm=new THREE.InstancedMesh(flowerGeo,new THREE.MeshBasicMaterial({color:c}),55);
+  for(let i=0;i<55;i++){const z=9-i*1.05-ci*2,side=(i+ci)%2?1:-1;
+   const pathX=1.2+Math.sin(((10-z)/58)*5.2)*2.4+((10-z)/58)*4.8;
+   dummy.position.set(pathX+side*(2.8+((i*23)%17)/5),.62,z);dummy.rotation.set(0,i,0);dummy.scale.setScalar(.8+((i*7)%9)/18);dummy.updateMatrix();fm.setMatrixAt(i,dummy.matrix);window.__orv122.flowers++}
+  fm.instanceMatrix.needsUpdate=true;scene.add(fm);
+ });
+ // Rocce calde e alberi cornice: pochi elementi forti, profondità.
+ const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=M(0x77685c),rockMat2=M(0x8a7967);
+ [[-10,7,1.4],[11,4,1.1],[-13,-16,2],[15,-24,1.7],[-16,-38,2.6],[18,-46,2.2]].forEach(([x,z,s],i)=>{
+  const r=add(rockGeo,i%2?rockMat:rockMat2,x,s*.42,z);r.scale.set(s,s*.68,s*.82);r.rotation.set(.2,i*1.3,.12);window.__orv122.rocks++;
+ });
+ const trunk=M(0x5d3d26),leaf=M(0x2f7038),leaf2=M(0x4c8a3d),leafWarm=M(0x7a9a3d);
+ function tree(x,z,s){
+  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+  add(new THREE.CylinderGeometry(.28,.46,3.4,7),trunk,0,1.7,0,g);
+  [[0,4.5,0,2.15,leaf],[-1.15,3.8,.2,1.45,leaf2],[1.15,3.95,-.15,1.55,leafWarm],[0,5.55,0,1.45,leaf2]].forEach(([px,py,pz,r,mat])=>{
+   const c=add(new THREE.IcosahedronGeometry(r,1),mat,px,py,pz,g);c.scale.y=.82;
+  });return g;
+ }
+ const trees=[tree(-14,2,1.25),tree(16,-8,1.05),tree(-18,-28,1.45),tree(20,-38,1.3),tree(-22,-58,1.7),tree(24,-66,1.55)];
+ // Fiume scintillante a destra: nastri chiari animati sopra acqua esistente.
+ const sparkles=[];
+ for(let i=0;i<26;i++){
+  const sp=add(new THREE.PlaneGeometry(1.4+(i%4)*.35,.16),new THREE.MeshBasicMaterial({color:i%3?0xbfe9ff:0xffd9a0,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}),11.5+Math.sin(i*1.4)*1.6,.16,6-i*2.35);
+  sp.rotation.x=-Math.PI/2;sp.rotation.z=.35;sp.castShadow=false;sparkles.push(sp);
+ }
+ // Eroe più vivo: sciarpa turchese a tubo con due code, emblema runico schiena, alone caldo.
+ const teal=M(0x16c2cf,.65,0x0a7f8c),gold=M(0xd9a441,.5);
+ const scarfCurves=[];
+ [-1,1].forEach(side=>{
+  const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.45,3.85,.45),new THREE.Vector3(side*1.05,3.35,1.05),new THREE.Vector3(side*.82,2.55,1.45),new THREE.Vector3(side*1.18,1.85,1.25)]);
+  const tube=add(new THREE.TubeGeometry(curve,20,.17,7),teal,0,0,0,hero);scarfCurves.push(tube);
+  add(new THREE.ConeGeometry(.22,.55,6),gold,side*1.18,1.58,1.25,hero).rotation.x=Math.PI;
+ });
+ const emblem=add(new THREE.TorusGeometry(.52,.07,8,24),gold,0,2.55,.86,hero);
+ const emblemCore=add(new THREE.OctahedronGeometry(.24,0),M(0x54e6ff,.25,0x18b7ff),0,2.55,.92,hero);
+ // Guardiano: Anello del Tramonto originale dietro, rocce fluttuanti, crepe vive.
+ let ring=null,floaters=[];
+ if(typeof guardian116!=='undefined'){
+  ring=add(new THREE.TorusGeometry(19,.65,10,64),M(0x5d4a68,.85),2.2,23,-126);
+  const ringGlow=add(new THREE.TorusGeometry(17.8,.22,8,64),M(0x54e6ff,.3,0x18b7ff),2.2,24,-125.6);
+  ring.castShadow=ringGlow.castShadow=false;
+  for(let i=0;i<12;i++){
+   const a=i/12*Math.PI*2,r=add(rockGeo,i%2?rockMat:rockMat2,2.2+Math.cos(a)*21,22+Math.sin(a)*15,-112-(i%3)*4);
+   r.scale.setScalar(.55+(i%4)*.22);r.userData.a=a;floaters.push(r);
+  }
+  [-5,-2.5,2.5,5].forEach((x,i)=>{
+   const crack=add(new THREE.BoxGeometry(.28,7-i, .18),M(0x54e6ff,.3,0x18b7ff),x,24-i*1.2,4.35,guardian116);
+   crack.rotation.z=(i-1.5)*.22;
+  });
+ }
+ // Ricolorazione calda cluster Quaternius CC0 quando caricato: tetti/legno più tramonto, rocce non bianche.
+ const warm=setInterval(()=>{
+  const g=window.__orv120cluster;if(!g)return;clearInterval(warm);
+  g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){
+   o.material=o.material.clone();
+   const c=o.material.color;
+   if(c.r>.72&&c.g>.66&&c.b>.58)c.lerp(new THREE.Color(0xd8b98a),.38);
+   if(/Rock/i.test(o.name||o.parent.name))c.setHex(0x77685c);
+   o.material.roughness=.95;
+  }});
+ },300);
+ // Animazione leggera: vento alberi, scintillii, sciarpa/emblema, rocce fluttuanti.
+ (function anim(t){
+  const s=(t||0)/1000;
+  trees.forEach((tr,i)=>{tr.rotation.z=Math.sin(s*1.15+i*1.7)*.018});
+  sparkles.forEach((sp,i)=>{sp.material.opacity=.32+Math.abs(Math.sin(s*2.2+i))*.42;sp.position.x+=Math.sin(s+i)*.002});
+  scarfCurves.forEach((tube,i)=>{tube.rotation.z=Math.sin(s*2.4+i*2)*.045});
+  emblem.rotation.z=s*.8;emblemCore.rotation.y=s*2.4;emblemCore.scale.setScalar(1+Math.sin(s*3)*.14);
+  floaters.forEach((r,i)=>{r.position.y+=Math.sin(s*1.3+i)*.006;r.rotation.y+=.003;r.rotation.x+=.0015});
+  if(ring)ring.rotation.z=Math.sin(s*.22)*.025;
+  requestAnimationFrame(anim);
+ })(0);
+ // Luce/HUD concept: esposizione calda, quest compatta, pad discreto.
+ ren.toneMappingExposure=1.08;scene.fog.color.setHex(0xc08bb2);scene.fog.near=48;scene.fog.far=215;
+ const style=document.createElement('style');
+ style.textContent='#questHud{max-width:58vw!important;font-size:12.5px!important;background:rgba(35,24,52,.42)!important}#pad{transform:scale(.84);transform-origin:bottom left;opacity:.9}';
+ document.head.appendChild(style);
+ console.log('v122 library composition',window.__orv122);
+}
+
 </script></body></html>
