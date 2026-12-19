@@ -1,17 +1,29 @@
-# Tornado v2 — scena separata di prova Giuseppe
+# Tornado v3 — scena separata di prova Giuseppe
 
 Aprire `index.html?debug=1&quality=high` sul telefono e premere Tornado.
 Dimensioni e limiti invariati: altezza 6,8, qualità Alta 670 particelle
 (430 punti + 150 foglie + 90 detriti), 12 draw call aggiunte dal Tornado.
 Motorola v1: circa 90 FPS.
 
-V2: Mage con braccio destro alzato e fermo per tutta la durata, grimorio
-fermo nell'altra mano, braccio giù e ritorno Idle alla dissipazione.
-Imbuto a strati traslucidi irregolari con nucleo scuro e bordi luminosi,
-poche linee regolari; foglie a forma di foglia, sassolini e polvere con
-dimensioni/velocità diverse; erba piegata a spirale, chiome piegate e
-oscillanti verso il tornado; avanzamento evidente con scia di polvere e
-detriti dietro, cassa sollevata/girata/scagliata come v1.
+V3: diametro superiore ridotto di circa il 29% (raggio 2,38 -> 1,68),
+niente bordo piatto da bicchiere: profilo curvo con restringimenti e
+rigonfiamenti nel tempo, asse che oscilla e serpeggia, strati morbidi a
+rotazioni/velocità diverse, nucleo denso scuro ed esterno polveroso.
+Formazione in circa 1,55 s: prima erba/foglie/polvere risucchiate verso il
+centro e vortice basso, poi colonna che sale e si allarga. Movimento
+diagonale per tutta la durata su traiettoria curva con scia di polvere.
+Alberi che si piegano/oscillano in base alla distanza, erba che ondeggia
+e si schiaccia a spirale, niente anelli verdi concentrici (polvere morbida
+irregolare). Particelle concentrate su parete e base: scie di vento,
+foglie, terra e detriti con velocità/dimensioni/opacità diverse, 670 in
+Alta. Mage con corpo/testa rivolti al Tornado e lo segue, braccio teso
+verso il Tornado con piccoli movimenti di controllo, niente loop di cast;
+grimorio illuminato in formazione con luce su pagine/Mage e particelle dal
+libro verso mano e Tornado, luce che si spegne in dissipazione.
+Dissipazione: colonna che si assottiglia e si rompe in filamenti, polvere
+e foglie che ricadono e si posano, cassa che cade mentre il Tornado si
+indebolisce con rimbalzo/rotolamento. Obiettivo Alta su Motorola: almeno
+60 FPS medi, frame sotto 16,7 ms, draw call circa 73 (v2 circa 90 FPS).
 Personalizzazione chiusa di default (pulsante Personalizza), Debug compatto
 in alto a destra: si vedono tutta l'altezza del tornado e il braccio alzato.
 

@@ -170,7 +170,7 @@ function makeWeaponGlow(kind){
  group.userData={pages,halo,light,particles};
  return group;
 }
-let grimoireGlow=null,staffGlow=null,glowValue=0;
+let grimoireGlow=null,staffGlow=null,glowValue=0,tornadoGlowValue=0;
 function setGlow(value){
  glowValue=THREE.MathUtils.clamp(value,0,1);
  const apply=(group,active,strength=1)=>{
@@ -195,6 +195,7 @@ function updateGlow(time){
   const fall=1-THREE.MathUtils.smoothstep(progress,.72,.98);
   value=Math.min(rise,fall)*(.9+.1*Math.sin(time*9));
  }
+ value=Math.max(value,tornadoGlowValue*(.92+.08*Math.sin(time*7.5)));
  if(q.has('glow'))value=parseFloat(q.get('glow')||'1');
  setGlow(value);
  for(const group of [grimoireGlow,staffGlow]){
@@ -202,7 +203,7 @@ function updateGlow(time){
   const points=group.userData.particles,pos=points.geometry.attributes.position,{base,speed,spread,origin}=points.userData;
   for(let i=0;i<base.length;i++){
    const rise=((time*speed[i]+i*.137)%1)*spread[2];
-   pos.setXYZ(i,base[i][0]+Math.sin(time*2.2+i)*.018,base[i][1]+Math.cos(time*1.7+i*1.3)*.014,origin[2]+rise);
+   const stream=tornadoGlowValue;pos.setXYZ(i,base[i][0]*(1-stream*.35)+Math.sin(time*2.2+i)*.018-stream*rise*.55,base[i][1]+Math.cos(time*1.7+i*1.3)*.014+stream*rise*.8,origin[2]+rise*(1+stream*.9));
   }
   pos.needsUpdate=true;
  }
@@ -402,22 +403,22 @@ loadAll().catch(e=>{window.__mage.error=String(e&&e.message||e);console.error(e)
 const TORNADO_QUALITY={low:{points:150,leaves:55,debris:35},medium:{points:280,leaves:95,debris:55},high:{points:430,leaves:150,debris:90}};
 const tornadoGroup=new THREE.Group();tornadoGroup.name='tornado';tornadoGroup.position.set(-.55,0,-3.0);tornadoGroup.visible=false;scene.add(tornadoGroup);
 function funnelGeometry(scaleR=1){
- const pts=[];const profile=[[1.18,0],[.92,.55],[.78,1.35],[.88,2.4],[1.12,3.6],[1.48,4.8],[1.92,5.9],[2.38,6.8]];
+ const pts=[];const profile=[[1.08,0],[.80,.5],[.68,1.25],[.76,2.15],[.88,3.05],[.84,3.85],[1.02,4.75],[1.30,5.7],[1.68,6.8]];
  profile.forEach(([r,y])=>pts.push(new THREE.Vector2(r*scaleR,y)));
  const g=new THREE.LatheGeometry(pts,64),pos=g.attributes.position;
  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),a=Math.atan2(z,x),r=Math.hypot(x,z);
-  const n=1+.075*Math.sin(a*3+y*1.7)+.05*Math.sin(a*7-y*2.6)+.035*Math.sin(a*13+y*4.1);
-  pos.setX(i,x*n);pos.setZ(i,z*n)}
+  const n=1+.11*Math.sin(a*3+y*1.55)+.07*Math.sin(a*6-y*2.3)+.04*Math.sin(a*11+y*3.7);
+  pos.setX(i,x*n);pos.setZ(i,z*n);if(y>6.75)pos.setY(i,y+.27*Math.sin(a*3+1.2)+.13*Math.sin(a*7));if(y<.05)pos.setY(i,Math.max(0,y+.05*Math.sin(a*5)))}
  g.computeVertexNormals();return g;
 }
 function funnelMaterial(inner=false){
  return new THREE.ShaderMaterial({
-  uniforms:{uTime:{value:0},uStrength:{value:0},uInner:{value:inner?1:0}},
+  uniforms:{uTime:{value:0},uStrength:{value:0},uInner:{value:inner?1:0},uDissipate:{value:0}},
   transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vW;uniform float uTime;
-   void main(){vUv=uv;vec3 p=position;float sway=sin(uv.y*9.0+uTime*2.0)*.035*uv.y;p.x+=sway;p.z+=cos(uv.y*7.0-uTime*1.6)*.03*uv.y;
+  vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vW;uniform float uTime;uniform float uDissipate;
+   void main(){vUv=uv;vec3 p=position;float bulge=1.0+.10*sin(uv.y*10.0-uTime*2.4)+.06*sin(uv.y*17.0+uTime*3.1);p.x*=bulge*(1.0-uDissipate*.38*uv.y);p.z*=bulge*(1.0-uDissipate*.38*uv.y);float sway=(sin(uv.y*5.2+uTime*1.45)*.16+sin(uv.y*11.0-uTime*2.2)*.045)*uv.y;p.x+=sway;p.z+=cos(uv.y*4.4-uTime*1.25)*.13*uv.y;
    vec4 w=modelMatrix*vec4(p,1.0);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform float uTime;uniform float uStrength;uniform float uInner;varying vec2 vUv;varying vec3 vN;varying vec3 vW;
+  fragmentShader:`uniform float uTime;uniform float uStrength;uniform float uInner;uniform float uDissipate;varying vec2 vUv;varying vec3 vN;varying vec3 vW;
    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -430,13 +431,13 @@ function funnelMaterial(inner=false){
     vec3 viewDir=normalize(cameraPosition-vW);
     float facing=abs(dot(normalize(vN),viewDir));
     float edge=pow(1.0-facing,1.6);
-    float vertical=smoothstep(0.0,.07,vUv.y)*(1.0-smoothstep(.9,1.0,vUv.y)*.45);
+    float topBreak=noise(vec2(vUv.x*9.0-uTime*.35,3.7));float vertical=smoothstep(0.0,.06,vUv.y)*(1.0-smoothstep(.78+topBreak*.16,1.0,vUv.y)*.82);
     vec3 dust=vec3(.52,.38,.25),darkCore=vec3(.10,.13,.20),storm=vec3(.24,.30,.38),glow=vec3(.78,.86,.92);
     vec3 col=mix(dust,storm,smoothstep(.02,.4,vUv.y));
-    col=mix(col,darkCore,(uInner>0.5?.82:.48)*(1.0-edge));
-    col=mix(col,glow,clamp(edge*.75+fast*.28+wisps*.18,0.0,1.0));
-    float breakup=.30+.70*smoothstep(.12,.88,wisps+.25*swirl2);
-    float alpha=(.30+wisps*.42+edge*.38+fast*.16)*breakup*vertical*uStrength*(uInner>0.5?.82:1.0);
+    col=mix(col,darkCore,(uInner>0.5?.90:.62)*(1.0-edge));
+    col=mix(col,glow,clamp(edge*.34+fast*.20+wisps*.16,0.0,1.0));
+    float filaments=pow(.5+.5*sin(ang*7.0-vUv.y*22.0+uTime*5.0+swirl*7.0),3.0);float breakup=mix(.16+.84*pow(smoothstep(.05,.95,wisps+.30*swirl2),1.35),.10+.90*filaments,uDissipate);
+    float alpha=(.34+wisps*.46+edge*.12+fast*.06)*breakup*vertical*uStrength*(uInner>0.5?.88:1.0);
     gl_FragColor=vec4(col,clamp(alpha,0.0,.86));
    }`});
 }
@@ -446,8 +447,8 @@ const funnelInner=new THREE.Mesh(funnelGeometry(.72),funnelInnerMat);funnelInner
 function ribbonGeometry(phase){
  const seg=150,pos=[],idx=[];
  for(let i=0;i<=seg;i++){
-  const t=i/seg,y=.25+t*6.25,r=(.92+Math.pow(t,1.35)*1.35)+.10,a=phase+t*Math.PI*7.0;
-  const cx=Math.cos(a)*r,cz=Math.sin(a)*r,w=(.10+t*.15)*(.65+.5*Math.abs(Math.sin(t*17+phase*3)));
+  const t=i/seg,y=.25+t*6.25,r=(.78+Math.pow(t,1.45)*.92)+.08+.07*Math.sin(t*13+phase),a=phase+t*Math.PI*7.0;
+  const cx=Math.cos(a)*r,cz=Math.sin(a)*r,w=(.16+t*.24)*(.45+.75*Math.abs(Math.sin(t*11+phase*3)));
   pos.push(cx,Math.max(.08,y-w),cz,cx,y+w,cz);
   if(i<seg){const b=i*2;idx.push(b,b+1,b+2,b+1,b+3,b+2)}
  }
@@ -460,7 +461,7 @@ const ribbons=[0,1,2].map(i=>{
 /* Strisce d'aria veloci: un solo LineSegments. */
 const streakPos=[];
 for(let i=0;i<110;i++){
- const t=(i*37%100)/100,y=.35+t*6.1,r=1.02+Math.pow(t,1.3)*1.45,a=i*2.399,len=.45+((i*13)%40)/45;
+ const t=Math.pow((i*37%100)/100,1.25),y=.3+t*6.15,r=.82+Math.pow(t,1.4)*.95+((i*17)%30)/160,a=i*2.399,len=.55+((i*13)%40)/38;
  streakPos.push(Math.cos(a)*r,y,Math.sin(a)*r,Math.cos(a+len)*r,y+.10+((i*7)%20)/90,Math.sin(a+len)*r);
 }
 const streakGeo=new THREE.BufferGeometry();streakGeo.setAttribute('position',new THREE.Float32BufferAttribute(streakPos,3));
@@ -477,19 +478,22 @@ const tPointsMat=new THREE.ShaderMaterial({
   void main(){
    vType=aSeed.z;vSeed=aSeed.w;
    float speed=aSeed.z<0.5?.055:aSeed.z<1.5?.075:.09;
-   float cycle=fract(aSeed.y+uTime*speed*(0.75+aSeed.w*.45));
+   float rawCycle=fract(aSeed.y+uTime*speed*(0.75+aSeed.w*.45));
+   float cycle=pow(rawCycle,1.28);
    float y=cycle*6.55;
-   float radius=mix(1.02,2.18,pow(cycle,1.35))*(0.82+aSeed.w*.28);
-   radius+=(1.0-uForm)*(1.4+aSeed.w*2.8)*(1.0-cycle);
-   radius+=uDissipate*(0.7+aSeed.w*1.1);
-   y*=1.0-uDissipate*.58;
+   float radius=mix(.82,1.72,pow(cycle,1.45))*(0.86+aSeed.w*.22);
+   float suction=(1.0-uForm);
+   radius+=suction*(1.8+aSeed.w*3.6)*(1.0-cycle*.65);
+   y=mix(y,.05+aSeed.w*.42,suction*.88);
+   radius+=uDissipate*(0.55+aSeed.w*.95);
+   y*=1.0-uDissipate*.72;y=mix(y,.04+aSeed.w*.16,uDissipate*uDissipate*.72);
    float ang=aSeed.x+uTime*(3.4/max(radius,.7))+cycle*8.5;
    vec3 p=vec3(cos(ang)*radius,y,sin(ang)*radius);
    float trail=step(.82,fract(aSeed.x*.37))*uMove*uStrength;
    p.z-=trail*(1.2+aSeed.w*2.4)*(1.0-cycle);p.y=mix(p.y,.18+aSeed.w*.5,trail*.75);p.x+=sin(aSeed.x*7.0)*trail*.7;
-   vFade=uStrength*smoothstep(0.0,.08,cycle)*(1.0-smoothstep(.88,1.0,cycle));
+   vFade=max(uStrength,suction*.75)*smoothstep(0.0,.05,rawCycle)*(1.0-smoothstep(.90,1.0,rawCycle))*(.45+aSeed.w*.55);
    vec4 mv=modelViewMatrix*vec4(p,1.0);
-   float base=aSeed.z<0.5?20.0:aSeed.z<1.5?6.0:4.0;
+   float base=aSeed.z<0.5?13.0:aSeed.z<1.5?5.6:3.6;
    gl_PointSize=clamp(base*aSeed.w*(3.4/-mv.z),1.5,42.0);
    gl_Position=projectionMatrix*mv;
   }`,
@@ -513,7 +517,7 @@ function leafGeometry(){
 function orbitInstances(geo,mat,count,leaf){
  const mesh=new THREE.InstancedMesh(geo,mat,count);const d=new THREE.Object3D();const c=new THREE.Color();const seeds=[];
  for(let i=0;i<count;i++){
-  const t=((i*47)%count)/count,y=.25+t*6.0,r=(.95+Math.pow(t,1.3)*1.35)*(.84+((i*17)%42)/100),a=i*2.399;
+  const tt=((i*47)%count)/count,t=Math.pow(tt,1.22),y=.22+t*6.05,r=(.80+Math.pow(t,1.4)*.92)*(.84+((i*17)%42)/100),a=i*2.399;
   const sc=leaf?.42+((i*11)%55)/70:.45+((i*13)%70)/75;
   seeds.push({a,y,r,sc,speed:(leaf?2.5:1.9)+((i*19)%60)/38,spin:.8+((i*23)%70)/45,phase:i*1.37});
   d.position.set(Math.cos(a)*r,y,Math.sin(a)*r);d.rotation.set(i*1.3,i*2.1,i*.7);
@@ -526,12 +530,12 @@ function orbitInstances(geo,mat,count,leaf){
  mesh.frustumCulled=false;mesh.renderOrder=10;tornadoGroup.add(mesh);return mesh;
 }
 const orbitDummy=new THREE.Object3D();
-function updateOrbit(mesh,time,dissipate,activeCount){
+function updateOrbit(mesh,time,dissipate,activeCount,form=1){
  const seeds=mesh.userData.seeds,leaf=mesh.userData.leaf;
  for(let i=0;i<activeCount;i++){const s=seeds[i];
   const a=s.a+time*s.speed/(.65+s.r*.42);
-  const r=s.r*(1+dissipate*.55)+Math.sin(time*1.7+s.phase)*.07;
-  const y=Math.max(.06,s.y+Math.sin(time*2.1+s.phase)*.14-dissipate*(1.2+s.y*.55));
+  const suction=1-form;const r=s.r*(1+dissipate*.5)+suction*(1.5+(s.phase%1.7))*(1-s.y/7.5)+Math.sin(time*1.7+s.phase)*.07;
+  const y=Math.max(.05,(s.y+Math.sin(time*2.1+s.phase)*.14)*(1-suction*.9)-dissipate*(1.0+s.y*.72));
   orbitDummy.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
   orbitDummy.rotation.set(time*s.spin+s.phase,a+Math.PI/2,time*s.spin*.73+s.phase*2);
   if(leaf)orbitDummy.scale.set(s.sc,s.sc*.82,1);else orbitDummy.scale.set(s.sc,s.sc*.78,s.sc*.9);
@@ -547,7 +551,7 @@ function spiralTexture(){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.translate(128,128);
  for(let arm=0;arm<5;arm++){x.save();x.rotate(arm*Math.PI*2/5);x.beginPath();
   for(let i=0;i<=70;i++){const t=i/70,a=t*4.4,r=8+t*112;const px=Math.cos(a)*r,py=Math.sin(a)*r;i?x.lineTo(px,py):x.moveTo(px,py)}
-  x.strokeStyle='rgba(112,82,50,.62)';x.lineWidth=9;x.lineCap='round';x.stroke();x.restore()}
+  x.strokeStyle='rgba(132,102,66,.30)';x.lineWidth=17;x.lineCap='round';x.stroke();x.restore()}
  return new THREE.CanvasTexture(c);
 }
 const groundSpiral=new THREE.Mesh(new THREE.CircleGeometry(2.35,48),new THREE.MeshBasicMaterial({map:spiralTexture(),transparent:true,opacity:0,depthWrite:false}));
@@ -566,7 +570,7 @@ crate.position.set(-2.55,.31,-1.8);crate.rotation.y=.5;crate.visible=false;scene
 const tornadoLight=new THREE.PointLight(0xcbd5e1,0,9,1.6);tornadoLight.position.set(0,3.4,1.2);tornadoGroup.add(tornadoLight);
 
 let tornadoStart=-100,tornadoPhase='pronto',tornadoStrength=0,tornadoFx={particles:0,drawCalls:12,phase:'pronto',strength:0};
-let controlPose=0,controlTarget=0,armRest=null,leftArmRest=null,crateThrown=false;
+let controlPose=0,controlTarget=0,armRest=null,leftArmRest=null,crateThrown=false,heroBaseRotY=-.45,heroTargetRotY=-.45;
 const CAM_BASE=cam.position.clone(),CAM_LOOK=new THREE.Vector3(-.1,3.05,-1);
 function findBone(name){let found=null;const key=name.replace(/[._]/g,'').toLowerCase();if(hero)hero.traverse(o=>{if(o.name.replace(/[._]/g,'').toLowerCase()===key)found=o});return found}
 function captureArmRest(){
@@ -577,9 +581,9 @@ function captureArmRest(){
 function applyControlPose(time){
  captureArmRest();if(!armRest)return;
  const ua=findBone('upperarm.r'),la=findBone('lowerarm.r'),ul=findBone('upperarm.l'),ll=findBone('lowerarm.l'),ch=findBone('chest'),he=findBone('head');
- const ax=parseFloat(q.get('armx')||'2.15'),ay=parseFloat(q.get('army')||'0'),az=parseFloat(q.get('armz')||'-.28');
+ const ax=parseFloat(q.get('armx')||'1.78'),ay=parseFloat(q.get('army')||'.7'),az=parseFloat(q.get('armz')||'-.62');
  const targetUa=armRest.ua.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(ax,ay,az)));
- const targetLa=armRest.la.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(parseFloat(q.get('forex')||'.18'),0,parseFloat(q.get('forez')||'-.12'))));
+ const targetLa=armRest.la.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(parseFloat(q.get('forex')||'.04'),0,parseFloat(q.get('forez')||'-.04'))));
  if(ua)ua.quaternion.slerpQuaternions(armRest.ua,targetUa,controlPose);
  if(la)la.quaternion.slerpQuaternions(armRest.la,targetLa,controlPose);
  /* Mano del grimorio ferma: niente sfogliamento/movimento Idle sul braccio sinistro. */
@@ -588,7 +592,7 @@ function applyControlPose(time){
  /* Piccoli movimenti naturali vento su busto/testa. */
  const sway=controlPose*(.018*Math.sin(time*3.1)+.010*Math.sin(time*7.3));
  if(ch&&armRest.ch)ch.quaternion.copy(armRest.ch).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(sway*.5,0,sway)));
- if(he&&armRest.he)he.quaternion.copy(armRest.he).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-.22*controlPose,sway*.7)));
+ if(he&&armRest.he)he.quaternion.copy(armRest.he).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.08*controlPose,-.30*controlPose,sway*.7)));
  if(hero)hero.rotation.z=controlPose*.012*Math.sin(time*2.6);
 }
 function castTornado(){
@@ -602,13 +606,13 @@ function castTornado(){
 }
 window.__castTornado=castTornado;
 document.getElementById('tornado').onclick=castTornado;
-const T_FORM=1.7,T_MOVE_END=7.6,T_DISSIPATE_END=9.7,T_END=10.4;
+const T_FORM=1.55,T_MOVE_END=7.6,T_DISSIPATE_END=9.7,T_END=10.6;
 function updateTornado(rawTime,delta){
  const time=q.has('effectt')?parseFloat(q.get('effectt')||'4.5'):rawTime;
  let elapsed=q.has('tornado')?parseFloat(q.get('tornado')||'4.5'):(rawTime-tornadoStart)/Math.max(.25,parseFloat(q.get('vscale')||'1'));
  if(elapsed<0||elapsed>T_END){
   if(tornadoPhase!=='pronto'&&elapsed>T_END){tornadoPhase='pronto';controlTarget=0;document.getElementById('tornado').classList.remove('active');play('Idle_A')}
-  tornadoStrength=0;tornadoGroup.visible=false;
+  tornadoStrength=0;tornadoGlowValue=0;tornadoGroup.visible=false;if(hero)hero.rotation.y+=(heroBaseRotY-hero.rotation.y)*Math.min(1,delta*2.5);
   controlPose+=(controlTarget-controlPose)*Math.min(1,delta*3.2);
   if(controlPose>.001||controlTarget>0)applyControlPose(time);
   cam.position.copy(CAM_BASE);cam.lookAt(CAM_LOOK);
@@ -617,31 +621,32 @@ function updateTornado(rawTime,delta){
   return;
  }
  tornadoGroup.visible=true;crate.visible=true;
- const form=THREE.MathUtils.smoothstep(elapsed,0,T_FORM);
+ const formRaw=THREE.MathUtils.clamp(elapsed/T_FORM,0,1);const form=formRaw*formRaw*(3-2*formRaw);
  const dissipate=THREE.MathUtils.smoothstep(elapsed,T_MOVE_END,T_DISSIPATE_END);
- const strength=Math.min(form,1-dissipate*.96);
+ const strength=Math.min(THREE.MathUtils.smoothstep(elapsed,.35,T_FORM),1-dissipate*.97);tornadoGlowValue=elapsed<T_FORM?form:Math.max(0,1-dissipate*1.08);
  tornadoStrength=strength;
  tornadoPhase=elapsed<T_FORM?'formazione':elapsed<T_MOVE_END?'movimento':elapsed<T_DISSIPATE_END?'dissipazione':'fine';
  controlTarget=elapsed<T_MOVE_END?1:0;
  controlPose+=(controlTarget-controlPose)*Math.min(1,delta*(controlTarget?2.6:2.0));
  applyControlPose(time);
- /* Avanza lentamente verso camera/sinistra lasciando polvere dietro. */
- const move=THREE.MathUtils.smoothstep(elapsed,T_FORM,T_MOVE_END);
- tornadoGroup.position.set(THREE.MathUtils.lerp(-.55,-1.15,move)+Math.sin(time*.8)*.08*strength,0,THREE.MathUtils.lerp(-3.0,-.45,move));
- const grow=.25+.75*form;
- tornadoGroup.scale.set(grow*(1+dissipate*.35),grow,grow*(1+dissipate*.35));
- funnelOuterMat.uniforms.uTime.value=time;funnelOuterMat.uniforms.uStrength.value=strength;
- funnelInnerMat.uniforms.uTime.value=time;funnelInnerMat.uniforms.uStrength.value=strength;
+ /* Avanza in diagonale per tutta la durata, traiettoria curva e scia dietro. */
+ const move=THREE.MathUtils.smoothstep(elapsed,.35,T_DISSIPATE_END);
+ tornadoGroup.position.set(THREE.MathUtils.lerp(-.15,-1.42,move)+Math.sin(move*Math.PI*1.25)*.38+Math.sin(time*.8)*.05*strength,0,THREE.MathUtils.lerp(-3.45,-.28,move));
+ const growX=(.30+.70*form)*(1-dissipate*.42),growY=.10+.90*Math.pow(form,.82);
+ tornadoGroup.scale.set(growX,growY*(1-dissipate*.18),growX);
+ if(hero){heroTargetRotY=Math.atan2(tornadoGroup.position.x-hero.position.x,tornadoGroup.position.z-hero.position.z);let dy=((heroTargetRotY-heroBaseRotY+Math.PI*3)%(Math.PI*2))-Math.PI;const desired=heroBaseRotY+dy*.72;hero.rotation.y+=(desired-hero.rotation.y)*Math.min(1,delta*2.8)*controlPose}
+ funnelOuterMat.uniforms.uTime.value=time;funnelOuterMat.uniforms.uStrength.value=strength;funnelOuterMat.uniforms.uDissipate.value=dissipate;
+ funnelInnerMat.uniforms.uTime.value=time;funnelInnerMat.uniforms.uStrength.value=strength;funnelInnerMat.uniforms.uDissipate.value=dissipate;
  funnelOuter.rotation.y=time*1.15;funnelInner.rotation.y=-time*1.75;
- ribbons.forEach((r,i)=>{r.rotation.y=time*(2.2+i*.85)*(i%2?-1:1);r.material.opacity=strength*(.12-i*.02)*(1+dissipate*.5);r.scale.setScalar(1+dissipate*.18)});
- streaks.rotation.y=time*4.6;streaks.material.opacity=strength*.07;
+ ribbons.forEach((r,i)=>{r.rotation.y=time*(1.7+i*.75)*(i%2?-1:1);r.material.opacity=strength*(.018-i*.005)*(1-dissipate*.55);r.scale.set(1-dissipate*.3,1,1-dissipate*.3)});
+ streaks.rotation.y=time*4.2;streaks.material.opacity=strength*.022*(1-dissipate*.6);streaks.scale.set(1-dissipate*.28,1,1-dissipate*.28);
  const cfg=TORNADO_QUALITY[bubbleQuality];
  tGeo.setDrawRange(0,cfg.points);tornadoLeaves.count=cfg.leaves;tornadoDebris.count=cfg.debris;
  tPointsMat.uniforms.uTime.value=time;tPointsMat.uniforms.uStrength.value=strength;tPointsMat.uniforms.uForm.value=form;tPointsMat.uniforms.uDissipate.value=dissipate;tPointsMat.uniforms.uMove.value=move;
- updateOrbit(tornadoLeaves,time,dissipate,cfg.leaves);tornadoLeaves.material.opacity=strength*.96;
- updateOrbit(tornadoDebris,time,dissipate,cfg.debris);tornadoDebris.material.opacity=strength*.98;
- dustRing.rotation.z=time*2.8;dustRing.material.opacity=strength*.42;dustRing.position.z=-move*.85;dustRing.scale.set(1+dissipate*.5,(1+dissipate*.5)*(1+move*.55),.42);
- groundSpiral.rotation.z=-time*1.9;groundSpiral.material.opacity=strength*.55;groundSpiral.position.z=-move*1.05;groundSpiral.scale.set(1,1+move*.75,1);
+ updateOrbit(tornadoLeaves,time,dissipate,cfg.leaves,form);tornadoLeaves.material.opacity=Math.max(strength,(1-form)*.8)*.96;
+ updateOrbit(tornadoDebris,time,dissipate,cfg.debris,form);tornadoDebris.material.opacity=Math.max(strength,(1-form)*.75)*.98;
+ dustRing.rotation.z=time*2.8;dustRing.material.opacity=strength*.34;dustRing.position.z=-move*.85;dustRing.scale.set(1+dissipate*.5,(1+dissipate*.5)*(1+move*.55),.42);
+ groundSpiral.rotation.z=-time*1.9;groundSpiral.material.opacity=strength*.30;groundSpiral.position.z=-move*1.05;groundSpiral.scale.set(1,1+move*.75,1);
  tornadoLight.intensity=strength*1.15;
  /* Cassa: trascinata, sollevata in cerchio, scagliata, ricade e rimbalza. */
  const c=tornadoGroup.position;
@@ -649,28 +654,29 @@ function updateTornado(rawTime,delta){
   const drag=THREE.MathUtils.smoothstep(elapsed,1.5,2.3);
   crate.position.set(THREE.MathUtils.lerp(-2.55,c.x-1.35,drag),.31+Math.sin(time*31)*.018*drag,THREE.MathUtils.lerp(-1.8,c.z+.55,drag));
   crate.rotation.set(0,.5+drag*.8,Math.sin(time*24)*.035*drag);
- }else if(elapsed<6.2){
-  const t=(elapsed-2.3)/3.9,a=time*3.0,r=1.45-t*.25;
-  crate.position.set(c.x+Math.cos(a)*r,.55+Math.pow(t,1.25)*4.15,c.z+Math.sin(a)*r);
+ }else if(elapsed<7.85){
+  const t=THREE.MathUtils.clamp((elapsed-2.3)/3.5,0,1),a=time*3.0,r=1.35-t*.22+dissipate*.35;
+  const lift=.55+Math.pow(t,1.25)*4.15-dissipate*1.15;
+  crate.position.set(c.x+Math.cos(a)*r,lift,c.z+Math.sin(a)*r);
   crate.rotation.set(time*2.4,time*3.1,time*1.8);
- }else if(elapsed<7.45){
+ }else if(elapsed<9.25){
   if(!crateThrown)crateThrown=true;
-  const t=(elapsed-6.2)/1.25;
-  crate.position.set(THREE.MathUtils.lerp(c.x-1.2,-3.35,t),4.7+Math.sin(t*Math.PI)*1.15-t*t*4.35,THREE.MathUtils.lerp(c.z,-.8,t));
-  crate.rotation.set(time*5.2,time*4.1,time*3.4);
+  const t=(elapsed-7.85)/1.4,ease=1-Math.pow(1-t,2);
+  crate.position.set(THREE.MathUtils.lerp(c.x-1.05,-3.25,ease),THREE.MathUtils.lerp(3.55,.31,Math.pow(t,1.65))+Math.sin(t*Math.PI)*.35,THREE.MathUtils.lerp(c.z,-.65,ease));
+  crate.rotation.set(time*4.4*(1-t*.55),time*3.5,time*2.8*(1-t*.5));
  }else{
-  const bounce=Math.max(0,Math.sin((elapsed-7.45)*9))*Math.exp(-(elapsed-7.45)*3.2)*.22;
-  crate.position.set(-3.35,.31+bounce,-.8);crate.rotation.set(.12,1.15,.08);
+  const rt=elapsed-9.25,bounce=Math.max(0,Math.sin(rt*10))*Math.exp(-rt*3.4)*.20,roll=Math.exp(-rt*2.2)*.55;
+  crate.position.set(-3.25-roll*.35,.31+bounce,-.65+roll*.18);crate.rotation.set(.12+roll,1.15+roll*.7,.08+roll*.45);
  }
  /* Erba piegata/schiacciata a spirale attorno alla base. */
  if(typeof envGrass!=='undefined'&&envGrass&&envGrass.userData.base){
   const d=new THREE.Object3D();const base=envGrass.userData.base;
   for(let i=0;i<base.length;i++){
    const b=base[i],dx=b.x-c.x,dz=b.z-c.z,dist=Math.hypot(dx,dz);
-   const influence=strength*Math.exp(-dist*dist/10.5);
+   const influence=Math.max(strength,(1-form)*.65)*Math.exp(-dist*dist/11.5);
    const tangent=Math.atan2(dz,dx)+Math.PI/2+Math.sin(time*5-dist*2.2)*.35;
    d.position.set(b.x,b.y-influence*.045,b.z);
-   d.rotation.set(Math.cos(tangent)*influence*1.38,b.ry,Math.sin(tangent)*influence*1.38);
+   const wave=.16*Math.sin(time*6.5-dist*2.6+b.ry)*influence;d.rotation.set(Math.cos(tangent)*influence*1.5+wave,b.ry,Math.sin(tangent)*influence*1.5+wave*.6);
    d.scale.set(b.s,b.s*(1-influence*.55),b.s);d.updateMatrix();envGrass.setMatrixAt(i,d.matrix);
   }
   envGrass.instanceMatrix.needsUpdate=true;
@@ -678,20 +684,20 @@ function updateTornado(rawTime,delta){
  /* Alberi piegati e oscillanti, più forte il più vicino. */
  if(typeof envTrees!=='undefined'&&envTrees)envTrees.forEach((tree,i)=>{
   const dx=tree.position.x-c.x,dz=tree.position.z-c.z,dist=Math.hypot(dx,dz);
-  const bend=strength*Math.exp(-dist*dist/18)*(.30+.13*Math.sin(time*4.6+i*1.7));
-  tree.rotation.z=bend*Math.sign(dx||1);tree.rotation.x=bend*.5*Math.sin(time*3.8+i);
-  const canopy=tree.children[1];if(canopy){canopy.position.x=-Math.sign(dx||1)*bend*.55+Math.sin(time*6.1+i*2.3)*bend*.22;canopy.rotation.z=bend*.8*Math.sign(dx||1)}
+  const bend=Math.max(strength,(1-form)*.55)*Math.exp(-dist*dist/16)*(.38+.16*Math.sin(time*4.8+i*1.7));
+  tree.rotation.z=-bend*(dx/Math.max(dist,.001));tree.rotation.x=bend*(dz/Math.max(dist,.001))+.10*bend*Math.sin(time*3.8+i);
+  const canopy=tree.children[1];if(canopy){canopy.position.x=-(dx/Math.max(dist,.001))*bend*.62+Math.sin(time*6.1+i*2.3)*bend*.24;canopy.position.z=-(dz/Math.max(dist,.001))*bend*.45;canopy.rotation.z=-bend*.85*(dx/Math.max(dist,.001))}
  });
  /* Vibrazione camera solo formazione e lancio cassa. */
  let shake=0;
  if(elapsed<T_FORM)shake=Math.sin(elapsed/T_FORM*Math.PI)*.035;
- if(elapsed>6.2&&elapsed<6.85)shake=Math.max(shake,Math.sin((elapsed-6.2)/.65*Math.PI)*.045);
+ if(elapsed>8.85&&elapsed<9.45)shake=Math.max(shake,Math.sin((elapsed-8.85)/.6*Math.PI)*.04);
  cam.position.set(CAM_BASE.x+Math.sin(time*47)*shake,CAM_BASE.y+Math.cos(time*53)*shake*.7,CAM_BASE.z);
  cam.lookAt(CAM_LOOK);
- tornadoFx={particles:cfg.points+cfg.leaves+cfg.debris,points:cfg.points,leaves:cfg.leaves,debris:cfg.debris,drawCalls:12,phase:tornadoPhase,strength:Number(strength.toFixed(3)),controlPose:Number(controlPose.toFixed(3)),crateY:Number(crate.position.y.toFixed(2)),height:6.8,armHandY:(()=>{const h=findBone('handslot.r');if(!h)return 0;const v=new THREE.Vector3();h.getWorldPosition(v);return Number(v.y.toFixed(2))})()};
+ tornadoFx={particles:cfg.points+cfg.leaves+cfg.debris,points:cfg.points,leaves:cfg.leaves,debris:cfg.debris,drawCalls:12,phase:tornadoPhase,strength:Number(strength.toFixed(3)),controlPose:Number(controlPose.toFixed(3)),crateY:Number(crate.position.y.toFixed(2)),height:6.8,topDiameter:3.36,glow:Number(tornadoGlowValue.toFixed(3)),pos:[Number(c.x.toFixed(2)),Number(c.z.toFixed(2))],armHandY:(()=>{const h=findBone('handslot.r');if(!h)return 0;const v=new THREE.Vector3();h.getWorldPosition(v);return Number(v.y.toFixed(2))})()};
  if(window.__mage){window.__mage.tornadoPhase=tornadoPhase;window.__mage.tornadoFx={...tornadoFx}}
 }
-window.__tornadoAt=elapsed=>{play('Idle_A');if(mixer)mixer.update(.35);armRest=null;captureArmRest();crateThrown=elapsed>=6.2;tornadoStart=performance.now()/1000-elapsed;tornadoGroup.visible=true;crate.visible=true;controlTarget=elapsed<T_MOVE_END?1:0;controlPose=controlTarget};
+window.__tornadoAt=elapsed=>{play('Idle_A');if(mixer)mixer.update(.35);armRest=null;captureArmRest();crateThrown=elapsed>=7.85;tornadoStart=performance.now()/1000-elapsed;tornadoGroup.visible=true;crate.visible=true;controlTarget=elapsed<T_MOVE_END?1:0;controlPose=controlTarget};
 if(q.has('autotornado'))setTimeout(()=>{if(hero)castTornado()},350);
 
 /* Pannello debug: sola misura, nessun cambiamento all'effetto Bolla. */
