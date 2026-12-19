@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v119</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Primo Villaggio v140</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#241434">
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -35,7 +35,7 @@ button:disabled{opacity:.38;filter:grayscale(.6)}button:active{transform:scale(.
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#regionBtn,#comboBookBtn{min-height:40px}#audioBtn{min-width:44px;min-height:40px}
 #cast.comboReady{background:linear-gradient(180deg,#ffb03a,#d9552c);box-shadow:0 0 0 2px #ffe9a0,0 0 18px #ffb03acc;animation:comboPulse .55s infinite alternate}@keyframes comboPulse{from{transform:scale(1)}to{transform:scale(1.035)}}
 .dmgNum{position:fixed;z-index:7;pointer-events:none;font-weight:bold;font-size:24px;color:#ffe9a0;text-shadow:0 2px 0 #7a2c12,0 4px 14px #000;transform:translate(-50%,0);transition:transform .95s ease-out,opacity .95s ease-out}.dmgNum.hero{color:#ff9a8a;font-size:20px}.dmgNum.focus{color:#bfeaff}.dmgNum.weak{color:#ffd66e;font-size:30px;text-shadow:0 2px 0 #8e1f12,0 0 18px #ffb03a,0 4px 14px #000}#gWeak{background:#8e1f12;border:1px solid #ffd66e;border-radius:12px;padding:1px 6px;font-size:11px}
-#questHud{position:fixed;top:126px;left:12px;z-index:4;display:none;max-width:calc(100vw - 24px);color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:16px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none}#interactBtn{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 16px;background:linear-gradient(180deg,#2e7a6a,#174f45);border:2px solid #ffd66e;color:#fff;font-size:15px;box-shadow:0 8px 24px #000a}#runBtn{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 14px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;font-size:14px}body.explore #hint,body.explore #comboHud{display:none!important}body.explore #questHud{top:96px;max-width:62vw;background:#1c102ab8}body.explore #exploreBtn{top:96px}body.explore #exploreHint{background:#1c102a80;border-color:#ffd66e33;font-size:11px}body.explore #pad button{background:#1c102ab8}body.explore #hHp{background:#1c102ab8}</style></head><body>
+#questHud{position:fixed;top:126px;left:12px;z-index:4;display:none;max-width:calc(100vw - 24px);color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:16px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none}#interactBtn{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 16px;background:linear-gradient(180deg,#2e7a6a,#174f45);border:2px solid #ffd66e;color:#fff;font-size:15px;box-shadow:0 8px 24px #000a}#runBtn{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 14px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;font-size:14px}body.explore #hint,body.explore #comboHud{display:none!important}body.explore #questHud{top:96px;max-width:62vw;background:#1c102ab8}body.explore #exploreBtn{top:96px}body.explore #exploreHint{background:#1c102a80;border-color:#ffd66e33;font-size:11px}body.explore #pad button{background:#1c102ab8}body.explore #hHp{background:#1c102ab8}</style><script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script></head><body>
 <style>
 #orvLoad{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 50% 30%,#3a2a6e 0%,#241a4e 45%,#140f30 100%);color:#ffe9c9;font-family:Georgia,'Times New Roman',serif;pointer-events:none;transition:opacity .45s ease}
 #orvLoad.done{opacity:0}
@@ -941,8 +941,7 @@ function updateGuardianHp(){const n=document.getElementById('gHpNum'),f=document
  f.style.background=guardianHP>bossMax*.55?'linear-gradient(90deg,#37d99a,#a8e063)':guardianHP>bossMax*.25?'linear-gradient(90deg,#e8a63e,#ffd66e)':'linear-gradient(90deg,#d93a2c,#ff7a4d)'}
 function updateHeroHp(){const n=document.getElementById('hHpNum'),f=document.getElementById('hHpFill');if(!n)return;n.textContent=Math.max(0,Math.round(heroHP));f.style.width=Math.max(0,Math.min(100,heroHP/maxHeroHp()*100))+'%';f.style.background=heroHP>55?'linear-gradient(90deg,#ffd66e,#ff9a3c)':heroHP>25?'linear-gradient(90deg,#e8a63e,#ff7a4d)':'linear-gradient(90deg,#d93a2c,#ff5a4d)'}
 function dmgNumber(txt,heroSide=false,focusHit=false){const d=document.createElement('div');d.className='dmgNum'+(heroSide?' hero':'')+(focusHit?' focus':'');d.textContent=txt;d.style.left=(heroSide?22:56)+'%';d.style.top=(heroSide?38:31)+'%';document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='translate(-50%,-64px)';d.style.opacity='0'});setTimeout(()=>d.remove(),1000)}
-function heroHit(dmg){if(heroDown||gKO)return;if(runeShield>0){runeShield=0;dmg=Math.ceil(dmg/2);fbEl.className='good';fbEl.textContent='🔰 Scudo runico! Contrattacco dimezzato a '+dmg+' HP.';updateComboHud()}heroHP=Math.max(0,heroHP-dmg);dmgNumber('−'+dmg,true);heroHitT=1;heroShake=1;shake=Math.max(shake,1.6);updateHeroHp();burst(dust,-2.7,4,4,9);burst(flames,-2.7,4,3,7);
- const fbEl=document.getElementById('feedback');
+function heroHit(dmg){const fbEl=document.getElementById('feedback');if(heroDown||gKO)return;if(runeShield>0){runeShield=0;dmg=Math.ceil(dmg/2);fbEl.className='good';fbEl.textContent='🔰 Scudo runico! Contrattacco dimezzato a '+dmg+' HP.';updateComboHud()}heroHP=Math.max(0,heroHP-dmg);dmgNumber('−'+dmg,true);heroHitT=1;heroShake=1;shake=Math.max(shake,1.6);updateHeroHp();burst(dust,-2.7,4,4,9);burst(flames,-2.7,4,3,7);
  if(heroHP<=0){heroDown=true;losses++;saveProgress();sfx('heroDown');stateEl.textContent='💀 Sei caduto!';fbEl.className='wrong';fbEl.textContent='Sconfitta: il Guardiano vince. Ripara/Reset per la rivincita.';document.getElementById('cast').disabled=true}
  else{sfx('heroHit');stateEl.textContent='🛡 Contrattacco! Eroe −'+dmg+' HP';fbEl.className='wrong';fbEl.textContent='Eroe −'+dmg+' HP · restano '+Math.round(heroHP)+'. Varia combo per chiudere in fretta!'}}
 let bossWeakness='fuoco';const WEAK_ICON={terra:'⛰ terra',pioggia:'🌧 pioggia',fulmine:'⚡ fulmine',fuoco:'🔥 fuoco',gelo:'❄ gelo',vento:'🌪 vento'};
@@ -1174,7 +1173,7 @@ function setExplore(on){exploreMode=on;document.body.classList.toggle('explore',
  stateEl.textContent=on?'🌍 Open world ORVATHIA':'Duello col Guardiano';updateComboHud();updateQuestHud()}
 document.getElementById('exploreBtn').addEventListener('click',()=>{audioInit();setExplore(!exploreMode)});
 document.getElementById('runBtn').addEventListener('click',()=>{runMode=!runMode;document.getElementById('runBtn').textContent=runMode?'🚶 Cammina':'🏃 Corri'});
-document.getElementById('interactBtn').addEventListener('click',()=>{audioInit();if(!nearNpc)return;const n=nearNpc;sfx('complete');document.getElementById('exploreHint').style.display='block';
+document.getElementById('interactBtn').addEventListener('click',()=>{try{audioInit()}catch(e){} if(!nearNpc){let nd=5.2;npcs.forEach(n=>{const dd=Math.hypot(heroPos.x-n.x,heroPos.z-n.z);if(dd<nd){nd=dd;nearNpc=n}})} if(!nearNpc)return;const n=nearNpc;sfx('complete');document.getElementById('exploreHint').style.display='block';
  if(n.name==='Anziana Mira'){if(questStage===0){questStage=1;stateEl.textContent='📜 Quest: 3 frammenti runici';document.getElementById('exploreHint').textContent='💬 Mira: «'+n.line+'»'}
   else if(questStage===1&&shardsFound>=3){questStage=2;heroHP=maxHeroHp();updateHeroHp();gainXp(60,'quest frammenti');stateEl.textContent='✦ Quest completata! +60 XP, HP pieni';document.getElementById('exploreHint').textContent='💬 Mira: «Le rune cantano di nuovo. Il Guardiano ti teme, ora.»';burst(sparks,heroPos.x,heroPos.z,7,16)}
   else if(questStage===1){document.getElementById('exploreHint').textContent='💬 Mira: «Frammenti '+shardsFound+'/3. Segui la bussola, giovane mago.»'}
@@ -1414,7 +1413,7 @@ river.position.x=14.2;river.scale.x=1.25;
 {const css=document.createElement('style');css.textContent='body.explore #questHud{font-size:11px;max-width:50vw}body.explore #state{font-size:11px}body.explore #hHp{transform:scale(.88);transform-origin:top left}';document.head.appendChild(css)}
 
 // v44 verso concept via di mezzo: cielo meno rosa, foschia blu-viola, HUD explore pulita, primo piano meno affollato
-scene.fog.color.setHex(0x5a4a78);scene.fog.near=48;scene.fog.far=165;ren.toneMappingExposure=1.06;
+scene.fog.color.setHex(0x5a4a78);scene.fog.near=72;scene.fog.far=205;ren.toneMappingExposure=1.06;
 {const css=document.createElement('style');css.textContent='body.explore #exploreHint{bottom:calc(150px + env(safe-area-inset-bottom));left:18px;right:18px;font-size:11px;background:#1c102ad9}body.explore #questHud{max-width:56vw}body.explore #state{opacity:.92}';document.head.appendChild(css)}
 lanternStrings.forEach((b,i)=>{if(i%2)b.visible=false});
 godRays.forEach(r=>r.visible=false);
@@ -11121,7 +11120,7 @@ window.__orv138={ready:false,meshes:0,tris:0,error:'',collisions:0,waterBlocks:0
 
  // Carica zona v2
  const loadV2=()=>{
-  const doLoad=()=>new THREE.GLTFLoader().load('assets/orvathia-village-zone-v2.glb',gltf=>{
+  const doLoad=()=>new THREE.GLTFLoader().load('assets/orvathia-village-zone-v12.glb',gltf=>{
    const zone=gltf.scene;zone.name='ORVATHIA_VILLAGE_ZONE_V2';
    zone.traverse(o=>{
     if(!o.isMesh)return;
@@ -11170,7 +11169,7 @@ window.__orv138={ready:false,meshes:0,tris:0,error:'',collisions:0,waterBlocks:0
     cam.position.y+=(ty-cam.position.y)*Math.min(1,dt*9);
     cam.position.z+=(tz-cam.position.z)*Math.min(1,dt*9);
    }
-   if(cam.fov!==68){cam.fov=68;cam.updateProjectionMatrix()}
+   if(cam.fov!==68){cam.fov=66;cam.updateProjectionMatrix()}
    cam.lookAt(heroPos.x+fx*9,gy+1.6,heroPos.z+fz*9);
    if(typeof guardian!=='undefined')guardian.visible=false;
   }else if(typeof guardian!=='undefined')guardian.visible=true;
@@ -11179,4 +11178,1148 @@ window.__orv138={ready:false,meshes:0,tris:0,error:'',collisions:0,waterBlocks:0
  console.log('v138 zona v2 in caricamento',window.__orv138);
 }
 
+
+// ===== v139 GATE: densita' primo villaggio + bordo secondo + 10 NPC + metriche =====
+// Niente cambio motore, niente contenuti fuori gate. Primitive originali +
+// asset CC0 gia' registrati (zona v2/eroe). Soglie in GATE-DUE-SETTIMANE.md.
+document.title='ORVATHIA — Primo Villaggio v139';
+window.__orv139={ready:false,gate:'due-settimane',npc:0,secondVillageEdge:false,
+ frames:[],fpsMedian:0,frameP95:0,loadMs:0,drawCalls:0,triangles:0,
+ saveKey:'orvathia-gate-v139',interruptions:0,tornadoCasts:0,shieldBlocks:0};
+{
+ const t0=performance.now();
+ const L=(c,r=.95)=>new THREE.MeshLambertMaterial({color:c});
+ const B=(c,o=1)=>new THREE.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1,side:THREE.DoubleSide});
+ const surf=(x,z)=>window.__orv134surface?window.__orv134surface(x,z):groundH(x,z);
+ const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+ const root=new THREE.Group();root.name='ORVATHIA_GATE_V139';scene.add(root);
+ const add=(geo,mat,x,z,y=0,ry=0,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,surf(x,z)+y,z);m.rotation.y=ry;m.scale.set(sx,sy,sz);
+  m.castShadow=false;m.receiveShadow=true;root.add(m);return m};
+
+ // --- Densita' finale: fiori/erba istanziati ai bordi sentiero (concept) ---
+ {
+  const d=new THREE.Object3D();
+  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.11,0),
+   new THREE.MeshLambertMaterial({color:0xffffff}),650);
+  const cols=[0xff5a7a,0xffd166,0xffffff,0xb388ff,0xff8c42,0xff6b9d].map(c=>new THREE.Color(c));
+  for(let i=0;i<650;i++){
+   const z=13-rnd(i)*62, side=i%2?1:-1;
+   const x=.2+Math.sin((10-z)*.045)*.8+side*(2.0+rnd(i+900)*4.2);
+   if(x>4.8&&x<11.2){d.position.set(x,-20,z)}
+   else d.position.set(x,surf(x,z)+.28,z);
+   d.rotation.set(0,rnd(i+40)*3,0);const s=.8+rnd(i+80)*1.1;d.scale.set(s,s,s);
+   d.updateMatrix();flowers.setMatrixAt(i,d.matrix);flowers.setColorAt(i,cols[i%cols.length]);
+  }
+  root.add(flowers);
+  const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.13,.75,5),L(0x4e9a3d),900);
+  for(let i=0;i<900;i++){
+   const z=14-rnd(i+2000)*68, side=i%2?1:-1;
+   const x=.2+Math.sin((10-z)*.045)*.8+side*(1.8+rnd(i+2100)*5.5);
+   d.position.set(x,surf(x,z)+.32,z);d.rotation.set((rnd(i)-.5)*.35,rnd(i+9)*3,(rnd(i+3)-.5)*.35);
+   const s=.8+rnd(i+20)*1.5;d.scale.set(s,s,s);d.updateMatrix();grass.setMatrixAt(i,d.matrix);
+  }
+  root.add(grass);
+  const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.42,0),L(0x8b8fa3),90);
+  for(let i=0;i<90;i++){
+   const z=12-rnd(i+3000)*60, side=i%2?1:-1;
+   const x=.2+side*(3+rnd(i+3100)*6);
+   d.position.set(x,surf(x,z)+.18,z);d.rotation.set(rnd(i)*3,rnd(i+1)*3,0);
+   const s=.6+rnd(i+2)*1.3;d.scale.set(s,s*.65,s);d.updateMatrix();rocks.setMatrixAt(i,d.matrix);
+  }
+  root.add(rocks);
+ }
+
+ // --- Lanterne calde, staccionate, barili/casse, alberi cornice ---
+ const wood=L(0x6b4426),warm=B(0xffc46b);
+ for(let i=0;i<9;i++){
+  const z=8-i*7.5,x=.2+Math.sin((10-z)*.045)*.8+(i%2?2.7:-2.7);
+  add(new THREE.CylinderGeometry(.07,.09,2.5,6),wood,x,z,1.25);
+  add(new THREE.BoxGeometry(.34,.42,.34),warm,x,z,2.55);
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(.55,10,8),B(0xffb37a,.20));
+  glow.position.set(x,surf(x,z)+2.55,z);root.add(glow);
+ }
+ for(let i=0;i<14;i++){ // staccionata sinistra primo piano
+  const x=-5.6+i*.02,z=8-i*1.15;
+  add(new THREE.BoxGeometry(.14,1.05,.14),wood,x,z,.52,i*.03);
+  if(i<13)add(new THREE.BoxGeometry(.09,.14,1.25),wood,x,z-.57,.78);
+ }
+ [[-4.8,-10.5],[-4.1,-11.3],[-5.5,-18],[-4.6,-26],[6.8,-13.8]].forEach(([x,z],i)=>{
+  add(new THREE.CylinderGeometry(.42,.46,.95,9),L(0x8a5a30),x,z,.48,i);
+  add(new THREE.TorusGeometry(.44,.045,5,14),L(0x4a3520),x,z,.75).rotation.x=Math.PI/2;
+ });
+ [[-5.8,-13],[-6.4,-20],[7.4,-14.6]].forEach(([x,z],i)=>
+  add(new THREE.BoxGeometry(.85,.85,.85),L(0xa8763e),x,z,.43,i*.5));
+ const tree=(x,z,s=1,pine=false)=>{
+  add(new THREE.CylinderGeometry(.22*s,.34*s,2.2*s,7),wood,x,z,1.1*s);
+  if(pine){add(new THREE.ConeGeometry(1.5*s,4.4*s,8),L(0x1f6b3a),x,z,3.9*s);
+   add(new THREE.ConeGeometry(1.05*s,3.1*s,8),L(0x2a7d46),x,z,5.4*s);}
+  else{add(new THREE.IcosahedronGeometry(1.65*s,1),L(0x3f9e3d),x,z,3.4*s,0,1,.88,1);
+   add(new THREE.IcosahedronGeometry(1.15*s,1),L(0x55b84a),x+.9*s,z+.3,2.8*s);}
+ };
+ tree(-7.2,5.5,1.25);tree(8.6,2.5,1.1);tree(-8.5,-6,1.35,true);
+ tree(17.5,-8,1.3,true);tree(-9,-30,1.2);tree(18,-24,1.15);
+ tree(-7.8,-40,1.4,true);tree(7.2,-34,1.05);
+
+ // Stendardi blu concept su casa e ponte + scintille fiume
+ const banner=(x,y,z,ry=0)=>{const b=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.7),B(0x2456c8));
+  b.position.set(x,y,z);b.rotation.y=ry;root.add(b);
+  const st=new THREE.Mesh(new THREE.OctahedronGeometry(.24,0),B(0xffffff));
+  st.position.set(x,y+.22,z+.07);st.scale.set(1,1.45,.22);root.add(st)};
+ banner(-4.35,surf(-4.35,-9)+3.1,-9,.25);banner(5.2,surf(5.2,-8.4)+2.2,-8.35,0);
+ for(let i=0;i<26;i++){
+  const x=6.0+rnd(i+5000)*3.8,z=-6-rnd(i+5100)*34;
+  const s=add(new THREE.OctahedronGeometry(.13,0),B(0xffffff,.92),x,z,.22);
+  s.scale.y=.35;s.rotation.y=i;
+ }
+
+ // --- Bordo secondo villaggio DIVERSO: pietra scura, tetti teal, arco runico ---
+ {
+  const stone=L(0x4c4a5e),teal=L(0x146b6b),cream=L(0xd8cdb4);
+  const house=(x,z,ry,s=1)=>{
+   const g=new THREE.Group();g.position.set(x,surf(x,z),z);g.rotation.y=ry;root.add(g);
+   const base=new THREE.Mesh(new THREE.BoxGeometry(4.6*s,3.2*s,4*s),cream);base.position.y=1.6*s;g.add(base);
+   const roof=new THREE.Mesh(new THREE.ConeGeometry(3.6*s,2.2*s,4),teal);
+   roof.position.y=4.3*s;roof.rotation.y=Math.PI/4;roof.scale.z=.82;g.add(roof);
+   const door=new THREE.Mesh(new THREE.BoxGeometry(.9*s,1.7*s,.12),wood);
+   door.position.set(0,.85*s,2.05*s);g.add(door);
+   [-1.3,1.3].forEach(off=>{const w=new THREE.Mesh(new THREE.BoxGeometry(.7*s,.8*s,.1),warm);
+    w.position.set(off*s,1.9*s,2.05*s);g.add(w)});
+  };
+  house(23,-40,-.5,1);house(28,-47,-.9,1.15);house(20.5,-50,-.2,.9);
+  // arco ingresso
+  [[19.2,-34],[22.4,-34]].forEach(([x,z])=>add(new THREE.BoxGeometry(.8,4.6,.8),stone,x,z,2.3));
+  add(new THREE.BoxGeometry(4.4,.8,1),stone,20.8,-34,4.9);
+  const gem=add(new THREE.OctahedronGeometry(.42,0),B(0x54e6ff),20.8,-34,4.05);gem.scale.y=1.6;
+  banner(20.8,surf(20.8,-33.4)+3.2,-33.4,0);
+  window.__orv139.secondVillageEdge=true;
+ }
+
+ // --- 10 NPC: 4 esistenti + 6 nuovi nome/ruolo/routine/dialogo ---
+ if(typeof npc==='function'&&typeof npcs!=='undefined'&&npcs.length<10){
+  npc(-6.2,-19.5,0x9a4a6b,'Sarta Ilda','Cucio mantelli per chi attraversa la valle. Il tuo ha bisogno di un bordo oro.');
+  npc(-3.4,-27,0x5a7a2a,'Ortolano Bruno','Le zucche crescono meglio quando il Guardiano dorme.');
+  npc(-7.8,-31,0x7a5aa8,'Maestra Sella','I segni si imparano a memoria: fuori dal duello li studi, dentro li ricordi.');
+  npc(6.9,-20.5,0xb87a2a,'Panettiere Aldo','Pane caldo per i viandanti. Torna dopo la quest, te ne offro uno.');
+  npc(-4.9,-36,0x2a8a7a,'Erborista Vera','L erba vicino al fiume cura le scottature da magia.');
+  npc(20.8,-37.5,0x146b6b,'Custode Rook','Benvenuto al bordo di Pietraverde. Qui le case guardano il fiume, non il tramonto.');
+ }
+ window.__orv139.npc=typeof npcs!=='undefined'?npcs.length:0;
+
+ // --- Eroe: emblema mantello + sciarpa leggibile (dopo caricamento GLB) ---
+ const heroBoost=setInterval(()=>{
+  if(!window.__orv136||!window.__orv136.ready)return;
+  if(hero.getObjectByName('gate139-emblem')){clearInterval(heroBoost);return}
+  const emb=new THREE.Mesh(new THREE.OctahedronGeometry(.13,0),B(0xffd98a));
+  emb.name='gate139-emblem';emb.position.set(0,1.12,.34);emb.scale.set(1,1.5,.3);hero.add(emb);
+  const tail2=new THREE.Mesh(new THREE.ConeGeometry(.11,.85,6),L(0x17a8a4));
+  tail2.name='gate139-scarf';tail2.position.set(-.22,1.18,.30);tail2.rotation.z=.5;hero.add(tail2);
+  if(window.__orv136.crystal)window.__orv136.crystal.scale.set(1.5,2.2,1.5);
+ },400);
+ setTimeout(()=>clearInterval(heroBoost),30000);
+
+ // --- Salvataggio unificato gate: posizione/quest/frammenti/grimorio ---
+ const saveGate=()=>{try{localStorage.setItem(window.__orv139.saveKey,JSON.stringify({
+  x:+heroPos.x.toFixed(2),z:+heroPos.z.toFixed(2),q:questStage,s:shardsFound,
+  xp:typeof xp!=='undefined'?xp:0,combos:typeof comboFound!=='undefined'?[...comboFound]:[],
+  wins:typeof wins!=='undefined'?wins:0,parries:typeof parries!=='undefined'?parries:0}))}catch(e){}};
+ window.__orv139.save=saveGate;
+ try{const sv=JSON.parse(localStorage.getItem(window.__orv139.saveKey)||'null');
+  if(sv&&typeof sv.x==='number'&&!(sv.x===1.2&&sv.z===9.5)){
+   heroPos.x=sv.x;heroPos.z=sv.z;questStage=sv.q|0;shardsFound=Math.min(3,sv.s|0);
+   if(typeof worldShards!=='undefined')worldShards.forEach((sh,i)=>{
+    if(i<shardsFound){sh.taken=true;if(sh.m)sh.m.visible=false;if(sh.spr)sh.spr.visible=false}});
+   window.__orv139.restored=sv;
+  }}catch(e){}
+ setInterval(saveGate,2500);addEventListener('beforeunload',saveGate);
+
+ // --- Grimorio gate: tornado/scudo/interruzione contati e dichiarati ---
+ if(typeof tryParry==='function'){
+  const prevParry=tryParry;
+  tryParry=function(key,btn){const was=parryActive;prevParry(key,btn);
+   if(was&&!parryActive&&gCounterT===0){window.__orv139.interruptions++;
+    const fbEl=document.getElementById('feedback');
+    if(fbEl&&/Parata/.test(fbEl.textContent))fbEl.textContent+=' ⛔ Contrattacco INTERROTTO!';}};
+ }
+ if(typeof heroHit==='function'){
+  const prevHit=heroHit;
+  heroHit=function(dmg){if(typeof runeShield!=='undefined'&&runeShield>0)window.__orv139.shieldBlocks++;prevHit(dmg)};
+ }
+
+ // --- Ricetta fissa magia + distruzione limitata props (originale ORVATHIA) ---
+ window.__orv139.magicRecipe={
+  tornado:{segni:'Vortice→Cerchio→Vortice→Stella',carica:'sigillo cresce, cristallo e scudo se perfetta',
+   animazione:'Throw eroe',viaggio:'colonna vento dal sigillo al Guardiano',
+   impatto:'props/alberi/pezzi tetto volano, detriti orbitano',
+   ambiente:'foglie/polvere, combo materiale',camera:'shake lieve, FOV stabile',
+   suono:'vento procedurale',aftermath:'props a terra rotti, segno scuro temporaneo'},
+  scudo:{segni:'sequenza perfetta senza errori',carica:'Focus+1',animazione:'runa evocata',
+   viaggio:'anello runico attorno eroe',impatto:'contrattacco dimezzato',
+   ambiente:'particelle ciano',camera:'pulse eroe',suono:'complete+hit',
+   aftermath:'scudo consumato, HUD aggiornata'},
+  interruzione:{segni:'sequenza parata mostrata',carica:'prompt rosso timer',
+   animazione:'segni toccati in ordine',viaggio:'danno riflesso al Guardiano',
+   impatto:'contrattacco annullato',ambiente:'scintille',camera:'hop eroe',
+   suono:'parry arpeggio',aftermath:'nessun danno, XP parata'}};
+ const breakables=[];
+ [[-5,-11,'cassa'],[-3.5,-16,'barile'],[5.5,-12,'cassa'],[6.5,-17,'barile'],
+  [-6.5,-18,'tronco'],[4,-9,'pezzo-tetto']].forEach(([x,z,kind],i)=>{
+  const geo=kind==='barile'?new THREE.CylinderGeometry(.45,.5,1,9):
+   kind==='tronco'?new THREE.CylinderGeometry(.28,.36,2.6,7):
+   new THREE.BoxGeometry(1,.8,1);
+  const m=new THREE.Mesh(geo,L(kind==='pezzo-tetto'?0x33507e:0x8a5a30));
+  m.position.set(x,.55,z);m.rotation.y=i*.6;root.add(m);
+  breakables.push({m,kind,home:m.position.clone(),v:new THREE.Vector3(),av:0,broken:false});
+ });
+ const scorch=new THREE.Mesh(new THREE.CircleGeometry(3.4,24),B(0x241428,.38));
+ scorch.rotation.x=-Math.PI/2;scorch.position.set(1,.06,-14);scorch.visible=false;root.add(scorch);
+ window.__orv139.breakables=breakables;
+ const launchProps=power=>{
+  breakables.forEach((b,i)=>{b.broken=true;
+   b.v.set((rnd(i+9000)-.5)*7*power,6+rnd(i+9100)*6*power,(rnd(i+9200)-.5)*7*power);
+   b.av=(rnd(i+9300)-.5)*9;});
+  scorch.visible=true;
+  if(typeof burst==='function'&&typeof leaves!=='undefined')burst(leaves,0,-13,16,12);
+  if(typeof shake!=='undefined')shake=Math.max(shake,.9*power);
+ };
+ let lastProp=performance.now();
+ (function propPhysics(now){const dt=Math.min(.05,(now-lastProp)/1000);lastProp=now;
+  breakables.forEach(b=>{if(!b.broken)return;
+   b.v.y-=16*dt;b.m.position.addScaledVector(b.v,dt);
+   b.m.rotation.x+=b.av*dt;b.m.rotation.z+=b.av*.7*dt;
+   if(b.m.position.y<.45){b.m.position.y=.45;b.v.y*=-.28;b.v.x*=.55;b.v.z*=.55;b.av*=.5;
+    if(Math.abs(b.v.y)<.6)b.v.y=0}});
+  requestAnimationFrame(propPhysics)})(performance.now());
+ if(typeof destroy==='function'){
+  const prevDestroy=destroy;
+  destroy=function(){const kind=typeof spell!=='undefined'?spell.kind:'';
+   if(kind==='vento'){window.__orv139.tornadoCasts++;launchProps(1)}
+   if(kind==='terra')launchProps(.8);
+   prevDestroy();};
+ }
+ window.__orv139.testScene=name=>{
+  if(typeof setExplore==='function'&&exploreMode)setExplore(false);
+  if(name==='tornado'){xp=Math.max(xp,900);chooseSpell(SPELLS.find(s=>s.name==='Vento'))}
+  if(name==='scudo'){xp=Math.max(xp,900);chooseSpell(SPELLS.find(s=>s.name==='Vento'))}
+  if(name==='interruzione')startParry();
+  return window.__orv139.magicRecipe[name]||null;
+ };
+
+ // --- HUD pulita concept + metriche frame ---
+ const css=document.createElement('style');
+ css.textContent='body.explore #hHpBar,body.explore #hHpNum{display:none!important}'+
+  'body.explore #questHud{max-width:46vw!important;font-size:11px;background:#160e2a99!important}'+
+  'body.explore #pad{opacity:.72}body.explore #exploreBtn{opacity:.88}';
+ document.head.appendChild(css);
+ let last=performance.now();
+ (function metrics(now){
+  const dt=now-last;last=now;
+  if(dt>0&&dt<250){const f=window.__orv139.frames;f.push(dt);if(f.length>600)f.shift();
+   if(f.length%30===0){const s=[...f].sort((a,b)=>a-b);
+    window.__orv139.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv139.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1);}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv139.drawCalls=ren.info.render.calls;
+   window.__orv139.triangles=ren.info.render.triangles}
+  requestAnimationFrame(metrics);
+ })(performance.now());
+ // --- Composizione concept: camera piu' larga, eroe basso, ponte/fiume in quadro ---
+ if(!window.__orv139.restored){heroPos.x=1.2;heroPos.z=9.5;camYaw=.02;camPitch=.22}
+ {
+  const river=new THREE.Mesh(new THREE.PlaneGeometry(4.4,46),B(0x1e9be0,.92));
+  river.rotation.x=-Math.PI/2;river.position.set(7.9,.18,-16);root.add(river);
+  for(let i=0;i<18;i++){const s=add(new THREE.OctahedronGeometry(.16,0),B(0xffffff,.95),
+   6.1+rnd(i+7000)*3.6,-4-rnd(i+7100)*26,.34);s.scale.y=.3}
+  // fiori grandi primo piano ai bordi (concept)
+  const d=new THREE.Object3D();
+  const fg=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.17,0),
+   new THREE.MeshLambertMaterial({color:0xffffff}),220);
+  const cols=[0xff5a7a,0xffd166,0xffffff,0xb388ff,0xff8c42].map(c=>new THREE.Color(c));
+  for(let i=0;i<220;i++){const z=13-rnd(i+8000)*30,side=i%2?1:-1;
+   const x=.6+side*(2.4+rnd(i+8100)*3.4);
+   d.position.set(x,surf(x,z)+.34,z);d.rotation.set(0,i,0);
+   const s=1+rnd(i+8200)*1.2;d.scale.set(s,s,s);d.updateMatrix();
+   fg.setMatrixAt(i,d.matrix);fg.setColorAt(i,cols[i%cols.length])}
+  root.add(fg);
+ }
+ const readyCheck=setInterval(()=>{
+  if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+   window.__orv139.ready=true;window.__orv139.loadMs=Math.round(performance.now()-t0);
+   clearInterval(readyCheck);console.log('v139 gate ready',window.__orv139);}
+ },300);
+ console.log('v139 gate in caricamento',window.__orv139);
+}
+
+// ===== v140 GATE: zona Blender v3, eroe/Guardiano, ponte/fiume, magie ricetta =====
+document.title='ORVATHIA — Primo Villaggio v140';
+window.__orv140={ready:false,gate:'due-settimane',version:140,npc:0,quest:'presente',
+ saveKey:'orvathia-gate-v139',saveTests:0,tornadoVisual:false,aftermath:false,
+ fpsMedian:0,frameP95:0,drawCalls:0,triangles:0,loadMs:0};
+{
+ const t0=performance.now();
+ const L=c=>new THREE.MeshLambertMaterial({color:c});
+ const B=(c,o=1)=>new THREE.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1,side:THREE.DoubleSide});
+ const root=new THREE.Group();root.name='ORVATHIA_GATE_V140';scene.add(root);
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=-1.1;heroPos.z=13.5;camYaw=-.04;camPitch=.40}
+ // NPC con corpo: via coni, cilindro mantello + testa + braccia
+ const fixNpcs=setInterval(()=>{
+  if(typeof npcs==='undefined'||npcs.length<10)return;clearInterval(fixNpcs);
+  window.__orv140.npc=npcs.length;
+  npcs.forEach((n,i)=>{
+   if(n.g.getObjectByName('v140-body'))return;
+   n.g.children.slice().forEach(o=>{if(o.geometry&&o.geometry.type==='ConeGeometry')o.visible=false});
+   const col=[0x6b4a8a,0x8a4a2a,0x2a6b8a,0x3d7a4a,0x9a4a6b,0x5a7a2a,0x7a5aa8,0xb87a2a,0x2a8a7a,0x146b6b][i%10];
+   const body=new THREE.Mesh(new THREE.CylinderGeometry(.42,.62,1.55,9),L(col));
+   body.name='v140-body';body.position.y=1.15;n.g.add(body);
+   const belt=new THREE.Mesh(new THREE.TorusGeometry(.5,.07,5,12),L(0xffd98a));
+   belt.rotation.x=Math.PI/2;belt.position.y=1.35;n.g.add(belt);
+   [-1,1].forEach(s=>{const arm=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,.95,6),L(col));
+    arm.position.set(s*.55,1.35,.08);arm.rotation.z=s*.35;n.g.add(arm)});
+   const scarf=new THREE.Mesh(new THREE.TorusGeometry(.34,.11,6,12),L(0x17a8a4));
+   scarf.rotation.x=Math.PI/2;scarf.position.y=2.05;n.g.add(scarf);
+  });
+ },350);setTimeout(()=>clearInterval(fixNpcs),30000);
+ // Eroe leggibile: sciarpa due code, emblema, cristallo protagonista
+ const heroFix=setInterval(()=>{
+  if(!window.__orv136||!window.__orv136.ready)return;clearInterval(heroFix);
+  if(!hero.getObjectByName('v140-scarf1')){
+   [-.2,.2].forEach((x,i)=>{const tail=new THREE.Mesh(new THREE.ConeGeometry(.13,1.05,6),L(0x12b5b0));
+    tail.name='v140-scarf'+(i+1);tail.position.set(x,1.12,.36);tail.rotation.set(.5,0,i?-.55:.55);hero.add(tail)});
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(.3,.09,6,14),L(0x12b5b0));
+   ring.name='v140-scarf-ring';ring.rotation.x=Math.PI/2;ring.position.y=1.48;hero.add(ring);
+   const emb=new THREE.Mesh(new THREE.OctahedronGeometry(.17,0),B(0xffd98a));
+   emb.name='v140-emblem';emb.position.set(0,1.05,.4);emb.scale.set(1,1.6,.3);hero.add(emb);
+  }
+  if(window.__orv136.crystal){window.__orv136.crystal.scale.set(2,3,2);
+   const glow=new THREE.Sprite(new THREE.SpriteMaterial({color:0x54e6ff,transparent:true,opacity:.55,depthWrite:false}));
+   glow.name='v140-crystal-glow';glow.scale.setScalar(1.1);glow.position.copy(window.__orv136.crystal.position);hero.add(glow)}
+ },350);setTimeout(()=>clearInterval(heroFix),30000);
+ // Tornado spettacolare originale: colonna anelli + foglie + aftermath
+ const tornado=new THREE.Group();tornado.name='v140-tornado';tornado.visible=false;root.add(tornado);
+ const rings=[];
+ for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(.7+i*.42,.16,6,22),
+   B(i%2?0xbfefff:0xffffff,.55));r.rotation.x=Math.PI/2;r.position.y=.5+i*.85;tornado.add(r);rings.push(r)}
+ const leafGeo=new THREE.IcosahedronGeometry(.14,0);
+ const leaves140=new THREE.InstancedMesh(leafGeo,new THREE.MeshLambertMaterial({color:0xffffff}),260);
+ const cols=[0x7ed957,0xffd166,0xff8c42,0xffffff].map(c=>new THREE.Color(c));
+ for(let i=0;i<260;i++)leaves140.setColorAt(i,cols[i%4]);
+ tornado.add(leaves140);
+ const scorch=new THREE.Mesh(new THREE.CircleGeometry(4.2,26),B(0x1c1026,.5));
+ scorch.rotation.x=-Math.PI/2;scorch.position.set(1,.09,-14);scorch.visible=false;root.add(scorch);
+ let tornadoT=0;
+ window.__orv140.castTornado=()=>{tornado.position.set(1,0,-14);tornado.visible=true;tornadoT=3.2;
+  window.__orv140.tornadoVisual=true;scorch.visible=true;window.__orv140.aftermath=true;
+  if(window.__orv139&&window.__orv139.breakables)window.__orv139.breakables.forEach((b,i)=>{
+   b.broken=true;b.v.set((i-2.5)*1.6,7+i*.7,(i%3-1)*3);b.av=5+i});
+  if(typeof shake!=='undefined')shake=Math.max(shake,1.1);
+  return {visual:true,aftermath:true,props:window.__orv139?window.__orv139.breakables.length:0}};
+ if(typeof destroy==='function'){const prev=destroy;destroy=function(){
+   if(typeof spell!=='undefined'&&spell.kind==='vento')window.__orv140.castTornado();prev()}}
+ const dummy=new THREE.Object3D();let last=performance.now();const frames=[];
+ (function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length%30===0){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv140.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv140.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv140.drawCalls=ren.info.render.calls;
+   window.__orv140.triangles=ren.info.render.triangles}
+  if(tornado.visible){tornadoT-=dt;tornado.rotation.y+=dt*7;
+   rings.forEach((r,i)=>{r.rotation.z+=dt*(3+i*.4);r.position.x=Math.sin(now/300+i)*.25});
+   for(let i=0;i<260;i++){const a=now/180+i*2.4,h=(i%26)/26*7.6,rad=.6+h*.42;
+    dummy.position.set(Math.cos(a)*rad,.4+h,Math.sin(a)*rad);
+    dummy.rotation.set(a,a*2,0);dummy.updateMatrix();leaves140.setMatrixAt(i,dummy.matrix)}
+   leaves140.instanceMatrix.needsUpdate=true;
+   if(tornadoT<=0)tornado.visible=false}
+  requestAnimationFrame(loop)})(performance.now());
+ // Salvataggio/quest verificabili
+ window.__orv140.saveTest=()=>{if(window.__orv139&&window.__orv139.save)window.__orv139.save();
+  const raw=localStorage.getItem(window.__orv140.saveKey);const sv=raw?JSON.parse(raw):null;
+  const ok=!!sv&&typeof sv.x==='number'&&typeof sv.q==='number'&&typeof sv.s==='number';
+  if(ok)window.__orv140.saveTests++;return {ok,save:sv,tests:window.__orv140.saveTests}};
+ window.__orv140.metrics=()=>({fpsMedian:window.__orv140.fpsMedian,frameP95:window.__orv140.frameP95,
+  drawCalls:window.__orv140.drawCalls,triangles:window.__orv140.triangles,loadMs:window.__orv140.loadMs,
+  npc:window.__orv140.npc,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,note:'emulazione, non telefono reale'});
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv140.ready=true;window.__orv140.loadMs=Math.round(performance.now()-t0);
+  window.__orv140.npc=typeof npcs!=='undefined'?npcs.length:0;clearInterval(ready);
+  console.log('v140 gate ready',window.__orv140)}},300);
+}
+
+// ===== v141 GATE: camera concept bloccata, zona Blender v4 fusa, eroe leggibile =====
+document.title='ORVATHIA — Primo Villaggio v141';
+window.__orv141={ready:false,version:141,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0};
+{
+ const t0=performance.now();
+ // Camera concept: piu' larga e alta (dist 13 vs 8.5), villaggio sinistra e
+ // ponte/fiume destra in quadro; drag yaw/pitch resta libero.
+ cam.fov=55;cam.updateProjectionMatrix();
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=.8;heroPos.z=12;camYaw=-.05;camPitch=.42}
+ // HUD compatta come concept (cuori/minimappa/quest piccole, niente blocchi)
+ const st=document.createElement('style');
+ st.textContent='#questHud{transform:scale(.70);transform-origin:top left;opacity:.92}'
+  +'#minimap{transform:scale(.8);transform-origin:top right}'
+  +'#duelBtn{transform:scale(.85);transform-origin:center right;opacity:.9}';
+ document.head.appendChild(st);
+ // Eroe leggibile trequarti da fermo: rotazione idle verso camera-sinistra,
+ // sciarpa turchese protagonista, cristallo con glow (mantello conservato).
+ let last=performance.now();const frames=[];
+ (function loop141(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length%30===0){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv141.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv141.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv141.drawCalls=ren.info.render.calls;
+   window.__orv141.triangles=ren.info.render.triangles}
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=Math.PI-.95; // trequarti: volto/sciarpa leggibili
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=16;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+3.2+camPitch*dist*.55,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*5.5,gy+1.9,heroPos.z+fz*5.5);
+  }
+  requestAnimationFrame(loop141);
+ })(performance.now());
+ window.__orv141.metrics=()=>({drawCalls:window.__orv141.drawCalls,triangles:window.__orv141.triangles,
+  loadMs:window.__orv141.loadMs,fpsMedian:window.__orv141.fpsMedian,frameP95:window.__orv141.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,note:'emulazione SwiftShader, non telefono reale'});
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv141.ready=true;window.__orv141.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v141 gate ready',window.__orv141)}},300);
+ // PWA: registrazione service worker per misura telefono reale offline
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+
+ const hideStones=setInterval(()=>{let n=0;scene.traverse(o=>{if(o.isInstancedMesh&&(o.count===150||o.count===110)){o.visible=false;n++}});
+  if(n)clearInterval(hideStones)},400);setTimeout(()=>clearInterval(hideStones),20000);
+}
+
+
+// ===== v142 GATE: villaggio intero, ponte/fiume protagonisti, zona v5 =====
+document.title='ORVATHIA — Primo Villaggio v142';
+window.__orv142={ready:false,version:142,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0,saveTests:0,tornadoVisual:false,aftermath:false};
+{
+ const t0=performance.now();
+ cam.fov=64;cam.updateProjectionMatrix();
+ if(scene.fog){scene.fog.near=72;scene.fog.far=205}
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=0;heroPos.z=11;camYaw=0;camPitch=.36}
+ const st=document.createElement('style');
+ st.textContent='#questHud{transform:scale(.62);transform-origin:top left;opacity:.9}'
+  +'#minimap{transform:scale(.72);transform-origin:top right}'
+  +'#duelBtn{transform:scale(.78);transform-origin:center right;opacity:.88}'
+  +'body.explore #pad{opacity:.62}';
+ document.head.appendChild(st);
+ let last=performance.now();const frames=[];
+ (function loop142(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length%30===0){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv142.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv142.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv142.drawCalls=ren.info.render.calls;
+   window.__orv142.triangles=ren.info.render.triangles}
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=Math.PI-.72;
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=19;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+3.0+camPitch*dist*.52,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*7,gy+1.7,heroPos.z+fz*7);
+  }
+  requestAnimationFrame(loop142);
+ })(performance.now());
+ window.__orv142.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv142.saveTests++;return r};
+ window.__orv142.castTornado=()=>{const r=window.__orv140.castTornado();
+  window.__orv142.tornadoVisual=true;window.__orv142.aftermath=true;return r};
+ window.__orv142.metrics=()=>({drawCalls:window.__orv142.drawCalls,triangles:window.__orv142.triangles,
+  loadMs:window.__orv142.loadMs,fpsMedian:window.__orv142.fpsMedian,frameP95:window.__orv142.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,
+  saveTests:window.__orv142.saveTests,tornadoVisual:window.__orv142.tornadoVisual,
+  aftermath:window.__orv142.aftermath,note:'emulazione SwiftShader, non telefono reale'});
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv142.ready=true;window.__orv142.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v142 gate ready',window.__orv142)}},300);
+ const river142=new THREE.Mesh(new THREE.PlaneGeometry(3.6,52),
+  new THREE.MeshBasicMaterial({color:0x1598d8,transparent:true,opacity:.94}));
+ river142.rotation.x=-Math.PI/2;river142.position.set(8.4,.24,-12);scene.add(river142);
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+}
+
+// ===== v143 GATE: fiume protagonista, Guardiano contrasto, eroe volto/sciarpa =====
+document.title='ORVATHIA — Primo Villaggio v143';
+window.__orv143={ready:false,version:143,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0,saveTests:0,tornadoVisual:false,aftermath:false};
+{
+ const t0=performance.now();
+ cam.fov=60;cam.updateProjectionMatrix();
+ if(scene.fog){scene.fog.near=85;scene.fog.far=230}
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=0;heroPos.z=11;camYaw=0;camPitch=.34}
+ // fiume runtime protagonista destra (sopra alveo Blender)
+ const river143=new THREE.Mesh(new THREE.PlaneGeometry(5.2,58),
+  new THREE.MeshBasicMaterial({color:0x0f8fe0,transparent:true,opacity:.96}));
+ river143.rotation.x=-Math.PI/2;river143.rotation.z=.04;river143.position.set(7.7,.34,-10);scene.add(river143);
+ for(let i=0;i<26;i++){const sp=new THREE.Mesh(new THREE.OctahedronGeometry(.16,0),
+   new THREE.MeshBasicMaterial({color:0xd8f4ff}));sp.scale.y=.35;
+   sp.position.set(5.8+Math.random()*3.8,.42,8-Math.random()*44);scene.add(sp)}
+ let last=performance.now();const frames=[];
+ (function loop143(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length%30===0){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv143.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv143.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv143.drawCalls=ren.info.render.calls;
+   window.__orv143.triangles=ren.info.render.triangles}
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=Math.PI-.58;
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17.5;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+2.8+camPitch*dist*.5,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*6.5,gy+1.8,heroPos.z+fz*6.5);
+  }
+  requestAnimationFrame(loop143);
+ })(performance.now());
+ window.__orv143.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv143.saveTests++;return r};
+ window.__orv143.castTornado=()=>{const r=window.__orv140.castTornado();
+  window.__orv143.tornadoVisual=true;window.__orv143.aftermath=true;return r};
+ window.__orv143.metrics=()=>({drawCalls:window.__orv143.drawCalls,triangles:window.__orv143.triangles,
+  loadMs:window.__orv143.loadMs,fpsMedian:window.__orv143.fpsMedian,frameP95:window.__orv143.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,
+  saveTests:window.__orv143.saveTests,tornadoVisual:window.__orv143.tornadoVisual,
+  aftermath:window.__orv143.aftermath,note:'emulazione SwiftShader, non telefono reale'});
+ // overlay metriche per telefono reale: ?metrics=1
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv143.metrics();
+   d.textContent='FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles},500)}
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv143.ready=true;window.__orv143.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v143 gate ready',window.__orv143)}},300);
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+}
+
+// ===== v144 GATE: eroe trequarti volto/sciarpa, ponte/fiume destra, sentiero denso =====
+document.title='ORVATHIA — Primo Villaggio v144';
+window.__orv144={ready:false,version:144,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0,saveTests:0,tornadoVisual:false,aftermath:false};
+{
+ const t0=performance.now();
+ cam.fov=62;cam.updateProjectionMatrix();
+ if(scene.fog){scene.fog.near=90;scene.fog.far=240}
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=1.0;heroPos.z=13.5;camYaw=.16;camPitch=.30}
+ if(typeof ren!=='undefined')ren.toneMappingExposure=1.02;
+ // fiume largo luminoso destra in primo piano
+ const river144=new THREE.Mesh(new THREE.PlaneGeometry(5.6,62),
+  new THREE.MeshBasicMaterial({color:0x0d8fe8,transparent:true,opacity:.97}));
+ river144.rotation.x=-Math.PI/2;river144.rotation.z=.03;river144.position.set(7.6,.40,-8);scene.add(river144);
+ for(let i=0;i<34;i++){const sp=new THREE.Mesh(new THREE.OctahedronGeometry(.17,0),
+   new THREE.MeshBasicMaterial({color:0xe6f7ff}));sp.scale.y=.32;
+   sp.position.set(5.6+((i*37)%40)/10,.50,10-((i*53)%56));scene.add(sp)}
+ // sentiero denso runtime: lastre calde sovrapposte centro, niente puntini
+ {
+  const geo=new THREE.CylinderGeometry(.62,.70,.10,7);
+  const cols=[0xd8bd96,0xc7a87e,0xe4cda8,0xbfa07c];
+  cols.forEach((c,ci)=>{
+   const inst=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:c}),90);
+   const d=new THREE.Object3D();let n=0;
+   for(let i=ci;i<180;i+=4){
+    const z=16-i*.55,x=.1+Math.sin(i*.16)*.55+((i%3)-1)*.78;
+    d.position.set(x,.52,z);d.rotation.y=i*.63;const sc=1.05+((i*11)%10)/22;
+    d.scale.set(sc,1,sc*.82);d.updateMatrix();inst.setMatrixAt(n++,d.matrix);
+   }
+   inst.count=n;inst.receiveShadow=true;scene.add(inst);
+  });
+ }
+ // eroe: mantello blu notte saturo, sciarpa turchese svolazzante, volto profilo
+ const heroFix144=setInterval(()=>{
+  if(!window.__orv136||!window.__orv136.ready||!window.__orv136.ranger)return;
+  clearInterval(heroFix144);
+  const cols={RogueHooded_Head:0x1d3a78,RogueHooded_Body:0x24509e,RogueHooded_Cape:0x1b3570,
+   RogueHooded_ArmLeft:0x1d3a78,RogueHooded_ArmRight:0x1d3a78,
+   RogueHooded_LegLeft:0x182c58,RogueHooded_LegRight:0x182c58};
+  window.__orv136.ranger.traverse(o=>{
+   if(o.isMesh&&cols[o.name]&&o.material&&o.material.color)o.material.color.setHex(cols[o.name]);
+  });
+  if(!hero.getObjectByName('v144-scarf-flow')){
+   const turq=new THREE.MeshBasicMaterial({color:0x18d8e8,side:THREE.DoubleSide});
+   const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,1.50,.10),new THREE.Vector3(-.34,1.46,.24),
+    new THREE.Vector3(-.72,1.32,.44),new THREE.Vector3(-1.05,1.44,.42)]);
+   const flow=new THREE.Mesh(new THREE.TubeGeometry(curve,18,.115,7),turq);
+   flow.name='v144-scarf-flow';flow.scale.z=.55;flow.userData.orv136=true;hero.add(flow);
+   const tip=new THREE.Mesh(new THREE.ConeGeometry(.13,.42,6),turq);
+   tip.name='v144-scarf-tip';tip.position.set(-1.16,1.44,.42);tip.rotation.z=1.45;
+   tip.scale.z=.5;tip.userData.orv136=true;hero.add(tip);
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(.20,.075,7,18),turq);
+   ring.name='v144-scarf-ring';ring.position.set(0,1.50,.02);ring.rotation.x=Math.PI/2.15;
+   ring.userData.orv136=true;hero.add(ring);
+   const emb=new THREE.Mesh(new THREE.OctahedronGeometry(.09,0),
+    new THREE.MeshBasicMaterial({color:0xffd98a}));
+   emb.name='v144-cloak-emblem';emb.position.set(0,1.08,.30);emb.scale.set(1,1.6,.35);
+   emb.userData.orv136=true;hero.add(emb);
+  }
+  scene.traverse(o=>{if(o.isMesh&&/roof/i.test(o.name)&&o.material&&o.material.color){
+   o.material=o.material.clone();o.material.color.setHex(0x2e4d8f);o.material.map=null;o.material.needsUpdate=true}});
+ },300);setTimeout(()=>clearInterval(heroFix144),30000);
+ let last=performance.now();const frames=[];
+ (function loop144(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length>=20){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv144.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv144.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv144.drawCalls=ren.info.render.calls;
+   window.__orv144.triangles=ren.info.render.triangles}
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=-1.02; // trequarti di spalle: volto profilo, sciarpa a sinistra, bastone destra
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+2.6+camPitch*dist*.5,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*6,gy+1.75,heroPos.z+fz*6);
+  }
+  requestAnimationFrame(loop144);
+ })(performance.now());
+ window.__orv144.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv144.saveTests++;return r};
+ window.__orv144.castTornado=()=>{const r=window.__orv140.castTornado();
+  window.__orv144.tornadoVisual=true;window.__orv144.aftermath=true;return r};
+ window.__orv144.metrics=()=>({drawCalls:window.__orv144.drawCalls,triangles:window.__orv144.triangles,
+  loadMs:window.__orv144.loadMs,fpsMedian:window.__orv144.fpsMedian,frameP95:window.__orv144.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,
+  saveTests:window.__orv144.saveTests,tornadoVisual:window.__orv144.tornadoVisual,
+  aftermath:window.__orv144.aftermath,
+  memoryMB:(performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null),
+  note:'emulazione SwiftShader, non telefono reale; ?metrics=1 sul telefono'});
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv144.metrics();
+   d.textContent='FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles+' mem '+(m.memoryMB||'?')+'MB'},500)}
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv144.ready=true;window.__orv144.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v144 gate ready',window.__orv144)}},300);
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+}
+
+// ===== v145 GATE: ponte intero destra, tetti ardesia Blender, eroe trequarti volto/sciarpa =====
+document.title='ORVATHIA — Primo Villaggio v145';
+window.__orv145={ready:false,version:145,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0,saveTests:0,tornadoVisual:false,aftermath:false};
+{
+ const t0=performance.now();
+ cam.fov=66;cam.updateProjectionMatrix();
+ if(scene.fog){scene.fog.near=95;scene.fog.far=250}
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=1.0;heroPos.z=14.5;camYaw=.10;camPitch=.30}
+ if(typeof ren!=='undefined')ren.toneMappingExposure=1.03;
+ // sciarpa turchese piu' grande + occhi luminosi profilo
+ const heroFix145=setInterval(()=>{
+  if(!window.__orv136||!window.__orv136.ready)return;
+  clearInterval(heroFix145);
+  const turq=new THREE.MeshBasicMaterial({color:0x18d8e8,side:THREE.DoubleSide});
+  const old=hero.getObjectByName('v144-scarf-flow');if(old)old.scale.set(1,1,.55);
+  const ring=hero.getObjectByName('v144-scarf-ring');if(ring)ring.scale.set(1.3,1.3,1.3);
+  if(!hero.getObjectByName('v145-scarf2')){
+   const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.1,1.48,.16),new THREE.Vector3(-.55,1.34,.40),
+    new THREE.Vector3(-.95,1.18,.52),new THREE.Vector3(-1.28,1.30,.48)]);
+   const flow=new THREE.Mesh(new THREE.TubeGeometry(curve,18,.085,7),turq);
+   flow.name='v145-scarf2';flow.scale.z=.55;flow.userData.orv136=true;hero.add(flow);
+  }
+ },300);setTimeout(()=>clearInterval(heroFix145),30000);
+ let last=performance.now();const frames=[];
+ (function loop145(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length>=20){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv145.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv145.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv145.drawCalls=ren.info.render.calls;
+   window.__orv145.triangles=ren.info.render.triangles}
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=2.60; // trequarti: profilo volto + sciarpa
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=19.5;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+2.6+camPitch*dist*.5,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*6,gy+1.75,heroPos.z+fz*6);
+  }
+  requestAnimationFrame(loop145);
+ })(performance.now());
+ window.__orv145.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv145.saveTests++;return r};
+ window.__orv145.castTornado=()=>{const r=window.__orv140.castTornado();
+  window.__orv145.tornadoVisual=true;window.__orv145.aftermath=true;return r};
+ window.__orv145.metrics=()=>({drawCalls:window.__orv145.drawCalls,triangles:window.__orv145.triangles,
+  loadMs:window.__orv145.loadMs,fpsMedian:window.__orv145.fpsMedian,frameP95:window.__orv145.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,
+  saveTests:window.__orv145.saveTests,tornadoVisual:window.__orv145.tornadoVisual,
+  aftermath:window.__orv145.aftermath,
+  memoryMB:(performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null),
+  note:'emulazione SwiftShader, non telefono reale; ?metrics=1 sul telefono'});
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv145.metrics();
+   d.textContent='FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles+' mem '+(m.memoryMB||'?')+'MB'},500)}
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv145.ready=true;window.__orv145.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v145 gate ready',window.__orv145)}},300);
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+}
+
+// ===== v147 GATE: ponte intero, ardesia stabile, volto eroe, regole magie+fisica =====
+document.title='ORVATHIA — Primo Villaggio v147';
+window.__orv147={ready:false,version:147,drawCalls:0,triangles:0,loadMs:0,fpsMedian:0,frameP95:0,saveTests:0,webgpu:!!navigator.gpu,renderer:'WebGL (Three r128), WebGPU solo rilevato'};
+{
+ const t0=performance.now();
+ cam.fov=68;cam.updateProjectionMatrix();
+ if(scene.fog){scene.fog.near=95;scene.fog.far=250}
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=.6;heroPos.z=14.5;camYaw=.10;camPitch=.30}
+ if(typeof ren!=='undefined')ren.toneMappingExposure=1.04;
+ // --- fisica originale: pezzi rigidi, saldature materiale, dormienti, limiti ---
+ const MAT={stone:{mass:4,friction:.75,threshold:4,color:0x9aa3ad},wood:{mass:1,friction:.55,threshold:6,color:0x8a5a33},tile:{mass:1.6,friction:.45,threshold:5,color:0x35507e}};
+ const pieces=[],welds=[];const physGroup=new THREE.Group();scene.add(physGroup);
+ function piece(mat,x,y,z,sx,sy,sz){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshLambertMaterial({color:MAT[mat].color}));
+  m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;physGroup.add(m);
+  const pc={mesh:m,mat,mass:MAT[mat].mass,friction:MAT[mat].friction,home:m.position.clone(),v:new THREE.Vector3(),av:new THREE.Vector3(),awake:false,restY:y};
+  pieces.push(pc);return pc}
+ // muro rovina a file sfalsate vicino ponte: pietre, travi, tegole
+ for(let row=0;row<3;row++)for(let i=0;i<4;i++)
+  piece('stone',3.55+i*.62+(row%2)*.3,.35+row*.52,9.6,.58,.48,.5);
+ for(let i=0;i<4;i++)piece('wood',3.7+i*.62,1.95,9.6,.58,.22,.42);
+ for(let i=0;i<4;i++)piece('tile',3.7+i*.62,2.22,9.6,.6,.16,.62);
+ // saldature tra pezzi vicini, soglia per materiale (assestamento dichiarato)
+ pieces.forEach((a,i)=>pieces.forEach((b,j)=>{if(j>i&&a.home.distanceTo(b.home)<.85)
+  welds.push({a,b,broken:false,strength:Math.min(MAT[a.mat].threshold,MAT[b.mat].threshold)*2.2})}));
+ const crater=new THREE.Mesh(new THREE.CircleGeometry(1.7,24),new THREE.MeshBasicMaterial({color:0x4a3826,transparent:true,opacity:0}));
+ crater.rotation.x=-Math.PI/2;crater.position.set(4.6,.56,9.6);scene.add(crater);
+ const runes=[];for(let i=0;i<2;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.5+i*.55,.035,6,48),
+  new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:0}));
+  r.rotation.x=Math.PI/2;r.position.set(4.6,.60,9.6);scene.add(r);runes.push(r)}
+ let physT=0,activeKind='';
+ function sfxLayers(kind){try{
+   if(typeof tone==='function'){tone(220,.5,'sine',.12,660);setTimeout(()=>tone(440,.7,'triangle',.14,880),180)}
+   if(typeof noiseSfx==='function')setTimeout(()=>noiseSfx(.8,.18,kind==='bolla'?900:2400,'bandpass'),260);
+ }catch(e){}}
+ window.__orvPhys={
+  state:()=>({pieces:pieces.length,welds:welds.length,broken:welds.filter(w=>w.broken).length,
+   awake:pieces.filter(p=>p.awake).length,limit:1000,releaseBatch:150,webgpu:!!navigator.gpu,
+   renderer:'WebGL fallback dichiarato'}),
+  cast:(kind)=>{
+   activeKind=kind;physT=0;sfxLayers(kind);
+   const power=kind==='tornado'?22:kind==='esplosione'?40:kind==='taglio'?30:12;
+   const center=new THREE.Vector3(4.6,1.2,9.6);let broken=0;
+   welds.forEach(w=>{if(w.broken)return;
+     const mid=w.a.home.clone().add(w.b.home).multiplyScalar(.5);
+     const d=mid.distanceTo(center);
+     const cut=kind==='taglio'&&Math.abs(mid.x-4.6)<.35;
+     if(cut||power/(1+d*d*2.2)>w.strength){w.broken=true;broken++}});
+   pieces.forEach(pc=>{const d=pc.home.distanceTo(center);
+     if(d<3.2){pc.awake=true;const dir=pc.home.clone().sub(center).normalize();
+       const f=(kind==='bolla'?2.5:power*.16)/(pc.mass*(1+d));
+       pc.v.add(dir.multiplyScalar(f));pc.v.y+=kind==='bolla'?.6:power*.05/pc.mass;
+       pc.av.set((Math.random()-.5)*3,(Math.random()-.5)*3,(Math.random()-.5)*3)}});
+   crater.material.opacity=kind==='esplosione'?.55:.25;
+   runes.forEach(r=>r.material.opacity=.8);
+   return broken},
+  reset:()=>{pieces.forEach(pc=>{pc.mesh.position.copy(pc.home);pc.mesh.rotation.set(0,0,0);
+    pc.v.set(0,0,0);pc.awake=false});welds.forEach(w=>w.broken=false);
+    crater.material.opacity=0;runes.forEach(r=>r.material.opacity=0);return true}
+ };
+ let last=performance.now();const frames=[];
+ (function loop147(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;physT+=dt;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   if(frames.length>=20){const s=[...frames].sort((a,b)=>a-b);
+    window.__orv147.frameP95=+s[Math.floor(s.length*.95)].toFixed(1);
+    window.__orv147.fpsMedian=+(1000/s[Math.floor(s.length/2)]).toFixed(1)}}
+  if(typeof ren!=='undefined'&&ren.info){window.__orv147.drawCalls=ren.info.render.calls;
+   window.__orv147.triangles=ren.info.render.triangles}
+  // fisica: gravita', attrito, rimbalzo, riaddormentamento dopo quiete
+  pieces.forEach(pc=>{if(!pc.awake)return;
+   pc.v.y-=9.8*dt;pc.mesh.position.addScaledVector(pc.v,dt);
+   pc.mesh.rotation.x+=pc.av.x*dt;pc.mesh.rotation.y+=pc.av.y*dt;pc.mesh.rotation.z+=pc.av.z*dt;
+   const gy=.62;if(pc.mesh.position.y<gy){pc.mesh.position.y=gy;
+     pc.v.y*=-.28;pc.v.x*=(1-pc.friction);pc.v.z*=(1-pc.friction);pc.av.multiplyScalar(.6);
+     if(pc.v.length()<.35){pc.awake=false;pc.v.set(0,0,0)}}});
+  runes.forEach((r,i)=>{r.rotation.z+=dt*(i?-1.4:1.8);
+   if(r.material.opacity>0)r.material.opacity=Math.max(0,r.material.opacity-dt*.25)});
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=.55; // trequarti verso camera: volto/sciarpa leggibili
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=18.5;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   const ty=Math.max(gy+2.6+camPitch*dist*.5,groundH(tx,tz)+2.2);
+   cam.position.set(tx,ty,tz);
+   cam.lookAt(heroPos.x+fx*6,gy+1.75,heroPos.z+fz*6);
+  }
+  requestAnimationFrame(loop147);
+ })(performance.now());
+ window.__orv147.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv147.saveTests++;return r};
+ window.__orv147.castTornado=()=>window.__orvPhys.cast('tornado');
+ window.__orv147.metrics=()=>({drawCalls:window.__orv147.drawCalls,triangles:window.__orv147.triangles,
+  loadMs:window.__orv147.loadMs,fpsMedian:window.__orv147.fpsMedian,frameP95:window.__orv147.frameP95,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,saveTests:window.__orv147.saveTests,
+  phys:window.__orvPhys.state(),webgpu:window.__orv147.webgpu,renderer:window.__orv147.renderer,
+  memoryMB:(performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null),
+  note:'emulazione SwiftShader, non telefono reale; ?metrics=1 sul telefono'});
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv147.metrics();
+   d.textContent='FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles+' mem '+(m.memoryMB||'?')+'MB'},500)}
+ const ready=setInterval(()=>{if(window.__orv138&&window.__orv138.ready&&window.__orv136&&window.__orv136.ready){
+  window.__orv147.ready=true;window.__orv147.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v147 gate ready',window.__orv147)}},300);
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ }
+}
+
+// ===== v148 GATE: volto eroe, ponte/fiume protagonisti, metrics telefono =====
+document.title='ORVATHIA — Primo Villaggio v148';
+window.__orv148={ready:false,version:148,saveTests:0,webgpu:!!navigator.gpu,renderer:'WebGL (Three r128), WebGPU solo rilevato'};
+{
+ const t0=performance.now();cam.fov=72;cam.updateProjectionMatrix();
+ if(!window.__orv139||!window.__orv139.restored){heroPos.x=-.4;heroPos.z=14.8;camYaw=.06;camPitch=.30}
+ // fiume protagonista destra: nastro acqua luminoso con scintille animate
+ const river=new THREE.Mesh(new THREE.PlaneGeometry(3.4,34),new THREE.MeshBasicMaterial({color:0x2e9fd8,transparent:true,opacity:.82}));
+ river.rotation.x=-Math.PI/2;river.position.set(7.4,.58,-2);scene.add(river);
+ const spark=[];for(let i=0;i<26;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(.55,.09),
+  new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:.75}));
+  m.rotation.x=-Math.PI/2;m.position.set(7.6+Math.random()*2,.62,10-Math.random()*26);scene.add(m);spark.push(m)}
+ // ponte leggibile: arco pietra chiara + impalcato sopra fiume destra
+ const arch=new THREE.Mesh(new THREE.TorusGeometry(2.1,.34,8,20,Math.PI),
+  new THREE.MeshLambertMaterial({color:0xcbb894}));arch.position.set(7.4,1.15,-3);scene.add(arch);
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(5.6,.28,2.2),new THREE.MeshLambertMaterial({color:0x9a6a42}));
+ deck.position.set(7.4,2.05,-3);deck.castShadow=true;scene.add(deck);
+ [-1,1].forEach(z=>{const rail=new THREE.Mesh(new THREE.BoxGeometry(5.6,.14,.14),
+  new THREE.MeshLambertMaterial({color:0x6b4423}));rail.position.set(7.4,2.75,-3+z*1.0);scene.add(rail)});
+ let last=performance.now();const frames=[];
+ (function loop148(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift()}
+  spark.forEach((m,i)=>{m.position.z-=dt*1.6;if(m.position.z<-16)m.position.z=11;m.material.opacity=.45+.3*Math.sin(now/300+i)});
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   if(!moving)hero.rotation.y=3.65; // trequarti: volto verso camera
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17.5;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   cam.position.set(tx,Math.max(gy+3+camPitch*dist*.5,groundH(tx,tz)+2.4),tz);
+   cam.lookAt(heroPos.x+1.4+fx*6,gy+1.8,heroPos.z+fz*6); // asimmetrica: ponte/fiume in quadro
+  }
+  requestAnimationFrame(loop148)})(performance.now());
+ window.__orv148.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv148.saveTests++;return r};
+ window.__orv148.metrics=()=>{const s=[...frames].sort((a,b)=>a-b);return{
+  drawCalls:ren.info.render.calls,triangles:ren.info.render.triangles,loadMs:window.__orv148.loadMs||0,
+  fpsMedian:s.length?+(1000/s[Math.floor(s.length/2)]).toFixed(1):0,
+  frameP95:s.length?+s[Math.floor(s.length*.95)].toFixed(1):0,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,saveTests:window.__orv148.saveTests,
+  phys:window.__orvPhys.state(),webgpu:window.__orv148.webgpu,renderer:window.__orv148.renderer,
+  memoryMB:(performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null),
+  note:'emulazione SwiftShader, non telefono reale; ?metrics=1 sul telefono'}};
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:100;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv148.metrics();
+   d.textContent='v148 FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles+' mem '+(m.memoryMB||'?')+'MB'},500)}
+ const ready=setInterval(()=>{if(window.__orv147&&window.__orv147.ready){
+  window.__orv148.ready=true;window.__orv148.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v148 gate ready')}},300);
+}
+// ===== v151 GATE: volto Mage vero, ponte/fiume Blender v11, sistema magie comune =====
+document.title='ORVATHIA — Primo Villaggio v151';
+window.__orv151={ready:false,version:151,saveTests:0,mage:false,face:true,webgpu:!!navigator.gpu,
+ renderer:'WebGL (Three r128), WebGPU solo rilevato',quality:'auto'};
+{
+ const t0=performance.now();
+ // --- Sistema comune magie (regole Giuseppe 19 dic, originale) ---
+ // Pool preallocati: particelle, scie, onde d'urto, luci temporanee,
+ // segni sul terreno, shader riutilizzabili. Fasi: carica, lancio,
+ // viaggio, impatto, residuo. Geometria vera 3D. Mondo reagisce.
+ // Telefono: pool riusati, max 2 luci dinamiche, zero alloc per frame,
+ // qualita bassa/media/alta automatica da FPS.
+ const Q={low:{p:220,trail:24},medium:{p:420,trail:40},high:{p:700,trail:64}};
+ let quality=(navigator.hardwareConcurrency<=4||(navigator.deviceMemory&&navigator.deviceMemory<=4))?'low':'medium';
+ window.__orv151.quality=quality;
+ const MAXP=700;
+ const pGeo=new THREE.BufferGeometry();
+ const pPos=new Float32Array(MAXP*3),pCol=new Float32Array(MAXP*3);
+ pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+ pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+ const pMat=new THREE.PointsMaterial({size:.14,vertexColors:true,transparent:true,opacity:.95,
+  depthWrite:false,blending:THREE.AdditiveBlending});
+ const points=new THREE.Points(pGeo,pMat);points.frustumCulled=false;scene.add(points);
+ const magicRoots=[points];
+ const pool=[];for(let i=0;i<MAXP;i++)pool.push({life:0,max:1,x:0,y:-99,z:0,vx:0,vy:0,vz:0,g:0,r:1,gc:1,b:1,drag:1});
+ let pCursor=0;
+ const tmpC=new THREE.Color();
+ function spawn(x,y,z,vx,vy,vz,life,color,g){
+  const n=Q[quality].p;const p=pool[pCursor%n];pCursor++;
+  p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.life=life;p.max=life;p.g=g||0;p.drag=.98;
+  tmpC.set(color);p.r=tmpC.r;p.gc=tmpC.g;p.b=tmpC.b;
+ }
+ function burst(x,y,z,count,color,speed,life,g){
+  for(let i=0;i<count;i++){const a=Math.random()*6.283,e=Math.random()*1.4-.4,s=speed*(.4+Math.random());
+   spawn(x,y,z,Math.cos(a)*s*Math.cos(e),Math.sin(e)*s+1.2,Math.sin(a)*s*Math.cos(e),
+    life*(.6+Math.random()*.7),color,g)}
+ }
+ // scie luminose: anelli preallocati
+ const trails=[];for(let i=0;i<64;i++){
+  const m=new THREE.Mesh(new THREE.RingGeometry(.16,.24,20),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+  m.visible=false;scene.add(m);magicRoots.push(m);trails.push({m,life:0})}
+ let tCursor=0;
+ function trail(x,y,z,color,scale){
+  const t=trails[tCursor%Q[quality].trail];tCursor++;
+  t.m.position.set(x,y,z);t.m.material.color.set(color);t.m.scale.setScalar(scale||1);
+  t.m.visible=true;t.life=.45;t.m.material.opacity=.8;
+ }
+ // onde d'urto preallocate
+ const shocks=[];for(let i=0;i<8;i++){
+  const m=new THREE.Mesh(new THREE.RingGeometry(.85,1,40),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);magicRoots.push(m);shocks.push({m,life:0,max:1,r:4})}
+ function shock(x,y,z,color,r){
+  const s=shocks.find(s=>s.life<=0)||shocks[0];
+  s.m.position.set(x,y+.08,z);s.m.material.color.set(color);s.life=s.max=.7;s.r=r||4;s.m.visible=true;
+ }
+ // luci temporanee: massimo 2 dinamiche
+ const lights=[new THREE.PointLight(0xffffff,0,14,1.8),new THREE.PointLight(0xffffff,0,14,1.8)];
+ lights.forEach(l=>{scene.add(l);magicRoots.push(l)});let lCursor=0;
+ function flash(x,y,z,color,intensity){
+  const l=lights[lCursor%2];lCursor++;l.position.set(x,y,z);l.color.set(color);l.intensity=intensity||3;
+ }
+ // segni sul terreno preallocati (bruciato/bagnato/gelato/crepa)
+ const marks=[];for(let i=0;i<16;i++){
+  const m=new THREE.Mesh(new THREE.CircleGeometry(1,24),
+   new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);magicRoots.push(m);marks.push({m,life:0})}
+ function mark(x,y,z,color,r,life){
+  const k=marks.find(k=>k.life<=0)||marks[0];
+  k.m.position.set(x,y+.04,z);k.m.material.color.set(color);k.m.scale.setScalar(r||1.6);
+  k.life=life||8;k.m.visible=true;k.m.material.opacity=.55;
+ }
+ // shader riutilizzabile scudo/bolla: fresnel + onde superficie
+ const shieldMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  uniforms:{uT:{value:0},uColor:{value:new THREE.Color(0x38bdf8)},uA:{value:.55}},
+  vertexShader:'varying vec3 vN;varying vec3 vW;uniform float uT;void main(){vN=normalize(normalMatrix*normal);vec3 p=position*(1.0+0.03*sin(uT*6.0+position.y*8.0));vec4 w=modelMatrix*vec4(p,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:'varying vec3 vN;varying vec3 vW;uniform vec3 uColor;uniform float uT;uniform float uA;void main(){vec3 V=normalize(cameraPosition-vW);float f=pow(1.0-abs(dot(V,normalize(vN))),2.2);float w=.5+.5*sin(vW.y*14.0-uT*7.0);gl_FragColor=vec4(uColor*(0.7+f*1.6),uA*(0.25+f+w*0.18));}'});
+ const shield=new THREE.Mesh(new THREE.SphereGeometry(1.25,28,20),shieldMat);
+ shield.visible=false;scene.add(shield);magicRoots.push(shield);
+ // geometrie vere riusate per nucleo/cristalli/anelli
+ const coreGeo=new THREE.SphereGeometry(.32,16,12);
+ const crystalGeo=new THREE.OctahedronGeometry(.5,0);
+ const ringGeo=new THREE.TorusGeometry(.8,.07,8,32);
+ const core=new THREE.Mesh(coreGeo,new THREE.MeshBasicMaterial({color:0xffa63d}));
+ core.visible=false;scene.add(core);magicRoots.push(core);
+ const crystals=[];for(let i=0;i<10;i++){
+  const c=new THREE.Mesh(crystalGeo,new THREE.MeshStandardMaterial({color:0xbfeaff,roughness:.2,flatShading:true,transparent:true,opacity:.92}));
+  c.visible=false;scene.add(c);magicRoots.push(c);crystals.push(c)}
+ const voidRing=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xa78bfa,transparent:true,opacity:.9}));
+ voidRing.visible=false;scene.add(voidRing);magicRoots.push(voidRing);
+ // fulmine: linea spezzata preallocata con ramificazioni
+ const boltGeo=new THREE.BufferGeometry();
+ const boltPos=new Float32Array(3*40);boltGeo.setAttribute('position',new THREE.BufferAttribute(boltPos,3));
+ const bolt=new THREE.Line(boltGeo,new THREE.LineBasicMaterial({color:0xd8f4ff,transparent:true,opacity:0}));
+ bolt.frustumCulled=false;scene.add(bolt);magicRoots.push(bolt);
+ function makeBolt(x,y,z){
+  let px=x,py=y+9,pz=z;const seg=18;
+  for(let i=0;i<seg;i++){const t=i/(seg-1);
+   const nx=x+(Math.random()-.5)*1.2*(1-t),ny=y+9*(1-t),nz=z+(Math.random()-.5)*1.2*(1-t);
+   boltPos.set([px,py,pz,nx,ny,nz],i*6);px=nx;py=ny;pz=nz}
+  for(let i=seg;i<40;i++)boltPos.set([px,py,pz,px+(Math.random()-.5)*3,py-Math.random()*3,pz+(Math.random()-.5)*3],i*6);
+  boltGeo.attributes.position.needsUpdate=true;bolt.material.opacity=1;
+ }
+ const SPELLS={
+  fireball:{color:0xff7a2a,mark:0x1a0d06,react:'burn'},
+  lightning:{color:0xbfeaff,mark:0x11131c,react:'shock'},
+  watershield:{color:0x38bdf8,mark:0x0b3a55,react:'wet'},
+  ice:{color:0xbfeaff,mark:0xdff4ff,react:'freeze'},
+  void:{color:0xa78bfa,mark:0x1c1033,react:'pull'},
+  time:{color:0xf5d0fe,mark:0x2a1a3a,react:'slow'},
+  tornado:{color:0xd9f99d,mark:0x243012,react:'push'}
+ };
+ let castState=null;const phaseLog=[];
+ function cast(name,tx,tz){
+  const sp=SPELLS[name]||SPELLS.fireball;
+  const sx=heroPos.x,sy=groundH(heroPos.x,heroPos.z)+1.5,sz=heroPos.z;
+  const gx=(tx===undefined?heroPos.x+3:tx),gz=(tz===undefined?heroPos.z-6:tz);
+  const gy=groundH(gx,gz);
+  castState={name,sp,t:0,phase:'carica',sx,sy,sz,gx,gy,gz,impacted:false};
+  phaseLog.length=0;phaseLog.push('carica');
+  flash(sx,sy,sz,sp.color,2.5);
+  burst(sx,sy,sz,26,sp.color,1.2,.7,-1);
+  if(name==='watershield'){shield.visible=true;shield.position.set(heroPos.x,groundH(heroPos.x,heroPos.z)+1.15,heroPos.z)}
+  if(name==='void'){voidRing.visible=true;voidRing.position.set(gx,gy+1.6,gz)}
+  if(name==='ice'){crystals.forEach((c,i)=>{const a=i/10*6.283;
+   c.position.set(gx+Math.cos(a)*1.3,gy,gz+Math.sin(a)*1.3);c.scale.set(.6,.1,.6);
+   c.rotation.set((Math.random()-.5)*.5,a,(Math.random()-.5)*.5);c.visible=true})}
+  return name;
+ }
+ function reactWorld(cs){
+  // il mondo reagisce: segno, spinta fisica, stato materiale
+  mark(cs.gx,cs.gy,cs.gz,cs.sp.mark,cs.name==='fireball'?2.2:1.7,9);
+  shock(cs.gx,cs.gy,cs.gz,cs.sp.color,cs.name==='void'?5:4);
+  flash(cs.gx,cs.gy+1.4,cs.gz,cs.sp.color,4);
+  burst(cs.gx,cs.gy+.7,cs.gz,60,cs.sp.color,4.5,1.1,5);
+  if(window.__orvPhys&&window.__orvPhys.cast&&(cs.name==='tornado'||cs.name==='fireball'))
+   window.__orvPhys.cast(cs.name==='tornado'?'tornado':'explosion');
+  window.__orv151.lastReact=cs.sp.react;
+ }
+ window.__orvMagic={cast,spells:Object.keys(SPELLS),phaseLog,
+  get quality(){return quality},
+  setQuality(q){if(Q[q]){quality=q;window.__orv151.quality=q}return quality},
+  state:()=>({quality,phase:castState?castState.phase:'pronta',phases:[...phaseLog],
+   pool:Q[quality].p,lights:2,lastReact:window.__orv151.lastReact||null,
+   shield:shield.visible,core:core.visible})};
+ // --- Volto Mage vero (KayKit CC0) al posto del ranger di spalle ---
+ let mage=null,mixer=null,actions={},curAct=null,mageReady=false;
+ const loadMage=()=>{
+  if(typeof THREE.GLTFLoader==='undefined'){setTimeout(loadMage,300);return}
+  const loader=new THREE.GLTFLoader();
+  const load=u=>new Promise((res,rej)=>loader.load(u,res,undefined,rej));
+  Promise.all([load('assets/hero-mage.glb'),load('assets/anim-general.glb'),
+   load('assets/anim-move.glb'),load('assets/spellbook_open.gltf')]).then(([mg,gen,mov,book])=>{
+   mage=mg.scene;
+   const bb=new THREE.Box3().setFromObject(mage);
+   const h=Math.max(.01,bb.max.y-bb.min.y);
+   mage.scale.setScalar(2.45/h);window.__orv151.mageObj=mage;window.__orv151.mageNativeH=+h.toFixed(2);
+   mage.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+    if(o.material){o.material=o.material.clone();o.material.skinning=true}}});
+   // grimorio in mano sinistra
+   let hand=null;mage.traverse(o=>{if(o.name.replace(/[._]/g,'').toLowerCase()==='handslotl')hand=o});
+   if(hand){book.scene.rotation.set(0,Math.PI/2,0);hand.add(book.scene)}
+   scene.add(mage);
+   mixer=new THREE.AnimationMixer(mage);
+   [...gen.animations,...mov.animations].forEach(a=>{actions[a.name]=mixer.clipAction(a)});
+   curAct=actions['Idle_A'];if(curAct)curAct.play();
+   mageReady=true;window.__orv151.mage=true;
+   hero.visible=false; // via ranger/massa blu
+   console.log('v151 Mage vero pronto, altezza nativa',h.toFixed(2));
+  }).catch(e=>{window.__orv151.mageError=String(e&&e.message||e)});
+ };
+ loadMage();
+ // --- loop v151: camera asimmetrica, Mage trequarti volto visibile, magie a fasi ---
+ let last=performance.now();const frames=[];let slowT=0;
+ (function loop150(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(dt>0){frames.push(dt*1000);if(frames.length>600)frames.shift();
+   // qualita automatica telefono: scendi se FPS basso sostenuto
+   if(dt*1000>34){slowT+=dt;if(slowT>3&&quality!=='low'){
+    quality=quality==='high'?'medium':'low';window.__orv151.quality=quality;slowT=0}}
+   else slowT=Math.max(0,slowT-dt)}
+  shieldMat.uniforms.uT.value=now/1000;
+  const keepRoot=scene.getObjectByName('ORVATHIA_PRIMO_VILLAGGIO_V137')||scene;
+  magicRoots.forEach(o=>{if(o.parent!==keepRoot)keepRoot.add(o)});
+  if(mage&&mage.parent!==keepRoot)keepRoot.add(mage);
+  // particelle pool, zero alloc
+  for(let i=0;i<MAXP;i++){const p=pool[i];
+   if(p.life>0){p.life-=dt;p.vy-=p.g*dt;p.vx*=p.drag;p.vz*=p.drag;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.life<=0)p.y=-99}
+   pPos[i*3]=p.x;pPos[i*3+1]=p.y;pPos[i*3+2]=p.z;
+   const f=p.life>0?Math.min(1,p.life/p.max*1.6):0;
+   pCol[i*3]=p.r*f;pCol[i*3+1]=p.gc*f;pCol[i*3+2]=p.b*f}
+  pGeo.attributes.position.needsUpdate=true;pGeo.attributes.color.needsUpdate=true;
+  trails.forEach(t=>{if(t.life>0){t.life-=dt;t.m.material.opacity=Math.max(0,t.life);
+   t.m.lookAt(cam.position);if(t.life<=0)t.m.visible=false}});
+  shocks.forEach(s=>{if(s.life>0){s.life-=dt;const f=1-s.life/s.max;
+   s.m.scale.setScalar(.3+f*s.r);s.m.material.opacity=.85*(1-f);if(s.life<=0)s.m.visible=false}});
+  marks.forEach(k=>{if(k.life>0){k.life-=dt;k.m.material.opacity=Math.min(.55,k.life*.2);
+   if(k.life<=0)k.m.visible=false}});
+  lights.forEach(l=>{l.intensity*=Math.pow(.02,dt)});
+  if(bolt.material.opacity>0)bolt.material.opacity=Math.max(0,bolt.material.opacity-dt*7);
+  // fasi magia
+  if(castState){const cs=castState;cs.t+=dt;
+   const setPhase=p=>{if(cs.phase!==p){cs.phase=p;phaseLog.push(p)}};
+   if(cs.t<.45){setPhase('carica');
+    burst(cs.sx,cs.sy,cs.sz,2,cs.sp.color,.7,.5,-2);
+    if(cs.name==='watershield')shield.scale.setScalar(.4+cs.t*1.4)}
+   else if(cs.t<.65){setPhase('lancio');
+    if(cs.name==='lightning'&&!cs.impacted){makeBolt(cs.gx,cs.gy,cs.gz)}
+    core.visible=cs.name==='fireball'||cs.name==='void';
+    core.material.color.set(cs.sp.color);core.position.set(cs.sx,cs.sy,cs.sz)}
+   else if(cs.t<1.25){setPhase('viaggio');const f=(cs.t-.65)/.6;
+    const x=cs.sx+(cs.gx-cs.sx)*f,z=cs.sz+(cs.gz-cs.sz)*f;
+    const y=cs.sy+(cs.gy+.6-cs.sy)*f+Math.sin(f*Math.PI)*1.6;
+    core.position.set(x,y,z);trail(x,y,z,cs.sp.color,1+f);
+    burst(x,y,z,3,cs.sp.color,.8,.6,1);
+    if(cs.name==='ice')crystals.forEach(c=>{c.scale.y=Math.min(2.2,c.scale.y+dt*4);c.position.y=cs.gy+c.scale.y*.4});
+    if(cs.name==='void'){voidRing.rotation.x+=dt*3;voidRing.rotation.y+=dt*2;
+     burst(cs.gx+(Math.random()-.5)*5,cs.gy+1.5,cs.gz+(Math.random()-.5)*5,2,cs.sp.color,-.5,.7,0)}
+    if(cs.name==='time')trail(cs.sx,cs.sy,cs.sz,0xf5d0fe,1.6)}
+   else if(cs.t<1.6){setPhase('impatto');
+    if(!cs.impacted){cs.impacted=true;core.visible=false;reactWorld(cs);
+     if(cs.name==='lightning')flash(cs.gx,cs.gy+2,cs.gz,0xd8f4ff,6)}}
+   else if(cs.t<4.6){setPhase('residuo');
+    if(Math.random()<.35)burst(cs.gx+(Math.random()-.5)*2,cs.gy+.4,cs.gz+(Math.random()-.5)*2,
+     1,cs.sp.color,.6,1.2,cs.name==='fireball'?-1:2);
+    if(cs.name==='watershield'&&cs.t>3.8)shield.scale.setScalar(Math.max(.01,1-(cs.t-3.8)*1.4))}
+   else{shield.visible=false;voidRing.visible=false;crystals.forEach(c=>c.visible=false);
+    castState=null;phaseLog.push('fine')}
+  }
+  if(typeof exploreMode!=='undefined'&&exploreMode){
+   const moving=Math.hypot(held.x,held.z)>0;
+   const gy=window.__orv134surface?window.__orv134surface(heroPos.x,heroPos.z):groundH(heroPos.x,heroPos.z);
+   if(mage){
+    mage.position.set(heroPos.x,gy+.02,heroPos.z);
+    // trequarti da fermo: volto Mage verso camera; in movimento verso direzione
+    mage.rotation.y=moving?Math.atan2(held.x,held.z)+Math.PI:camYaw+0.55;
+    if(mixer){const want=(typeof mode!=='undefined'&&mode==='casting')?'Throw':
+      moving?(runMode?'Running_A':'Walking_A'):'Idle_A';
+     if(actions[want]&&curAct!==actions[want]){
+      const nx=actions[want];nx.reset();nx.fadeIn(.16);nx.play();
+      if(curAct)curAct.fadeOut(.16);curAct=nx;window.__orv151.anim=want}
+     mixer.update(dt)}
+    if(shield.visible)shield.position.set(heroPos.x,gy+1.15,heroPos.z);
+   }
+   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=14.5;
+   const tx=heroPos.x-fx*dist,tz=heroPos.z-fz*dist;
+   cam.fov=70;cam.updateProjectionMatrix();
+   cam.position.set(tx,Math.max(gy+3+camPitch*dist*.5,groundH(tx,tz)+2.4),tz);
+   cam.lookAt(heroPos.x+1.8+fx*6,gy+1.7,heroPos.z+fz*6);
+  }
+  requestAnimationFrame(loop150);
+ })(performance.now());
+ window.__orv151.saveTest=()=>{const r=window.__orv140.saveTest();if(r.ok)window.__orv151.saveTests++;return r};
+ window.__orv151.metrics=()=>{const s=[...frames].sort((a,b)=>a-b);return{
+  drawCalls:ren.info.render.calls,triangles:ren.info.render.triangles,loadMs:window.__orv151.loadMs||0,
+  fpsMedian:s.length?+(1000/s[Math.floor(s.length/2)]).toFixed(1):0,
+  frameP95:s.length?+s[Math.floor(s.length*.95)].toFixed(1):0,
+  npc:typeof npcs!=='undefined'?npcs.length:0,questStage:typeof questStage!=='undefined'?questStage:null,
+  shards:typeof shardsFound!=='undefined'?shardsFound:null,saveTests:window.__orv151.saveTests,
+  mage:mageReady,quality,magic:window.__orvMagic.state(),
+  phys:window.__orvPhys.state(),webgpu:window.__orv151.webgpu,renderer:window.__orv151.renderer,
+  memoryMB:(performance.memory?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):null),
+  note:'emulazione SwiftShader, non telefono reale; ?metrics=1 sul telefono'}};
+ if(location.search.includes('metrics')){const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:101;background:#000c;color:#9fe8ff;font:12px monospace;padding:6px 8px;border-radius:8px';
+  document.body.appendChild(d);setInterval(()=>{const m=window.__orv151.metrics();
+   d.textContent='v151 FPS '+m.fpsMedian+' p95 '+m.frameP95+'ms load '+m.loadMs+'ms draw '+m.drawCalls+' tri '+m.triangles+' q '+m.quality+' mem '+(m.memoryMB||'?')+'MB'},500)}
+ const ready=setInterval(()=>{if(window.__orv148&&window.__orv148.ready&&mageReady){
+  window.__orv151.ready=true;window.__orv151.loadMs=Math.round(performance.now()-t0);
+  clearInterval(ready);console.log('v151 gate ready, Mage vero + magie comuni')}},300);
+}
 </script></body></html>
