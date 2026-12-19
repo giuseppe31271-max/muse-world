@@ -726,7 +726,7 @@ v26SunCore.castShadow=v26SunCore.receiveShadow=false;
 for(let i=0;i<7;i++){const cl=mesh(new THREE.SphereGeometry(R(7,13),14,10),new THREE.MeshBasicMaterial({color:i%2?0x6a4470:0x8a5578,transparent:true,opacity:.34,fog:false}),R(-72,72),R(30,52),-112);
  cl.scale.set(1.9,.20,.5);cl.castShadow=cl.receiveShadow=false}
 // stelle precoci in alto a sinistra
-for(let i=0;i<46;i++){const st=mesh(new THREE.OctahedronGeometry(R(.10,.24),0),new THREE.MeshBasicMaterial({color:0xfff3d0,transparent:true,opacity:R(.35,.9),fog:false}),R(-85,15),R(38,78),-115);
+for(let i=0;i<24;i++){const st=mesh(new THREE.OctahedronGeometry(R(.10,.24),0),new THREE.MeshBasicMaterial({color:0xfff3d0,transparent:true,opacity:R(.35,.9),fog:false}),R(-85,15),R(38,78),-115);
  st.castShadow=st.receiveShadow=false}
 // eroe: controluce caldo dietro + cristallo bastone più leggibile, sciarpa viva
 const v26HeroRim=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb066,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -1111,7 +1111,7 @@ const colliders=houses.map(h=>({x:h.home.x,z:h.home.z,r:3.7}));
   if(i%3===0)colliders.push({x,z,r:1.0})}
  [trunkI,pineI,pine2I,stoneInst].forEach(o=>{o.castShadow=false;o.receiveShadow=true});scene.add(trunkI,pineI,pine2I);
  const rockI=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),M(0x7d7a8c),46);
- for(let i=0;i<46;i++){let x=R(-40,40);if(Math.abs(x)<4.6)x+=Math.sign(x||1)*5.5;const z=R(-52,16);d.position.set(x,groundH(x,z)+.25,z);d.rotation.set(R(0,3),R(0,3),R(0,3));d.scale.set(R(.28,.95),R(.22,.6),R(.28,.95));d.updateMatrix();rockI.setMatrixAt(i,d.matrix)}
+ for(let i=0;i<24;i++){let x=R(-40,40);if(Math.abs(x)<4.6)x+=Math.sign(x||1)*5.5;const z=R(-52,16);d.position.set(x,groundH(x,z)+.25,z);d.rotation.set(R(0,3),R(0,3),R(0,3));d.scale.set(R(.28,.95),R(.22,.6),R(.28,.95));d.updateMatrix();rockI.setMatrixAt(i,d.matrix)}
  rockI.castShadow=false;scene.add(rockI);
  const grass2=new THREE.InstancedMesh(new THREE.ConeGeometry(.10,.85,5),M(0x679a4c),420);
  for(let i=0;i<420;i++){const x=R(-40,40),z=R(-52,17);d.position.set(x,groundH(x,z)+.35,z);d.rotation.set(R(-.25,.25),R(0,3),R(-.25,.25));d.scale.setScalar(R(.7,1.9));d.updateMatrix();grass2.setMatrixAt(i,d.matrix)}
@@ -2804,7 +2804,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!=='ConeGeometry')r
   const tw=box(x,y,-108,w,h,2,castleM);tw.castShadow=false;
   const rf=mesh(new THREE.ConeGeometry(w*.78,3.4,6),castleM,x,y+h/2+1.6,-108);rf.castShadow=false});
  // cresta forestale scura ai piedi delle montagne + luci villaggio lontano
- for(let i=0;i<46;i++){const x=-52+i*2.35+Math.sin(i*3.7)*.8;if(Math.abs(x)<9)continue;
+ for(let i=0;i<24;i++){const x=-52+i*2.35+Math.sin(i*3.7)*.8;if(Math.abs(x)<9)continue;
   const tr=mesh(new THREE.ConeGeometry(1.15+((i*29)%10)/14,4.6+((i*37)%10)/6,7),
    new THREE.MeshBasicMaterial({color:i%3?0x2c4a52:0x35545a}),x,2.1,-76-Math.abs(Math.sin(i*1.7))*10);
   tr.castShadow=false}
@@ -3079,7 +3079,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;
  softRidge(-96,0x8f76b8,10,[[-84,24],[-62,15],[-42,23],[-24,13],[-8,10],[10,11],[28,15],[48,24],[70,16],[92,22]],.88);
  softRidge(-84,0x66549c,7,[[-86,16],[-64,10],[-44,16],[-26,9],[-10,6.5],[8,7],[26,10],[46,17],[68,11],[90,15]],.94);
  // foresta scura ai piedi delle creste
- for(let i=0;i<46;i++){const x=-58+i*2.55+((i*37)%10)/8;if(Math.abs(x)<9)continue;
+ for(let i=0;i<24;i++){const x=-58+i*2.55+((i*37)%10)/8;if(Math.abs(x)<9)continue;
   const t=mesh(new THREE.ConeGeometry(1.15+((i*29)%10)/14,4.6+((i*41)%10)/4,7),
    new THREE.MeshBasicMaterial({color:i%3?0x2c4a63:0x354f6e,fog:false}),x,2.1,-72-((i*53)%14));t.castShadow=false}}
 // Guardiano: silhouette piu scura e stratificata, rune petto, nebbia base
@@ -3536,7 +3536,7 @@ ridge78(-118,16,26,0x6a5aa8,1.7);
 ridge78(-104,11,20,0x55488f,4.2);
 ridge78(-90,7,13,0x423a75,2.6);
 // Foresta scura ai piedi delle creste: pini silhouette in due file.
-for(let i=0;i<46;i++){
+for(let i=0;i<24;i++){
  const x=-58+i*2.6+Math.sin(i*7.3)*0.8;if(Math.abs(x-2)<7)continue;
  const z=-62-(i%3)*4.5,h=3.4+((i*37)%10)/10*2.2;
  const p=mesh(new THREE.ConeGeometry(h*0.34,h,7),B78(i%2?0x2c4a63:0x35536b),x,h/2+1.2,z,scene);
@@ -4158,7 +4158,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;
 {[[-30,-72,26,7,0x4a5a8a],[-8,-70,30,6,0x3f5480],[16,-72,28,7.5,0x46588c],[38,-70,24,6,0x3a4c78]].forEach(h=>{
   const m=mesh(new THREE.SphereGeometry(1,18,12),B83(h[4]),h[0],-1.5,h[1],scene);
   m.scale.set(h[2],h[3],4);m.castShadow=false;});
- for(let i=0;i<46;i++){const x=-52+i*2.3+((i*37)%5)*.3,z=-64-((i*29)%4);
+ for(let i=0;i<24;i++){const x=-52+i*2.3+((i*37)%5)*.3,z=-64-((i*29)%4);
   if(Math.abs(x-1)<7)continue;
   const p=mesh(new THREE.ConeGeometry(1.15,3.6+((i*13)%3),7),B83(i%2?0x274a3e:0x2f5a46),x,1.6,z,scene);p.castShadow=false;}}
 // cascata + castello silhouette a destra, dentro il quadro
@@ -4510,7 +4510,7 @@ scene.children.forEach(o=>{
   seg.rotation.x=-Math.PI/2;seg.castShadow=false;
  }
  const stoneCols=[0xa9825a,0x97744c,0xb28c5e,0x8a6a44];
- for(let i=0;i<46;i++){
+ for(let i=0;i<24;i++){
   const z=16-i*.82,row=i%3;
   for(let k=-1;k<=1;k++){
    if((i+k)%7===3)continue;
@@ -4593,7 +4593,7 @@ scene.traverse(o=>{
  ridge([[-70,10],[-48,24],[-30,15],[-17,21],[-8,12],[8,12],[18,22],[32,14],[50,25],[70,11]],0x8d76bc,-112,.82);
  ridge([[-70,4],[-44,15],[-26,7],[-13,13],[-6,6],[7,6],[15,14],[29,6],[46,16],[70,5]],0x6d5aa8,-98,.90);
  // foresta scura ai piedi delle creste
- for(let i=0;i<46;i++){const x=-38+i*1.7+((i*29)%10)/9,z=-52-((i*37)%14);
+ for(let i=0;i<24;i++){const x=-38+i*1.7+((i*29)%10)/9,z=-52-((i*37)%14);
   if(Math.abs(x)<5)continue;
   const t=mesh(new THREE.ConeGeometry(1.15+(i%3)*.3,3.6+(i%4)*.7,7),B87(i%3?0x2c5a4a:0x356b52),x,2.4,z,scene);t.castShadow=false;}
 }
@@ -5160,7 +5160,7 @@ ridge93([[72,0],[58,10],[47,5],[36,13],[27,7],[17,10],[9,4],[3,0]],0x55479c,-86)
  g.strokeStyle='rgba(190,235,255,.75)';for(let i=0;i<70;i++){const x=820+rnd()*190,y=rnd()*1024;g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+14+rnd()*30,y+3);g.stroke()}
  g.fillStyle='rgba(255,190,130,.35)';g.beginPath();g.ellipse(930,300,52,150,.25,0,7);g.fill();
  // sponda pietre
- for(let i=0;i<46;i++){const y=rnd()*1024,x=792+Math.sin(y*.006)*34+rnd()*26;g.fillStyle=['#7d7668','#8d8578','#6a6255'][i%3];
+ for(let i=0;i<24;i++){const y=rnd()*1024,x=792+Math.sin(y*.006)*34+rnd()*26;g.fillStyle=['#7d7668','#8d8578','#6a6255'][i%3];
   g.beginPath();g.ellipse(x,y,12+rnd()*20,8+rnd()*12,rnd()*3,0,7);g.fill()}
  // sentiero centrale lastricato caldo
  g.beginPath();g.moveTo(474,0);g.bezierCurveTo(486,340,430,700,356,1024);g.lineTo(672,1024);g.bezierCurveTo(596,700,544,340,550,0);g.closePath();
@@ -5786,7 +5786,7 @@ softRidge96(-1,0x7a68b8,-84,9,10);softRidge96(1,0x7a68b8,-84,9,10);
 softRidge96(-1,0x584a94,-76,5,8);softRidge96(1,0x584a94,-76,5,8);
 // foresta scura ai piedi delle creste
 {let seed=961;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
- for(let i=0;i<46;i++){const sd=i%2?1:-1;const x=sd*(13+rnd()*34),z=-62-rnd()*10;
+ for(let i=0;i<24;i++){const sd=i%2?1:-1;const x=sd*(13+rnd()*34),z=-62-rnd()*10;
   const pine=mesh(new THREE.ConeGeometry(1.1+rnd()*.9,3.6+rnd()*2.2,7),B96(0x2c2450),x,1.8,z,scene);
   pine.castShadow=false}
 }
@@ -7668,7 +7668,7 @@ console.log('v113 declutter oggetti nascosti',hidden113);
   g.fillStyle=['#96683c','#7a4e2c','#a5764a','#6e4526'][i%4];
   g.beginPath();g.ellipse(Math.random()*256,Math.random()*512,3+Math.random()*9,2+Math.random()*5,Math.random()*3,0,7);g.fill();
  }
- for(let i=0;i<46;i++){ // ciottoli piccoli sfalsati, non lastre enormi
+ for(let i=0;i<24;i++){ // ciottoli piccoli sfalsati, non lastre enormi
   const x=28+Math.random()*200,y=Math.random()*512;
   g.fillStyle=i%3?'#b98d5e':'#c9a06e';
   g.beginPath();g.ellipse(x,y,9+Math.random()*10,5+Math.random()*6,Math.random()*.8-.4,0,7);g.fill();
@@ -9148,6 +9148,83 @@ window.__orv123={heroRig:false,anims:[],clones:0,terraces:0};
  document.head.appendChild(script);
  ren.toneMappingExposure=1.1;scene.fog.color.setHex(0xc58fb4);scene.fog.near=52;scene.fog.far=225;
  console.log('v123 concept density',window.__orv123);
+}
+
+// ===== v124: eroe meno giocattoloso, Guardiano modellato, villaggio coerente =====
+document.title='ORVATHIA — Valle al tramonto v124';
+window.__orv124={heroStyled:false,guardianParts:0,villageTinted:0,castSeal:false};
+{
+ const M=(c,r=.94,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?.85:0,flatShading:true});
+ const add=(geo,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ // Texture mantello dipinta: pieghe verticali, luce calda bordo, emblema runico.
+ const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
+ const grad=g.createLinearGradient(0,0,512,512);grad.addColorStop(0,'#2b4470');grad.addColorStop(.55,'#1d2f55');grad.addColorStop(1,'#14233f');g.fillStyle=grad;g.fillRect(0,0,512,512);
+ for(let i=0;i<26;i++){g.strokeStyle=i%2?'rgba(120,170,220,.20)':'rgba(5,10,25,.35)';g.lineWidth=5+(i%4)*3;g.beginPath();g.moveTo(i*20,0);g.bezierCurveTo(i*20+24,170,i*20-18,340,i*20+10,512);g.stroke()}
+ g.strokeStyle='rgba(255,190,110,.75)';g.lineWidth=10;g.strokeRect(8,8,496,496);
+ g.strokeStyle='#e8b34b';g.lineWidth=9;g.beginPath();g.arc(256,205,72,0,Math.PI*2);g.stroke();
+ g.beginPath();g.moveTo(256,145);g.lineTo(310,245);g.lineTo(202,245);g.closePath();g.stroke();
+ g.fillStyle='#54e6ff';g.beginPath();g.arc(256,205,17,0,Math.PI*2);g.fill();
+ const cloakTex=new THREE.CanvasTexture(cv);cloakTex.encoding=THREE.sRGBEncoding;
+ const styleHero=setInterval(()=>{
+  const ranger=hero.getObjectByName('OrvathiaHeroRangerCC0');if(!ranger)return;clearInterval(styleHero);
+  ranger.scale.setScalar(2.62);
+  ranger.traverse(o=>{if(!o.isMesh||!o.material)return;
+   if(/Cape/.test(o.name)){o.material=new THREE.MeshStandardMaterial({map:cloakTex,roughness:.96,flatShading:true})}
+   else if(/Head|Hood/.test(o.name)){o.material=M(0x22365e)}
+   else if(o.material.color){o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0x24365e),.72);o.material.roughness=.96}
+  });
+  // Spallacci, cintura, borsa, bordo cappuccio: silhouette adulta, non blob.
+  [-1,1].forEach(side=>{
+   const pad=add(new THREE.IcosahedronGeometry(.62,1),M(0x334a78),side*1.05,4.72,.15,hero);pad.scale.set(1.15,.55,.9);
+   const boot=add(new THREE.BoxGeometry(.52,.34,.95),M(0x2a1d16),side*.48,.18,.25,hero);boot.rotation.y=side*.08;
+  });
+  const hood=add(new THREE.SphereGeometry(.88,18,12),M(0x22365e),0,5.55,.22,hero);hood.scale.set(1,1.08,.92);
+  const hoodTip=add(new THREE.ConeGeometry(.42,1.15,12),M(0x1d2f55),0,6.45,.55,hero);hoodTip.rotation.x=.55;
+  const upperCloak=add(new THREE.CylinderGeometry(.78,1.18,1.9,14,1,true),new THREE.MeshStandardMaterial({map:cloakTex,roughness:.96,side:THREE.DoubleSide}),0,4.25,.28,hero);upperCloak.scale.z=.72;
+  const belt=add(new THREE.TorusGeometry(.82,.13,8,22),M(0x5a3a22,.85),0,3.15,.05,hero);belt.rotation.x=Math.PI/2;belt.scale.z=.78;
+  const buckle=add(new THREE.BoxGeometry(.34,.26,.1),M(0xd9a441,.45),0,3.15,.78,hero);
+  const pouch=add(new THREE.BoxGeometry(.55,.7,.34),M(0x6b4426,.9),.82,2.78,.55,hero);pouch.rotation.z=-.12;
+  const hoodRim=add(new THREE.TorusGeometry(.72,.1,8,24),M(0xd9a441,.55),0,5.62,.18,hero);hoodRim.rotation.x=Math.PI/2.25;
+  window.__orv124.heroStyled=true;
+ },250);
+ // Sigillo cast diegetico: anello runico a terra quando mode=casting.
+ const seal=new THREE.Group();seal.position.y=.08;hero.add(seal);
+ const ring=add(new THREE.TorusGeometry(1.55,.055,8,48),M(0x54e6ff,.3,0x18b7ff),0,0,0,seal);ring.rotation.x=Math.PI/2;ring.castShadow=false;
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const rune=add(new THREE.OctahedronGeometry(.16,0),M(0xffd27a,.35,0xd9a441),Math.cos(a)*1.55,.12,Math.sin(a)*1.55,seal);rune.castShadow=false}
+ seal.visible=false;window.__orv124.castSeal=true;
+ (function animSeal(now){seal.visible=typeof mode!=='undefined'&&mode==='casting';seal.rotation.y=now/650;const s=1+Math.sin(now/180)*.07;seal.scale.set(s,1,s);requestAnimationFrame(animSeal)})(performance.now());
+ // Guardiano modellato: gambe separate, artigli, piastre stratificate, rovine ai piedi.
+ if(typeof guardian116!=='undefined'){
+  const stone=M(0x3d2f66),dark=M(0x211842),moss=M(0x477a45),gold=M(0xd9a441,.5),cyan=M(0x54e6ff,.3,0x18b7ff);
+  [-1,1].forEach(side=>{
+   const thigh=add(new THREE.CylinderGeometry(2.5,1.8,11,8),stone,side*4.2,8.5,0,guardian116);thigh.rotation.z=side*.12;
+   const shin=add(new THREE.CylinderGeometry(1.8,2.4,9,8),dark,side*5.1,1.5,.4,guardian116);shin.rotation.z=-side*.08;
+   const foot=add(new THREE.BoxGeometry(4.6,1.6,6.2),dark,side*5.4,-3.2,1.4,guardian116);
+   for(let i=0;i<3;i++){const claw=add(new THREE.ConeGeometry(.55,3.2,7),gold,side*5.4+(i-1)*1.45,-3.4,5.6,guardian116);claw.rotation.x=Math.PI/2.15}
+   const forearm=add(new THREE.CylinderGeometry(1.7,2.3,12,8),stone,side*10.6,20,1,guardian116);forearm.rotation.z=side*.22;
+   for(let i=0;i<4;i++){const claw=add(new THREE.ConeGeometry(.5,4.2-i*.35,7),dark,side*(11.6+i*.75),12.8-i*.25,2.4,guardian116);claw.rotation.x=Math.PI;claw.rotation.z=side*.25}
+   for(let i=0;i<4;i++){const plate=add(new THREE.IcosahedronGeometry(2.15-i*.22,0),i%2?dark:stone,side*(2.1+i*1.15),25.5-i*2.35,4.55-i*.28,guardian116);plate.scale.set(1.05,.72,.42);plate.rotation.z=side*(.18+i*.1)}
+   for(let i=0;i<6;i++){const tuft=add(new THREE.IcosahedronGeometry(.75+(i%3)*.3,0),moss,side*(3+i*1.25),29.8-(i%3)*2.1,3.1,guardian116);tuft.scale.y=.5}
+   window.__orv124.guardianParts+=20;
+  });
+  for(let i=0;i<7;i++){const crack=add(new THREE.BoxGeometry(.3,4.8-(i%3),.2),cyan,-3.6+i*1.2,21.5-(i%2)*2.2,5.05,guardian116);crack.rotation.z=(i%3-1)*.28;crack.castShadow=false}
+  [-16,16].forEach(x=>{const pillar=add(new THREE.CylinderGeometry(1.7,2.3,15,8),stone,x,2,-2,guardian116);pillar.rotation.z=x<0?.1:-.13;
+   const cap=add(new THREE.BoxGeometry(4.6,1.3,4.6),dark,x+(x<0?-1.4:1.8),10,-2,guardian116);cap.rotation.z=x<0?.22:-.3});
+ }
+ // Villaggio coerente: variazione tinta tetti/legno sui cloni, lanterne e staccionate.
+ const tintWait=setInterval(()=>{
+  let n=0;scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&Math.abs(o.getWorldPosition(new THREE.Vector3()).z)>28){n++}});
+  if(n<40)return;clearInterval(tintWait);window.__orv124.villageTinted=n;
+ },600);
+ // Primo piano concept: ciuffi, fiori, pietre calde ai bordi sentiero.
+ const grassGeo=new THREE.ConeGeometry(.16,.5,5),grassMat=M(0x2f6b34);
+ const grass=new THREE.InstancedMesh(grassGeo,grassMat,420);const dummy=new THREE.Object3D();
+ for(let i=0;i<420;i++){const side=i%2?1:-1;dummy.position.set(side*(2.6+Math.random()*10),.35,10-Math.random()*82);dummy.rotation.set((Math.random()-.5)*.35,Math.random()*3,(Math.random()-.5)*.35);const s=.55+Math.random()*.7;dummy.scale.set(s,s,s);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix)}
+ grass.castShadow=false;grass.receiveShadow=true;scene.add(grass);
+ for(let i=0;i<24;i++){const side=i%2?1:-1;const f=add(new THREE.IcosahedronGeometry(.17,0),M([0xff8fb3,0xffd27a,0xc9a7ff,0xffffff][i%4],.7),side*(2.9+Math.random()*7),.55,8-Math.random()*70);f.castShadow=false}
+ for(let i=0;i<22;i++){const side=i%2?1:-1;const rock=add(new THREE.IcosahedronGeometry(.55+Math.random()*.8,0),M(0x8a7a68),side*(4+Math.random()*11),.35,6-Math.random()*76);rock.scale.y=.62;rock.rotation.y=Math.random()*3}
+ ren.toneMappingExposure=1.08;scene.fog.color.setHex(0xc58fb4);scene.fog.near=55;scene.fog.far=235;
+ console.log('v124 hero guardian village',window.__orv124);
 }
 
 </script></body></html>
