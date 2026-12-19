@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v109</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v110</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -7168,5 +7168,288 @@ function anim109(t){
 }
 requestAnimationFrame(anim109);
 addEventListener('pagehide',saveZone109);
+
+// ===== v110 strutturale: meno oggetti, piu qualita =====
+// Direzione Giuseppe 19 dic: declutter, pochi elementi forti, eroe/Guardiano
+// volumetrici, asset coerenti, niente nuove magie/contenuti.
+// Mantenuti: feedback diegetico + stato persistente v109, mini-loading v97 reale.
+// Principi originali nostri, mai copie/IP.
+scene.updateMatrixWorld(true);
+const B110=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T110=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S110=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,flatShading:true,...o});
+ren.domElement.style.filter='saturate(1.22) contrast(1.10) brightness(1.01) sepia(.08)';
+
+// ---------- 1) DECLUTTER VERO: via strati accumulati, restano pochi elementi forti ----------
+let hidden110=0;
+function hide110(o){if(o&&o.visible!==false){o.visible=false;hidden110++}}
+// fiori a pois, motes, uccelli, stendardi, carretta: rumore visivo
+hide110(typeof flowerInst!=='undefined'?flowerInst:null);
+hide110(typeof magicMotes!=='undefined'?magicMotes:null);
+if(typeof birds!=='undefined')birds.forEach(hide110);
+if(typeof banners!=='undefined')banners.forEach(hide110);
+hide110(typeof cart!=='undefined'?cart:null);
+if(typeof grassInst!=='undefined'&&grassInst.count)grassInst.count=Math.floor(grassInst.count*.45);
+// case: restano 5 cottage coerenti, via quelle che affollano bordi/primo piano
+if(typeof houses!=='undefined')[6,7,8].forEach(i=>{if(houses[i])hide110(houses[i].g)});
+// alberi: via quelli che chiudono il corridoio visivo ai bordi
+if(typeof trees!=='undefined')[1,5,7,10].forEach(i=>{if(trees[i]&&trees[i].g&&!trees[i].noGrow)hide110(trees[i].g)});
+// nuvole vecchie a blob: spente, restano le bande drammatiche
+if(typeof clouds!=='undefined')clouds.forEach(hide110);
+// piccoli oggetti chiari/pois nel corridoio sentiero e ai lati bassi
+{
+ const heroSet=new Set();hero.traverse(o=>heroSet.add(o.uuid));
+ const wp=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(!o.isMesh||heroSet.has(o.uuid)||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(wp.z<-2||wp.z>16||Math.abs(wp.x)>8||wp.y>2.2)return;
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const pale=(c.r>.72&&c.g>.62&&c.b>.55)||(c.r>.7&&c.g>.35&&c.g<.75&&c.b>.5);
+  if(r<.55&&pale)hide110(o);
+ });
+}
+
+// piastre pallide sul Guardiano lontano + blob verdi primo piano
+{
+ const wp=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(!o.isMesh||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const palePlate=wp.z<-40&&wp.z>-75&&Math.abs(wp.x)<13&&wp.y>3&&wp.y<20&&r>.42&&c.r>.48&&c.g>.45&&c.b>.42;
+  const greenBlob=wp.z>-2&&wp.z<15&&Math.abs(wp.x)>2.1&&Math.abs(wp.x)<8.5&&wp.y<2.4&&r<.95&&c.g>c.r*1.25&&c.g>c.b*1.15;
+  const guardianPlate=o.geometry.type==='DodecahedronGeometry'&&wp.z<-52&&wp.z>-64&&Math.abs(wp.x)<6&&wp.y>8&&wp.y<14;
+  if(palePlate||greenBlob||guardianPlate)hide110(o);
+ });
+}
+console.log('v110 declutter oggetti nascosti',hidden110);
+
+// ---------- 2) ASSET COERENTI: cottage/alberi/rocce stessa palette ----------
+if(typeof houses!=='undefined')houses.forEach((h,i)=>{
+ if(!h.g.visible)return;
+ h.g.traverse(o=>{
+  if(!o.isMesh||!o.material||!o.material.color)return;
+  const c=o.material.color;
+  // tetti: blu ardesia o terracotta, niente colori casuali
+  if(c.r>.55&&c.g<.45&&c.b<.4)o.material=S110(i%2?0x9a4a30:0x3d5a8f);
+ });
+});
+// rocce riutilizzabili ai bordi: poche, grandi, stessa pietra viola-grigia
+{
+ const rockMat=S110(0x5a5470),rockMat2=S110(0x6b6484);
+ [[-6.8,4.5,1.15],[6.6,2.5,.95],[-7.4,-6,1.35],[7.2,-11,1.2],[-6.4,-17,1.0],[6.8,-22,1.3]].forEach(([x,z,s],i)=>{
+  const r=mesh(new THREE.DodecahedronGeometry(s,0),i%2?rockMat:rockMat2,x,groundH(x,z)+s*.32,z,scene);
+  r.scale.set(1.25,.72,1);r.rotation.y=i*1.13;r.castShadow=false;
+  const cap=mesh(new THREE.DodecahedronGeometry(s*.55,0),S110(0x7d7694),x+s*.35,groundH(x,z)+s*.78,z-s*.2,scene);
+  cap.scale.set(1.1,.6,1);cap.rotation.y=i*.7;cap.castShadow=false;
+ });
+}
+
+// ---------- 3) EROE VOLUMETRICO: un solo modello pulito, animato ----------
+// Nascondo gli strati accumulati dell'eroe; restano rune orbitanti v109.
+hero.children.slice().forEach(c=>{c.visible=false});
+hero.scale.set(.385,.525,.385);
+if(typeof orbit109!=='undefined')orbit109.forEach(r=>r.visible=true);
+const H110=new THREE.Group();hero.add(H110);
+const navy=B110(0x1d3a78),navyDark=B110(0x12265a),navyLight=B110(0x2c4f96);
+const gold=S110(0xc9a24e,{metalness:.45,roughness:.4});
+const teal=B110(0x0fa8bc),tealDark=B110(0x0a7d92);
+// mantello: lathe con pieghe vere nei vertici (volume, non pannello piatto)
+const cloakPts110=[];
+for(let i=0;i<=10;i++){const t=i/10;cloakPts110.push(new THREE.Vector2(1.78-1.02*Math.pow(t,1.3),t*3.85))}
+const cloakGeo110=new THREE.LatheGeometry(cloakPts110,28);
+{
+ const p=cloakGeo110.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const a=Math.atan2(z,x),t=y/3.85;
+  const fold=1+.075*Math.sin(a*7+1.2)*(1-t*.55)+.04*Math.sin(a*13);
+  p.setX(i,x*fold);p.setZ(i,z*fold*.88);
+ }
+ cloakGeo110.computeVertexNormals();
+}
+const cloak110=mesh(cloakGeo110,navy,0,.18,0,H110);
+// pieghe luce sul dorso (verso camera): strisce volumetriche sottili
+const foldStrips110=[];
+for(let i=-2;i<=2;i++){
+ const a=i*.42;
+ const st=mesh(new THREE.ConeGeometry(.20,3.1,6),i%2?navyLight:navyDark,Math.sin(a)*1.28,1.85,Math.cos(a)*1.02+.18,H110);
+ st.scale.z=.34;st.rotation.set(.10,0,-a*.5);st.castShadow=false;foldStrips110.push(st);
+}
+// orlo oro strappato: torus + punte
+const hem110=mesh(new THREE.TorusGeometry(1.72,.09,8,32),gold,0,.30,0,H110);
+hem110.rotation.x=Math.PI/2;hem110.scale.set(1,.88,1);hem110.castShadow=false;
+for(let i=0;i<9;i++){
+ const a=(i/9)*Math.PI*2;
+ const spike=mesh(new THREE.ConeGeometry(.17,.55,5),navyDark,Math.cos(a)*1.66,.16,Math.sin(a)*1.46,H110);
+ spike.rotation.x=Math.PI;spike.castShadow=false;
+}
+// emblema runico dorato sul dorso
+const emblem110=mesh(new THREE.CircleGeometry(.78,28),
+ new THREE.MeshBasicMaterial({map:sealTex,color:0xffd66e,transparent:true,opacity:.92,depthWrite:false}),
+ 0,2.72,1.34,H110);
+emblem110.castShadow=false;
+const emblemCore110=mesh(new THREE.OctahedronGeometry(.20,0),B110(0x7df3ff),0,2.72,1.42,H110);
+emblemCore110.scale.y=1.6;emblemCore110.castShadow=false;
+// spalle volumetriche + spallacci oro
+[-1,1].forEach(s=>{
+ const sh=mesh(new THREE.SphereGeometry(.78,14,11),navy,s*1.22,3.82,0,H110);
+ sh.scale.set(1.05,.78,.95);
+ const pad=mesh(new THREE.SphereGeometry(.62,12,9),gold,s*1.34,4.02,.05,H110);
+ pad.scale.set(1,.52,.92);pad.castShadow=false;
+});
+// cappuccio volumetrico con punta raccolta
+const hood110=mesh(new THREE.SphereGeometry(1.02,20,16),navy,0,4.62,-.05,H110);
+hood110.scale.set(1,1.16,1.02);
+const hoodRim110=mesh(new THREE.TorusGeometry(.88,.11,9,26),gold,0,4.42,-.55,H110);
+hoodRim110.rotation.x=.42;hoodRim110.castShadow=false;
+const tip110=new THREE.Group();tip110.position.set(-.55,5.55,-.25);H110.add(tip110);
+const tipSeg110=[];
+[[0,0,0,.34,.95,.9],[-.62,.42,0,.26,.85,1.25],[-1.18,.62,0,.18,.75,1.6]].forEach(([x,y,z,r,h,rz])=>{
+ const seg=mesh(new THREE.ConeGeometry(r,h,9),navyDark,x,y,z,tip110);
+ seg.rotation.z=rz;seg.castShadow=false;tipSeg110.push(seg);
+});
+// volto in ombra (davanti, -z) con occhi caldi
+const face110=mesh(new THREE.SphereGeometry(.72,16,13),S110(0x241e36,{roughness:.7}),0,4.48,-.52,H110);
+face110.scale.set(.92,1.05,.8);face110.castShadow=false;
+[-1,1].forEach(s=>{
+ const eye=mesh(new THREE.SphereGeometry(.085,8,8),B110(0xffd66e),s*.27,4.58,-1.16,H110);
+ eye.castShadow=false;
+});
+// sciarpa turchese: collo + due code segmentate animate a onda
+const scarf110=mesh(new THREE.TorusGeometry(.86,.30,11,24),teal,0,3.92,.08,H110);
+scarf110.rotation.x=Math.PI/2-.16;
+const scarfTails110=[];
+[-1,1].forEach((s,ti)=>{
+ const tail=new THREE.Group();tail.position.set(s*.55,3.78,.72);H110.add(tail);
+ const segs=[];
+ for(let i=0;i<5;i++){
+  const seg=mesh(new THREE.BoxGeometry(.40-i*.035,.46,.13),i%2?tealDark:teal,
+   s*i*.16,-i*.46,i*.10,tail);
+  seg.rotation.z=s*.30;seg.castShadow=false;segs.push(seg);
+ }
+ for(let f=0;f<3;f++){
+  const fr=mesh(new THREE.ConeGeometry(.07,.42,5),gold,s*.72+(f-1)*.16,-2.28,.52,tail);
+  fr.rotation.x=Math.PI;fr.castShadow=false;
+ }
+ scarfTails110.push({tail,segs,s,ti});
+});
+// cintura, fibbia, sacca
+const belt110=mesh(new THREE.TorusGeometry(1.34,.16,9,28),S110(0x5a3418),0,2.02,.10,H110);
+belt110.rotation.x=Math.PI/2;belt110.scale.set(1,.86,1);
+const buckle110=box(0,2.02,1.30,.52,.40,.12,gold,H110);buckle110.castShadow=false;
+const pouch110=box(-1.42,1.62,.55,.78,.95,.55,S110(0x7a4a22),H110);
+pouch110.rotation.z=.12;
+const pouchFlap110=box(-1.42,2.08,.82,.82,.30,.14,S110(0x5a3418),H110);
+pouchFlap110.rotation.z=.12;
+const pouchGem110=mesh(new THREE.OctahedronGeometry(.14,0),B110(0x7df3ff),-1.42,1.95,.92,H110);
+pouchGem110.castShadow=false;
+// braccia: sinistra libera, destra pivot per cast con bastone
+const armL110=new THREE.Group();armL110.position.set(-1.35,3.75,.1);H110.add(armL110);
+const armLMesh110=mesh(new THREE.CylinderGeometry(.30,.40,2.15,10),navy,-.28,-.95,0,armL110);
+armLMesh110.rotation.z=.30;
+const cuffL110=mesh(new THREE.TorusGeometry(.40,.10,8,16),gold,-.58,-1.88,0,armL110);
+cuffL110.rotation.x=Math.PI/2;cuffL110.castShadow=false;
+const handL110=mesh(new THREE.SphereGeometry(.36,11,9),S110(0xe8b48c),-.62,-2.12,0,armL110);
+const armR110=new THREE.Group();armR110.position.set(1.35,3.75,.1);H110.add(armR110);
+const armRMesh110=mesh(new THREE.CylinderGeometry(.30,.40,2.15,10),navy,.30,-.95,0,armR110);
+armRMesh110.rotation.z=-.32;
+const cuffR110=mesh(new THREE.TorusGeometry(.40,.10,8,16),gold,.62,-1.88,0,armR110);
+cuffR110.rotation.x=Math.PI/2;cuffR110.castShadow=false;
+const handR110=mesh(new THREE.SphereGeometry(.36,11,9),S110(0xe8b48c),.66,-2.12,0,armR110);
+// bastone protagonista: asta legno, artigli oro, cristallo ciano con alone
+const staff110=new THREE.Group();staff110.position.set(.78,-2.05,.18);staff110.rotation.z=-.07;armR110.add(staff110);
+const pole110=mesh(new THREE.CylinderGeometry(.12,.16,6.1,9),S110(0x5a3a1e),0,2.35,0,staff110);
+const grip110=mesh(new THREE.CylinderGeometry(.17,.17,.95,9),S110(0x3d2812),0,1.15,0,staff110);
+[-1,1].forEach(s=>{
+ const claw=mesh(new THREE.ConeGeometry(.16,1.25,7),gold,s*.44,5.35,0,staff110);
+ claw.rotation.z=-s*.52;claw.castShadow=false;
+ const claw2=mesh(new THREE.ConeGeometry(.12,.85,7),gold,s*.30,5.05,.30,staff110);
+ claw2.rotation.set(.5,0,-s*.35);claw2.castShadow=false;
+});
+const crystal110=mesh(new THREE.OctahedronGeometry(.54,0),B110(0x3fd2f2),0,5.62,0,staff110);
+crystal110.scale.set(.82,1.6,.82);crystal110.castShadow=false;
+const crystalCore110=mesh(new THREE.OctahedronGeometry(.27,0),B110(0xd8f8ff),0,5.62,.20,staff110);
+crystalCore110.scale.set(.8,1.55,.6);crystalCore110.castShadow=false;
+const crystalHalo110=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x7ae2ff,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+crystalHalo110.scale.set(2.7,2.7,1);crystalHalo110.position.set(0,5.62,.3);staff110.add(crystalHalo110);
+const crystalLight110=new THREE.PointLight(0x55c8ff,5,9,1.8);
+crystalLight110.position.set(0,5.62,.6);staff110.add(crystalLight110);
+// stivali scuri con risvolto (sotto il mantello, leggibili in camminata)
+const boots110=[];
+[-1,1].forEach(s=>{
+ const boot=new THREE.Group();boot.position.set(s*.62,.62,.15);H110.add(boot);
+ const leg=mesh(new THREE.CylinderGeometry(.30,.36,.95,9),S110(0x2c3550),0,-.25,0,boot);
+ const cuff=mesh(new THREE.TorusGeometry(.38,.10,8,16),S110(0x4a2f18),0,.18,0,boot);
+ cuff.rotation.x=Math.PI/2;cuff.castShadow=false;
+ const foot=box(0,-.78,-.28,.62,.42,1.15,S110(0x38220f),boot);
+ boots110.push(boot);
+});
+
+// ---------- 4) GUARDIANO ANTICO: meno robot, piu pietra/muschio ----------
+// Duel guardian: materiali pietra, via teal robotico
+if(typeof gBody!=='undefined'&&gBody.material&&gBody.material.color){
+ gBody.material=S110(0x4a4266,{roughness:.95});
+}
+if(typeof bossRobe!=='undefined'&&bossRobe.material){
+ bossRobe.material=S110(0x352c50,{roughness:.97,side:THREE.DoubleSide});
+}
+if(typeof gCore!=='undefined'&&gCore.material&&gCore.material.color){
+ gCore.material=B110(0x7fe8ff);
+}
+// muschio discreto + rampicanti sul Guardiano duello (pochi, grandi)
+if(typeof guardian!=='undefined'){
+ const moss=S110(0x3d6b3a),moss2=S110(0x55883c);
+ [[-1.5,1.15,.9,.62],[1.35,.85,1.0,.52],[-.7,-.4,1.55,.48],[1.7,-1.3,.7,.55]].forEach(([x,y,z,r],i)=>{
+  const m=mesh(new THREE.IcosahedronGeometry(r,1),i%2?moss:moss2,x,y,z,guardian);
+  m.scale.set(1.15,.55,.7);m.castShadow=false;
+ });
+ [-1,1].forEach(s=>{
+  const vine=mesh(new THREE.TorusGeometry(1.55,.09,6,22,Math.PI*.9),moss,s*.9,-.9,.95,guardian);
+  vine.rotation.set(.4,s*.5,s*1.2);vine.castShadow=false;
+ });
+ // piastre di pietra sul petto invece del rombo neon
+ [[-.85,.25],[.85,.25],[0,-.75]].forEach(([x,y])=>{
+  const plate=mesh(new THREE.DodecahedronGeometry(.62,0),S110(0x5a5470),x,y,1.62,guardian);
+  plate.scale.set(1.1,.9,.42);plate.castShadow=false;
+ });
+}
+
+// ---------- 5) ANIMAZIONE: mantello/sciarpa/cast leggibili ----------
+let castK110=0;
+function anim110(t){
+ requestAnimationFrame(anim110);
+ const s=t*.001;
+ const casting=(typeof mode!=='undefined'&&mode==='casting');
+ castK110+=((casting?1:0)-castK110)*.09;
+ const breathe=Math.sin(s*1.9)*.02;
+ cloak110.scale.set(1+breathe+castK110*.10,1-castK110*.04,1+breathe+castK110*.10);
+ cloak110.rotation.y=Math.sin(s*.8)*.03;
+ foldStrips110.forEach((st,i)=>{st.rotation.x=.10+Math.sin(s*2.4+i*1.1)*.05+castK110*.30});
+ tip110.rotation.z=Math.sin(s*2.2)*.10+castK110*.22;
+ scarfTails110.forEach(({tail,segs,s:side,ti})=>{
+  tail.rotation.x=Math.sin(s*2.7+ti*1.6)*.16+castK110*.55;
+  tail.rotation.z=side*(.10+Math.sin(s*2.1+ti)*.08);
+  segs.forEach((seg,i)=>{seg.rotation.x=Math.sin(s*3.1-i*.75+ti*1.6)*.14});
+ });
+ armL110.rotation.z=.12+Math.sin(s*1.9)*.08-castK110*1.55;
+ armL110.rotation.x=Math.sin(s*1.4)*.07-castK110*.4;
+ armR110.rotation.z=-.10+Math.sin(s*1.7)*.06-castK110*1.95;
+ armR110.rotation.x=-castK110*.45;
+ crystal110.rotation.y=s*1.4;
+ crystalHalo110.material.opacity=.45+.16*Math.sin(s*2.6)+castK110*.35;
+ crystalLight110.intensity=5+castK110*9;
+ emblemCore110.rotation.y=s*1.8;
+ const walking=(typeof exploreMode!=='undefined'&&exploreMode&&typeof heroHop!=='undefined'&&heroHop>.05);
+ boots110.forEach((b,i)=>{
+  b.rotation.x=walking?Math.sin(s*7+(i?Math.PI:0))*.45:Math.sin(s*1.9+(i?Math.PI:0))*.04;
+ });
+}
+requestAnimationFrame(anim110);
 
 </script></body></html>
