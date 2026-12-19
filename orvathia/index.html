@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v96</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v97</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -36,6 +36,40 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}#region
 #cast.comboReady{background:linear-gradient(180deg,#ffb03a,#d9552c);box-shadow:0 0 0 2px #ffe9a0,0 0 18px #ffb03acc;animation:comboPulse .55s infinite alternate}@keyframes comboPulse{from{transform:scale(1)}to{transform:scale(1.035)}}
 .dmgNum{position:fixed;z-index:7;pointer-events:none;font-weight:bold;font-size:24px;color:#ffe9a0;text-shadow:0 2px 0 #7a2c12,0 4px 14px #000;transform:translate(-50%,0);transition:transform .95s ease-out,opacity .95s ease-out}.dmgNum.hero{color:#ff9a8a;font-size:20px}.dmgNum.focus{color:#bfeaff}.dmgNum.weak{color:#ffd66e;font-size:30px;text-shadow:0 2px 0 #8e1f12,0 0 18px #ffb03a,0 4px 14px #000}#gWeak{background:#8e1f12;border:1px solid #ffd66e;border-radius:12px;padding:1px 6px;font-size:11px}
 #questHud{position:fixed;top:126px;left:12px;z-index:4;display:none;max-width:calc(100vw - 24px);color:#ffe9c9;background:#1c102acc;border:1px solid #6ee8d988;border-radius:16px;padding:6px 10px;font-size:12px;line-height:1.35;pointer-events:none}#interactBtn{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 16px;background:linear-gradient(180deg,#2e7a6a,#174f45);border:2px solid #ffd66e;color:#fff;font-size:15px;box-shadow:0 8px 24px #000a}#runBtn{position:fixed;left:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;display:none;min-height:52px;padding:8px 14px;background:#1c102ad9;border:1px solid #ffd66e88;color:#ffe9c9;font-size:14px}body.explore #hint,body.explore #comboHud{display:none!important}body.explore #questHud{top:96px;max-width:62vw;background:#1c102ab8}body.explore #exploreBtn{top:96px}body.explore #exploreHint{background:#1c102a80;border-color:#ffd66e33;font-size:11px}body.explore #pad button{background:#1c102ab8}body.explore #hHp{background:#1c102ab8}</style></head><body>
+<style>
+#orvLoad{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 90% at 50% 30%,#3a2a6e 0%,#241a4e 45%,#140f30 100%);color:#ffe9c9;font-family:Georgia,'Times New Roman',serif;pointer-events:none;transition:opacity .45s ease}
+#orvLoad.done{opacity:0}
+#orvLoad.mini{background:radial-gradient(90% 70% at 50% 45%,rgba(36,26,78,.55),rgba(20,15,48,.78));transition:opacity .3s ease}
+#orvSeal{position:relative;width:104px;height:104px}
+#orvSeal .ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(232,197,110,.85);border-top-color:transparent;border-bottom-color:rgba(53,214,245,.8);animation:orvSpin 1.6s linear infinite}
+#orvSeal .ring2{position:absolute;inset:13px;border-radius:50%;border:1.5px dashed rgba(110,232,217,.75);animation:orvSpinR 2.6s linear infinite}
+#orvSeal .core{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);background:linear-gradient(135deg,#7ef0ff,#1aa8c9);box-shadow:0 0 22px #35d6f5aa;animation:orvPulse 1.2s ease-in-out infinite}
+#orvSeal .rune{position:absolute;left:50%;top:50%;font-size:15px;color:#ffd66e;text-shadow:0 0 8px #ffb35e}
+@keyframes orvSpin{to{transform:rotate(360deg)}}
+@keyframes orvSpinR{to{transform:rotate(-360deg)}}
+@keyframes orvPulse{0%,100%{transform:translate(-50%,-50%) rotate(45deg) scale(1)}50%{transform:translate(-50%,-50%) rotate(45deg) scale(1.18)}}
+#orvLoad h1{margin:0;font-size:30px;letter-spacing:.32em;text-indent:.32em;color:#ffe9c9;text-shadow:0 2px 14px #ff9a4e66}
+#orvPhase{font-size:14.5px;color:#cdbcf5;letter-spacing:.06em;min-height:20px;text-align:center;padding:0 24px}
+#orvBar{width:min(240px,62vw);height:7px;border-radius:99px;background:#ffffff22;overflow:hidden;border:1px solid #e8c56e55}
+#orvBar i{display:block;height:100%;width:16%;border-radius:99px;background:linear-gradient(90deg,#35d6f5,#ffd66e);animation:orvFill 2.6s ease-out forwards;transition:width .25s ease}
+@keyframes orvFill{from{width:16%}to{width:74%}}
+#orvTip{font-size:12.5px;color:#a99ad8;font-style:italic;text-align:center;padding:0 34px;max-width:340px;line-height:1.45}
+#orvLoad.mini h1{font-size:19px}
+#orvLoad.mini #orvSeal{width:72px;height:72px}
+#orvLoad.mini #orvTip{display:none}
+</style>
+<div id="orvLoad" aria-hidden="true">
+ <div id="orvSeal"><div class="ring"></div><div class="ring2"></div><div class="core"></div>
+ <span class="rune" style="transform:translate(-50%,-50%) translateY(-62px)">●</span>
+ <span class="rune" style="transform:translate(-50%,-50%) translateX(62px)">▲</span>
+ <span class="rune" style="transform:translate(-50%,-50%) translateY(62px)">■</span>
+ <span class="rune" style="transform:translate(-50%,-50%) translateX(-62px)">★</span></div>
+ <h1>ORVATHIA</h1>
+ <div id="orvPhase">Evoco la valle al tramonto…</div>
+ <div id="orvBar"><i></i></div>
+ <div id="orvTip">I segni della runa vanno ricordati a memoria: il grimorio li mostra solo un istante.</div>
+</div>
+
 <div id="vig"></div><div id="hud"><b>ORVATHIA</b><button id="audioBtn" title="Audio on/off">🔊</button><span id="state">Valle intatta</span></div>
 <div id="hint">Open world · esplora · parla · scopri · duella</div>
 <div id="hHp">🧙 Eroe <span id="hHpBar"><i id="hHpFill"></i></span> <b id="hHpNum">100</b></div><div id="comboHud">✦ Combo 0/13</div><button id="comboBookBtn">📖 Grimorio combo</button><button id="regionBtn" type="button">🌋 Seconda regione</button><button id="exploreBtn" type="button">🌍 Esplora valle</button><div id="questHud"></div><button id="runBtn" type="button">🏃 Corri</button><button id="interactBtn" type="button">💬 Parla</button><div id="exploreHint">🌍 Open world: pad per camminare · trascina sullo schermo per ruotare la camera · parla con gli abitanti ✦</div><div id="pad"><button class="up" data-dx="0" data-dz="-1" type="button">▲</button><button class="left" data-dx="-1" data-dz="0" type="button">◀</button><button class="down" data-dx="0" data-dz="1" type="button">▼</button><button class="right" data-dx="1" data-dz="0" type="button">▶</button></div><div id="parryPrompt"></div><div id="comboPanel"></div><div id="gHp">🛡 <span id="gName">Guardiano</span> <span id="gWeak" title="Debolezza">🎯🔥</span> <span id="gHpBar"><i id="gHpFill"></i></span> <b id="gHpNum">100</b></div>
@@ -5797,5 +5831,214 @@ banner96(-3.9,-3.4,.25);banner96(4.6,-7.6,-.3);banner96(-4.8,-10.8,.15);
  document.head.appendChild(css);
 }
 scene.updateMatrixWorld(true);
+
+
+// ===== v97 concept via di mezzo: eroe affusolato, tramonto caldo, cascata/castello, primo piano vivo =====
+scene.updateMatrixWorld(true);
+const B97=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T97=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S97=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.92,flatShading:true,...o});
+ren.domElement.style.filter='saturate(1.24) contrast(1.10) brightness(1.02)';
+// ---- eroe: mantello affusolato dipinto sopra la scatola, sciarpa a nastro, punta cappuccio ----
+{
+ const sh=new THREE.Shape();
+ sh.moveTo(-.72,4.55);
+ sh.bezierCurveTo(-1.28,3.55,-1.42,1.85,-1.30,.42);
+ sh.lineTo(-.88,.78);sh.lineTo(-.52,.30);sh.lineTo(-.14,.72);sh.lineTo(.24,.28);sh.lineTo(.62,.74);sh.lineTo(.98,.34);sh.lineTo(1.30,.55);
+ sh.bezierCurveTo(1.40,1.95,1.24,3.60,.72,4.55);
+ sh.bezierCurveTo(.34,4.86,-.34,4.86,-.72,4.55);
+ const cloak=mesh(new THREE.ShapeGeometry(sh),B97(0x1d3f8c),0,0,1.24,hero);cloak.scale.set(1.28,1.04,1);cloak.castShadow=false;
+ // pieghe dipinte: ombra sinistra, luce calda destra, bordo oro sottile
+ [[-.62,0x142c66,.20],[.58,0x3863bc,.16],[0,0x274fa0,.24]].forEach(p=>{
+  const f=new THREE.Shape();
+  f.moveTo(p[0]-p[2],4.35);f.bezierCurveTo(p[0]-p[2]*1.5,3.0,p[0]-p[2]*1.7,1.6,p[0]-p[2]*1.9,.55);
+  f.lineTo(p[0]+p[2]*.4,.72);f.bezierCurveTo(p[0]+p[2],2.2,p[0]+p[2],3.6,p[0]+p[2],4.35);f.closePath();
+  const fold=mesh(new THREE.ShapeGeometry(f),B97(p[1]),0,0,1.27,hero);fold.castShadow=false});
+ const hem=new THREE.Shape();
+ hem.moveTo(-1.30,.42);hem.lineTo(-.88,.78);hem.lineTo(-.52,.30);hem.lineTo(-.14,.72);hem.lineTo(.24,.28);hem.lineTo(.62,.74);hem.lineTo(.98,.34);hem.lineTo(1.30,.55);
+ hem.lineTo(1.30,.70);hem.lineTo(.98,.49);hem.lineTo(.62,.89);hem.lineTo(.24,.43);hem.lineTo(-.14,.87);hem.lineTo(-.52,.45);hem.lineTo(-.88,.93);hem.lineTo(-1.30,.57);hem.closePath();
+ const hemM=mesh(new THREE.ShapeGeometry(hem),B97(0xd9a94e),0,0,1.28,hero);hemM.castShadow=false;
+ // emblema runico dorato con nucleo ciano sul dorso
+ const emb=mesh(new THREE.OctahedronGeometry(.34,0),B97(0xe8c56e),0,3.28,1.32,hero);emb.scale.set(.8,1.35,.35);emb.castShadow=false;
+ const core=mesh(new THREE.OctahedronGeometry(.16,0),B97(0x35d6f5),0,3.28,1.38,hero);core.scale.set(.8,1.4,.4);core.castShadow=false;
+ // cintura e sacca sopra il mantello nuovo
+ const belt=mesh(new THREE.BoxGeometry(1.95,.26,.08),S97(0x4a2f18),0,2.14,1.30,hero);belt.castShadow=false;
+ const buckle=mesh(new THREE.BoxGeometry(.38,.30,.07),S97(0xe8c56e,{metalness:.55,roughness:.35}),0,2.14,1.36,hero);buckle.castShadow=false;
+ const satchel=mesh(new THREE.BoxGeometry(.62,.72,.22),S97(0x6e4a26),.78,1.68,1.30,hero);satchel.rotation.z=-.08;satchel.castShadow=false;
+ const flap=mesh(new THREE.BoxGeometry(.66,.26,.06),S97(0x54371c),.78,1.98,1.43,hero);flap.rotation.z=-.08;flap.castShadow=false;
+ // sciarpa turchese: anello al collo + nastro ondulato che cade a sinistra
+ const ring=mesh(new THREE.TorusGeometry(.58,.17,9,20),S97(0x14b8c4),0,4.62,1.02,hero);
+ ring.rotation.x=1.25;ring.castShadow=false;
+ const sc=new THREE.Shape();
+ sc.moveTo(-.30,4.72);
+ sc.bezierCurveTo(-1.35,4.85,-2.15,4.45,-2.85,3.95);
+ sc.bezierCurveTo(-2.30,3.88,-2.55,3.62,-2.95,3.38);
+ sc.bezierCurveTo(-2.05,3.55,-1.25,3.95,-.42,4.18);
+ sc.bezierCurveTo(-.18,4.38,-.16,4.58,-.30,4.72);
+ const scarf=mesh(new THREE.ShapeGeometry(sc),B97(0x12aebf),0,0,1.18,hero);scarf.castShadow=false;
+ const sc2=new THREE.Shape();
+ sc2.moveTo(-.34,4.30);sc2.bezierCurveTo(-1.15,4.22,-1.75,3.95,-2.25,3.55);
+ sc2.bezierCurveTo(-1.80,3.52,-1.95,3.34,-2.20,3.18);
+ sc2.bezierCurveTo(-1.45,3.42,-.85,3.78,-.40,3.96);sc2.closePath();
+ const scarf2=mesh(new THREE.ShapeGeometry(sc2),B97(0x0d8fa3),0,0,1.14,hero);scarf2.castShadow=false;
+ // punta cappuccio raccolta all'indietro
+ const tip=mesh(new THREE.ConeGeometry(.34,1.15,9),S97(0x1d3f8c),-.18,5.78,.72,hero);
+ tip.rotation.z=.55;tip.rotation.x=.35;tip.castShadow=false;
+}
+// ---- tramonto caldo: alone sole dietro il Guardiano, nuvole corallo a lobi ----
+{
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff9a4e,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.scale.set(46,30,1);glow.position.set(-4,13,-86);scene.add(glow);
+ const glow2=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc46e,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow2.scale.set(20,14,1);glow2.position.set(-4,11.5,-85);scene.add(glow2);
+ function cloud97(x,y,z,s,c,o){
+  const G=new THREE.Group();G.position.set(x,y,z);scene.add(G);
+  [[0,0,3.4],[2.6,.35,2.5],[-2.7,.3,2.4],[1.2,.85,2.0],[-1.3,.8,1.9]].forEach(p=>{
+   const m=mesh(new THREE.SphereGeometry(p[2],14,10),T97(c,o),p[0]*s,p[1]*s,0,G);
+   m.scale.set(1.9*s,.42*s,.5);m.castShadow=false});
+ }
+ cloud97(-20,28,-88,.85,0xff9a72,.55);
+ cloud97(18,29,-88,.8,0xff8f6e,.5);
+ cloud97(-27,22,-87,.65,0xffb184,.45);
+ cloud97(26,23,-87,.6,0xffa37c,.45);
+ cloud97(2,33,-89,.7,0xc98bb8,.4);
+}
+// ---- cascata e castello a destra sullo sfondo, dentro il quadro ----
+{
+ const G=new THREE.Group();G.position.set(15.5,0,-62);scene.add(G);
+ const cliff=mesh(new THREE.ConeGeometry(4.6,13,7),B97(0x5a4a8c),0,5.2,0,G);cliff.scale.set(1,1,.55);cliff.castShadow=false;
+ const cliff2=mesh(new THREE.ConeGeometry(3.4,10,7),B97(0x6a58a0),3.6,4.0,-1,G);cliff2.scale.set(1,1,.55);cliff2.castShadow=false;
+ const falls=mesh(new THREE.PlaneGeometry(.85,7.6),T97(0xa8dcff,.75),-.6,4.6,2.35,G);falls.castShadow=false;
+ const falls2=mesh(new THREE.PlaneGeometry(.3,7.6),T97(0xffffff,.7),-.15,4.6,2.42,G);falls2.castShadow=false;
+ const pool=mesh(new THREE.CircleGeometry(1.7,18),T97(0x9fd8ff,.8),-.6,.35,2.6,G);
+ pool.rotation.x=-1.15;pool.castShadow=false;
+ // castello silhouette sulla rupe
+ const cm=B97(0x463a72);
+ const keep=mesh(new THREE.BoxGeometry(2.4,3.6,1.2),cm,1.8,12.6,0,G);keep.castShadow=false;
+ [[.55,13.4],[3.05,13.9]].forEach(p=>{
+  const tw=mesh(new THREE.CylinderGeometry(.55,.65,3.4,8),cm,p[0],p[1],0,G);tw.castShadow=false;
+  const roof=mesh(new THREE.ConeGeometry(.85,1.6,8),B97(0x332a58),p[0],p[1]+2.4,0,G);roof.castShadow=false});
+ const kroof=mesh(new THREE.ConeGeometry(1.9,1.8,4),B97(0x332a58),1.8,15.3,0,G);kroof.rotation.y=.78;kroof.castShadow=false;
+ [[1.4,12.9],[2.2,12.2],[.55,13.8]].forEach(p=>{
+  const win=mesh(new THREE.PlaneGeometry(.3,.45),B97(0xffc46e),p[0],p[1],.68,G);win.castShadow=false});
+}
+// ---- sentiero primo piano: pietre calde scure sopra le lastre pallide, bordi fioriti ----
+{let seed=971;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ const cols=[0x8a6a4a,0x7a5c3e,0x96754f,0x6e5236];
+ for(let i=0;i<26;i++){const z=14.6-i*.55;const t=(14.6-z)/15;
+  const n=2+(i%2);
+  for(let k=0;k<n;k++){
+   const x=(k-(n-1)/2)*(1.15-t*.35)+(rnd()-.5)*.5;
+   const st=mesh(new THREE.DodecahedronGeometry(.34+rnd()*.16,0),S97(cols[(i+k)%4]),x,groundH(x,z)+.09,z+(rnd()-.5)*.35,scene);
+   st.scale.set(1.35,.34,1.05);st.rotation.y=rnd()*3;st.castShadow=false}
+ }
+ // ciuffi e fiori ai bordi del primo piano
+ for(let i=0;i<40;i++){const sd=i%2?1:-1;const z=13.5-rnd()*11;const x=sd*(2.5+rnd()*2.6);
+  const tuft=mesh(new THREE.ConeGeometry(.16+rnd()*.12,.55+rnd()*.4,6),S97(i%3?0x2c6e30:0x3a8438),x,groundH(x,z)+.28,z,scene);
+  tuft.castShadow=false;
+  if(i%3===0){const fl=mesh(new THREE.SphereGeometry(.10+rnd()*.05,8,7),S97([0xff9ab8,0xffd66e,0xffffff,0xc49ae8][i%4]),x+.18,groundH(x,z)+.55,z,scene);fl.castShadow=false}}
+}
+// ---- villaggio: aloni caldi alle finestre, lanterne leggibili ----
+[[-4.6,-1.4],[4.9,-3.8],[-5.4,-6.6],[5.6,-9.4],[-3.8,-11.5]].forEach(p=>{
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb35e,transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.scale.setScalar(3.1);glow.position.set(p[0],groundH(p[0],p[1])+2.1,p[1]);scene.add(glow)});
+// ---- HUD explore più leggera, quest che non copre il Guardiano ----
+{const css=document.createElement('style');
+ css.textContent='body.explore #questHud{max-width:44vw;font-size:12.5px;line-height:1.28;background:rgba(24,20,54,.44);backdrop-filter:blur(3px)}';
+ document.head.appendChild(css);
+}
+scene.updateMatrixWorld(true);
+// ---- mini-loading / viaggio tra zone: transizione reale riutilizzabile ----
+// Uso futuro (villaggi, viaggio rapido, regioni):
+//   orvTravel({label:'Villaggio di Bruma', prepare:async()=>{/* carica/costruisci la zona */},
+//              apply:()=>{/* sposta eroe/camera, mostra zona */}, unload:()=>{/* nascondi/scarica zona lontana */}})
+// Fasi oneste: il velo resta solo mentre prepare/apply lavorano davvero; nessuna attesa finta.
+{
+ const load=document.getElementById('orvLoad');
+ const phase=document.getElementById('orvPhase');
+ const bar=load?load.querySelector('#orvBar i'):null;
+ let hideTimer=null, travelling=false;
+ const nextFrame=()=>Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,140))]);
+ function showVeil(label,mini,pct){
+  if(!load)return;
+  clearTimeout(hideTimer);
+  load.classList.toggle('mini',!!mini);load.classList.remove('done');
+  load.style.display='flex';
+  if(phase)phase.textContent=label;
+  if(bar){bar.style.animation='none';bar.style.width=pct+'%'}
+ }
+ function hideVeil(label){
+  if(!load)return;
+  if(phase&&label)phase.textContent=label;
+  if(bar){bar.style.animation='none';bar.style.width='100%'}
+  // timeout, non rAF: su frame lenti il velo non deve restare appeso
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(()=>{
+   load.classList.add('done');
+   hideTimer=setTimeout(()=>{load.style.display='none'},480);
+  },60);
+ }
+ // Preload reale: compila shader/materiali della scena e carica le texture in GPU,
+ // così la zona nuova non scatta al primo frame. Nessun ritardo artificiale.
+ async function preloadScene(){
+  try{ren.compile(scene,cam)}catch(e){}
+  try{if(glowTex&&ren.initTexture)ren.initTexture(glowTex)}catch(e){}
+  await nextFrame();
+ }
+ window.orvTravel=async function({label,prepare,apply,unload}={}){
+  if(travelling)return false;
+  travelling=true;
+  try{
+   showVeil('Preparo '+(label||'la zona')+'…',true,45);
+   await nextFrame();               // il velo si disegna prima del lavoro pesante
+   if(prepare)await prepare();      // costruzione/preload vera della prossima area
+   await preloadScene();
+   showVeil('Entro in '+(label||'zona')+'…',true,82);
+   if(apply)apply();                // spostamento eroe/camera, cambio zona
+   if(unload)unload();              // scarico/nascondi area lontana non più necessaria
+   await nextFrame();               // primo frame vero della nuova zona
+   hideVeil((label||'Zona')+' pronta');
+   return true;
+  }finally{travelling=false}
+ };
+ // Registro zone: valle <-> cenere oggi; domani villaggi/viaggio rapido con la stessa API.
+ window.orvZones={
+  valle:{label:'la Valle',unload:()=>{ashScene.visible=false;volcano.visible=false;lavaRiver.visible=false;ashGear.visible=false}},
+  cenere:{label:'la Seconda regione',unload:()=>{grassInst.visible=false;flowerInst.visible=false;fgTufts.visible=false;river.visible=false}}
+ };
+ // Sostituisco i listener originali (clone = via i vecchi) con transizioni orvTravel.
+ function rewire(id,handler){
+  const old=document.getElementById(id);if(!old)return;
+  const btn=old.cloneNode(true);old.replaceWith(btn);
+  btn.addEventListener('click',handler);
+ }
+ rewire('exploreBtn',()=>{
+  audioInit();
+  const toExplore=!exploreMode;
+  orvTravel({
+   label:toExplore?'la valle aperta':'il duello',
+   apply:()=>setExplore(toExplore)
+  });
+ });
+ rewire('regionBtn',()=>{
+  audioInit();
+  const toAsh=region===1;
+  orvTravel({
+   label:toAsh?'la Seconda regione':'la Valle',
+   prepare:async()=>{ // pre-scalda i materiali della regione in arrivo
+    if(toAsh){ashScene.visible=true;volcano.visible=true}
+    await preloadScene();
+   },
+   apply:()=>{
+    region=toAsh?2:1;bossMax=region===2?150:100;applyRegion();
+    try{repair()}catch(e){console.error('region repair',e)}
+   },
+   unload:()=>{if(toAsh)window.orvZones.cenere.unload();else window.orvZones.valle.unload()}
+  });
+ });
+ // Avvio: scena costruita, dissolvenza appena pronta. Failsafe anti-blocco.
+ hideVeil('Valle pronta');
+ setTimeout(()=>{if(load&&getComputedStyle(load).display!=='none'&&!load.classList.contains('done'))hideVeil('Valle pronta')},4000);
+}
 
 </script></body></html>
