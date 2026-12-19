@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v47</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v48</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1498,6 +1498,33 @@ camPitch=.30;
 scene.traverse(o=>{if(o.isGroup&&((o.position.x===-10.5&&o.position.z===-24)||(o.position.x===11&&o.position.z===-25)||(o.position.x===-11&&o.position.z===-13))){o.position.x*=1.55;o.scale.setScalar(.82)}
  if(o.isGroup&&o.position.z===-140){o.children.forEach((c,i)=>{if(i===0)c.scale.set(.78,1,.55);if(i===1)c.scale.set(.82,.95,.7)})}});
 arch.position.set(0,0,-42);arch.scale.setScalar(.42);
+
+
+// ===== v48 concept via di mezzo: aria, gigante elegante, primo piano pulito =====
+ren.domElement.style.filter='saturate(1.20) contrast(1.07) brightness(1.02)';
+ren.toneMappingExposure=1.07;scene.fog.color.setHex(0x8a729e);scene.fog.near=64;scene.fog.far=235;
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.22,.36,.80);vec3 mid=vec3(.96,.60,.50);vec3 low=vec3(1.,.76,.46);vec3 c=h>.15?mix(mid,top,smoothstep(.15,.55,h)):mix(low,mid,smoothstep(-.06,.15,h));vec3 sd=normalize(vec3(.16,.08,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.36)*pow(s,85.)*1.75+vec3(1.,.58,.30)*pow(s,5.)*.38;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffc2a4);cloudMat.opacity=.30;
+// Guardiano gigante: piu lontano, piccolo ed elegante nella foschia, non blob sopra le case
+scene.traverse(o=>{if(o.isGroup&&o.position.z===-140){o.position.set(1,-6,-156);o.scale.setScalar(.70);
+ o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();m.material.transparent=true;
+  if(m.material.color&&m.material.opacity>.25){m.material.opacity=.58;m.material.color.lerp(new THREE.Color(0x5a4a86),.55)}}});
+ o.children.forEach((c,i)=>{if(i===0)c.scale.set(.72,1,.5);if(i===1)c.scale.set(.74,.88,.62)})}});
+// primo piano: lampioni vicini piu piccoli e fuori asse, alberi cornice arretrati
+scene.traverse(o=>{if(o.isGroup&&o.position.z>=2&&Math.abs(o.position.x)>4&&Math.abs(o.position.x)<10){o.position.x+=Math.sign(o.position.x)*2.2;o.scale.multiplyScalar(.68)}
+ if(o.isGroup&&Math.abs(o.position.x)>10&&o.position.z>-18&&o.position.z<10){o.position.x+=Math.sign(o.position.x)*2.6;o.scale.multiplyScalar(.82)}});
+// coni/cristalli bianchi vicini al sentiero: ridotti, via effetto denti
+scene.children.forEach(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&Math.abs(o.position.x)<8&&o.position.z>-14&&o.position.y<3.2)o.scale.multiplyScalar(.55)});
+// eroe piu pulito: emblema discreto, sciarpa corta, borsa piccola, cristallo non lampadario
+v47Emblem.material.opacity=.32;v47Emblem.scale.setScalar(.72);
+v47ScarfA.scale.set(.78,.85,1);v47ScarfB.scale.set(.72,.85,1);
+v47CloakBack.scale.set(.76,1,.26);bag.scale.setScalar(.58);
+crystal.scale.set(.82,1.45,.82);staff.scale.set(.96,.96,.96);
+hero.scale.set(.56,.70,.56);camPitch=.34;
+// sentiero caldo non bianco, erba meno neon via istanze ridotte
+scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===stoneTex&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<6){o.material=o.material.clone();o.material.color.setHex(0xa88968)}
+ if(o.isInstancedMesh&&o.count>90)o.count=Math.floor(o.count*.82)});
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:40vw;font-size:10px;background:#1c102a70}body.explore #state{font-size:10px;background:#1c102a70}body.explore #pad{opacity:.84}';document.head.appendChild(css)}
 
 
 setExplore(true);
