@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v36</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v37</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1127,7 +1127,7 @@ function setExplore(on){exploreMode=on;document.body.classList.toggle('explore',
  document.getElementById('gHp').style.display=on?'none':'block';guardian.visible=!on;
  document.getElementById('exploreBtn').textContent=on?'⚔ Torna al duello':'🌍 Esplora mondo';
  if(!on){heroPos.x=-2;heroPos.z=9;hero.rotation.y=.46;document.getElementById('interactBtn').style.display='none'}
- else{cam.position.set(heroPos.x+Math.sin(camYaw)*19,groundH(heroPos.x,heroPos.z)+8.2,heroPos.z+Math.cos(camYaw)*19)}
+ else{cam.position.set(heroPos.x+Math.sin(camYaw)*20.5,groundH(heroPos.x,heroPos.z)+9.6,heroPos.z+Math.cos(camYaw)*20.5)}
  stateEl.textContent=on?'🌍 Open world ORVATHIA':'Duello col Guardiano';updateComboHud();updateQuestHud()}
 document.getElementById('exploreBtn').addEventListener('click',()=>{audioInit();setExplore(!exploreMode)});
 document.getElementById('runBtn').addEventListener('click',()=>{runMode=!runMode;document.getElementById('runBtn').textContent=runMode?'🚶 Cammina':'🏃 Corri'});
@@ -1249,7 +1249,7 @@ riverMat.fragmentShader='uniform float uT;varying vec2 vUv;void main(){float w=s
 riverMat.needsUpdate=true;
 // HUD explore più pulita: hint più piccolo/traslucido
 document.getElementById('exploreHint').style.opacity='.82';
-// ===== v36 concept via di mezzo: pulizia, saturazione, eroe blu reale =====
+// ===== v37 concept via di mezzo: pulizia, saturazione, eroe blu reale =====
 ren.toneMappingExposure=1.04;scene.fog.color.setHex(0x7a4a72);scene.fog.near=66;scene.fog.far=215;
 sun.intensity=2.15;sun.color.setHex(0xff9a50);rim.intensity=.55;
 cloak.material.color.setHex(0x2e4f9e);hood.material.color.setHex(0x2e4f9e);
@@ -1264,6 +1264,26 @@ houses.forEach((h,i)=>{if(h.roof)h.roof.material=M(i%3===2?0xa84a28:0x2a4a94,{ro
 // erba più verde satura ai lati: overlay prato scuro trasparente leggero
 {const meadow=mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshBasicMaterial({color:0x2e6b34,transparent:true,opacity:.14,depthWrite:false}),0,.03,-18);meadow.rotation.x=-Math.PI/2;meadow.castShadow=meadow.receiveShadow=false}
 
+
+// ===== v37 concept via di mezzo: inquadratura larga, sentiero ciottoli, prato saturo =====
+ren.toneMappingExposure=1.08;scene.fog.color.setHex(0x8a5578);
+document.getElementById('exploreHint').style.opacity='.62';
+{const d=new THREE.Object3D();
+ const cob=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,.14,9),M(0xffffff,{roughness:.95}),220);
+ const cc=[0x7d6248,0x6d5540,0x8a6d52,0x5f4a38].map(h=>new THREE.Color(h));
+ for(let i=0;i<220;i++){const z=R(-48,14),x=R(-3.1,3.1)+Math.sin(z*.08)*.7,sc=R(.32,.68);
+  d.position.set(x,groundH(x,z)+.08,z);d.rotation.set(0,R(0,3),0);d.scale.set(sc,1,sc*R(.7,1));d.updateMatrix();cob.setMatrixAt(i,d.matrix);cob.setColorAt(i,cc[i%4])}
+ cob.castShadow=false;cob.receiveShadow=true;scene.add(cob);
+ const grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.16,1.15,5),M(0xffffff,{roughness:.95}),420);
+ const gc=[0x2e7a34,0x3f9440,0x55a844,0x24703e].map(h=>new THREE.Color(h));
+ for(let i=0;i<420;i++){const side=i%2?1:-1,x=side*R(3.8,17),z=R(-46,15);
+  d.position.set(x,groundH(x,z)+.5,z);d.rotation.set(R(-.18,.18),R(0,3),R(-.18,.18));d.scale.setScalar(R(.45,.95));d.updateMatrix();grass.setMatrixAt(i,d.matrix);grass.setColorAt(i,gc[i%4])}
+ grass.castShadow=false;scene.add(grass)}
+// sole caldo visibile a destra come concept
+{const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.85,color:0xffb060,fog:false}));
+ spr.scale.set(46,46,1);spr.position.set(34,20,-105);scene.add(spr)}
+lanternStrings.forEach(b=>{if(Math.abs(b.position.x)<8)b.visible=false});
+banners.forEach(b=>b.scale.setScalar(.58));
 
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
@@ -1374,7 +1394,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*6,gy+2.2,heroPos.z+fz*6)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=20.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*8,gy+2.4,heroPos.z+fz*8)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
