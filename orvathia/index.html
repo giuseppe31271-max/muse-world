@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v51</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v52</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1641,6 +1641,62 @@ hero.scale.set(.44,.58,.44);
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:34vw}body.explore #pad{opacity:.76}';document.head.appendChild(css)}
 
 
+// ===== v52 concept via di mezzo: composizione, profondita, villaggio vivo =====
+ren.domElement.style.filter='saturate(1.34) contrast(1.11) brightness(1.01)';
+ren.toneMappingExposure=1.05;scene.fog.color.setHex(0x7a5f96);scene.fog.near=54;scene.fog.far=218;
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.18,.22,.70);vec3 mid=vec3(.98,.50,.46);vec3 low=vec3(1.,.72,.38);vec3 c=h>.13?mix(mid,top,smoothstep(.13,.52,h)):mix(low,mid,smoothstep(-.06,.13,h));vec3 sd=normalize(vec3(.24,.08,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.70,.34)*pow(s,85.)*1.8+vec3(1.,.54,.28)*pow(s,5.)*.40;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffa88e);cloudMat.opacity=.34;
+camPitch=.25;heroPos.x=-2;heroPos.z=9;
+hero.scale.set(.41,.55,.41);
+cloak.material.color.setHex(0x1a44b8);hood.material.color.setHex(0x1a44b8);
+scarf.material.color.setHex(0x14c8dc);scarfTail.material.color.setHex(0x0eb0c8);
+// gigante: centrale, definito, corna/occhi/runa leggibili nella foschia
+scene.traverse(o=>{if(o.isGroup&&o.position.x===4&&o.position.z===-118){o.position.set(1.5,-4,-122);o.scale.setScalar(.82);
+ o.traverse(m=>{if(m.isMesh&&m.material&&m.material.color&&m.material.opacity!==undefined&&m.material.opacity<.9){m.material=m.material.clone();m.material.opacity=.52;m.material.color.setHex(0x3d2a5c)}})}});
+// strati profondita: colline morbide laterali + banda foresta scura + foschia valle
+[[-30,-46,17,0x4a6b4a],[31,-48,18,0x46684e],[-38,-62,22,0x5a5a8e],[39,-64,23,0x56548c]].forEach(([x,z,r,c])=>{
+ const hill=mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.45,fog:true}),x,-r*.62,z);
+ hill.scale.set(1.25,.62,.7);hill.castShadow=hill.receiveShadow=false});
+for(let i=0;i<34;i++){const x=-52+i*3.1+R(-.8,.8),z=-64+R(-4,4),h=R(5,9);
+ const pine=mesh(new THREE.ConeGeometry(R(1.5,2.3),h,7),new THREE.MeshBasicMaterial({color:0x2e4a5e,transparent:true,opacity:.82,fog:true}),x,h/2-1,z);
+ pine.castShadow=pine.receiveShadow=false}
+[[-8,-40,26],[12,-52,32],[0,-34,22]].forEach(([x,z,w])=>{
+ const mist=mesh(new THREE.SphereGeometry(w*.5,14,8),new THREE.MeshBasicMaterial({color:0xf2b8a0,transparent:true,opacity:.16,fog:false,depthWrite:false}),x,2.2,z);
+ mist.scale.set(1.6,.20,.55);mist.castShadow=mist.receiveShadow=false});
+// sentiero: nastro terra calda sotto le pietre + bordi scuri, legge come strada concept
+{const road=mesh(new THREE.PlaneGeometry(5.4,58),new THREE.MeshStandardMaterial({color:0x8a6a48,roughness:1}),0,.035,-14);
+ road.rotation.x=-Math.PI/2;road.castShadow=false;road.receiveShadow=true;
+ [-2.85,2.85].forEach(x=>{const edge=mesh(new THREE.PlaneGeometry(.55,58),new THREE.MeshStandardMaterial({color:0x6e5638,roughness:1}),x,.045,-14);
+  edge.rotation.x=-Math.PI/2;edge.castShadow=false})}
+// fiume/ponte destra piu vicini e leggibili dal punto di partenza
+{const bend=mesh(new THREE.PlaneGeometry(7.5,40),new THREE.MeshStandardMaterial({color:0x1a76d4,roughness:.16,metalness:.12,emissive:0x0a3a7a,emissiveIntensity:.6,transparent:true,opacity:.95}),10.8,.05,-6);
+ bend.rotation.x=-Math.PI/2;bend.rotation.z=.16;bend.castShadow=false;
+ for(let i=0;i<30;i++){const sp=mesh(new THREE.CircleGeometry(R(.10,.28),8),new THREE.MeshBasicMaterial({color:0xd8f4ff,transparent:true,opacity:.8,depthWrite:false}),10.8+R(-3,3),.11,10-Math.random()*36);
+  sp.rotation.x=-Math.PI/2;sp.castShadow=false}
+ const bg=new THREE.Group();bg.position.set(7.6,0,-11);bg.rotation.y=.62;scene.add(bg);
+ for(let i=0;i<9;i++){const t=i/8,a=(t-.5)*Math.PI*.6;const plank=box(Math.sin(a)*6.4,1.05+Math.cos(a)*1.35,0,1.45,.22,3.2,M(0xffffff,{map:woodTex}),bg);plank.rotation.z=-a*.72}
+ [-1.45,1.45].forEach(z=>{for(let i=0;i<5;i++){const t=i/4,a=(t-.5)*Math.PI*.6;box(Math.sin(a)*6.4,2.0+Math.cos(a)*1.35,z,.16,1.05,.16,M(0x6b4423,{map:woodTex}),bg)}
+  box(0,2.95,z,11.4,.16,.16,M(0x6b4423,{map:woodTex}),bg)});
+ const bn=mesh(new THREE.PlaneGeometry(1.05,1.75),new THREE.MeshBasicMaterial({color:0x1e46a0,side:THREE.DoubleSide}),0,1.4,1.68,bg);bn.castShadow=false;
+ const em=mesh(new THREE.CircleGeometry(.36,20),new THREE.MeshBasicMaterial({map:sealTex,color:0xbfe8ff,transparent:true,depthWrite:false,side:THREE.DoubleSide}),0,1.65,1.74,bg);em.castShadow=false}
+// case concept: graticcio, tettoia blu, porta calda, glow finestre
+houses.forEach((h,i)=>{
+ box(-1.3,2,2.66,.16,4,.08,M(0x5a3a22),h.g);box(1.3,2,2.66,.16,4,.08,M(0x5a3a22),h.g);
+ box(0,3.25,2.66,5.2,.16,.08,M(0x5a3a22),h.g);
+ const awn=box(0,2.62,3.15,2.5,.12,1.15,M(0x2e5aa8,{roughness:.8}),h.g);awn.rotation.x=.42;
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb060,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.scale.set(4.6,3.2,1);glow.position.set(0,2.5,3.1);h.g.add(glow);
+ if(i%2===0){const bn=mesh(new THREE.PlaneGeometry(.85,1.45),new THREE.MeshBasicMaterial({color:0x1e46a0,side:THREE.DoubleSide}),-2.05,2.7,2.78,h.g);bn.castShadow=false;
+  const em=mesh(new THREE.CircleGeometry(.30,18),new THREE.MeshBasicMaterial({map:sealTex,color:0xbfe8ff,transparent:true,depthWrite:false,side:THREE.DoubleSide}),-2.05,2.9,2.84,h.g);em.castShadow=false}});
+// declutter primo piano: sprite enormi vicino camera attenuati, instanced ridotti
+scene.traverse(o=>{if(o.isSprite&&o.position.z>0&&Math.abs(o.position.x)<9){o.material=o.material.clone();o.material.opacity*=.45}
+ if(o.isInstancedMesh&&o.count>160)o.count=Math.floor(o.count*.86)});
+leaves.pts.material.size=.11;leaves.pts.material.opacity=.45;flies.pts.material.size=.11;flies.pts.material.opacity=.55;magicMotes.material.size=.26;magicMotes.material.opacity=.45;
+scene.children.forEach(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z>-3&&Math.abs(o.position.x)>2.8&&Math.abs(o.position.x)<9.5&&o.position.y<3.6)o.visible=false});
+// HUD explore: quest compatta, controlli traslucidi, titolo discreto
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:32vw;font-size:10px;background:#160e2a73}body.explore #pad{opacity:.72}body.explore #runBtn{opacity:.88}body.explore #hHp{transform:scale(.74);transform-origin:top left}';document.head.appendChild(css)}
+
+
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
@@ -1750,7 +1806,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17.2,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.4+camPitch*5,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*9,gy+3.1,heroPos.z+fz*9)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=20.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.4+camPitch*5,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*11,gy+3.4,heroPos.z+fz*11)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
