@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v59</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v60</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1975,6 +1975,37 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3()
  if(wp.z>-12&&wp.z<13&&Math.abs(wp.x)>2.6&&Math.abs(wp.x)<9&&wp.y<.9&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius<.22&&o.material&&o.material.color){
   const c=o.material.color;if(c.r>.85&&c.g>.85&&c.b>.85)o.visible=false;}});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:23vw;background:#160e2a38}body.explore #pad{opacity:.44}';document.head.appendChild(css)}
+
+// ===== v60 concept via di mezzo: eroe personaggio, primo piano arioso, villaggio caldo =====
+// eroe: cappuccio meno punta da mago, sciarpa sottile, mantello sollevato -> stivali visibili, non campana
+v27HoodPeak.scale.set(.6,.55,.55);v27HoodPeak.rotation.z=.92;
+scarf.scale.set(.9,.9,.55);
+cloak.position.y=.62;cloak.scale.set(.78,.96,.78);hem.position.y=.72;hem.scale.set(.78,1,.78);
+v59ScarfTail.visible=false;
+const v60ScarfTail=mesh(new THREE.ConeGeometry(.42,2.5,7),M(0xd9552c,{roughness:.8,side:THREE.DoubleSide}),.92,2.35,1.02,hero);
+v60ScarfTail.scale.z=.28;v60ScarfTail.rotation.set(.14,0,2.92);v60ScarfTail.castShadow=false;
+// bastone protagonista: piu esterno, cristallo con alone leggibile anche da dietro
+armR.rotation.z=-.18;staff.position.x=1.28;crystal.scale.set(1.5,2.3,1.5);
+const v60CrystalGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x7ad9ff,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));
+v60CrystalGlow.scale.setScalar(1.7);v60CrystalGlow.position.set(0,4.45,.3);staff.add(v60CrystalGlow);
+// primo piano arioso: meno fiori-coriandolo e uova bianche ai bordi, prato respira
+flowerInst.count=72;grassInst.count=330;
+scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z>-9&&wp.z<13&&Math.abs(wp.x)>2.8&&Math.abs(wp.x)<10&&wp.y<1.2&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius<.7){const c=o.material&&o.material.color;if(!c||(.2126*c.r+.7152*c.g+.0722*c.b)>.68)o.visible=false}});
+// sentiero: dischi piu piccoli, toni pietra alternati, niente monete chiare in fila
+{let pi=0;scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.35){
+ o.scale.x*=.8;o.scale.z*=.8;pi++;
+ if(o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(pi%3?0x6b5138:0x7d6a52)}
+}});}
+// villaggio caldo concept: pareti crema, tetti terracotta/blu alternati, finestre gia calde
+houses.forEach((h,i)=>{h.walls.material=h.walls.material.clone();h.walls.material.color.setHex(i%2?0xf3dfc2:0xf7ead0);
+ h.roof.material=h.roof.material.clone();h.roof.material.color.setHex(i%3===2?0x4a6b9a:0xb85a3c);});
+// chiome meno lime: verde profondo da valle al tramonto
+trees.forEach(t=>{t.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){const c=o.material.color;
+ if(c.g>.42&&c.g>c.r*1.5&&c.g>c.b*1.5){o.material=o.material.clone();o.material.color.multiplyScalar(.78)}}})});
+// Guardiano lontano: silhouette piu scura contro montagne viola, occhi/nucleo leggibili
+gBody.material.color.setHex(0x17685c);bossCoreGlow.material.opacity=.30;
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:22vw;font-size:12px;background:#160e2a33}body.explore #pad{opacity:.42}';document.head.appendChild(css)}
 
 loop();
 </script></body></html>
