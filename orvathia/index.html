@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v108</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v109</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -7092,5 +7092,81 @@ ren.toneMappingExposure=1.12;
  st.textContent='#questHud{max-width:38vw!important;opacity:.84}#vig{opacity:.46}';
  document.head.appendChild(st);
 }
+
+// ===== v109: feedback diegetico + Anello-progresso + stato micro-zona =====
+// Idee TikTok valutate e rese originali: niente Wildborn/orb/tunica/scudo/Null.
+// Grafica-first, HUD leggera, mini-loading v97 reale invariato.
+scene.updateMatrixWorld(true);
+const B109=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T109=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+// --- stato persistente micro-zona (rientro): posizione + quest + frammenti ---
+try{
+ const saved=JSON.parse(localStorage.getItem('orvathia-zona-v109')||'null');
+ if(saved&&typeof saved.x==='number'){
+  heroPos.x=saved.x;heroPos.z=saved.z;
+  questStage=saved.q|0;shardsFound=Math.min(3,saved.s|0);
+  if(typeof worldShards!=='undefined')worldShards.forEach((sh,i)=>{if(i<shardsFound){sh.taken=true;if(sh.m)sh.m.visible=false;if(sh.spr)sh.spr.visible=false;}});
+  if(typeof updateQuestHud==='function')updateQuestHud();
+ }
+}catch(e){}
+let saveT109=0;
+function saveZone109(){try{localStorage.setItem('orvathia-zona-v109',JSON.stringify({x:+heroPos.x.toFixed(2),z:+heroPos.z.toFixed(2),q:questStage,s:shardsFound}))}catch(e){}}
+// --- feedback runico diegetico: anello a terra sotto l'eroe ---
+const groundRing109=mesh(new THREE.TorusGeometry(1.05,.045,8,40),T109(0x54e0ff,.55),heroPos.x,.07,heroPos.z,scene);
+groundRing109.rotation.x=Math.PI/2;groundRing109.castShadow=false;
+const groundDots109=[];
+for(let i=0;i<6;i++){
+ const d=mesh(new THREE.OctahedronGeometry(.09),T109(0xf2c14e,.9),0,.12,0,scene);
+ d.castShadow=false;groundDots109.push(d);
+}
+// rune orbitanti attorno al cristallo del bastone (coordinate locali eroe)
+const orbit109=[];
+for(let i=0;i<3;i++){
+ const r=mesh(new THREE.OctahedronGeometry(.11),T109(i?0x7df3ff:0xf2c14e,.95),1.02,3.05,.15,hero);
+ r.castShadow=false;orbit109.push(r);
+}
+// code sciarpa animate (verifica presto: movimento leggibile, niente rig finto)
+const ribbons109=[];
+[-1,1].forEach((s,i)=>{
+ const rb=mesh(new THREE.ConeGeometry(.16,1.15,7),B109(i?0x1599ad:0x1fb6c9),s*.42,1.55,.34,hero);
+ rb.rotation.z=s*.55;rb.castShadow=false;ribbons109.push(rb);
+});
+// --- Anello del Tramonto = progresso visibile: 3 gemme = frammenti ---
+const ringGems109=[];
+[[-7,20.5],[0,22.6],[7,20.5]].forEach(([x,y])=>{
+ const g=mesh(new THREE.OctahedronGeometry(.85),T109(0x3a4a6b,.55),x,y,-47.2,scene);
+ g.scale.y=1.6;g.castShadow=false;ringGems109.push(g);
+ const h=mesh(new THREE.SphereGeometry(1.35,12,9),T109(0xf2c14e,0),x,y,-47.2,scene);
+ h.castShadow=false;g.userData.halo=h;
+});
+function anim109(t){
+ requestAnimationFrame(anim109);
+ const s=t*.001;
+ groundRing109.position.x=heroPos.x;groundRing109.position.z=heroPos.z;
+ const f=(typeof focus!=='undefined'?focus:0);
+ groundRing109.material.opacity=.38+.14*Math.sin(s*2.4)+f*.14;
+ groundRing109.scale.setScalar(1+.05*Math.sin(s*2.4)+f*.06);
+ groundDots109.forEach((d,i)=>{
+  const a=s*.9+i*Math.PI/3;
+  d.position.set(heroPos.x+Math.cos(a)*1.05,.12+.05*Math.sin(s*3+i),heroPos.z+Math.sin(a)*1.05);
+  d.rotation.y=a;
+ });
+ orbit109.forEach((r,i)=>{
+  const a=s*1.7+i*2.09;
+  r.position.set(1.02+Math.cos(a)*.52,3.05+Math.sin(s*2.2+i)*.14,.15+Math.sin(a)*.52);
+  r.rotation.y=a;r.rotation.x=s;
+ });
+ ribbons109.forEach((rb,i)=>{rb.rotation.z=(i?1:-1)*(.55+.16*Math.sin(s*2.6+i*1.7));rb.rotation.x=.12*Math.sin(s*2.1+i);});
+ ringGems109.forEach((g,i)=>{
+  const lit=questStage>=2||i<shardsFound;
+  g.material.color.setHex(questStage>=2?0xf2c14e:(lit?0x7df3ff:0x3a4a6b));
+  g.material.opacity=lit?.95:.5;
+  g.userData.halo.material.opacity=lit?.16+.05*Math.sin(s*2+i):0;
+  g.rotation.y=s*.6+i;
+ });
+ if(t-saveT109>4000){saveT109=t;saveZone109();}
+}
+requestAnimationFrame(anim109);
+addEventListener('pagehide',saveZone109);
 
 </script></body></html>
