@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v57</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v58</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1900,7 +1900,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3()
  }});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:24vw;background:#160e2a44}body.explore #pad{opacity:.48}';document.head.appendChild(css)}
 
-// ===== v57 concept via di mezzo: eroe pulito, alone sole sobrio, primo piano ordinato =====
+// ===== v58 concept via di mezzo: eroe pulito, alone sole sobrio, primo piano ordinato =====
 // eroe: via borsa squadrata, spallaccio e blocchi dorso che rompono la silhouette del mantello
 hero.traverse(o=>{if(!o.isMesh||!o.geometry)return;
  if(o.geometry.type==='BoxGeometry'&&o.position.y>1.2&&o.position.y<3.4&&Math.abs(o.position.x)>.9)o.visible=false;
@@ -1916,6 +1916,39 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3()
 // sentiero: pietre ancora piu raccolte e calde, nastro terra meno pallido
 scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.35){o.scale.x*=.85;o.scale.z*=.85}});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:24vw;background:#160e2a3d}body.explore #pad{opacity:.46}';document.head.appendChild(css)}
+
+// ===== v58 concept via di mezzo: primo piano pulito, eroe mago leggibile, grade profondo =====
+// via lastre/pannelli bianchi verticali in primo piano che rompono la scena concept
+scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z>-20&&wp.z<13&&Math.abs(wp.x)>2.2&&Math.abs(wp.x)<10&&wp.y<3.2&&o.geometry.type==='BoxGeometry'){
+  const p=o.geometry.parameters;
+  if(p&&p.height>1.1&&p.width<1.35&&p.depth<.55&&o.material&&o.material.color){
+   const c=o.material.color;const lum=.2126*c.r+.7152*c.g+.0722*c.b;
+   if(lum>.62)o.visible=false;
+  }
+ }});
+// eroe meno cono: spalle larghe, mantello piu corto/largo, cappuccio e sciarpa protagonisti
+hero.scale.set(.56,.62,.56);
+cloak.scale.set(.92,1.02,.92);hood.scale.set(1.02,1.18,1.02);hem.scale.set(.92,1,.92);
+scarf.scale.set(1.12,1.12,1.12);scarf.material.color.setHex(0xd9552c);
+crystal.scale.set(1.25,2.0,1.25);crystal.material.emissiveIntensity=3.6;
+// maniche pulite ai lati: silhouette personaggio, non campana
+[-1,1].forEach(side=>{
+ const sleeve=mesh(new THREE.ConeGeometry(.52,2.15,9),M(0x2e4470,{map:cloakTex,roughness:.78}),side*1.48,2.78,.34,hero);
+ sleeve.scale.z=.62;sleeve.rotation.z=side*.30;sleeve.castShadow=false;
+ const cuff=mesh(new THREE.TorusGeometry(.34,.09,7,16),M(0xe8d9ae,{roughness:.6}),side*1.82,1.82,.42,hero);
+ cuff.rotation.x=Math.PI/2.4;cuff.castShadow=false;
+});
+// grade piu profondo e meno rosa lavato, verso concept
+ren.domElement.style.filter='saturate(1.22) contrast(1.16) brightness(.99)';
+ren.toneMappingExposure=1.02;
+if(scene.fog){scene.fog.color.setHex(0xd98a6a);scene.fog.near=42;scene.fog.far=132}
+// sentiero: pietre piu scure/calde e raccolte, niente piatti chiari
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.35){
+ o.scale.x*=.88;o.scale.z*=.88;
+ if(o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(0x6e5133)}
+}});
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:23vw;background:#160e2a38}body.explore #pad{opacity:.44}';document.head.appendChild(css)}
 
 loop();
 </script></body></html>
