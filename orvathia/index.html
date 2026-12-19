@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v110</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v111</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -7451,5 +7451,92 @@ function anim110(t){
  });
 }
 requestAnimationFrame(anim110);
+
+// ===== v111 strutturale: sottrarre, non aggiungere =====
+// Meno oggetti piu qualita: via primo piano affollato, Guardiano antico in
+// silhouette, eroe leggibile, HUD leggera. Niente nuove magie/contenuti.
+// Mantenuti: feedback diegetico + stato persistente v109, eroe v110,
+// mini-loading reale v97. Principi originali nostri, mai copie/IP.
+scene.updateMatrixWorld(true);
+let hidden111=0;
+function hide111(o){if(o&&o.visible!==false){o.visible=false;hidden111++}}
+ren.domElement.style.filter='saturate(1.14) contrast(1.07) brightness(1.02) sepia(.06)';
+if(typeof houses!=='undefined')houses.forEach(h=>{
+ if(!h.g||!h.g.visible)return;
+ const p=new THREE.Vector3();h.g.getWorldPosition(p);
+ if(p.z>-8&&Math.abs(p.x)<10.5)hide111(h.g);
+});
+if(typeof trees!=='undefined')trees.forEach(t=>{
+ if(!t.g||!t.g.visible||t.noGrow)return;
+ const p=new THREE.Vector3();t.g.getWorldPosition(p);
+ if(p.z>0&&Math.abs(p.x)<10)hide111(t.g);
+});
+if(typeof lamps!=='undefined')lamps.forEach(l=>{
+ const g=l.g||l;if(!g||!g.visible||!g.getWorldPosition)return;
+ const p=new THREE.Vector3();g.getWorldPosition(p);
+ if(p.z>-3)hide111(g);
+});
+if(typeof lanternStrings!=='undefined')lanternStrings.forEach(hide111);
+if(typeof grassInst!=='undefined'&&grassInst.count)grassInst.count=Math.floor(grassInst.count*.6);
+{
+ const heroSet=new Set();hero.traverse(o=>heroSet.add(o.uuid));
+ const wp=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(!o.isMesh||o.isInstancedMesh||heroSet.has(o.uuid)||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const green=c.g>c.r*1.18&&c.g>c.b*1.08;
+  const warmLamp=c.r>.75&&c.g>.45&&c.g<.85&&c.b<.45;
+  const pale=(c.r>.7&&c.g>.6&&c.b>.5);
+  if(wp.z>-4&&wp.z<15&&Math.abs(wp.x)>2.2&&Math.abs(wp.x)<10&&wp.y<7.5&&r>.45&&green)hide111(o);
+  else if(wp.z>-6&&wp.z<15&&Math.abs(wp.x)<9.5&&wp.y<5.5&&r<1.7&&warmLamp)hide111(o);
+  else if(wp.z>-6&&wp.z<15&&Math.abs(wp.x)>1.7&&Math.abs(wp.x)<10&&wp.y<1.7&&r<.52&&(pale||(c.r>.58&&c.b>.38)))hide111(o);
+  else if(wp.z>-8&&wp.z<8&&Math.abs(wp.x)<8&&wp.y>2.6&&wp.y<6&&r<.32&&(warmLamp||pale))hide111(o);
+  else if(wp.z>11.5&&Math.abs(wp.x)<8&&wp.y<1.2&&r>.7&&r<4&&pale)hide111(o);
+  else if(wp.z>-6&&wp.z<15&&Math.abs(wp.x)>2.5&&Math.abs(wp.x)<10&&wp.y<4.2&&r<2.2&&c.r>.28&&c.r<.68&&c.g>.13&&c.g<.48&&c.b<.32)hide111(o);
+  if(wp.z>-10&&wp.z<12&&Math.abs(wp.x)>2.5&&Math.abs(wp.x)<11&&wp.y>1&&wp.y<7&&r>.8){
+   if(c.b>c.r*1.15&&c.b>.45){o.material=o.material.clone();o.material.color.setHex(0x46648f);}
+   else if(pale){o.material=o.material.clone();o.material.color.setHex(0xe3d2ac);}
+  }
+  if(wp.z<-38&&wp.z>-78&&Math.abs(wp.x)<14&&wp.y>2&&wp.y<24){
+   const cyan=c.b>.6&&c.g>.55&&c.r<.55;
+   const goldTip=c.r>.65&&c.g>.45&&c.b<.35;
+   if(!cyan&&!goldTip&&c.r>.30&&Math.abs(c.r-c.b)<.28){
+    o.material=o.material.clone();
+    o.material.color.setHex(0x2e2748);
+    if(o.material.emissive)o.material.emissive.setHex(0x0a0820);
+   }
+  }
+ });
+}
+scene.traverse(o=>{if(o.isSprite){const p=new THREE.Vector3();o.getWorldPosition(p);if(p.z>-6&&p.z<15&&Math.abs(p.x)<10&&p.y<6)hide111(o);}});
+console.log('v111 declutter oggetti nascosti',hidden111);
+{
+ hero.traverse(o=>{
+  if(!o.isMesh||!o.material||!o.material.color)return;
+  const c=o.material.color;
+  if(c.g>.55&&c.b>.55&&c.r<.25){o.material=o.material.clone();o.material.color.setHex(0x0d8fa3);}
+ });
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.15,24),
+  new THREE.MeshBasicMaterial({color:0x1a1030,transparent:true,opacity:.34,depthWrite:false}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.045;shadow.castShadow=false;
+ shadow.name='ombra111';scene.add(shadow);
+ const rim=new THREE.PointLight(0xffb36b,7,13,1.9);
+ rim.position.set(3.5,4.5,-4);scene.add(rim);
+ function anim111(t){
+  requestAnimationFrame(anim111);
+  shadow.position.x=heroPos.x;shadow.position.z=heroPos.z+.25;
+  rim.position.set(heroPos.x+3.5,4.5,heroPos.z-4.5);
+ }
+ requestAnimationFrame(anim111);
+}
+{
+ const q=document.getElementById('questHud');
+ if(q){q.style.maxWidth='46vw';q.style.fontSize='12px';q.style.opacity='.92';}
+ const hint=document.getElementById('exploreHint');
+ if(hint)hint.style.opacity='.75';
+}
 
 </script></body></html>
