@@ -324,7 +324,7 @@ bag.scale.set(.62,.62,.62);bag.position.set(1.55,1.55,.55);
 scarfTail.scale.set(.55,.72,.55);scarfTail.position.set(.72,2.05,.42);
 heroAura.material.opacity=.22;magicMotes.material.opacity=.38;magicMotes.material.size=.3;
 cloakPanels.forEach((pn,i)=>{pn.visible=i>0&&i<6});
-ren.toneMappingExposure=1.10;sun.intensity=2.25;rim.intensity=.75;
+ren.toneMappingExposure=.98;sun.intensity=2.25;rim.intensity=.75;
 scene.fog.color.setHex(0xa66a7c);scene.fog.near=52;scene.fog.far=175;
 
 // cornice primo piano: rocce scure + pini ai bordi (profondita' concept)
@@ -1207,7 +1207,7 @@ function stepExplore(dt,time){const tt=time||0;
  if((questTick++%18)===0)updateQuestHud()}
 
 // ===== v34 grafica concept: eroe pulito, alberi tondi, luce Zelda-like calda =====
-ren.toneMappingExposure=1.10;scene.fog.color.setHex(0xa8707a);scene.fog.near=60;scene.fog.far=198;
+ren.toneMappingExposure=.98;scene.fog.color.setHex(0xa8707a);scene.fog.near=60;scene.fog.far=198;
 sun.intensity=2.32;rim.intensity=.58;
 [strap,pauldron,sidePanel,cape,hoodCrescent,heroEmblem].forEach(o=>{if(o)o.visible=false});
 hero.scale.set(.50,.62,.50);
@@ -1245,7 +1245,7 @@ npcs.forEach(n=>{n.marker.scale.set(.72,1.25,.72)});
 
 
 // ===== v35 concept via di mezzo: Guardiano gigante, cielo rosa/viola, villaggio crema/blu =====
-ren.toneMappingExposure=1.13;scene.fog.color.setHex(0xb07a8a);scene.fog.near=62;scene.fog.far=205;
+ren.toneMappingExposure=1.13;scene.fog.color.setHex(0xb07a8a);scene.fog.near=46;scene.fog.far=190;
 sun.intensity=2.45;sun.color.setHex(0xffa860);rim.intensity=.72;rim.color.setHex(0x8aa8ff);
 // cielo più viola-rosa-arancio (shader sky: ricolora uniform via materiale nuovo)
 sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.32,.30,.68);vec3 mid=vec3(.92,.48,.58);vec3 low=vec3(1.,.62,.34);vec3 c=h>.20?mix(mid,top,smoothstep(.20,.72,h)):mix(low,mid,smoothstep(-.05,.20,h));vec3 sd=normalize(vec3(.30,.10,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.66,.32)*pow(s,80.)*1.6+vec3(1.,.55,.30)*pow(s,6.)*.48;vec3 sp=floor(normalize(vP)*170.);float hash=fract(sin(dot(sp,vec3(12.9898,78.233,37.719)))*43758.5453);c+=vec3(1.)*step(.9975,hash)*smoothstep(.35,.8,h)*.7;gl_FragColor=vec4(c,1.);}';
@@ -1423,7 +1423,7 @@ hero.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&o.material.color
 
 // ===== v44 concept via di mezzo: ora dorata, cielo azzurro-pesca, vista pulita =====
 ren.domElement.style.filter='saturate(1.22) contrast(1.07) brightness(1.03)';
-ren.toneMappingExposure=1.10;scene.fog.color.setHex(0x8a729e);scene.fog.near=62;scene.fog.far=230;
+ren.toneMappingExposure=.98;scene.fog.color.setHex(0x8a729e);scene.fog.near=62;scene.fog.far=230;
 sun.intensity=2.45;sun.color.setHex(0xffb060);rim.intensity=.65;rim.color.setHex(0x8ab4ff);
 sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.24,.42,.86);vec3 mid=vec3(.98,.62,.48);vec3 low=vec3(1.,.78,.46);vec3 c=h>.16?mix(mid,top,smoothstep(.16,.58,h)):mix(low,mid,smoothstep(-.06,.16,h));vec3 sd=normalize(vec3(.30,.10,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.36)*pow(s,90.)*1.9+vec3(1.,.58,.30)*pow(s,5.)*.42;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
 cloudMat.color.setHex(0xffc4a3);cloudMat.opacity=.30;
@@ -8716,7 +8716,7 @@ console.log('v117 effetti originali legali pronti');
 // Decisione: Quaternius CC0 base visiva; terrain heightmap nostro/tool MIT per zone 128-256m;
 // KayKit/Seahill/Kenney solo supporto coerente futuro; Octree+Capsule ora, Rapier Apache da benchmark;
 // niente bloom finche' telefono fisico non misurato; Phosphor MIT icone, Kenney CC0 audio/UI futuri.
-document.title='ORVATHIA — Valle al tramonto v119';
+document.title='ORVATHIA — Valle al tramonto v120';
 window.__orv119={loaded:false,error:null,meshes:0,tris:24224};
 async function orv119ParseGLB(buf){
  const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546C67)throw new Error('not GLB');
@@ -8764,12 +8764,103 @@ async function orv119ParseGLB(buf){
  try{
   const buf=await (await fetch('assets/quaternius-proof.glb')).arrayBuffer();
   const g=await orv119ParseGLB(buf);
-  g.name='QuaterniusCC0Proof119';
-  g.position.set(-8,0,-26);g.rotation.y=.45;g.scale.setScalar(.55);
+  g.name='QuaterniusCC0Village120';
+  g.position.set(-6.1,0,-17.5);g.rotation.y=.34;g.scale.setScalar(.9);
+  window.__orv120cluster=g;
   scene.add(g);
   window.__orv119.loaded=true;window.__orv119.meshes=g.userData.orvGLB.meshes;
   console.log('v119 Quaternius CC0 proof loaded',g.userData.orvGLB);
  }catch(e){window.__orv119.error=String(e&&e.message||e);console.warn('v119 Quaternius load failed',e);}
 })();
+
+// ===== v120: Quaternius protagonista, vecchia scena primitiva declutterata =====
+// Stack: Quaternius CC0 base, terrain heightmap originale/tool MIT per zone,
+// supporto CC0 solo coerente, Octree+Capsule ora, Rapier Apache benchmark.
+// RobotExpressive NON usato in ORVATHIA (da parte per Muse World).
+document.title='ORVATHIA — Valle al tramonto v120';
+window.__orv120={clones:0,hidden:0};
+{
+ const hide=o=>{if(o&&o.visible){o.visible=false;window.__orv120.hidden++}};
+ // Via cottage/alberi/pini/lanterne/ponte primitivi v115/v116 in explore e duello:
+ // restano fondale, terreno, sentiero, fiume, Guardiano lontano, eroe, gameplay.
+ [typeof set115!=='undefined'?set115:null,typeof set116!=='undefined'?set116:null].forEach(set=>{
+  if(!set)return;
+  set.traverse(o=>{
+   if(!o.isGroup||o===set)return;
+   const p=o.position;
+   const primitiveVillage=(Math.abs(p.x+7.9)<2&&Math.abs(p.z+16)<2)||(Math.abs(p.x+13.5)<2&&Math.abs(p.z+25)<2)||
+    (Math.abs(p.x-13)<2&&Math.abs(p.z+28)<2)||(Math.abs(p.x+7.5)<2&&Math.abs(p.z+34)<2)||
+    (Math.abs(p.x+10.6)<2&&Math.abs(p.z+6)<2)||(Math.abs(p.x-14.6)<2&&Math.abs(p.z+8)<2)||
+    (Math.abs(p.x+14.8)<2&&Math.abs(p.z+17)<2)||(Math.abs(p.x-9.2)<2&&Math.abs(p.z+21)<2);
+   if(primitiveVillage)hide(o);
+  });
+ });
+ if(typeof cottageMain115!=='undefined')hide(cottageMain115);
+ // Declutter accumulo: gruppi primitivi grandi nel corridoio via (case/alberi/mercati vecchi).
+ scene.updateMatrixWorld(true);
+ {const wp=new THREE.Vector3();
+  scene.traverse(o=>{if(!o.isGroup||!o.visible||o===scene)return;
+   if(['set115','set116','fx117-originale'].includes(o.name))return;
+   o.getWorldPosition(wp);
+   const nearHero=Math.abs(wp.x-heroPos.x)<3&&Math.abs(wp.z-heroPos.z)<3;
+   if(!nearHero&&o.children.length>=19&&wp.z>-48&&wp.z<6&&Math.abs(wp.x)<26)hide(o);
+   if(!nearHero&&Math.abs(wp.x)>10&&wp.z>-48&&wp.z<8&&o.children.length>=4)hide(o);
+  });}
+
+ // Case distruttibili primitive: visibili solo in duello (gameplay), via in explore.
+ const syncHouses=()=>{const ex=typeof exploreMode!=='undefined'&&exploreMode;
+  if(typeof houses!=='undefined')houses.forEach(h=>{if(h.g)h.g.visible=!ex})};
+ syncHouses();setInterval(syncHouses,600);
+
+ // Guardiano lontano più atmosferico, non robot gigante in faccia.
+ if(typeof guardian116!=='undefined'){guardian116.position.set(2.4,-2.0,-118);guardian116.scale.setScalar(.52)}
+ hero.scale.set(.40,.50,.40);heroPos.x=-2.0;heroPos.z=9.55;
+ ren.toneMappingExposure=.98;
+ scene.fog.color.setHex(0x9a7aa8);scene.fog.near=46;scene.fog.far=190;
+ if(typeof sun!=='undefined'){sun.color.setHex(0xff9a52);sun.intensity=2.35;sun.position.set(-28,26,-42)}
+ if(typeof rim!=='undefined'){rim.color.setHex(0x86c8ff);rim.intensity=1.05;rim.position.set(22,18,30)}
+ scene.add(new THREE.HemisphereLight(0xffd9ae,0x33406e,.42));
+ const warm=new THREE.PointLight(0xffb066,9,30,1.8);warm.position.set(-7,5,-16);scene.add(warm);
+
+ // Colline heightmap originali ai lati: valle leggibile, niente piano piatto.
+ const hillMat=new THREE.MeshStandardMaterial({color:0x4c7a3c,roughness:.95,flatShading:true});
+ const hillMat2=new THREE.MeshStandardMaterial({color:0x5d8a44,roughness:.95,flatShading:true});
+ [[-38,-34,54,70,4.5,hillMat],[40,-40,58,76,5,hillMat2],[-36,-72,70,54,6,hillMat2],[38,-76,72,58,6.5,hillMat]].forEach(([x,z,w,d,h,mat],hi)=>{
+  const geo=new THREE.PlaneGeometry(w,d,28,28);const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const px=pos.getX(i),py=pos.getY(i);
+   const edge=Math.max(0,1-Math.abs(px)/(w/2));
+   pos.setZ(i,h*edge*(0.55+0.45*Math.sin(px*.16+hi)*Math.cos(py*.13)));}
+  geo.computeVertexNormals();
+  const hill=new THREE.Mesh(geo,mat);hill.rotation.x=-Math.PI/2;hill.position.set(x,-.15,z);
+  hill.receiveShadow=true;scene.add(hill);
+ });
+
+ // Quando il cluster CC0 arriva: cloni coerenti in profondità = villaggio vero,
+ // stessi materiali/geometrie condivise, peso GPU contenuto.
+ scene.traverse(o=>{if(o.isInstancedMesh)hide(o);
+   if(o.isMesh&&Math.abs(Math.abs(o.position.x)-6.2)<1.2&&o.position.z>-8&&o.position.z<-3&&o.position.y<4)hide(o)});
+ const wait=setInterval(()=>{
+  const g=window.__orv120cluster;if(!g)return;clearInterval(wait);
+  g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material=o.material.clone();o.material.color.multiplyScalar(/Rock/.test(o.name||o.parent.name)?.55:.80);if(/Tree|Pine/.test(o.parent.name))o.material.color.multiply(new THREE.Color(.72,1.05,.62));o.material.roughness=1}});
+  [[10.5,-36,.58,-.55],[-16,-42,.52,.18],[15,-58,.44,-.25]].forEach(([x,z,s,r])=>{
+   const c=g.clone(true);c.name='QuaterniusCC0Village120-clone';
+   c.position.set(x,0,z);c.scale.setScalar(s);c.rotation.y=r;scene.add(c);window.__orv120.clones++;
+  });
+  // Vento leggero su alberi Quaternius + respiro NPC ranger: animazione senza rig nuovo.
+  const trees=[],rangers=[];
+  scene.traverse(o=>{if(/CommonTree|Pine_1/.test(o.name))trees.push(o);
+   if(/Male_Ranger_Body|SuperHero_Male/.test(o.name))rangers.push(o)});
+  const t0=performance.now();
+  (function sway(){const t=(performance.now()-t0)/1000;
+   trees.forEach((o,i)=>{o.rotation.z=Math.sin(t*1.15+i*1.7)*.012});
+   rangers.forEach((o,i)=>{o.position.y=Math.sin(t*2+i)*.018});
+   requestAnimationFrame(sway)})();
+  console.log('v120 Quaternius village clones',window.__orv120);
+ },250);
+
+ // Acqua viva: scorrimento texture fiume v116, shader leggero senza riflessioni.
+ setInterval(()=>{if(typeof set116!=='undefined'&&set116.userData.waterTex)
+  set116.userData.waterTex.offset.y=(performance.now()/9000)%1},80);
+}
 
 </script></body></html>
