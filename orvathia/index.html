@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v38</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v39</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1312,6 +1312,30 @@ arch.position.set(7.5,0,-52);arch.scale.setScalar(.5);
 document.getElementById('exploreHint').style.opacity='.45';
 const v38css=document.createElement('style');v38css.textContent='body.explore #comboBookBtn,body.explore #regionBtn,body.explore #gHp{display:none!important}body.explore #state{max-width:38vw;background:#1c102a99}body.explore #questHud{top:92px;max-width:58vw;background:#1c102a99;font-size:11.5px}body.explore #exploreBtn{top:92px;background:#1c102a99}body.explore #pad{grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px)}body.explore #pad button{background:#1c102a99;border-radius:18px}body.explore #runBtn,body.explore #interactBtn{bottom:calc(138px + env(safe-area-inset-bottom));min-height:48px}';document.head.appendChild(v38css);
 
+// ===== v39 concept via di mezzo: vista aperta, gigante lontano, primo piano pulito =====
+ren.toneMappingExposure=1.12;scene.fog.color.setHex(0xd99aa0);scene.fog.near=58;scene.fog.far=235;
+camPitch=.36;
+// Guardiano gigante: silhouette lontana e ariosa, non montagna nera sul villaggio
+scene.traverse(o=>{if(o.isGroup&&o.position.z===-80&&o.position.x===5){o.position.set(18,-2,-118);o.scale.setScalar(.82);
+ o.traverse(m=>{if(m.isMesh&&m.material&&m.material.transparent!==undefined){m.material=m.material.clone();m.material.transparent=true;if(m.material.opacity>.5)m.material.opacity=.58;if(m.material.color)m.material.color.lerp(new THREE.Color(0x9a7ab8),.45)}})}});
+// montagne/creste: più lontane, basse e violette chiare (profondità concept)
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-60&&o.position.y>3){o.position.z-=16;o.scale.y*=.82;o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.78;if(o.material.color)o.material.color.setHex(0x8a6fae)}
+ if(o.isMesh&&o.geometry&&o.geometry.type==='ShapeGeometry'&&o.position.z<-48){o.position.z-=10;if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=Math.min(o.material.opacity||1,.48);if(o.material.color)o.material.color.lerp(new THREE.Color(0xb08ac0),.35)}}});
+// declutter instanced: meno cespugli/fiori/alberi/pietre in primo piano, centro e vista liberi
+scene.traverse(o=>{if(o.isInstancedMesh){const n=o.count;
+ if(n===90)o.count=42;else if(n===180)o.count=86;else if(n===150)o.count=72;else if(n===64)o.count=30;
+ else if(n===54)o.count=36;else if(n===240)o.count=148;else if(n===70)o.count=34;else if(n===220)o.count=170}});
+// lanterne sentiero: una sì una no, meno pali nel campo visivo
+{let lampBox=0;scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='BoxGeometry'&&Math.abs(o.geometry.parameters.width-.52)<.02&&Math.abs(o.geometry.parameters.height-.62)<.02){lampBox++;if(lampBox%2===0)o.visible=false}})}
+scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===stoneTex&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16){o.material=o.material.clone();o.material.color.setHex(0x77644e);o.scale.x*=.82;o.scale.z*=.82}
+ if(o.isSprite&&o.position.y>1.5&&o.position.y<4&&Math.abs(o.position.x)<6){o.scale.multiplyScalar(.62);o.material=o.material.clone();o.material.opacity*=.55}});
+// eroe: cappuccio meno cappello da mago, silhouette concept più morbida
+if(typeof tip!=='undefined'){tip.scale.set(.62,.58,.62);tip.rotation.x=.34}
+hood.scale.set(1.02,1.08,1.02);cloak.material.color.setHex(0x2f5fb8);hood.material.color.setHex(0x2f5fb8);
+// HUD explore: hint discreto, non striscia sul sentiero
+{const css=document.createElement('style');css.textContent='body.explore #exploreHint{max-width:68vw;left:50%;transform:translateX(-50%);font-size:11px;padding:6px 10px;background:#1c102a66;border-radius:14px}body.explore #questHud{max-width:52vw}body.explore #state{max-width:34vw}';document.head.appendChild(css);
+ document.getElementById('exploreHint').style.opacity='.55'}
+
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
@@ -1421,7 +1445,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=22.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*10,gy+2.7,heroPos.z+fz*10)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=19.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*10,gy+2.7,heroPos.z+fz*10)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
