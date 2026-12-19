@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v74</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v75</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -3230,6 +3230,80 @@ scene.traverse(o=>{
  const wp=new THREE.Vector3();o.getWorldPosition(wp);const pr=o.geometry.parameters||{};
  if((o.geometry.type==='ConeGeometry'||o.geometry.type==='CylinderGeometry')&&wp.x>3.2&&wp.z>2&&wp.y<6.5&&((pr.radius||pr.radiusBottom||0)>.34))o.visible=false;
 });
+scene.updateMatrixWorld(true);
+// ===== v75 concept via di mezzo: corridoio senza impalcature, eroe dipinto, Guardiano focale =====
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:46vw;font-size:10.5px;line-height:1.35}';document.head.appendChild(css)}
+scene.updateMatrixWorld(true);
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry)return;
+ let a=o,keep=false;while(a){if(a===hero||houses.some(h=>h.g===a)||npcs.some(n=>n.g===a))keep=true;a=a.parent}
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);const pr=o.geometry.parameters||{};
+ const col=o.material&&o.material.color?o.material.color.getHex():0;
+ const r=(col>>16)&255,g=(col>>8)&255,b=col&255;
+ // Diamante chiaro centrale e cono pallido primo piano destro: via, a qualunque altezza residua.
+ if(!keep&&o.geometry.type==='OctahedronGeometry'&&Math.abs(wp.x)<6.5&&wp.z<6&&wp.z>-48&&wp.y<22)o.visible=false;
+ if(!keep&&o.geometry.type==='ConeGeometry'&&wp.x>2.4&&wp.z>-9&&wp.y<7&&!(g>r+14))o.visible=false;
+ {let a2=o,hn=false;while(a2){if(a2===hero||npcs.some(n=>n.g===a2))hn=true;a2=a2.parent}
+  if(!hn&&r>188&&g>160&&r>=b-12&&wp.x>1.9&&wp.z>2.5&&wp.y<5.5)o.visible=false;}
+ // Impalcature/telai sottili ai lati del corridoio (ponte sul fiume tenuto).
+ const bridgeZone=wp.x>3.4&&wp.z<-7.5&&wp.z>-15.5;
+ if(!keep&&!bridgeZone&&Math.abs(wp.x)>2.7&&Math.abs(wp.x)<12.5&&wp.z>-22&&wp.z<9&&wp.y<6.4){
+  const thinBox=o.geometry.type==='BoxGeometry'&&Math.min(pr.width||9,pr.depth||9)<.52;
+  const thinCyl=o.geometry.type==='CylinderGeometry'&&(pr.radiusTop||9)<.20&&(pr.height||0)>1.4;
+  if(thinBox||thinCyl)o.visible=false;
+ }
+ // Montagne lontane: denti conici abbassati e ridipinti viola-blu stratificato.
+ if(!keep&&o.geometry.type==='ConeGeometry'&&wp.z<-34&&wp.y>3&&o.material&&o.material.color){
+  o.material=o.material.clone();o.material.color.lerp(new THREE.Color(wp.x<0?0x4a3f7d:0x55457f),.55);
+  if(o.scale.y>0.4)o.scale.y*=.84;
+ }
+});
+// Guardiano piu presente: scala, braccia lunghe, alone caldo dietro la testa.
+{const giants=[];scene.traverse(o=>{if(o.isGroup&&o.position.z<-100&&o.visible)giants.push(o)});
+ giants.forEach((fg,i)=>{if(i>0)return;fg.position.set(.8,3.1,-114);fg.scale.setScalar(1.30);
+  const dark=new THREE.MeshBasicMaterial({color:0x2a2148,transparent:true,opacity:.97,fog:false});
+  [-1,1].forEach(sd=>{const arm=mesh(new THREE.CylinderGeometry(1.05,1.45,10.5,7),dark,sd*6.4,6.4,-.4,fg);
+   arm.rotation.z=sd*.16;arm.castShadow=false;
+   const hand=mesh(new THREE.SphereGeometry(1.5,8,7),dark,sd*7.25,1.2,-.4,fg);hand.scale.set(1,1.25,.7);hand.castShadow=false;});
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb36b,transparent:true,opacity:.5,depthWrite:false,fog:false}));
+  halo.position.set(0,16.5,-4);halo.scale.setScalar(26);fg.add(halo);
+ })}
+// Eroe dipinto: pieghe mantello a bande, luce sul bordo, cappuccio e stivali leggibili.
+{const basic75=color=>new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide});
+ const panel=(geo,color,x,y,z,rz=0)=>{const m=mesh(geo,basic75(color),x,y,z,hero);m.rotation.z=rz;m.castShadow=false;return m};
+ panel(new THREE.PlaneGeometry(.30,2.7),0x1d4b9e,-.62,1.95,1.14,.07);
+ panel(new THREE.PlaneGeometry(.26,2.55),0x2a5fb4,.18,1.90,1.15,-.04);
+ panel(new THREE.PlaneGeometry(.22,2.4),0x3d74c4,.82,1.92,1.14,-.10);
+ panel(new THREE.PlaneGeometry(.16,1.15),0x6fa8e8,1.12,2.55,1.14,-.13);
+ panel(new THREE.PlaneGeometry(.9,.34),0x2a5fb4,-.1,4.62,1.05,.16);
+ panel(new THREE.PlaneGeometry(.42,.55),0x241a30,-.48,.30,1.10,.05);
+ panel(new THREE.PlaneGeometry(.42,.55),0x241a30,.52,.30,1.10,-.05);
+ panel(new THREE.PlaneGeometry(1.05,.22),0x0a7d9e,-1.05,3.42,1.10,.42);
+}
+// Sentiero: lastre grandi calde raccolte, bordi pietra scura.
+{for(let i=0;i<12;i++){const z=11.8-i*2.15,x=Math.sin(i*.72)*.45;
+  const slab=mesh(new THREE.CylinderGeometry(1.35+((i*29)%10)/36,1.42+((i*29)%10)/36,.12,7),
+   new THREE.MeshBasicMaterial({color:i%2?0x7d5638:0x96693f}),x,.16,z);
+  slab.scale.z=.68;slab.rotation.y=i*.61;slab.castShadow=false;
+ }}
+// Fiume: scintille e sponda erbosa, acqua protagonista senza essere piatta.
+{for(let i=0;i<16;i++){const sp=mesh(new THREE.PlaneGeometry(1.5+((i*37)%10)/7,.14),
+   new THREE.MeshBasicMaterial({color:i%3?0xbfeaff:0xffffff,transparent:true,opacity:.75}),
+   5.2+((i*53)%22)/10,.66,4-i*2.6);
+  sp.rotation.x=-Math.PI/2;sp.rotation.z=.25;sp.castShadow=sp.receiveShadow=false;}
+ const bank=mesh(new THREE.PlaneGeometry(1.1,52),new THREE.MeshBasicMaterial({color:0x2e6b34}),3.55,.60,-14);
+ bank.rotation.x=-Math.PI/2;bank.castShadow=bank.receiveShadow=false;
+}
+// Nuvole rosa piatte stratificate e aiuole sature agli angoli del primo piano.
+{[[-38,44,-150,64,.30],[30,52,-155,78,.26],[-8,62,-160,92,.20]].forEach(([x,y,z,w,op])=>{
+  const cl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff9d9d,transparent:true,opacity:op,depthWrite:false,fog:false}));
+  cl.position.set(x,y,z);cl.scale.set(w,w*.16,1);scene.add(cl);});
+ const cols=[0xff5f7a,0xffb84d,0xffffff,0xc77dff];
+ for(let i=0;i<44;i++){const side=i%2?1:-1;
+  const f=mesh(new THREE.SphereGeometry(.13+((i*31)%10)/70,7,6),
+   new THREE.MeshBasicMaterial({color:cols[i%4]}),side*(4.6+((i*47)%30)/11),.34,12.6-((i*61)%40)/9);
+  f.castShadow=false;}
+}
 scene.updateMatrixWorld(true);
 loop();
 </script></body></html>
