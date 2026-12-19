@@ -9227,4 +9227,48 @@ window.__orv124={heroStyled:false,guardianParts:0,villageTinted:0,castSeal:false
  console.log('v124 hero guardian village',window.__orv124);
 }
 
+// ===== v125: sottrazione blob eroe, palette concept, composizione valle =====
+document.title='ORVATHIA — Valle al tramonto v125';
+window.__orv125={heroClean:false,grassHidden:0,recolored:0,path:0};
+{
+ const M=(c,r=.94,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?.8:0,flatShading:true});
+ const add=(geo,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ // Eroe: via aggiunte v124 che creavano blob grigio; resta ranger riggato CC0 + sciarpa/staffa.
+ let cleanRuns=0;const clean=setInterval(()=>{
+  const ranger=hero.getObjectByName('OrvathiaHeroRangerCC0');if(!ranger)return;if(++cleanRuns>8)clearInterval(clean);
+  hero.children.forEach(o=>{
+   if(!o.isMesh)return;const p=o.geometry&&o.geometry.parameters||{};
+   if((o.geometry.type==='SphereGeometry'&&p.radius>.8)||(o.geometry.type==='ConeGeometry'&&p.radius>.4&&p.height>1)||(o.geometry.type==='CylinderGeometry'&&p.radiusTop>.7)||o.geometry.type==='IcosahedronGeometry'||o.geometry.type==='BoxGeometry'||(o.geometry.type==='TorusGeometry'&&p.radius>.6))o.visible=false;
+  });
+  ranger.scale.setScalar(2.75);
+  ranger.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();
+   if(/Cape/.test(o.name)){o.material.map=null;o.material.color.setHex(0x1d3260)}
+   else if(/Head|Hood/.test(o.name)){o.material.map=null;o.material.color.setHex(0x243a68)}
+   else if(o.material.color){o.material.color.lerp(new THREE.Color(0x3a4a6b),.45)}
+   o.material.roughness=.95;o.material.vertexColors=false;if(o.material.emissive)o.material.emissive.setHex(0x000000);window.__orv125.recolored++;
+  }});
+  window.__orv125.heroClean=true;
+ },1100);
+ // Vegetazione: via coni-spillo istanziati, ciuffi morbidi scuri.
+ scene.traverse(o=>{if(o.isInstancedMesh&&o.count>=300){o.visible=false;window.__orv125.grassHidden++} if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'){const q=o.geometry.parameters||{};const wp=o.getWorldPosition(new THREE.Vector3());if(q.radiusTop>1&&q.height<.35&&wp.z<12&&wp.x>2)o.visible=false}});
+ const tuft=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.32,0),M(0x2e6335),260);
+ const dummy=new THREE.Object3D();
+ for(let i=0;i<260;i++){const side=i%2?1:-1;dummy.position.set(side*(3+Math.random()*13),.22,10-Math.random()*86);dummy.rotation.y=Math.random()*3;const s=.7+Math.random()*1.1;dummy.scale.set(s,s*.45,s);dummy.updateMatrix();tuft.setMatrixAt(i,dummy.matrix)}
+ tuft.receiveShadow=true;scene.add(tuft);
+ // Sentiero centrale caldo verso Guardiano: ciottoli ellittici sfalsati.
+ for(let i=0;i<46;i++){const z=9-i*1.9,x=Math.sin(i*.45)*1.1+(i%2?.55:-.55);
+  const s=add(new THREE.CylinderGeometry(.62,.7,.1,9),M(i%3?0x9a7a52:0x86684a),x,.05,z);s.scale.set(1.25,1,.82);s.rotation.y=i*.7;s.castShadow=false;window.__orv125.path++;}
+ // Palette: alberi meno neon, tetti caldi, Guardiano più lontano/atmosferico.
+ const tint=setInterval(()=>{
+  let n=0;scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&!o.material.map){
+   const c=o.material.color;if(c.g>.55&&c.g>c.r*1.5&&c.g>c.b*1.5){c.lerp(new THREE.Color(0x2f6b3a),.55);n++}
+  }});if(n>20){clearInterval(tint);window.__orv125.recolored+=n}
+ },700);
+ if(typeof guardian116!=='undefined'){guardian116.position.z=-122;guardian116.scale.setScalar(.62)}
+ let hemiSeen=0;scene.traverse(o=>{if(o.isHemisphereLight){o.intensity=hemiSeen++?.18:.65}if(o.isPointLight)o.intensity*=.22;if(o.isDirectionalLight&&o.intensity>1.4)o.intensity=1.35});
+ if(window.__orv123&&window.__orv123.mixer)window.__orv123.mixer.update(1.4);
+ ren.toneMappingExposure=1.0;scene.fog.color.setHex(0xd9a0b8);scene.fog.near=48;scene.fog.far=210;
+ console.log('v125 subtractive concept',window.__orv125);
+}
+
 </script></body></html>
