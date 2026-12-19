@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v76</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v77</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -3363,6 +3363,121 @@ scene.traverse(o=>{
 // Falò del campo: piu piccolo e spostato a destra, non protagonista in primo piano.
 if(typeof campfire!=='undefined'){campfire.position.set(4.9,groundH(4.9,6.5),6.5);campfire.scale.setScalar(.68)}
 scene.updateMatrixWorld(true);
+
+// ===== v77 concept via di mezzo: cottage protagonista, Guardiano ridisegnato, eroe a pieghe =====
+scene.updateMatrixWorld(true);
+const B77=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const keep77=o=>{let a=o;while(a){if(a===hero||a===guardian||npcs.some(n=>n.g===a))return true;a=a.parent}return false};
+// Corridoio pulito: via pali sottili arancioni/marroni e piccoli segni ai lati del sentiero.
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||keep77(o))return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);const pr=o.geometry.parameters||{};
+ if(o.geometry.type==='CylinderGeometry'&&(pr.radiusTop||9)<0.34&&(pr.height||0)>0.9&&Math.abs(wp.x)<9&&wp.z>-28&&wp.z<14&&wp.y<4.2)o.visible=false;
+ if(o.geometry.type==='BoxGeometry'&&(pr.width||9)<0.9&&(pr.height||9)<1.1&&wp.y>0.7&&wp.y<3.4&&Math.abs(wp.x)>2.2&&Math.abs(wp.x)<8.5&&wp.z>-20&&wp.z<12)o.visible=false;
+ if(o.geometry.type==='ConeGeometry'&&wp.z<-26&&wp.y>2.2&&(pr.radius||0)>1.5)o.visible=false;
+ if(o.geometry.type==='SphereGeometry'&&(pr.radius||9)<0.42&&wp.z<-14&&wp.y>2.6&&wp.y<7.5)o.visible=false;
+ // Coriandoli chiari in primo piano.
+ if((o.geometry.type==='SphereGeometry'||o.geometry.type==='OctahedronGeometry')&&(pr.radius||9)<0.34&&wp.z>2&&wp.y<1.1&&Math.abs(wp.x)<7)o.visible=false;
+});
+// Vecchi giganti lontani via: sostituiti da silhouette unica ridisegnata.
+scene.traverse(o=>{if(o.isGroup&&o.position.z<-100&&o!==guardian)o.visible=false});
+{const G=new THREE.Group();G.position.set(1.2,5.2,-92);G.scale.setScalar(0.94);scene.add(G);
+ const dark=B77(0x3d3266),darker=B77(0x2e2652),cyan=B77(0x54e6ff);
+ const shape=(pts,color,z=0)=>{const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B77(color),0,0,z,G);m.castShadow=m.receiveShadow=false;return m};
+ // Torso massiccio con spalle, vita stretta, gambe nella foschia.
+ shape([[-7.5,10],[-4.6,16.5],[-2.2,17.6],[2.2,17.6],[4.6,16.5],[7.5,10],[5.4,9.2],[4.4,2],[2.0,2],[1.2,7.5],[-1.2,7.5],[-2.0,2],[-4.4,2],[-5.4,9.2]],0x4c4178);
+ // Braccia lunghe con artigli.
+ [-1,1].forEach(sd=>{shape([[sd*6.8,15.8],[sd*9.6,14.6],[sd*10.6,7.2],[sd*9.2,6.4],[sd*8.7,4.6],[sd*8.0,6.2],[sd*7.4,4.8],[sd*7.0,7.0],[sd*5.9,10.5]],0x352b5c,0.1);
+  // Spallaccio a punte.
+  shape([[sd*3.8,17.8],[sd*7.6,18.6],[sd*6.4,15.6],[sd*4.2,15.2]],0x2e2652,0.2);
+  // Corna curve a tubo con punta in alto-esterno, come concept.
+  const cu=new THREE.CatmullRomCurve3([new THREE.Vector3(sd*2.0,21.2,0.3),new THREE.Vector3(sd*4.6,21.8,0.3),new THREE.Vector3(sd*6.4,23.4,0.3),new THREE.Vector3(sd*6.9,25.6,0.3)]);
+  const horn=mesh(new THREE.TubeGeometry(cu,18,0.62,7),darker,0,0,0,G);horn.castShadow=false;
+  const tip=mesh(new THREE.ConeGeometry(0.62,2.4,7),darker,sd*7.05,26.6,0.3,G);tip.rotation.z=-sd*0.18;tip.castShadow=false;});
+ // Testa con mascella e sopracciglia.
+ shape([[-2.5,21.6],[-1.7,23.2],[1.7,23.2],[2.5,21.6],[1.9,18.4],[0.8,17.5],[-0.8,17.5],[-1.9,18.4]],0x443a70,0.25);
+ [-1,1].forEach(sd=>{const eye=mesh(new THREE.CircleGeometry(0.34,12),cyan,sd*1.05,20.7,0.45,G);eye.castShadow=false;
+  const brow=mesh(new THREE.PlaneGeometry(1.5,0.34),darker,sd*1.05,21.45,0.45,G);brow.rotation.z=-sd*0.35;brow.castShadow=false;});
+ // Rune ciano sul petto.
+ [[0,15.2,0.5,2.6],[0,11.8,0.42,1.8],[-1.5,13.6,0.34,1.3],[1.5,13.6,0.34,1.3]].forEach(r=>{
+  const m=mesh(new THREE.PlaneGeometry(r[2],r[3]),cyan,r[0],r[1],0.45,G);m.castShadow=false;});
+ const core=mesh(new THREE.OctahedronGeometry(0.85,0),cyan,0,13.6,0.5,G);core.scale.y=1.7;core.castShadow=false;
+ // Foschia alla base.
+ for(let i=0;i<5;i++){const mist=mesh(new THREE.CircleGeometry(6.5-i*0.7,20),
+  new THREE.MeshBasicMaterial({color:0xf2b8c6,transparent:true,opacity:0.16,depthWrite:false}),-6+i*3.2,2.6+(i%2)*1.3,1.2,G);
+  mist.scale.y=0.32;mist.castShadow=false;}
+}
+// Cottage protagonista a sinistra come concept: pareti crema, tetto blu a falde, travi, finestre calde, stendardo.
+function cottage77(x,z,s,roofColor,ry=0.32){
+ const C=new THREE.Group();C.position.set(x,groundH(x,z),z);C.scale.setScalar(s);C.rotation.y=ry;scene.add(C);
+ const wall=mesh(new THREE.BoxGeometry(4.6,3.4,3.8),B77(0xf3dfba),0,1.7,0,C);
+ // Tetto a falde (prisma triangolare estruso).
+ const tri=new THREE.Shape();tri.moveTo(-2.9,0);tri.lineTo(2.9,0);tri.lineTo(0,2.1);tri.closePath();
+ const roof=mesh(new THREE.ExtrudeGeometry(tri,{depth:4.5,bevelEnabled:false}),B77(roofColor),0,3.35,-2.25,C);
+ const ridge=mesh(new THREE.BoxGeometry(0.35,0.3,4.7),B77(0x5a3a22),0,5.5,0,C);
+ // Travi timber sulla facciata.
+ [[-2.2,1.7],[2.2,1.7],[0,1.7]].forEach(p=>mesh(new THREE.BoxGeometry(0.28,3.4,0.12),B77(0x6b4423),p[0],p[1],1.96,C));
+ mesh(new THREE.BoxGeometry(4.7,0.3,0.12),B77(0x6b4423),0,3.25,1.96,C);
+ mesh(new THREE.BoxGeometry(4.7,0.3,0.12),B77(0x6b4423),0,0.25,1.96,C);
+ // Porta e finestre calde con crociera.
+ mesh(new THREE.BoxGeometry(1.0,2.1,0.14),B77(0x7a4a24),-1.15,1.05,1.98,C);
+ [[1.25,2.25],[1.25,0.95],[-1.15,2.7]].forEach(p=>{
+  mesh(new THREE.PlaneGeometry(0.85,0.95),B77(0xffc65e),p[0],p[1],2.02,C);
+  mesh(new THREE.BoxGeometry(0.95,0.1,0.06),B77(0x6b4423),p[0],p[1],2.05,C);
+  mesh(new THREE.BoxGeometry(0.1,1.05,0.06),B77(0x6b4423),p[0],p[1],2.05,C);});
+ // Stendardo blu con sigillo chiaro.
+ const ban=mesh(new THREE.PlaneGeometry(0.95,1.7),B77(0x2c5fa8),2.45,1.9,1.4,C);ban.rotation.y=0.5;
+ const sig=mesh(new THREE.CircleGeometry(0.3,5),B77(0xeaf4ff),2.62,2.25,1.72,C);sig.rotation.y=0.5;
+ // Camino con fumo morbido.
+ mesh(new THREE.BoxGeometry(0.55,1.3,0.55),B77(0x9a8a7a),1.5,5.3,-0.6,C);
+ for(let i=0;i<3;i++){const sm=mesh(new THREE.CircleGeometry(0.4+i*0.22,14),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35-i*0.08,depthWrite:false}),1.5+i*0.35,6.3+i*0.75,-0.6,C);sm.castShadow=false;}
+ C.traverse(o=>{o.castShadow=false});return C;
+}
+cottage77(-7.3,-4.5,1.02,0x2f5d9e,0.38);
+cottage77(9.4,-13,0.92,0xb0502e,-0.42);
+cottage77(-10.5,-17,0.85,0xb0502e,0.3);
+// Grande albero tondo a sinistra e pino a destra, cornice concept.
+{const T=new THREE.Group();T.position.set(-9.5,groundH(-9.5,5.5),5.5);scene.add(T);
+ const trunk=mesh(new THREE.CylinderGeometry(0.42,0.65,4.6,8),B77(0x6b4423),0,2.3,0,T);trunk.rotation.z=0.12;
+ [[0,6.4,0,3.1],[-2.1,5.4,0.4,2.2],[2.0,5.6,-0.3,2.3],[-0.8,7.6,-0.4,2.1],[1.2,7.3,0.5,1.9]].forEach((p,i)=>{
+  const c=mesh(new THREE.SphereGeometry(p[3],12,10),B77([0x4d8f3a,0x3f7d34,0x5da348,0x67b04e,0x478a38][i]),p[0],p[1],p[2],T);
+  c.scale.y=0.82;c.castShadow=false;});}
+{const P=new THREE.Group();P.position.set(9.8,groundH(9.8,-4),-4);scene.add(P);
+ mesh(new THREE.CylinderGeometry(0.3,0.45,2.4,8),B77(0x5a3a22),0,1.2,0,P);
+ [[2.5,3.4],[2.0,5.2],[1.45,6.9],[0.9,8.4]].forEach((p,i)=>{
+  const c=mesh(new THREE.ConeGeometry(p[0],3.2,10),B77(i%2?0x2e6b3e:0x357a44),0,p[1],0,P);c.castShadow=false;});}
+// Eroe: via tubi-sciarpa ad ala e pannelli piatti v76, nuove pieghe e nastro che cade.
+hero.traverse(o=>{if(o.geometry&&(o.geometry.type==='TubeGeometry'))o.visible=false;
+ if(o.geometry&&o.geometry.type==='PlaneGeometry'&&o.material&&o.material.color&&
+    (o.material.color.getHex()===0xffc37a||o.material.color.getHex()===0x16386e))o.visible=false;});
+{const fold=(x,w,color,rz)=>{const s=new THREE.Shape();
+  s.moveTo(-w/2,1.55);s.lineTo(w/2,1.55);s.lineTo(w*0.72,-1.35);s.lineTo(0,-1.05);s.lineTo(-w*0.72,-1.35);s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B77(color),x,2.05,1.24,hero);m.rotation.z=rz;m.castShadow=false;return m};
+ fold(-0.78,0.95,0x1a3f7d,0.05);fold(0.05,1.05,0x27549e,-0.02);fold(0.85,0.9,0x1e478c,-0.06);
+ // Orlo oro sottile e cintura con sacca.
+ const hem=mesh(new THREE.PlaneGeometry(2.15,0.13),B77(0xd9a94e),0,0.78,1.28,hero);hem.castShadow=false;
+ const belt=mesh(new THREE.PlaneGeometry(1.55,0.2),B77(0x4a2f1a),0,2.62,1.3,hero);belt.castShadow=false;
+ const pouch=mesh(new THREE.BoxGeometry(0.62,0.72,0.3),B77(0x8a5a30),1.02,2.25,1.28,hero);pouch.castShadow=false;
+ mesh(new THREE.PlaneGeometry(0.3,0.2),B77(0xffd66e),1.02,2.42,1.45,hero).castShadow=false;
+ // Sciarpa: anello al collo + nastro ondulato che cade a sinistra con punta strappata.
+ const ring=mesh(new THREE.TorusGeometry(0.72,0.24,8,18),B77(0x0e9db8),0,3.95,0.55,hero);
+ ring.rotation.x=Math.PI/2.25;ring.castShadow=false;
+ const rib=new THREE.Shape();
+ rib.moveTo(0,0.34);rib.quadraticCurveTo(-1.3,0.55,-2.45,0.05);rib.lineTo(-2.95,-0.5);
+ rib.lineTo(-2.35,-0.42);rib.lineTo(-2.7,-0.95);rib.quadraticCurveTo(-1.25,-0.55,0,-0.3);rib.closePath();
+ const scarf=mesh(new THREE.ShapeGeometry(rib),B77(0x12a8c4),-0.35,3.85,1.18,hero);scarf.rotation.z=0.34;scarf.scale.set(0.74,0.9,1);scarf.castShadow=false;
+ const rib2=new THREE.Shape();
+ rib2.moveTo(0,0.22);rib2.quadraticCurveTo(-0.95,0.3,-1.8,-0.25);rib2.lineTo(-1.55,-0.62);
+ rib2.quadraticCurveTo(-0.8,-0.35,0,-0.2);rib2.closePath();
+ const scarf2=mesh(new THREE.ShapeGeometry(rib2),B77(0x0a7d9e),-0.3,3.55,1.12,hero);scarf2.rotation.z=0.45;scarf2.scale.set(0.8,0.9,1);scarf2.castShadow=false;
+ // Pieghe cappuccio: archi scuri.
+ [-0.35,0.3].forEach((x,i)=>{const arc=mesh(new THREE.TorusGeometry(0.62-i*0.16,0.07,6,16,Math.PI*0.95),B77(0x16386e),x,4.72,1.02,hero);
+  arc.rotation.z=0.25+i*0.5;arc.castShadow=false;});
+}
+scene.updateMatrixWorld(true);
+
 
 loop();
 </script></body></html>
