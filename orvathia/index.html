@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v46</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v47</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1456,6 +1456,50 @@ scene.traverse(o=>{if(o.isGroup&&((Math.abs(o.position.x)===11&&o.position.z===6
  if(o.isGroup&&((Math.abs(o.position.x)===5.6&&o.position.z===7)||(Math.abs(o.position.x)===5.8&&o.position.z===4))){o.position.x+=Math.sign(o.position.x)*1.6}});
 scarf.scale.set(1,.62,1);
 
+// ===== v47 concept via di mezzo: composizione, eroe silhouette, gigante centrale =====
+ren.domElement.style.filter='saturate(1.34) contrast(1.10) brightness(1.00)';
+ren.toneMappingExposure=1.05;scene.fog.color.setHex(0x7a5f96);scene.fog.near=58;scene.fog.far=215;
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.30,.34,.78);vec3 mid=vec3(.98,.52,.46);vec3 low=vec3(1.,.70,.38);vec3 c=h>.13?mix(mid,top,smoothstep(.13,.52,h)):mix(low,mid,smoothstep(-.06,.13,h));vec3 sd=normalize(vec3(.10,.07,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.70,.34)*pow(s,80.)*1.8+vec3(1.,.54,.28)*pow(s,5.)*.40;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffa88e);cloudMat.opacity=.36;clouds.forEach((g,i)=>{g.scale.set(3.1,1.05,1);g.position.y=30+(i%4)*4.5});
+// Guardiano gigante: centrale, grande, viola scuro leggibile sopra villaggio (concept)
+scene.traverse(o=>{if(o.isGroup&&o.position.z===-138){o.position.set(1,-1,-140);o.scale.setScalar(.84);
+ o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();m.material.transparent=true;
+  if(m.material.color&&m.material.opacity>.25){m.material.opacity=.72;m.material.color.lerp(new THREE.Color(0x332452),.62)}}})}});
+// montagne viola-blu stratificate, meno coniche chiare
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-60&&o.position.y>3){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.92;if(o.material.color)o.material.color.setHex(0x5a4f92);o.scale.x*=1.18}});
+// declutter forte primo piano: bancarelle/cart/well ai lati, instanced ridotti, lanterne filo via
+lanternStrings.forEach(b=>b.visible=false);
+scene.traverse(o=>{if(o.isInstancedMesh&&o.count>90)o.count=Math.floor(o.count*.62);
+ if(o.isSprite&&o.position.y>1.2&&o.position.y<4.5&&Math.abs(o.position.x)<9){o.material=o.material.clone();o.material.opacity*=.35}});
+cart.position.set(10.5,0,-9);well.position.set(-9.5,0,-6);
+houses.forEach((h,i)=>{if(h.roof)h.roof.material=M(i%3===2?0x46689e:0x2e4c8c,{roughness:.8});
+ if(h.walls)h.walls.material=M(0xf6e3bc,{map:plasterTex})});
+// eroe: silhouette concept - mantello stretto, cappuccio morbido, sciarpa turchese svolazzante, bastone protagonista
+hero.scale.set(.60,.74,.60);cloak.material.color.setHex(0x1f52bc);hood.material.color.setHex(0x1f52bc);
+hood.scale.set(.94,1.04,.94);if(typeof tip!=='undefined'){tip.scale.set(.5,.48,.5);tip.rotation.x=.5}
+scarf.material.color.setHex(0x14c2d4);scarfTail.material.color.setHex(0x10a8c0);scarf.scale.set(.92,.55,.92);
+bag.scale.setScalar(.72);bag.position.set(1.55,1.65,.55);
+const v47ScarfA=box(-1.35,3.55,.85,1.45,.26,.10,M(0x14c2d4,{roughness:.75,side:THREE.DoubleSide}),hero);v47ScarfA.rotation.set(.12,.25,.14);v47ScarfA.castShadow=false;
+const v47ScarfB=box(-1.55,3.18,.95,1.25,.22,.10,M(0x0e9ab4,{roughness:.75,side:THREE.DoubleSide}),hero);v47ScarfB.rotation.set(.18,.2,.28);v47ScarfB.castShadow=false;
+const v47CloakBack=mesh(new THREE.ConeGeometry(1.28,4.15,9,1,true),M(0x1c46a2,{map:cloakTex,side:THREE.DoubleSide,roughness:.72}),0,1.95,.78,hero);
+v47CloakBack.scale.set(.88,1,.30);v47CloakBack.rotation.x=.16;v47CloakBack.castShadow=false;
+const v47Emblem=mesh(new THREE.CircleGeometry(.46,24),new THREE.MeshBasicMaterial({map:sealTex,color:0x9fe8ff,transparent:true,opacity:.9,depthWrite:false}),0,2.65,1.22,hero);v47Emblem.castShadow=false;
+crystal.scale.set(1.02,1.78,1.02);crystal.material.emissiveIntensity=2.0;
+staff.scale.set(1.08,1.02,1.08);staff.rotation.z=.16;
+armR.rotation.z=-.28;
+// sentiero pietre calde piu grandi/leggibili, erba meno neon
+scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===stoneTex&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<6){o.material=o.material.clone();o.material.color.setHex(0x9a7c5c);o.scale.x*=1.12;o.scale.z*=1.12}});
+camPitch=.30;
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:42vw;background:#1c102a7d}body.explore #state{background:#1c102a7d}body.explore #hHp{transform:scale(.84);transform-origin:top left}body.explore #pad{opacity:.88}';document.head.appendChild(css)}
+
+
+
+// v47b correzioni da screenshot: gigante definito non blob, bancarelle fuori centro, arco lontano
+scene.traverse(o=>{if(o.isGroup&&((o.position.x===-10.5&&o.position.z===-24)||(o.position.x===11&&o.position.z===-25)||(o.position.x===-11&&o.position.z===-13))){o.position.x*=1.55;o.scale.setScalar(.82)}
+ if(o.isGroup&&o.position.z===-140){o.children.forEach((c,i)=>{if(i===0)c.scale.set(.78,1,.55);if(i===1)c.scale.set(.82,.95,.7)})}});
+arch.position.set(0,0,-42);arch.scale.setScalar(.42);
+
+
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
@@ -1565,7 +1609,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=23,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+5.6+camPitch*6,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*11,gy+3.6,heroPos.z+fz*11)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=18.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.4+camPitch*5,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*9,gy+3.1,heroPos.z+fz*9)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
