@@ -13,3 +13,8 @@ Download verificati il 19 dicembre 2026. Modelli effettivamente nella prova: cot
 
 ## Three.js
 `three.min.js` — Three.js, MIT License, https://threejs.org/
+
+## Hero rig / animations
+`assets/hero-ranger.glb` deriva da Quaternius Modular Character Outfits – Fantasy (Male_Ranger) e Universal Animation Library Standard, entrambi CC0 1.0, combinati e selezionati per ORVATHIA. Licenza UAL: `licenses/universal-animation-library-standard-License.txt`.
+`assets/GLTFLoader.js` — Three.js r128 GLTFLoader, MIT License.
+`assets/hero-ranger.glb` nella v123 deriva da KayKit Adventurers FREE Rogue_Hooded e animazioni Rig_Medium, CC0, selezionati/modificati per ORVATHIA. Licenza: `licenses/kaykit-adventurers__License.txt`.
