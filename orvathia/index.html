@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v82</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v83</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -4108,6 +4108,106 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!=='CircleGeometry'
   halo.scale.setScalar(1+Math.sin(s*2.6)*.14);core.rotation.y=s*1.6;
   motes.forEach((m,i)=>{m.position.y=1.6+(i%5)*.8+Math.sin(s*1.3+i)*.35;});
   requestAnimationFrame(anim82);})(0);}
+scene.updateMatrixWorld(true);
+
+// ===== v83 concept via di mezzo: cottage protagonista, Guardiano stratificato, eroe volumetrico =====
+scene.updateMatrixWorld(true);
+const B83=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T83=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+ren.domElement.style.filter='saturate(1.28) contrast(1.11) brightness(1.03)';
+// sentiero primo piano: pietre meno pallide, piu calde
+scene.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}
+ if(keep)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z>10.5&&wp.z<17.5&&Math.abs(wp.x)<3.6&&wp.y<2.4)o.material=o.material.clone(),o.material.color.multiplyScalar(.8);});
+// colline morbide + foresta scura ai piedi delle creste: via i denti triangolari nudi
+{[[-30,-72,26,7,0x4a5a8a],[-8,-70,30,6,0x3f5480],[16,-72,28,7.5,0x46588c],[38,-70,24,6,0x3a4c78]].forEach(h=>{
+  const m=mesh(new THREE.SphereGeometry(1,18,12),B83(h[4]),h[0],-1.5,h[1],scene);
+  m.scale.set(h[2],h[3],4);m.castShadow=false;});
+ for(let i=0;i<46;i++){const x=-52+i*2.3+((i*37)%5)*.3,z=-64-((i*29)%4);
+  if(Math.abs(x-1)<7)continue;
+  const p=mesh(new THREE.ConeGeometry(1.15,3.6+((i*13)%3),7),B83(i%2?0x274a3e:0x2f5a46),x,1.6,z,scene);p.castShadow=false;}}
+// cascata + castello silhouette a destra, dentro il quadro
+{const cliff=mesh(new THREE.ConeGeometry(6.5,17,7),B83(0x5a4f8e),21,5.5,-76,scene);cliff.castShadow=false;
+ const fall=mesh(new THREE.PlaneGeometry(1.7,11),T83(0xbfeaff,.85),19.6,4.6,-71.5,scene);fall.castShadow=false;
+ const foam=mesh(new THREE.CircleGeometry(1.5,14),T83(0xe8fbff,.7),19.6,-.6,-70.8,scene);
+ foam.scale.set(1.6,.5,1);foam.castShadow=false;
+ const keep=mesh(new THREE.BoxGeometry(3.4,6.5,3),B83(0x3c3468),27.5,8,-80,scene);keep.castShadow=false;
+ [[25.6,11.6],[29.4,11.6]].forEach(t=>{const tw=mesh(new THREE.CylinderGeometry(.85,.95,5.4,8),B83(0x453a74),t[0],8.6,-80,scene);tw.castShadow=false;
+  const rf=mesh(new THREE.ConeGeometry(1.25,2.2,8),B83(0x2a4a9e),t[0],12.4,-80,scene);rf.castShadow=false;});
+ const win=mesh(new THREE.PlaneGeometry(.5,.8),B83(0xffd66e),27.5,9.4,-78.4,scene);win.castShadow=false;}
+// Guardiano stratificato: piastre, mascella, artigli, nucleo luminoso
+{const G=new THREE.Group();G.position.set(1.2,0,-87.5);scene.add(G);
+ const plate=(pts,color,z=1.2)=>{const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B83(color),0,0,z,G);m.castShadow=false;return m};
+ plate([[-4.6,20.5],[4.6,20.5],[3.4,13.5],[0,12.2],[-3.4,13.5]],0x4a3f7e,1.0); // petto
+ plate([[-3.2,13.2],[3.2,13.2],[2.4,8.6],[0,7.8],[-2.4,8.6]],0x3d3370,1.05); // addome
+ plate([[-1.7,25.6],[1.7,25.6],[1.25,22.6],[0,22.0],[-1.25,22.6]],0x554a8c,1.15); // mascella
+ [[-5.6,20.8],[5.6,20.8]].forEach((s,i)=>{const pad=mesh(new THREE.SphereGeometry(2.1,12,9),B83(0x5d4f96),s[0],s[1],.8,G);
+  pad.scale.set(1.25,.75,.7);pad.castShadow=false;
+  for(let k=0;k<3;k++){const spike=mesh(new THREE.ConeGeometry(.42,1.9,6),B83(0x6e5fa8),s[0]+(i?1:-1)*(k*.75-.4),s[1]+1.55,.8,G);
+   spike.rotation.z=(i?-1:1)*.35;spike.castShadow=false;}});
+ [[-7.6,10.5],[7.6,10.5]].forEach((s,i)=>{for(let k=0;k<3;k++){
+  const claw=mesh(new THREE.ConeGeometry(.34,1.8,6),B83(0x8a7cc0),s[0]+(k-1)*.85,s[1],1.1,G);
+  claw.rotation.z=Math.PI+(k-1)*.3;claw.castShadow=false;}});
+ const core=mesh(new THREE.OctahedronGeometry(1.05,0),B83(0x54e6ff),0,17.2,1.7,G);core.scale.y=1.45;core.castShadow=false;
+ const halo=mesh(new THREE.CircleGeometry(2.5,22),T83(0x54e6ff,.30),0,17.2,1.4,G);halo.castShadow=false;
+ [[-1.05,24.6],[1.05,24.6]].forEach(e=>{const eye=mesh(new THREE.CircleGeometry(.30,12),B83(0x9df2ff),e[0],e[1],1.8,G);eye.castShadow=false;});
+ (function anim83g(t){const s=(t||0)/1000;halo.scale.setScalar(1+Math.sin(s*2.2)*.16);core.rotation.y=s*1.2;requestAnimationFrame(anim83g);})(0);}
+// cottage protagonista a sinistra: crema, tetto blu a falde, timber, finestre calde, fumo
+function cottage83(x,z,ry,s,roofCol){
+ const C=new THREE.Group();C.position.set(x,groundH(x,z),z);C.rotation.y=ry;C.scale.setScalar(s);scene.add(C);
+ const walls=mesh(new THREE.BoxGeometry(4.6,3.4,3.8),B83(0xf2dfc2),0,1.7,0,C);walls.castShadow=false;
+ const base=mesh(new THREE.BoxGeometry(4.8,.55,4.0),B83(0x8a7f96),0,.28,0,C);base.castShadow=false;
+ [-1,1].forEach(side=>{const slope=mesh(new THREE.BoxGeometry(3.15,.22,4.5),B83(roofCol),side*1.32,4.35,0,C);
+  slope.rotation.z=-side*.72;slope.castShadow=false;});
+ const ridge=mesh(new THREE.BoxGeometry(.34,.3,4.55),B83(0x5a3a22),0,5.42,0,C);ridge.castShadow=false;
+ const gable=(()=>{const sh=new THREE.Shape();sh.moveTo(-2.3,3.4);sh.lineTo(2.3,3.4);sh.lineTo(0,5.35);sh.closePath();
+  const m=mesh(new THREE.ShapeGeometry(sh),B83(0xf7e8cc),0,0,1.92,C);m.castShadow=false;return m})();
+ [[-2.28,1.7],[2.28,1.7],[-2.28,-1.7],[2.28,-1.7]].forEach(p=>{
+  const post=mesh(new THREE.BoxGeometry(.24,3.4,.24),B83(0x6b4426),p[0],1.7,p[1]*1.02,C);post.castShadow=false;});
+ const beam=mesh(new THREE.BoxGeometry(4.7,.24,.14),B83(0x6b4426),0,3.28,1.96,C);beam.castShadow=false;
+ const beam2=mesh(new THREE.BoxGeometry(4.7,.2,.14),B83(0x6b4426),0,.62,1.96,C);beam2.castShadow=false;
+ [[-1.35,2.15],[1.35,2.15]].forEach(w=>{
+  const fr=mesh(new THREE.BoxGeometry(1.0,1.15,.12),B83(0x5a3a22),w[0],w[1],1.94,C);fr.castShadow=false;
+  const gl=mesh(new THREE.PlaneGeometry(.82,.97),B83(0xffc65e),w[0],w[1],2.02,C);gl.castShadow=false;
+  const cr1=mesh(new THREE.BoxGeometry(.09,.97,.05),B83(0x5a3a22),w[0],w[1],2.05,C);cr1.castShadow=false;
+  const cr2=mesh(new THREE.BoxGeometry(.82,.09,.05),B83(0x5a3a22),w[0],w[1],2.05,C);cr2.castShadow=false;
+  const box=mesh(new THREE.BoxGeometry(1.05,.3,.4),B83(0x7a4a2a),w[0],w[1]-.78,2.05,C);box.castShadow=false;
+  for(let i=0;i<4;i++){const f=mesh(new THREE.SphereGeometry(.14,8,7),B83([0xff8fb3,0xffd66e,0xb388ff,0xff9e5e][i]),w[0]-.36+i*.24,w[1]-.55,2.18,C);f.castShadow=false;}});
+ const door=mesh(new THREE.BoxGeometry(.95,1.95,.14),B83(0x7a4a2a),0,1.28,1.94,C);door.castShadow=false;
+ const knob=mesh(new THREE.SphereGeometry(.09,8,7),B83(0xffd66e),.3,1.28,2.05,C);knob.castShadow=false;
+ const chim=mesh(new THREE.BoxGeometry(.62,1.5,.62),B83(0x9a8aa8),1.45,5.15,-.7,C);chim.castShadow=false;
+ for(let i=0;i<4;i++){const sm=mesh(new THREE.SphereGeometry(.34+i*.16,10,8),T83(0xf6e8f0,.42-i*.08),1.45+i*.34,6.25+i*.62,-.7,C);
+  sm.scale.y=.72;sm.castShadow=false;}
+ const banner=mesh(new THREE.PlaneGeometry(.85,1.5),B83(0x2a4a9e),-2.05,2.35,2.0,C);banner.castShadow=false;
+ const sigil=mesh(new THREE.CircleGeometry(.26,4),B83(0xffd66e),-2.05,2.55,2.04,C);sigil.rotation.z=Math.PI/4;sigil.castShadow=false;
+ return C;}
+cottage83(-5.7,5.6,.5,1.18,0x2a4a9e);
+cottage83(-8.6,-6.5,.3,.95,0xb85a3a);
+cottage83(7.9,-9.5,-.38,.9,0x2a4a9e);
+// eroe volumetrico: spalle, cappuccio con bordo, cintura, stivali, ombra, seconda coda sciarpa
+{const H=new THREE.Group();hero.add(H);
+ const shadow=mesh(new THREE.CircleGeometry(1.9,20),T83(0x1a1030,.34),0,.06,.1,H);
+ shadow.rotation.x=-Math.PI/2;shadow.scale.set(1,.55,1);shadow.castShadow=false;
+ [[-1.05,4.15],[1.05,4.15]].forEach(s=>{const sh=mesh(new THREE.SphereGeometry(.72,12,9),B83(0x2a56b8),s[0],s[1],.35,H);
+  sh.scale.set(1,.82,.78);sh.castShadow=false;});
+ const rim=mesh(new THREE.TorusGeometry(.86,.17,8,20),B83(0x3a68c8),0,5.05,.42,H);
+ rim.rotation.x=.5;rim.castShadow=false;
+ const belt=mesh(new THREE.BoxGeometry(2.15,.34,.3),B83(0x5a3a22),0,2.05,.86,H);belt.castShadow=false;
+ const buckle=mesh(new THREE.BoxGeometry(.42,.42,.12),B83(0xffd66e),0,2.05,1.04,H);buckle.castShadow=false;
+ const pouch=mesh(new THREE.BoxGeometry(.62,.72,.4),B83(0x8a5a34),1.05,1.72,.8,H);pouch.castShadow=false;
+ [[-.62],[.62]].forEach(b=>{const boot=mesh(new THREE.BoxGeometry(.52,.85,.95),B83(0x3a2a3e),b[0],.42,.45,H);boot.castShadow=false;
+  const toe=mesh(new THREE.BoxGeometry(.52,.3,.5),B83(0x4a3648),b[0],.16,.95,H);toe.castShadow=false;});
+ const curve2=new THREE.CatmullRomCurve3([new THREE.Vector3(-.5,4.3,.3),new THREE.Vector3(-1.7,3.9,.35),new THREE.Vector3(-2.7,3.1,.3),new THREE.Vector3(-3.3,2.2,.25)]);
+ const scarf2=mesh(new THREE.TubeGeometry(curve2,18,.10,7),B83(0x0e9db8),0,0,0,H);scarf2.castShadow=false;
+ const hand=mesh(new THREE.SphereGeometry(.30,10,8),B83(0xf2c49b),1.78,3.55,.62,H);hand.castShadow=false;
+ (function anim83h(t){const s=(t||0)/1000;scarf2.rotation.z=Math.sin(s*1.9+.7)*.05;requestAnimationFrame(anim83h);})(0);}
+// uccelli + prime stelle nel cielo pesca
+{for(let i=0;i<7;i++){const x=-24+i*7.5,y=27+((i*17)%6);
+  [-1,1].forEach(side=>{const w=mesh(new THREE.PlaneGeometry(1.5,.16),B83(0x3c3468),x+side*.62,y+Math.abs(side)*.12,-108,scene);
+   w.rotation.z=side*.42;w.castShadow=false;});}
+ for(let i=0;i<26;i++){const st=mesh(new THREE.OctahedronGeometry(.13,0),T83(0xffffff,.75),-44+((i*37)%88),34+((i*23)%14),-109,scene);st.castShadow=false;}}
 scene.updateMatrixWorld(true);
 
 loop();
