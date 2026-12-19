@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v33</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v34</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1162,6 +1162,44 @@ function stepExplore(dt,time){const tt=time||0;
  nearNpc=null;let nd=4.4;npcs.forEach(n=>{const dd=Math.hypot(heroPos.x-n.x,heroPos.z-n.z);if(dd<nd){nd=dd;nearNpc=n}});
  const ib=document.getElementById('interactBtn');if(nearNpc){ib.style.display='block';ib.textContent='💬 '+nearNpc.name}else ib.style.display='none';
  if((questTick++%18)===0)updateQuestHud()}
+
+// ===== v34 grafica concept: eroe pulito, alberi tondi, luce Zelda-like calda =====
+ren.toneMappingExposure=1.10;scene.fog.color.setHex(0xa8707a);scene.fog.near=60;scene.fog.far=198;
+sun.intensity=2.32;rim.intensity=.58;
+[strap,pauldron,sidePanel,cape,hoodCrescent,heroEmblem].forEach(o=>{if(o)o.visible=false});
+hero.scale.set(.50,.62,.50);
+bag.visible=false;scarfTail.visible=false;armL.scale.set(.55,1,.55);armMesh.scale.set(.55,1,.55);
+scarf.scale.set(.82,.82,.82);scarfTail.scale.set(.34,.48,.34);
+cloak.material.color.setHex(0xaebfe6);hood.material.color.setHex(0xaebfe6);
+if(typeof v27Cloak!=='undefined')v27Cloak.material.color.setHex(0x354f82);
+magicMotes.material.opacity=.20;magicMotes.material.size=.20;
+heroAura.material.opacity=.08;heroGlow.material.opacity=.08;
+// mantello liscio stratificato sopra il blob: silhouette mago leggibile da dietro
+{const pts=[];[[1.72,.02],[1.58,.55],[1.28,1.55],[1.02,2.65],[.88,3.55],[.72,4.15]].forEach(([x,y])=>pts.push(new THREE.Vector2(x,y)));
+ const smooth=mesh(new THREE.LatheGeometry(pts,22),M(0x38507f,{map:cloakTex,roughness:.78}),0,.18,.30,hero);smooth.scale.set(.92,1,.78);smooth.castShadow=true;
+ const hem2=mesh(new THREE.TorusGeometry(1.52,.085,8,30),M(0xe8d9ae,{roughness:.6}),0,.28,.30,hero);hem2.rotation.x=Math.PI/2;hem2.scale.set(.92,.78,1);
+ const sash=mesh(new THREE.TorusGeometry(.92,.11,8,24),M(0xd9552c,{roughness:.75}),0,3.78,.22,hero);sash.rotation.x=Math.PI/2-.16;sash.scale.set(1,.82,1)}
+// alberi tondi concept ai lati (chiome morbide, non coni) — instanced
+{const d=new THREE.Object3D();
+ const canI=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,10),M(0xffffff,{roughness:.9}),54);
+ const trI=new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.38,2.6,7),M(0xffffff,{map:woodTex}),54);
+ const greens=[0x2c5f36,0x386e3c,0x24543e,0x4a7a42,0x5d8a4a].map(h=>new THREE.Color(h));
+ for(let i=0;i<54;i++){let x=R(-42,42);if(Math.abs(x)<11)x+=Math.sign(x||1)*R(11,17);const z=R(-54,15),sc=R(1.15,2.35),gy=groundH(x,z);
+  d.position.set(x,gy+1.25*sc*.62,z);d.rotation.set(0,R(0,3),0);d.scale.set(.8,sc*.62,.8);d.updateMatrix();trI.setMatrixAt(i,d.matrix);
+  d.position.y=gy+2.6*sc*.62+sc*.55;d.scale.set(sc,sc*.82,sc);d.updateMatrix();canI.setMatrixAt(i,d.matrix);canI.setColorAt(i,greens[i%5])}
+ canI.castShadow=false;trI.castShadow=false;scene.add(canI,trI);
+ // cespugli fioriti bassi lungo sentiero
+ const bushI=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),M(0xffffff,{roughness:.95}),70);
+ for(let i=0;i<70;i++){const side=i%2?1:-1,x=side*R(5.2,12),z=R(-50,15),sc=R(.45,.95);
+  d.position.set(x,groundH(x,z)+sc*.45,z);d.rotation.set(0,R(0,3),0);d.scale.set(sc,sc*.62,sc);d.updateMatrix();bushI.setMatrixAt(i,d.matrix);bushI.setColorAt(i,greens[(i+2)%5])}
+ bushI.castShadow=false;scene.add(bushI)}
+// linea alberi lontana morbida + torri villaggio silhouette calda
+ridge(-80,1.5,7,0x35544e,.82);
+[[-30,-74],[26,-76]].forEach(([x,z])=>{const tw=mesh(new THREE.CylinderGeometry(2.6,3.4,17,10),new THREE.MeshBasicMaterial({color:0x5a4668,transparent:true,opacity:.78,fog:false}),x,8.5,z);tw.castShadow=false;
+ const rf=mesh(new THREE.ConeGeometry(3.6,6.5,10),new THREE.MeshBasicMaterial({color:0x8a4a52,transparent:true,opacity:.82,fog:false}),x,20,z);rf.castShadow=false});
+// NPC più morbidi: marker meno invadente
+npcs.forEach(n=>{n.marker.scale.set(.72,1.25,.72)});
+
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
@@ -1271,7 +1309,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=19,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*6,gy+2.2,heroPos.z+fz*6)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=17.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*6,gy+2.2,heroPos.z+fz*6)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
