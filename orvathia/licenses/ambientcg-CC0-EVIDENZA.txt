@@ -1,0 +1,5 @@
+ambientCG — evidenza licenza
+Fonte ufficiale: https://docs.ambientcg.com/license/
+Verifica: 2026-12-19
+Testo sostanziale ufficiale: All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License. This applies to downloadable asset files and material preview renders. Copy, modify, distribute and perform, even commercially, without asking permission; raw files may be included in a project/video game. Credit optional/appreciated.
+Nota: gli zip ambientCG non contengono file licenza separato; questa evidenza registra fonte e data.
