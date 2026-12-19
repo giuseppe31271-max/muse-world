@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v35</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v36</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1249,6 +1249,21 @@ riverMat.fragmentShader='uniform float uT;varying vec2 vUv;void main(){float w=s
 riverMat.needsUpdate=true;
 // HUD explore più pulita: hint più piccolo/traslucido
 document.getElementById('exploreHint').style.opacity='.82';
+// ===== v36 concept via di mezzo: pulizia, saturazione, eroe blu reale =====
+ren.toneMappingExposure=1.04;scene.fog.color.setHex(0x7a4a72);scene.fog.near=66;scene.fog.far=215;
+sun.intensity=2.15;sun.color.setHex(0xff9a50);rim.intensity=.55;
+cloak.material.color.setHex(0x2e4f9e);hood.material.color.setHex(0x2e4f9e);
+scarf.material.color.setHex(0x12b5c9);scarfTail.material.color.setHex(0x0e9ab5);
+// sentiero pietra più scuro/leggibile, meno lavato
+scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===stoneTex&&o.geometry&&o.geometry.type==='CylinderGeometry'){o.material=o.material.clone();o.material.color.setHex(0x8a7355)}});
+// declutter centro villaggio: stendardi laterali piccoli, lanterne centrali spente
+banners.forEach((b,i)=>{b.scale.setScalar(.72);b.position.x+= (b.position.x<0?-1.4:1.4)});
+lanternStrings.forEach(b=>{if(Math.abs(b.position.x)<6.2)b.visible=false});
+// case: tetti blu saturi, muri crema caldi (concept)
+houses.forEach((h,i)=>{if(h.roof)h.roof.material=M(i%3===2?0xa84a28:0x2a4a94,{roughness:.8});if(h.walls)h.walls.material=M(0xf2dfba,{map:plasterTex})});
+// erba più verde satura ai lati: overlay prato scuro trasparente leggero
+{const meadow=mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshBasicMaterial({color:0x2e6b34,transparent:true,opacity:.14,depthWrite:false}),0,.03,-18);meadow.rotation.x=-Math.PI/2;meadow.castShadow=meadow.receiveShadow=false}
+
 
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
