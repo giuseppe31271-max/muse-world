@@ -26,3 +26,10 @@ Download verificati il 19 dicembre 2026. Modelli effettivamente nella prova: cot
 - KayKit Dungeon Pack FREE — CC0, licenza `licenses/kaykit-dungeon-pack__License.txt`.
 - Kenney Castle Kit — CC0, licenza `licenses/kenney-castle-kit-License.txt`.
 `assets/paving-stones.jpg` deriva da ambientCG PavingStones141, CC0, ridotta a 256px; evidenza `licenses/ambientcg-CC0-EVIDENZA.txt`.
+
+## ORVATHIA village zone v2 (v138)
+`assets/orvathia-village-zone-v2.glb` e una zona ricomposta originale in Blender
+per ORVATHIA da modelli selezionati CC0 gia registrati sopra (Quaternius
+Medieval Village/Stylized Nature/Fantasy Props, Seahill Wilds/Towns, KayKit
+Dungeon, Kenney Castle) piu primitive originali (terreno, ciottoli, fiume,
+Guardiano, montagne). Nessun pack intero redistribuito, nessuna licenza nuova.
