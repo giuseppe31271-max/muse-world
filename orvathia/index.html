@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v102</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v103</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -6358,7 +6358,7 @@ let seed100=1009;const rnd100=()=>{seed100=(seed100*16807)%2147483647;return see
  document.head.appendChild(css)}
 
 
-// ===== v102 concept via di mezzo: cappuccio blu eroe, tramonto caldo, cottage protagonista, corna Guardiano =====
+// ===== v101 concept via di mezzo: cappuccio blu eroe, tramonto caldo, cottage protagonista, corna Guardiano =====
 // Mini-loading v97 (orvTravel/orvZones) invariato e reale: nessuna attesa finta aggiunta.
 scene.updateMatrixWorld(true);
 const B101=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
@@ -6468,7 +6468,6 @@ ren.domElement.style.filter='saturate(1.24) contrast(1.07) brightness(1.04) sepi
   if(i%3===0){const fl=mesh(new THREE.SphereGeometry(.14,8,6),B101([0xff8fb0,0xffd66e,0xc49aff][i%3]),x+(rnd101()-.5)*.5,groundH(x,z)+.78,z+(rnd101()-.5)*.4,scene);fl.castShadow=false}
  })}
 }
-
 
 // ===== v102 concept via di mezzo: bastone/sciarpa eroe protagonisti, fiori primo piano, profondita =====
 // Mini-loading v97 (orvTravel/orvZones) invariato e reale: nessuna attesa finta aggiunta.
@@ -6600,5 +6599,99 @@ let seed102=1027;const rnd102=()=>{seed102=(seed102*16807)%2147483647;return see
  const veil=mesh(new THREE.PlaneGeometry(34,20),T102(0xffc49d,.05),0,11,-52,scene);
  veil.castShadow=false;
 }
+
+
+// ===== v103 lezione presentazione wow (principi originali, nessuna copia IP) =====
+// Pochi elementi forti: UN landmark colossale riconoscibile (Anello del Tramonto,
+// originale ORVATHIA) che incornicia il Guardiano, sole basso drammatico dietro,
+// nuvole/foschia a bande, primo piano ripulito dai pois, HUD/menu puliti.
+// Mini-loading v97 (orvTravel/orvZones) invariato e reale: nessuna attesa finta aggiunta.
+scene.updateMatrixWorld(true);
+const B103=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T103=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S103=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.95,flatShading:true,...o});
+ren.domElement.style.filter='saturate(1.28) contrast(1.10) brightness(1.02) sepia(.14)';
+
+// ---- sole basso drammatico dietro il landmark: alone enorme + disco ----
+{
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa860,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending}));
+ halo.scale.set(64,64,1);halo.position.set(0,15,-98);scene.add(halo);
+ const disc=mesh(new THREE.CircleGeometry(8.6,40),B103(0xffc478),0,15,-96,scene);disc.castShadow=false;
+ const discWarm=mesh(new THREE.CircleGeometry(6.4,36),B103(0xffe3ae),0,15,-95.5,scene);discWarm.castShadow=false;
+}
+
+// ---- LANDMARK: Anello del Tramonto, colossale e riconoscibile da lontano ----
+{
+ const G=new THREE.Group();G.position.set(0,0,-68);scene.add(G);
+ const ring=mesh(new THREE.TorusGeometry(17.5,2.0,10,56,Math.PI*1.62),B103(0x2c1f47),0,16.5,0,G);
+ ring.rotation.z=Math.PI*.69;ring.castShadow=false;
+ const ringWarm=mesh(new THREE.TorusGeometry(17.5,.55,8,56,Math.PI*1.62),B103(0xff9a5c),0,16.5,.9,G);
+ ringWarm.rotation.z=Math.PI*.69;ringWarm.castShadow=false;
+ const inner=mesh(new THREE.TorusGeometry(14.4,.5,8,52,Math.PI*1.62),T103(0x7fe8ff,.85),0,16.5,.6,G);
+ inner.rotation.z=Math.PI*.69;inner.castShadow=false;
+ for(let i=0;i<9;i++){
+  const a=Math.PI*.69+(i/8)*Math.PI*1.62;
+  const x=Math.cos(a)*16.1,y=16.5+Math.sin(a)*16.1;
+  const rune=mesh(new THREE.OctahedronGeometry(.85,0),B103(i%2?0xffd66e:0x8ff0ff),x,y,1.1,G);
+  rune.scale.y=1.7;rune.castShadow=false;
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:i%2?0xffc060:0x70d8ff,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+  glow.scale.set(5.5,5.5,1);glow.position.set(x,y,1.4);G.add(glow);
+ }
+ [-1,1].forEach(s=>{
+  const pillar=mesh(new THREE.CylinderGeometry(2.1,3.4,27,7),B103(0x33254f),s*18.5,12.5,-1,G);
+  pillar.rotation.z=s*.045;pillar.castShadow=false;
+  const cap=mesh(new THREE.ConeGeometry(3.0,4.6,7),B103(0x2a1e42),s*19.7,28.2,-1,G);
+  cap.rotation.z=s*.045;cap.castShadow=false;
+  const rim=mesh(new THREE.BoxGeometry(.55,24,.4),B103(0xffa468),s*16.6,12.5,.6,G);
+  rim.rotation.z=s*.045;rim.castShadow=false;
+  const eye=mesh(new THREE.OctahedronGeometry(.7,0),B103(0x8ff0ff),s*18.5,21.5,1.6,G);
+  eye.scale.y=1.6;eye.castShadow=false;
+ });
+}
+
+// ---- nuvole drammatiche a bande: poche, grandi, viola sopra e corallo sotto ----
+{
+ [[-16,38,-96,26,0x4a3568,.55],[18,42,-97,30,0x543d74,.5],[0,47,-98,34,0x3e2c5c,.45],
+  [-22,29,-94,20,0xff8a6a,.34],[24,31,-95,22,0xff9a72,.30]].forEach(([x,y,z,w,c,o])=>{
+  const band=mesh(new THREE.SphereGeometry(1,14,9),T103(c,o),x,y,z,scene);
+  band.scale.set(w,2.0,1);band.castShadow=false;
+ });
+}
+
+// ---- foschia a strati: villaggio e base del Guardiano velati, profondità vera ----
+{
+ [[0,3.2,-26,86,5.5,0xffc9a0,.08],[0,5.0,-42,96,7.5,0xffbe96,.12],[0,7.5,-56,104,10,0xf7b48e,.10]].forEach(([x,y,z,w,h,c,o])=>{
+  const fog=mesh(new THREE.PlaneGeometry(w,h),T103(c,o),x,y,z,scene);fog.castShadow=false;
+ });
+}
+
+// ---- declutter primo piano: via i pois rosa piccoli vicino al sentiero ----
+{
+ const heroSet=new Set();hero.traverse(o=>heroSet.add(o.uuid));
+ const wp=new THREE.Vector3();let hidden=0;
+ scene.traverse(o=>{
+  if(!o.isMesh||heroSet.has(o.uuid)||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(wp.z<1||Math.abs(wp.x)>9)return;
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const pinkish=c.r>.75&&c.g>.35&&c.g<.75&&c.b>.55;
+  if(r<.42&&pinkish){o.visible=false;hidden++}
+ });
+ console.log('v103 pois rimossi',hidden);
+}
+
+// ---- HUD/menu puliti: pannelli traslucidi sottili, niente blocchi pesanti ----
+{const css=document.createElement('style');
+ css.textContent=[
+  '#questHud{max-width:38vw!important;background:rgba(22,16,44,.40)!important;border:1px solid rgba(255,205,120,.35)!important;border-radius:14px!important;backdrop-filter:blur(4px);font-size:11px!important;line-height:1.35!important}',
+  '#hHp{background:rgba(22,16,44,.38)!important;border:1px solid rgba(255,205,120,.28)!important;border-radius:999px!important;backdrop-filter:blur(4px)}',
+  '#hud{background:rgba(22,16,44,.34)!important;border-radius:999px!important;backdrop-filter:blur(4px)}',
+  '#exploreBtn{background:rgba(22,16,44,.46)!important;border:1px solid rgba(255,205,120,.45)!important;border-radius:999px!important;backdrop-filter:blur(4px)}',
+  '#runBtn{background:rgba(22,16,44,.40)!important;border:1px solid rgba(255,205,120,.35)!important;backdrop-filter:blur(4px)}',
+  '#hint{display:none!important}'
+ ].join('');
+ document.head.appendChild(css)}
 
 </script></body></html>
