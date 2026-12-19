@@ -37,6 +37,9 @@ Non è l'ambiente a essere più pesante, è l'inquadratura. Il vecchio Debug
 inoltre assegnava all'ambiente, per residuo, anche le draw call del pass
 ombre; ora Debug separa draw call scena e renderer con ombre incluse.
 
+Fix fine ciclo: se un frame lungo salta la dissipazione, la cassa viene
+comunque posata a terra e alberi/erba tornano a riposo (niente cassa
+sospesa a fine prova, osservata nella verifica live v3).
 Bolla approvata invariata; nota: reazione al colpo da rafforzare in
 combattimento. Non integrato nel mondo.
 Asset KayKit CC0, licenza in `licenses/`. Three.js e GLTFLoader MIT.

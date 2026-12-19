@@ -611,12 +611,18 @@ function updateTornado(rawTime,delta){
  const time=q.has('effectt')?parseFloat(q.get('effectt')||'4.5'):rawTime;
  let elapsed=q.has('tornado')?parseFloat(q.get('tornado')||'4.5'):(rawTime-tornadoStart)/Math.max(.25,parseFloat(q.get('vscale')||'1'));
  if(elapsed<0||elapsed>T_END){
-  if(tornadoPhase!=='pronto'&&elapsed>T_END){tornadoPhase='pronto';controlTarget=0;document.getElementById('tornado').classList.remove('active');play('Idle_A')}
+  if(tornadoPhase!=='pronto'&&elapsed>T_END){tornadoPhase='pronto';controlTarget=0;document.getElementById('tornado').classList.remove('active');play('Idle_A');
+   /* Fine ciclo robusta anche se un frame lungo salta la dissipazione:
+      cassa a terra, alberi ed erba tornano a riposo (niente cassa sospesa). */
+   crate.position.set(-3.25,.31,-.65);crate.rotation.set(.12,1.15,.08);
+   envTrees.forEach(tree=>{tree.rotation.set(0,0,0);const canopy=tree.children[1];if(canopy){canopy.position.set(0,1.35,0);canopy.rotation.set(0,0,0)}});
+   if(envGrass&&envGrass.userData.base){const d=new THREE.Object3D();envGrass.userData.base.forEach((b,i)=>{d.position.set(b.x,b.y,b.z);d.rotation.set(Math.sin(i)*.18,b.ry,Math.cos(i)*.18);d.scale.setScalar(b.s);d.updateMatrix();envGrass.setMatrixAt(i,d.matrix)});envGrass.instanceMatrix.needsUpdate=true}
+  }
   tornadoStrength=0;tornadoGlowValue=0;tornadoGroup.visible=false;if(hero)hero.rotation.y+=(heroBaseRotY-hero.rotation.y)*Math.min(1,delta*2.5);
   controlPose+=(controlTarget-controlPose)*Math.min(1,delta*3.2);
   if(controlPose>.001||controlTarget>0)applyControlPose(time);
   cam.position.copy(CAM_BASE);cam.lookAt(CAM_LOOK);
-  tornadoFx={particles:0,drawCalls:0,phase:tornadoPhase,strength:0,controlPose:Number(controlPose.toFixed(3))};
+  tornadoFx={particles:0,drawCalls:0,phase:tornadoPhase,strength:0,controlPose:Number(controlPose.toFixed(3)),crateY:Number(crate.position.y.toFixed(2))};
   if(window.__mage){window.__mage.tornadoPhase=tornadoPhase;window.__mage.tornadoFx={...tornadoFx}}
   return;
  }
