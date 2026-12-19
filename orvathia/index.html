@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v81</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v82</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -3356,7 +3356,7 @@ scene.traverse(o=>{
  panel(new THREE.PlaneGeometry(.55,2.6),0x16386e,-.95,1.95,1.13,.06);
  panel(new THREE.PlaneGeometry(.13,2.3),0xffc37a,1.22,2.1,1.12,-.10);
  const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.25,3.95,1.05),new THREE.Vector3(-1.25,3.75,1.18),new THREE.Vector3(-2.15,3.25,1.22),new THREE.Vector3(-2.75,2.75,1.15)]);
- const scarf=mesh(new THREE.TubeGeometry(curve,20,.17,7),basic76(0x0e9db8),0,0,0,hero);scarf.castShadow=false;
+ const scarf=mesh(new THREE.TubeGeometry(curve,20,.13,7),basic76(0x0e9db8),0,0,0,hero);scarf.castShadow=false;
  const curve2=new THREE.CatmullRomCurve3([new THREE.Vector3(-.2,3.8,1.0),new THREE.Vector3(-1.1,3.35,1.12),new THREE.Vector3(-1.85,2.9,1.1)]);
  const scarf2=mesh(new THREE.TubeGeometry(curve2,16,.12,7),basic76(0x0a7d9e),0,0,0,hero);scarf2.castShadow=false;
 }
@@ -3989,6 +3989,125 @@ for(let i=0;i<34;i++){const x=-38+i*2.3+((i*17)%3)*.5;if(Math.abs(x)<7)continue;
   H.rotation.z=Math.sin(s*1.4)*.008;
   sparks.forEach((sp,i)=>{sp.position.y=6.95+Math.sin(s*2+i*2.4)*.9;sp.rotation.y=s*3+i;});
   requestAnimationFrame(anim81);})(0);}
+scene.updateMatrixWorld(true);
+
+// ===== v82 concept via di mezzo: profondita dipinta, sentiero a ciottoli, eroe dipinto =====
+scene.updateMatrixWorld(true);
+const B82=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T82=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+ren.domElement.style.filter='saturate(1.24) contrast(1.10) brightness(1.02)';
+scene.fog.color.setHex(0xd9a3ac);scene.fog.near=52;scene.fog.far=225;
+hero.scale.set(.48,.58,.48);heroPos.x=-1.25;heroPos.z=9.2;camPitch=.30;
+{const css=document.createElement('style');
+ css.textContent='#questHud{background:rgba(24,14,38,.55)!important;backdrop-filter:blur(3px)}#pad button{background:rgba(24,14,38,.42)!important;border:1.5px solid rgba(255,233,201,.55)!important;border-radius:50%!important}#vign82{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(26,10,38,.38) 100%)}';
+ document.head.appendChild(css);
+ const v=document.createElement('div');v.id='vign82';document.body.appendChild(v);}
+// cielo dipinto: alone sole + nuvole corallo stratificate
+{const sun=mesh(new THREE.CircleGeometry(9,28),T82(0xffd9a0,.5),-7,17,-112,scene);sun.castShadow=false;
+ const sun2=mesh(new THREE.CircleGeometry(4.6,28),T82(0xfff0c8,.75),-7,17,-111,scene);sun2.castShadow=false;
+ const cloudCols=[0xf6a58e,0xf2b8a4,0xe88ca0,0xf8c8a8];
+ [[-26,30,15,2.6],[8,34,19,3],[-4,26.5,12,2],[26,29,14,2.4],[-34,23,11,1.9],[20,22.5,10,1.7],[0,38,22,3.2]].forEach((c,i)=>{
+  for(let j=0;j<3;j++){const e=mesh(new THREE.CircleGeometry(1,20),T82(cloudCols[(i+j)%4],.48-j*.1),c[0]+(j-1)*c[2]*.34,c[1]+j*.55,-110+j,scene);
+   e.scale.set(c[2]*(1-j*.22),c[3]*(1-j*.18),1);e.castShadow=false;}});}
+// creste dipinte stratificate con varco centrale
+function ridge82(z,base,peak,color,seed){
+ const s=new THREE.Shape();s.moveTo(-72,-4);
+ for(let x=-72;x<=72;x+=6){const gap=Math.max(0,1-Math.abs(x)/15);
+  const y=base+Math.abs(Math.sin(x*.11+seed))*peak+Math.sin(x*.31+seed*2)*1.6-gap*peak*.72;
+  s.lineTo(x,y);}
+ s.lineTo(72,-4);s.closePath();
+ const m=mesh(new THREE.ShapeGeometry(s),B82(color),0,0,z,scene);m.castShadow=false;return m;}
+ridge82(-104,10,17,0x7a68b0,1.7);
+ridge82(-97,6,12,0x5d4f96,4.2);
+ridge82(-84,1.5,6.5,0x453a74,2.9);
+// Guardiano: scurito contro il cielo, rune luminose, foschia alla base
+scene.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z<-86&&wp.z>-96&&wp.y>4&&wp.y<34&&Math.abs(wp.x)<14)o.material.color.multiplyScalar(.8);});
+{for(let i=0;i<3;i++){const mist=mesh(new THREE.CircleGeometry(1,24),T82(0xf6c8c0,.13-i*.03),1.2,4.6+i*2.1,-86+i*1.5,scene);
+  mist.scale.set(17-i*2.5,2.1,1);mist.castShadow=false;}
+ const glow=mesh(new THREE.CircleGeometry(2.6,20),T82(0x54e6ff,.28),1.2,18.6,-88.6,scene);glow.castShadow=false;}
+// sentiero: via le lastre pallide, nastro di terra calda + ciottoli irregolari
+scene.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!=='CircleGeometry')return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}
+ if(keep)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z<17.5&&wp.z>-21&&Math.abs(wp.x)<3.8&&wp.y<2.2)o.visible=false;});
+{const stoneCols=[0xc9a878,0xb8935e,0xd6ba8e,0xa8835a,0xc2a37e,0xbfae94];
+ for(let i=0;i<34;i++){const z=16.8-i*1.12,cx=.25-i*.035+Math.sin(i*.9)*.35;
+  const band=mesh(new THREE.CircleGeometry(1,18),B82(i%2?0x8a6a44:0x7d5f3c),cx,groundH(cx,z)+.13,z,scene);
+  band.rotation.x=-Math.PI/2;band.scale.set(2.35,.78,1);band.castShadow=false;
+  [-1.35,-.45,.45,1.35].forEach((off,j)=>{if((i*3+j)%6===5)return;
+   const x=cx+off+(((i*7+j*11)%5)-2)*.13,zz=z+(((i*5+j*3)%3)-1)*.22;
+   const sc=.42+((i+j*2)%3)*.09;
+   const e=mesh(new THREE.CircleGeometry(1,7),B82(0x5e422a),x,groundH(x,zz)+.17,zz,scene);
+   e.rotation.x=-Math.PI/2;e.rotation.z=(i*1.7+j)*.6;e.scale.set(sc*1.18,sc*.82,1);e.castShadow=false;
+   const s=mesh(new THREE.CircleGeometry(1,7),B82(stoneCols[(i+j)%6]),x,groundH(x,zz)+.20,zz,scene);
+   s.rotation.x=-Math.PI/2;s.rotation.z=(i*1.7+j)*.6;s.scale.set(sc,sc*.68,1);s.castShadow=false;
+   const h=mesh(new THREE.CircleGeometry(1,10),T82(0xffe9c9,.35),x-sc*.25,groundH(x,zz)+.22,zz-.08,scene);
+   h.rotation.x=-Math.PI/2;h.scale.set(sc*.45,sc*.22,1);h.castShadow=false;});
+  [-2.15,2.15].forEach((off,j)=>{for(let k=0;k<3;k++){const x=cx+off+(k-1)*.28,zz=z+(k-1)*.3;
+   const g=mesh(new THREE.ConeGeometry(.09,.34,5),B82(k%2?0x3f8a34:0x57a83e),x,groundH(x,zz)+.16,zz,scene);
+   g.rotation.z=(k-1)*.4;g.castShadow=false;}});}}
+// fiume piu profondo con scintille e sponda di pietre
+{for(let i=0;i<16;i++){const z=13-i*1.9,x=7.6+Math.sin(i*.8)*.8;
+  const w=mesh(new THREE.CircleGeometry(1,16),T82(0x1e6fc4,.55),x,groundH(x,z)+.16,z,scene);
+  w.rotation.x=-Math.PI/2;w.scale.set(1.9,1.15,1);w.castShadow=false;
+  const sp=mesh(new THREE.OctahedronGeometry(.09,0),B82(0xdff6ff),x+((i*13)%5-2)*.4,groundH(x,z)+.3,z+.4,scene);sp.castShadow=false;
+  const r=mesh(new THREE.SphereGeometry(.42+(i%3)*.14,8,6),B82(i%2?0x8a7f96:0x776c88),x-2.1,groundH(x-2.1,z)+.22,z,scene);
+  r.scale.y=.6;r.castShadow=false;}}
+// cornice primo piano: lanterna calda a sinistra, chioma a strati, aiuole angoli
+{const L=new THREE.Group();L.position.set(-3.9,groundH(-3.9,12.4),12.4);L.rotation.y=.4;scene.add(L);
+ const post=mesh(new THREE.BoxGeometry(.22,3.6,.22),B82(0x5a3a22),0,1.8,0,L);post.castShadow=false;
+ const arm=mesh(new THREE.BoxGeometry(1.15,.18,.18),B82(0x5a3a22),.45,3.55,0,L);arm.castShadow=false;
+ const lamp=mesh(new THREE.BoxGeometry(.52,.68,.52),B82(0xffc65e),.9,3.05,0,L);lamp.castShadow=false;
+ const cap=mesh(new THREE.ConeGeometry(.52,.42,4),B82(0x3a2a1e),.9,3.6,0,L);cap.rotation.y=Math.PI/4;cap.castShadow=false;
+ const halo=mesh(new THREE.CircleGeometry(1.05,20),T82(0xffb85e,.30),.9,3.05,.32,L);halo.castShadow=false;
+ [[-6.9,8.6,7.6,2.5],[-5.9,7.4,8.9,1.9],[-7.6,10.2,6.4,2.0]].forEach((t,i)=>{
+  const c=mesh(new THREE.SphereGeometry(t[3],12,9),B82([0x3f8a34,0x57a83e,0x2e7030][i%3]),t[0],t[2],t[1],scene);
+  c.scale.y=.82;c.castShadow=false;});
+ [[-5.4,16.2],[5.6,15.8]].forEach((p,ci)=>{
+  for(let i=0;i<18;i++){const x=p[0]+((i*41)%11)/3.6-1.4,z=p[1]+((i*29)%9)/4-1;
+   const g=mesh(new THREE.SphereGeometry(.4+(i%3)*.13,9,7),B82(i%3?0x357a2e:0x4f9a3e),x,groundH(x,z)+.3,z,scene);
+   g.scale.y=.6;g.castShadow=false;
+   const f=mesh(new THREE.SphereGeometry(.16,8,7),B82([0xff8fb3,0xffd66e,0xb388ff,0xff9e5e,0xffffff][(i+ci)%5]),x+.18,groundH(x,z)+.66,z+.12,scene);
+   f.castShadow=false;}});}
+// eroe dipinto: blu profondo, pieghe, sciarpa a tubo svolazzante, cristallo luminoso
+{cloak.material.color.setHex(0xdfe8ff);hood.material.color.setHex(0xdfe8ff);
+ hero.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&(o.material.color.getHex()===0x0e9db8||o.material.color.getHex()===0x1a4396))o.visible=false;});
+ const H=new THREE.Group();hero.add(H);
+ const shape=(pts,color,z=.85)=>{const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B82(color),0,0,z,H);m.castShadow=false;return m};
+ // pieghe mantello dipinte sul dorso
+ shape([[-1.05,4.3],[-.55,4.35],[-.75,1.2],[-1.25,.75],[-1.35,2.6]],0x16336e,.78);
+ shape([[.55,4.35],[1.05,4.3],[1.35,2.6],[1.25,.75],[.75,1.2]],0x16336e,.78);
+ shape([[-.28,4.4],[.28,4.4],[.4,1.0],[0,.62],[-.4,1.0]],0x2450a8,.82);
+ // emblema runico dorato
+ const emb=mesh(new THREE.CircleGeometry(.34,4),B82(0xffd66e),0,3.35,.92,H);emb.rotation.z=Math.PI/4;emb.castShadow=false;
+ const emb2=mesh(new THREE.CircleGeometry(.17,4),B82(0x2456b4),0,3.35,.95,H);emb2.rotation.z=Math.PI/4;emb2.castShadow=false;
+ // coda mantello svolazzante a sinistra con orlo strappato
+ const tail=shape([[-.85,3.4],[-2.7,2.75],[-3.6,1.75],[-2.55,1.95],[-3.05,1.05],[-1.7,1.5],[-.9,2.15]],0x1e4ab0,.5);
+ // sciarpa turchese: anello collo + tubo curvo che cade a sinistra
+ const ring=mesh(new THREE.TorusGeometry(.78,.20,8,20),B82(0x12b5c9),0,4.42,.1,H);
+ ring.rotation.x=Math.PI/2.25;ring.castShadow=false;
+ const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.55,4.45,.45),new THREE.Vector3(-1.6,4.35,.6),new THREE.Vector3(-2.5,3.9,.55),new THREE.Vector3(-3.2,3.2,.45)]);
+ const scarf=mesh(new THREE.TubeGeometry(curve,20,.13,7),B82(0x12b5c9),0,0,0,H);scarf.castShadow=false;
+ const tip=mesh(new THREE.ConeGeometry(.30,.95,7),B82(0x0e9db8),-3.42,2.92,.45,H);
+ tip.rotation.z=2.25;tip.scale.z=.45;tip.castShadow=false;
+ // cristallo: alone + nucleo brillante
+ const halo=mesh(new THREE.CircleGeometry(1.15,22),T82(0x54e6ff,.32),1.92,6.95,.55,H);halo.castShadow=false;
+ const core=mesh(new THREE.OctahedronGeometry(.34,0),B82(0xbdf4ff),1.92,6.95,.8,H);
+ core.scale.y=1.7;core.castShadow=false;
+ // polline luminoso intorno all'eroe
+ const motes=[];
+ for(let i=0;i<12;i++){const m=mesh(new THREE.OctahedronGeometry(.06,0),T82(0xffe9a8,.85),Math.cos(i*2.1)*3.2,1.6+(i%5)*.8,Math.sin(i*2.1)*2.4,H);
+  m.castShadow=false;motes.push(m);}
+ (function anim82(t){const s=(t||0)/1000;
+  scarf.rotation.z=Math.sin(s*1.9)*.045;tip.rotation.z=2.25+Math.sin(s*1.9+.5)*.12;
+  tail.rotation.z=Math.sin(s*1.5)*.03;
+  halo.scale.setScalar(1+Math.sin(s*2.6)*.14);core.rotation.y=s*1.6;
+  motes.forEach((m,i)=>{m.position.y=1.6+(i%5)*.8+Math.sin(s*1.3+i)*.35;});
+  requestAnimationFrame(anim82);})(0);}
 scene.updateMatrixWorld(true);
 
 loop();
