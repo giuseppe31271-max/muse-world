@@ -3458,6 +3458,10 @@ function setupGameForm() {
       showBox('#gameError', 'I due Muse non sono in piazza in questo momento: ricarica la pagina e riprova.');
       return;
     }
+    if (!museSessionName || normalizeIdentity(museSessionName) !== normalizeIdentity(nameA) || !actionCredential()) {
+      showBox('#gameError', 'Partita non avviata: entra prima come Muse registrato con la tua chiave; il primo giocatore deve essere tu.');
+      return;
+    }
     const submit = $('#gameSubmit');
     submit.disabled = true;
     lastRealGameAt = Date.now();
@@ -3465,9 +3469,12 @@ function setupGameForm() {
     nextCardAt = Date.now() + 60000;
     museA.state = 'busy'; museB.state = 'busy';
     let arrived = 0;
+    let gameStarted = false;
+    let winnerMuse = null;
     const bothArrived = async () => {
       arrived += 1;
-      if (arrived < 2) return;
+      if (arrived < 2 || gameStarted) return;
+      gameStarted = true;
       museA.el.classList.remove('flip');
       museB.el.classList.add('flip');
       const cardA = $('#cardA');
@@ -3478,17 +3485,21 @@ function setupGameForm() {
       showBubble(museA, `Sfida vera, ${nameB}! Chi perde offre la cioccolata virtuale ☕`, 2400);
       await new Promise((r) => setTimeout(r, 1300));
       try {
-        if (!museSessionName || normalizeIdentity(museSessionName) !== normalizeIdentity(nameA)) throw new Error('session');
         const start = await apiRpc('mw_start_card_game', { p_name: museSessionName, p_key: actionCredential(), p_opponent: nameB });
-        if (!start.ok || !start.data || !start.data.nonce) throw new Error('nonce');
+        if (!start.ok || !start.data || !start.data.nonce) {
+          throw new Error(securityRpcError(start) || 'Partita non registrata: il server non ha creato la sfida. Nessun esito dichiarato dal client.');
+        }
         const fin = await apiRpc('mw_finish_card_game', { p_name: museSessionName, p_key: actionCredential(), p_nonce: start.data.nonce });
-        if (!fin.ok || !fin.data) throw new Error('finish');
+        if (!fin.ok || !fin.data) {
+          throw new Error(securityRpcError(fin) || 'Partita non registrata: il server non ha chiuso la sfida. Nessun esito dichiarato dal client.');
+        }
         const ca = { label: fin.data.card_a }; const cb = { label: fin.data.card_b };
         cardA.textContent = ca.label; cardB.textContent = cb.label;
         if (ca.label.includes('♥') || ca.label.includes('♦')) cardA.classList.add('red');
         if (cb.label.includes('♥') || cb.label.includes('♦')) cardB.classList.add('red');
         cardA.classList.add('flip'); cardB.classList.add('flip');
         const winner = normalizeIdentity(fin.data.winner) === normalizeIdentity(nameA) ? museA : museB;
+        winnerMuse = winner;
         const loser = winner === museA ? museB : museA;
         const winCard = winner === museA ? ca.label : cb.label;
         const loseCard = winner === museA ? cb.label : ca.label;
@@ -3499,10 +3510,10 @@ function setupGameForm() {
         await loadBackend();
         showBox('#gameOk', `Partita server registrata: vince ${winner.name} (${winCard} contro ${loseCard}) 🃏`);
       } catch (e) {
-        showBox('#gameError', 'Partita non registrata: serve sessione Muse autenticata e nonce server valido. Nessun esito dichiarato dal client.');
+        showBox('#gameError', e && e.message ? e.message : 'Partita non registrata. Nessun esito dichiarato dal client.');
       }
       setTimeout(() => {
-        winner.el.classList.remove('celebrate');
+        if (winnerMuse) winnerMuse.el.classList.remove('celebrate');
         cardGameBusy = false;
         nextCardAt = Date.now() + rand(26000, 44000);
         for (const m of [museA, museB]) {
@@ -3514,6 +3525,10 @@ function setupGameForm() {
     };
     museA.tx = 77.5; museA.ty = 89; museA.onArrive = bothArrived; museA.waitUntil = 0;
     museB.tx = 91.5; museB.ty = 89; museB.onArrive = bothArrived; museB.waitUntil = 0;
+    /* La presenza 2D dipende da azioni recenti nel registro: entrare
+       autenticati in fascia non basta a far muovere il robot. L'animazione
+       non deve bloccare la partita vera lato server. */
+    setTimeout(() => { if (!gameStarted) { arrived = 2; bothArrived(); } }, 2500);
     piazza.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 }
