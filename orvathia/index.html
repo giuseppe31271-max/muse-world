@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v54</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v55</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1872,6 +1872,24 @@ frameTree(-12.5,1.5,.95,false);frameTree(12.8,.5,.9,true);frameTree(-13,-9,.9,tr
 scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.3){o.material=o.material.clone();if(o.material.color)o.material.color.setHex(0x6e5638);o.scale.x*=.78;o.scale.z*=.78}});
 hero.scale.set(.47,.62,.47);crystal.material.emissiveIntensity=3.0;
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:27vw;font-size:12px;background:#160e2a55}body.explore #pad{opacity:.58}';document.head.appendChild(css)}
+
+// ===== v55 concept via di mezzo: primo piano pulito, eroe protagonista, villaggio caldo =====
+ren.domElement.style.filter='saturate(1.24) contrast(1.08) brightness(1.03)';
+ren.toneMappingExposure=1.06;
+// via pali, croci e pannelli chiari che affollano i bordi del sentiero in primo piano
+scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z>-18&&wp.z<12&&Math.abs(wp.x)>3.1&&Math.abs(wp.x)<8.5&&wp.y<4.6){
+  if(o.geometry.type==='BoxGeometry'&&o.geometry.parameters.width<.55&&o.geometry.parameters.height>.7)o.visible=false;
+  if(o.geometry.type==='CylinderGeometry'&&o.geometry.parameters.radiusTop<.16&&o.geometry.parameters.height>1.2)o.visible=false;
+ }});
+// eroe: via piccole cinghie/pannelli sul dorso, silhouette mantello pulita
+hero.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.width<.9&&o.geometry.parameters.height<.35)o.visible=false});
+hero.scale.set(.49,.64,.49);crystal.scale.set(1.0,1.75,1.0);crystal.material.emissiveIntensity=3.2;
+// finestre case calde e leggibili come concept
+houses.forEach(h=>{h.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&o.material.emissiveIntensity>0){o.material=o.material.clone();o.material.emissive.setHex(0xff9a3c);o.material.emissiveIntensity=1.8}})});
+// pietre sentiero piu piccole e calde, niente piatti bianchi
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.35){o.scale.x*=.82;o.scale.z*=.82;if(o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(0x7d6040)}}});
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:25vw;background:#160e2a4d}body.explore #pad{opacity:.52}';document.head.appendChild(css)}
 
 loop();
 </script></body></html>
