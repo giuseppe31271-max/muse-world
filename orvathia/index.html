@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v37</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v38</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -167,7 +167,7 @@ function stall(x,z,rot,col){const g=new THREE.Group();g.position.set(x,0,z);g.ro
  for(let i=0;i<5;i++){const st=box(-1.6+i*.8,3.34,0,.42,.06,2.32,M(0xf7ead0),g);st.rotation.x=.16}
  for(let i=0;i<7;i++)mesh(new THREE.SphereGeometry(.24,8,8),M([0xe86a3a,0xffd66e,0x9ac44e,0xc44e6a][i%4]),R(-1.4,1.4),1.42,R(-.55,.55),g);
  trees.push({g,fall:R(.4,.7)*(Math.random()<.5?-1:1)})}
-stall(-7.6,-22,.35,0xb84a32);stall(8.2,-23,-.35,0x3d6b8a);stall(-8.2,-12,.5,0x6b8a3d);
+stall(-10.5,-24,.35,0xb84a32);stall(11,-25,-.35,0x3d6b8a);stall(-11,-13,.5,0x6b8a3d);
 [[-6.8,-10],[7,-13],[-7.2,-28],[6.6,-30]].forEach(([x,z])=>{const b=mesh(new THREE.CylinderGeometry(.62,.68,1.25,11),M(0xffffff,{map:woodTex}),x,.62,z);
  [.25,1].forEach(y=>{const ring=mesh(new THREE.TorusGeometry(.66,.05,6,16),M(0x4a3420),x,y,z);ring.rotation.x=Math.PI/2})});
 [[-6.4,-17],[6.8,-19]].forEach(([x,z])=>{box(x,.55,z,1.15,1.1,1.15,M(0xffffff,{map:woodTex}));box(x,1.6,z,.9,1,.9,M(0xffffff,{map:woodTex}))});
@@ -1285,6 +1285,33 @@ document.getElementById('exploreHint').style.opacity='.62';
 lanternStrings.forEach(b=>{if(Math.abs(b.position.x)<8)b.visible=false});
 banners.forEach(b=>b.scale.setScalar(.58));
 
+// ===== v38 concept via di mezzo: luce rosa, case a graticcio, primo piano vivo, HUD leggera =====
+ren.toneMappingExposure=1.16;scene.fog.color.setHex(0xc98a92);scene.fog.near=64;scene.fog.far=220;
+sun.intensity=2.55;sun.color.setHex(0xffb070);rim.intensity=.8;rim.color.setHex(0x9ab8ff);
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.42,.42,.82);vec3 mid=vec3(1.,.58,.58);vec3 low=vec3(1.,.72,.42);vec3 c=h>.18?mix(mid,top,smoothstep(.18,.75,h)):mix(low,mid,smoothstep(-.05,.18,h));vec3 sd=normalize(vec3(.28,.08,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.38)*pow(s,90.)*1.8+vec3(1.,.60,.34)*pow(s,5.)*.52;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffb49a);cloudMat.opacity=.42;clouds.forEach((g,i)=>{g.scale.set(2.4,1.25,1);g.position.y=34+(i%4)*5});
+cloak.material.color.setHex(0x3563b8);hood.material.color.setHex(0x3563b8);
+houses.forEach((h,i)=>{const beam=M(0x5a3a22,{roughness:.9});
+ [-2.2,0,2.2].forEach(x=>box(x,2.1,2.28,.28,4.2,.12,beam,h.g));
+ box(0,3.9,2.30,5.2,.30,.12,beam,h.g);box(0,.55,2.30,5.2,.30,.12,beam,h.g);
+ const win=box(i%2?1.35:-1.35,2.35,2.36,.95,1.15,.08,M(0xffc95e,{emissive:0xff9a2e,emissiveIntensity:1.9}),h.g);win.castShadow=false;
+ const awn=box(i%2?1.35:-1.35,3.15,2.65,1.7,.14,1.0,M(0x2a5a9e,{roughness:.85}),h.g);awn.rotation.x=.28});
+{const d=new THREE.Object3D();
+ const mound=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),M(0xffffff,{roughness:.95}),90);
+ const mg=[0x2e7a34,0x3f9440,0x55a844,0x24703e,0x6ab04c].map(h=>new THREE.Color(h));
+ for(let i=0;i<90;i++){const side=i%2?1:-1,x=side*R(4.6,15),z=R(-30,15),sc=R(.65,1.65);
+  d.position.set(x,groundH(x,z)+sc*.38,z);d.rotation.set(0,R(0,3),0);d.scale.set(sc,sc*.62,sc);d.updateMatrix();mound.setMatrixAt(i,d.matrix);mound.setColorAt(i,mg[i%5])}
+ mound.castShadow=false;scene.add(mound);
+ const bloom=new THREE.InstancedMesh(new THREE.SphereGeometry(.30,8,8),M(0xffffff,{emissive:0x552244,emissiveIntensity:.7}),180);
+ const bc=[0xff8a3a,0xe84a8a,0xffffff,0xb45ae0,0xffd66e,0xff5a7a].map(h=>new THREE.Color(h));
+ for(let i=0;i<180;i++){const side=i%2?1:-1,x=side*R(3.9,13),z=R(-32,15);
+  d.position.set(x,groundH(x,z)+R(.45,1.0),z);d.rotation.set(0,0,0);d.scale.setScalar(R(.55,1.05));d.updateMatrix();bloom.setMatrixAt(i,d.matrix);bloom.setColorAt(i,bc[i%6])}
+ bloom.castShadow=false;scene.add(bloom)}
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-68&&o.position.y>4){o.scale.y*=.76;o.material=o.material.clone();if(o.material.color)o.material.color.setHex(0x7a5f9e)}});
+arch.position.set(7.5,0,-52);arch.scale.setScalar(.5);
+document.getElementById('exploreHint').style.opacity='.45';
+const v38css=document.createElement('style');v38css.textContent='body.explore #comboBookBtn,body.explore #regionBtn,body.explore #gHp{display:none!important}body.explore #state{max-width:38vw;background:#1c102a99}body.explore #questHud{top:92px;max-width:58vw;background:#1c102a99;font-size:11.5px}body.explore #exploreBtn{top:92px;background:#1c102a99}body.explore #pad{grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px)}body.explore #pad button{background:#1c102a99;border-radius:18px}body.explore #runBtn,body.explore #interactBtn{bottom:calc(138px + env(safe-area-inset-bottom));min-height:48px}';document.head.appendChild(v38css);
+
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
  stateEl.textContent=region===2?'🌋 Regione di Cenere: Custode di Cenere (150 HP)':'🌄 Valle al tramonto: Guardiano (100 HP)';
@@ -1394,7 +1421,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='effect'){effectT-=dt;if(spell.kind==='crescita'&&Math.random()<.8)burstStep(0);
   if(effectT<=0){rain.pts.visible=false;bolts.visible=false;tornado.visible=false;mode=collapse>0?'broken':'intact';progress=0;renderSpell();fb.className='good';fb.textContent='Combo/materiale aggiornato: scegli il prossimo verbo.';if(spell.kind==='pioggia')stateEl.textContent='Valle bagnata 💧';if(spell.kind==='fulmine'&&materialState==='elettrificata')setMaterial('bagnata','combo scoperta ✓')}}
  sealLight.intensity*=Math.pow(.35,dt);
- if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=20.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*8,gy+2.4,heroPos.z+fz*8)}
+ if(exploreMode){const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw),dist=22.5,gy=groundH(heroPos.x,heroPos.z);const tx=heroPos.x-fx*dist,ty=gy+4.8+camPitch*8,tz=heroPos.z-fz*dist;const k=Math.min(1,dt*4.5);cam.position.x+=(tx-cam.position.x)*k;cam.position.y+=(ty-cam.position.y)*k;cam.position.z+=(tz-cam.position.z)*k;cam.lookAt(heroPos.x+fx*10,gy+2.7,heroPos.z+fz*10)}
  else{cam.position.x=camX+(shake>0?(Math.random()-.5)*shake*.9:0);cam.position.y=6.35+(shake>0?(Math.random()-.5)*shake*1.5:Math.sin(time*.5)*.16);cam.position.z=29.2;cam.lookAt(.05,3.0,-19)}
  if(shake>0)shake-=dt;
  ren.render(scene,cam)}
