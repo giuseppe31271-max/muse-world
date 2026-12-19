@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v45</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v46</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1426,6 +1426,35 @@ scene.traverse(o=>{if(o.isSprite&&o.position.y>1.5&&o.position.y<4&&Math.abs(o.p
  if(o.isInstancedMesh&&o.count>200)o.count=Math.floor(o.count*.8)});
 camPitch=.32;
 {const css=document.createElement('style');css.textContent='body.explore #questHud{font-size:10.5px;max-width:46vw}body.explore #state{font-size:10.5px}';document.head.appendChild(css)}
+
+// ===== v46 concept via di mezzo: aria, sentiero leggibile, gigante lontano, HUD leggera =====
+ren.domElement.style.filter='saturate(1.18) contrast(1.06) brightness(1.03)';
+ren.toneMappingExposure=1.08;scene.fog.color.setHex(0x9a7a9e);scene.fog.near=62;scene.fog.far=230;
+sun.intensity=2.5;sun.color.setHex(0xffb060);rim.intensity=.7;rim.color.setHex(0x8ab4ff);
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.22,.38,.82);vec3 mid=vec3(.96,.58,.50);vec3 low=vec3(1.,.76,.44);vec3 c=h>.15?mix(mid,top,smoothstep(.15,.55,h)):mix(low,mid,smoothstep(-.06,.15,h));vec3 sd=normalize(vec3(.28,.09,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.36)*pow(s,90.)*1.9+vec3(1.,.58,.30)*pow(s,5.)*.42;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffc0a0);cloudMat.opacity=.28;
+// Guardiano: lontano e arioso, punto focale senza schiacciare il villaggio
+scene.traverse(o=>{if(o.isGroup&&o.position.z===-118){o.position.set(3,-7,-138);o.scale.setScalar(.80);
+ o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();m.material.transparent=true;
+  if(m.material.color&&m.material.opacity>.3){m.material.opacity=.62;m.material.color.lerp(new THREE.Color(0x5a4a86),.5)}}})}});
+// montagne lavanda ariose in profondita
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-60&&o.position.y>3){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.80;if(o.material.color)o.material.color.setHex(0x6f639f)}});
+// declutter primo piano: instanced ridotti, lanterne a filo quasi via, sprite attenuati
+lanternStrings.forEach((b,i)=>{if(i%4!==0)b.visible=false});
+banners.forEach(b=>b.scale.setScalar(.45));
+scene.traverse(o=>{if(o.isInstancedMesh&&o.count>120)o.count=Math.floor(o.count*.72);
+ if(o.isSprite&&o.position.y>1.2&&o.position.y<4.5&&Math.abs(o.position.x)<8){o.material=o.material.clone();o.material.opacity*=.42}});
+ // sentiero: pietre piu scure e calde, meno macchie bianche
+scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===stoneTex&&o.geometry&&o.geometry.type==='CylinderGeometry'){o.material=o.material.clone();o.material.color.setHex(0x8a7156)}});
+// eroe protagonista leggibile
+hero.scale.set(.58,.72,.58);cloak.material.color.setHex(0x2458c4);hood.material.color.setHex(0x2458c4);
+camPitch=.31;
+{const css=document.createElement('style');css.textContent='body.explore #questHud{font-size:10.5px;max-width:44vw;background:#1c102a8c}body.explore #state{background:#1c102a8c}body.explore #pad button{background:#1c102a8c}body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(24,10,38,.28) 100%)}';document.head.appendChild(css)}
+
+// v46b cornice primo piano fuori dal centro, sciarpa meno fascia
+scene.traverse(o=>{if(o.isGroup&&((Math.abs(o.position.x)===11&&o.position.z===6)||(Math.abs(o.position.x)===12.5&&o.position.z===2)||(Math.abs(o.position.x)===13&&o.position.z===-10)||(Math.abs(o.position.x)===14&&o.position.z===-16))){o.position.x+=Math.sign(o.position.x)*3.5;o.scale.multiplyScalar(.78)}
+ if(o.isGroup&&((Math.abs(o.position.x)===5.6&&o.position.z===7)||(Math.abs(o.position.x)===5.8&&o.position.z===4))){o.position.x+=Math.sign(o.position.x)*1.6}});
+scarf.scale.set(1,.62,1);
 
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
