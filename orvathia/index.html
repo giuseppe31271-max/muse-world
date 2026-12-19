@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v34</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v35</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1199,6 +1199,56 @@ ridge(-80,1.5,7,0x35544e,.82);
  const rf=mesh(new THREE.ConeGeometry(3.6,6.5,10),new THREE.MeshBasicMaterial({color:0x8a4a52,transparent:true,opacity:.82,fog:false}),x,20,z);rf.castShadow=false});
 // NPC più morbidi: marker meno invadente
 npcs.forEach(n=>{n.marker.scale.set(.72,1.25,.72)});
+
+
+// ===== v35 concept via di mezzo: Guardiano gigante, cielo rosa/viola, villaggio crema/blu =====
+ren.toneMappingExposure=1.13;scene.fog.color.setHex(0xb07a8a);scene.fog.near=62;scene.fog.far=205;
+sun.intensity=2.45;sun.color.setHex(0xffa860);rim.intensity=.72;rim.color.setHex(0x8aa8ff);
+// cielo più viola-rosa-arancio (shader sky: ricolora uniform via materiale nuovo)
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.32,.30,.68);vec3 mid=vec3(.92,.48,.58);vec3 low=vec3(1.,.62,.34);vec3 c=h>.20?mix(mid,top,smoothstep(.20,.72,h)):mix(low,mid,smoothstep(-.05,.20,h));vec3 sd=normalize(vec3(.30,.10,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.66,.32)*pow(s,80.)*1.6+vec3(1.,.55,.30)*pow(s,6.)*.48;vec3 sp=floor(normalize(vP)*170.);float hash=fract(sin(dot(sp,vec3(12.9898,78.233,37.719)))*43758.5453);c+=vec3(1.)*step(.9975,hash)*smoothstep(.35,.8,h)*.7;gl_FragColor=vec4(c,1.);}';
+sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffa888);cloudMat.opacity=.34;
+clouds.forEach((g,i)=>{g.scale.set(1.9,1.15,1);g.position.y=30+(i%4)*5});
+// Guardiano gigante nella nebbia a nord (silhouette concept, originale)
+{const giant=new THREE.Group();giant.position.set(5,0,-80);giant.scale.setScalar(1.25);scene.add(giant);
+ const gm=new THREE.MeshBasicMaterial({color:0x35264a,transparent:true,opacity:.92,fog:false});
+ const gm2=new THREE.MeshBasicMaterial({color:0x42305c,transparent:true,opacity:.90,fog:false});
+ const torso=mesh(new THREE.CylinderGeometry(6.5,10.5,24,10),gm,0,20,0,giant);torso.castShadow=torso.receiveShadow=false;
+ const head=mesh(new THREE.SphereGeometry(5.6,14,12),gm2,0,36,0,giant);head.scale.set(1,1.12,.9);head.castShadow=false;
+ [-1,1].forEach(side=>{const horn=mesh(new THREE.TorusGeometry(5.2,1.05,8,18,Math.PI*.95),gm,side*6.4,40.5,0,giant);horn.rotation.z=side>0?-.5:Math.PI+.5;horn.castShadow=false;
+  const arm=mesh(new THREE.CylinderGeometry(2.4,3.6,24,9),gm,side*11.5,19,0,giant);arm.rotation.z=side*.32;arm.castShadow=false;
+  const eye=mesh(new THREE.SphereGeometry(.85,8,8),new THREE.MeshBasicMaterial({color:0x7ae8ff,fog:false}),side*2.1,36.8,5.1,giant);eye.castShadow=false});
+ for(let i=0;i<5;i++){const rune=mesh(new THREE.OctahedronGeometry(.85,0),new THREE.MeshBasicMaterial({color:0x55d8e8,transparent:true,opacity:.85,fog:false}),Math.sin(i*1.7)*3.4,26-i*3.4,7.6-i*.5,giant);rune.scale.y=1.8;rune.castShadow=false}
+ const mist=mesh(new THREE.SphereGeometry(19,18,12),new THREE.MeshBasicMaterial({color:0xe8a8a0,transparent:true,opacity:.30,fog:false,depthWrite:false}),0,5,4,giant);mist.scale.set(1.25,.34,.7);mist.castShadow=mist.receiveShadow=false}
+// case crema con tetti blu concept + stendardi blu
+houses.forEach((h,i)=>{if(h.roof){h.roof.material=M(i%3===2?0x9e4a2c:0x34508a,{roughness:.82})}
+ if(h.walls)h.walls.material=M(0xf6e8c8,{map:plasterTex});
+ const banner=box(i%2?2.85:-2.85,2.9,2.2,.95,2.0,.08,M(0x2a4a8a,{roughness:.85}),h.g);
+ const star=mesh(new THREE.OctahedronGeometry(.30,0),M(0xffffff,{emissive:0x8899bb,emissiveIntensity:.7}),i%2?2.85:-2.85,3.25,2.32,h.g);star.scale.set(1,1.5,.25)});
+// cristallo bastone ciano luminoso concept
+if(typeof crystal!=='undefined'){crystal.material=M(0x55d8ff,{emissive:0x1199cc,emissiveIntensity:2.6,roughness:.15,transparent:true,opacity:.96});crystal.scale.multiplyScalar(1.35)}
+// sciarpa turchese svolazzante + mantello blu più ricco
+scarf.visible=true;scarf.material.color.setHex(0x1a9ab8);scarf.scale.set(1,1,1);
+scarfTail.visible=true;scarfTail.material.color.setHex(0x1488a8);scarfTail.scale.set(.85,1.05,.5);scarfTail.position.set(-1.15,2.95,.75);scarfTail.rotation.z=.85;
+cloak.material.color.setHex(0x8fa8d8);hood.material.color.setHex(0x8fa8d8);
+// fiori primo piano grandi e colorati ai lati del sentiero (instanced)
+{const d=new THREE.Object3D();
+ const fg=new THREE.InstancedMesh(new THREE.SphereGeometry(.42,8,8),M(0xffffff,{emissive:0x442233,emissiveIntensity:.55}),150);
+ const fc=[0xff8a3a,0xe84a8a,0xffffff,0xb45ae0,0xffd66e,0xe83a3a].map(h=>new THREE.Color(h));
+ for(let i=0;i<150;i++){const side=i%2?1:-1,x=side*R(4.2,13),z=R(-34,14);
+  d.position.set(x,groundH(x,z)+R(.35,.75),z);d.rotation.set(0,0,0);d.scale.setScalar(R(.45,.95));d.updateMatrix();fg.setMatrixAt(i,d.matrix);fg.setColorAt(i,fc[i%6])}
+ fg.castShadow=false;scene.add(fg);
+ // ciuffi verdi lush primo piano
+ const lush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),M(0xffffff,{roughness:.95}),64);
+ const lg=[0x2e7a34,0x3d8a3a,0x55a044,0x24703e].map(h=>new THREE.Color(h));
+ for(let i=0;i<64;i++){const side=i%2?1:-1,x=side*R(5.5,16),z=R(-38,14),sc=R(.7,1.7);
+  d.position.set(x,groundH(x,z)+sc*.42,z);d.rotation.set(0,R(0,3),0);d.scale.set(sc,sc*.66,sc);d.updateMatrix();lush.setMatrixAt(i,d.matrix);lush.setColorAt(i,lg[i%4])}
+ lush.castShadow=false;scene.add(lush)}
+// fiume più azzurro brillante
+riverMat.fragmentShader='uniform float uT;varying vec2 vUv;void main(){float w=sin(vUv.y*90.-uT*2.6+sin(vUv.x*14.)*1.6)*.5+.5;vec3 c=mix(vec3(.08,.42,.78),vec3(.45,.80,.98),w*.6);c+=vec3(1.,.9,.7)*pow(w,8.)*.55;gl_FragColor=vec4(c,.92);}';
+riverMat.needsUpdate=true;
+// HUD explore più pulita: hint più piccolo/traslucido
+document.getElementById('exploreHint').style.opacity='.82';
 
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
