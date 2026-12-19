@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v100</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v101</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -6356,5 +6356,117 @@ let seed100=1009;const rnd100=()=>{seed100=(seed100*16807)%2147483647;return see
 {const css=document.createElement('style');
  css.textContent='#questHud{max-width:46vw!important}#hud{backdrop-filter:blur(3px)}';
  document.head.appendChild(css)}
+
+
+// ===== v101 concept via di mezzo: cappuccio blu eroe, tramonto caldo, cottage protagonista, corna Guardiano =====
+// Mini-loading v97 (orvTravel/orvZones) invariato e reale: nessuna attesa finta aggiunta.
+scene.updateMatrixWorld(true);
+const B101=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T101=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S101=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.94,flatShading:true,...o});
+let seed101=1013;const rnd101=()=>{seed101=(seed101*16807)%2147483647;return seed101/2147483647};
+ren.domElement.style.filter='saturate(1.24) contrast(1.07) brightness(1.04) sepia(.12)';
+
+// ---- eroe: cappuccio blu profondo con punta, ombra viso, bordo caldo (via testa pallida) ----
+{
+ const G=new THREE.Group();hero.add(G);
+ const hood=mesh(new THREE.SphereGeometry(1.34,14,11),B101(0x1d4390),0,5.55,.62,G);
+ hood.scale.set(1.02,1.18,1.05);hood.castShadow=false;
+ const hoodSide=mesh(new THREE.SphereGeometry(1.05,12,9),B101(0x2656b0),-.55,5.25,.75,G);
+ hoodSide.scale.set(.8,1.25,.9);hoodSide.castShadow=false;
+ const tip=mesh(new THREE.ConeGeometry(.62,1.9,9),B101(0x1a3a7d),.18,6.95,.85,G);
+ tip.rotation.z=.42;tip.rotation.x=.35;tip.castShadow=false;
+ const face=mesh(new THREE.SphereGeometry(.78,12,9),S101(0x14264d),0,5.35,-.62,G);
+ face.scale.set(.92,1.05,.7);face.castShadow=false;
+ const rim=mesh(new THREE.TorusGeometry(1.02,.13,8,20),S101(0x2e63c4),0,5.5,-.35,G);
+ rim.rotation.x=.35;rim.castShadow=false;
+ const warm=mesh(new THREE.TorusGeometry(1.28,.07,7,20,Math.PI*.8),B101(0xffb060),.1,5.6,.25,G);
+ warm.rotation.z=-.7;warm.castShadow=false;
+ // spalle/mantello superiore blu ricco sopra il pallido
+ const shoulders=mesh(new THREE.SphereGeometry(1.55,13,9),B101(0x21489c),0,4.55,.62,G);
+ shoulders.scale.set(1.25,.72,.95);shoulders.castShadow=false;
+ const shoulderWarm=mesh(new THREE.SphereGeometry(1.1,11,8),S101(0x2e5cb8),.95,4.6,.3,G);
+ shoulderWarm.scale.set(.75,.6,.8);shoulderWarm.castShadow=false;
+}
+
+// ---- tramonto caldo concept: sole basso a sinistra del Guardiano, bande corallo ----
+{
+ const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+ sun.scale.set(26,26,1);sun.position.set(-9,10.5,-88);scene.add(sun);
+ const core=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffe2b0,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));
+ core.scale.set(9,9,1);core.position.set(-9,10.5,-87);scene.add(core);
+ [[-20,24,-90,15,0xff9a7a],[14,27,-92,18,0xffa888],[-4,31,-94,13,0xffb89a],[22,21,-88,11,0xff8a72]].forEach(([x,y,z,w,c])=>{
+  const band=mesh(new THREE.SphereGeometry(1,12,8),T101(c,.30),x,y,z,scene);
+  band.scale.set(w,1.15,1);band.castShadow=false;
+ });
+}
+
+// ---- cottage protagonista a sinistra: tetto blu, travi, stendardo, fioriera, finestra calda ----
+{
+ const G=new THREE.Group();G.position.set(-5.4,groundH(-5.4,-1.5),-1.5);G.rotation.y=.38;scene.add(G);
+ const wall=mesh(new THREE.BoxGeometry(3.6,3.1,3.0),S101(0xf2e3c2),0,1.55,0,G);wall.castShadow=false;
+ const roof=mesh(new THREE.ConeGeometry(3.05,1.9,4),S101(0x2e5aa8),0,4.05,0,G);
+ roof.rotation.y=Math.PI/4;roof.scale.set(1.12,1,.95);roof.castShadow=false;
+ const roofWarm=mesh(new THREE.ConeGeometry(2.2,1.35,4),S101(0x3a6cc0),.55,4.25,.3,G);
+ roofWarm.rotation.y=Math.PI/4;roofWarm.castShadow=false;
+ [[-1.75,1.55,1.52],[1.75,1.55,1.52],[0,3.02,1.52],[0,.18,1.52]].forEach(([x,y,z],i)=>{
+  const beam=mesh(new THREE.BoxGeometry(i<2?.24:3.7,i<2?3.2:.26,.14),S101(0x5a3d24),x,y,z,G);beam.castShadow=false;
+ });
+ const diag=mesh(new THREE.BoxGeometry(2.2,.2,.13),S101(0x5a3d24),-.85,2.2,1.53,G);diag.rotation.z=.65;diag.castShadow=false;
+ const diag2=mesh(new THREE.BoxGeometry(2.2,.2,.13),S101(0x5a3d24),.85,2.2,1.53,G);diag2.rotation.z=-.65;diag2.castShadow=false;
+ const win=mesh(new THREE.BoxGeometry(.85,1.05,.12),B101(0xffc46e),-.85,1.95,1.56,G);win.castShadow=false;
+ const winFrame=mesh(new THREE.BoxGeometry(.1,1.05,.14),S101(0x5a3d24),-.85,1.95,1.58,G);winFrame.castShadow=false;
+ const door=mesh(new THREE.BoxGeometry(.95,1.9,.13),S101(0x6e4a28),.9,.98,1.55,G);door.castShadow=false;
+ const knob=mesh(new THREE.SphereGeometry(.09,8,6),B101(0xffd66e),.58,.98,1.66,G);knob.castShadow=false;
+ const banner=mesh(new THREE.PlaneGeometry(.85,1.85),S101(0x2456b8),-1.55,1.85,1.66,G);banner.castShadow=false;
+ const sigil=mesh(new THREE.OctahedronGeometry(.3,0),B101(0xffd66e),-1.55,2.2,1.72,G);
+ sigil.scale.set(.8,1.3,.3);sigil.castShadow=false;
+ const box=mesh(new THREE.BoxGeometry(1.15,.34,.4),S101(0x7a5230),-.85,1.28,1.72,G);box.castShadow=false;
+ for(let i=0;i<7;i++){
+  const fl=mesh(new THREE.SphereGeometry(.15,8,6),B101([0xff7aa8,0xffd66e,0xc49aff,0xff9a5e][i%4]),-1.3+i*.16,1.52,1.78,G);
+  fl.castShadow=false;
+ }
+ const chimney=mesh(new THREE.BoxGeometry(.55,1.3,.55),S101(0x9a8a7a),1.15,4.75,-.5,G);chimney.castShadow=false;
+ for(let i=0;i<4;i++){
+  const puff=mesh(new THREE.SphereGeometry(.3+i*.13,9,7),T101(0xffffff,.34-i*.06),1.15+i*.22,5.65+i*.5,-.5,G);
+  puff.castShadow=false;
+ }
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb050,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+ halo.scale.set(2.6,2.6,1);halo.position.set(-.85,1.95,1.9);G.add(halo);
+}
+
+// ---- Guardiano: corna curve grandi verso l'alto come concept, velo pesca ----
+{
+ const G=new THREE.Group();G.position.set(0,0,-59.5);scene.add(G);
+ [-1,1].forEach(s=>{
+  const curve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(s*2.6,17.2,0),new THREE.Vector3(s*5.6,17.8,.2),
+   new THREE.Vector3(s*7.4,19.6,.2),new THREE.Vector3(s*7.0,22.2,.2)
+  ]);
+  const horn=mesh(new THREE.TubeGeometry(curve,18,.62,8,false),S101(0x4a3a63),0,0,0,G);
+  horn.castShadow=false;
+  const hornTip=mesh(new THREE.ConeGeometry(.5,2.4,8),S101(0x5d4c78),s*6.95,23.2,.2,G);
+  hornTip.rotation.z=s*.12;hornTip.castShadow=false;
+  const branch=mesh(new THREE.ConeGeometry(.34,1.9,7),S101(0x55466d),s*6.2,19.4,.3,G);
+  branch.rotation.z=-s*.75;branch.castShadow=false;
+ });
+ const veil=mesh(new THREE.PlaneGeometry(36,17),T101(0xffbe96,.13),0,10,4.5,G);veil.castShadow=false;
+}
+
+// ---- sentiero caldo in primo piano: pietre ambra piccole, bordi fioriti raccolti ----
+{
+ const cols=[0xb08a5c,0xa07a4e,0xbc9668,0x947048];
+ for(let i=0;i<34;i++){const z=21.2-i*.58;const t=i/34;
+  const n=2+(i%2);
+  for(let k=0;k<n;k++){const x=-.15+(k-(n-1)/2)*(1.15-t*.35)+(rnd101()-.5)*.4;
+   const st=mesh(new THREE.DodecahedronGeometry(.34+rnd101()*.16,0),B101(cols[(i+k)%4]),x,groundH(x,z)+.30,z+(rnd101()-.5)*.28,scene);
+   st.scale.set(1.45,.30,1.05);st.rotation.y=rnd101()*3;st.castShadow=false}}
+ for(let i=0;i<26;i++){const z=18.5-i*.72;[-1,1].forEach(s=>{
+  const x=s*(2.15+rnd101()*.85)-.15;
+  const tuft=mesh(new THREE.SphereGeometry(.34+rnd101()*.16,8,6),B101(i%2?0x2f7d38:0x3f8f3a),x,groundH(x,z)+.34,z,scene);tuft.scale.y=.62;
+  tuft.castShadow=false;
+  if(i%3===0){const fl=mesh(new THREE.SphereGeometry(.14,8,6),B101([0xff8fb0,0xffd66e,0xc49aff][i%3]),x+(rnd101()-.5)*.5,groundH(x,z)+.78,z+(rnd101()-.5)*.4,scene);fl.castShadow=false}
+ })}
+}
 
 </script></body></html>
