@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v90</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v91</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -4890,6 +4890,85 @@ hero.scale.set(.40,.52,.40);heroPos.x=-1.05;heroPos.z=9.2;camPitch=.30;
   const f=mesh(new THREE.SphereGeometry(.13+(i%3)*.035,8,7),B90([0xff7ab0,0xffd66e,0xb48cff,0xffffff][i%4]),x,groundH(x,z)+.34,z,scene);
   f.castShadow=false;
   const leaf=mesh(new THREE.ConeGeometry(.20,.5,6),B90(0x2e7d46),x,groundH(x,z)+.18,z,scene);leaf.castShadow=false;}});}
+scene.updateMatrixWorld(true);
+
+
+// ===== v91 concept via di mezzo: via il velo rosa, Guardiano silhouette scura, prato dipinto, cielo a bande =====
+scene.updateMatrixWorld(true);
+const B91=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T91=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+ren.domElement.style.filter='saturate(1.22) contrast(1.10) brightness(1.01)';
+// cielo: pervinca profondo in alto, viola a metà, pesca solo all'orizzonte, sole basso a sinistra del Guardiano
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.30,.38,.92);vec3 mid=vec3(.62,.42,.82);vec3 low=vec3(1.,.62,.34);vec3 c=h>.14?mix(mid,top,smoothstep(.02,.22,h)):mix(low,mid,smoothstep(-.04,.14,h));vec3 sd=normalize(vec3(-.10,.035,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.74,.40)*pow(s,160.)*1.8+vec3(1.,.55,.28)*pow(s,7.)*.38;gl_FragColor=vec4(c,1.);}';
+sky.material.needsUpdate=true;
+// nebbia malva, più lontana: niente più velo rosa su villaggio e primo piano
+scene.fog.color.setHex(0x8f6aa4);scene.fog.near=66;scene.fog.far=265;
+const V91=new THREE.Vector3();
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||!o.material||!o.material.color)return;
+ let a=o,inHero=false;while(a){if(a===hero)inHero=true;a=a.parent}
+ o.getWorldPosition(V91);const c=o.material.color;
+ const flat=Math.abs(o.rotation.x+Math.PI/2)<.35;
+ const green=c.g>c.r&&c.g>c.b, cyan=c.g>.55&&c.b>.55&&c.r<.55;
+ // Guardiano lontano e creste: silhouette viola scura contro il cielo pesca (ciano tenuto)
+ if(V91.z<-38&&!cyan){
+  o.material=o.material.clone();
+  o.material.color.lerp(new THREE.Color(o.geometry.type==='ConeGeometry'?0x5a4a9e:0x352a5e),.72);
+  if(o.material.transparent)o.material.opacity=Math.min(1,(o.material.opacity||1)*1.25);
+  return;
+ }
+ if(inHero)return;
+ // pois verdi in primo piano -> macchie di prato grandi, profonde e sovrapposte
+ if(o.geometry.type==='CircleGeometry'&&flat&&V91.z>-8&&V91.y<1.2&&Math.abs(V91.x)>2.0&&green){
+  o.scale.x*=2.6;o.scale.y*=2.6;
+  o.material=o.material.clone();
+  o.material.color.lerp(new THREE.Color(0x2f7a3e),.62);
+ }
+ // lastre pallide del sentiero -> pietra calda scura
+ if(o.geometry.type==='CircleGeometry'&&flat&&V91.z>-14&&V91.y<1.2&&Math.abs(V91.x)<3.2&&c.r>.55&&c.g>.42&&c.b<.55){
+  o.material=o.material.clone();
+  o.material.color.lerp(new THREE.Color(0x7d5a38),.72);
+ }
+ // fiume a destra: blu profondo saturo
+ if(V91.x>3.4&&V91.z<8&&c.b>c.r&&c.b>c.g&&!cyan){
+  o.material=o.material.clone();
+  o.material.color.lerp(new THREE.Color(0x1a5fc0),.5);
+ }
+ // tetti: terracotta/blu saturi, via lo slavato
+ if(V91.y>2.2&&V91.z>-26&&V91.z<14&&((c.r>.5&&c.g<.45&&c.b<.4)||(c.b>c.r&&c.b>.35&&c.r<.4))){
+  o.material=o.material.clone();
+  o.material.color.multiplyScalar(1.12);
+ }
+});
+// nuvole corallo piatte stratificate, alte ai lati come nel concept
+{[[-30,36,-100,10],[24,40,-105,12],[-42,28,-95,8],[38,30,-98,9],[-14,44,-110,9],[12,33,-95,6]].forEach((p,i)=>{
+ const cl=mesh(new THREE.SphereGeometry(1,14,10),T91(i%2?0xff8a66:0xffa37e,.62),p[0],p[1],p[2],scene);
+ cl.scale.set(p[3],p[3]*.16,1.2);cl.castShadow=false;
+ const cl2=mesh(new THREE.SphereGeometry(1,14,10),T91(0xffbe96,.45),p[0]+p[3]*.3,p[1]-1.1,p[2]+1,scene);
+ cl2.scale.set(p[3]*.62,p[3]*.11,1.1);cl2.castShadow=false;});}
+// alone caldo dietro il Guardiano, sobrio
+{const halo91=mesh(new THREE.CircleGeometry(9,28),T91(0xffa860,.16),-1,14.5,-46,scene);halo91.castShadow=false;}
+// cornice concept: grande chioma tonda a sinistra, pino stratificato a destra (bordi estremi)
+{const trunk=mesh(new THREE.CylinderGeometry(.32,.5,5.5,7),B91(0x5a3d24),-7.8,groundH(-7.8,8)+2.2,8,scene);trunk.castShadow=false;
+ [[-7.8,6.6,8,1.9],[-8.8,5.9,8.2,1.45],[-6.9,6.1,7.8,1.35],[-7.9,7.5,8.1,1.3]].forEach((p,i)=>{
+  const can=mesh(new THREE.SphereGeometry(p[3],12,10),B91([0x2e7d3a,0x359544,0x27703a,0x3da34c][i]),p[0],groundH(p[0],p[2])+p[1]-2.4,p[2],scene);
+  can.scale.y=.82;can.castShadow=false;});
+ const ptrunk=mesh(new THREE.CylinderGeometry(.22,.36,3.4,7),B91(0x4a3018),6.6,groundH(6.6,6.5)+1.6,6.5,scene);ptrunk.castShadow=false;
+ [[2.0,3.2],[1.55,4.7],[1.1,6.1],[.62,7.4]].forEach((p,i)=>{
+  const cone=mesh(new THREE.ConeGeometry(p[0],2.4,9),B91(i%2?0x1f6b3c:0x267a42),6.6,groundH(6.6,6.5)+p[1],6.5,scene);
+  cone.castShadow=false;});}
+// aiuole fiorite raccolte agli angoli del primo piano
+{[[-3.4,12.2],[3.5,12.4],[-4.1,7.2],[4.2,7.4]].forEach(p=>{
+ for(let i=0;i<9;i++){const x=p[0]+((i*41)%10)/7-.7,z=p[1]+((i*59)%10)/8-.6;
+  const f=mesh(new THREE.SphereGeometry(.12+(i%3)*.03,8,7),B91([0xff7ab0,0xffd66e,0xb48cff,0xff8a5c,0xffffff][i%5]),x,groundH(x,z)+.36,z,scene);
+  f.castShadow=false;
+  const leaf=mesh(new THREE.ConeGeometry(.22,.55,6),B91(0x2e7d46),x,groundH(x,z)+.2,z,scene);leaf.castShadow=false;}});}
+// eroe: blu più profondo, cristallo ciano protagonista
+hero.traverse(o=>{
+ if(!o.isMesh||!o.material||!o.material.color)return;
+ const c=o.material.color;
+ if(c.b>c.r&&c.b>.3&&c.g<.6){o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0x1c46a8),.45)}
+});
 scene.updateMatrixWorld(true);
 
 </script></body></html>
