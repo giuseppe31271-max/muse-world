@@ -18,3 +18,11 @@ Download verificati il 19 dicembre 2026. Modelli effettivamente nella prova: cot
 `assets/hero-ranger.glb` deriva da Quaternius Modular Character Outfits – Fantasy (Male_Ranger) e Universal Animation Library Standard, entrambi CC0 1.0, combinati e selezionati per ORVATHIA. Licenza UAL: `licenses/universal-animation-library-standard-License.txt`.
 `assets/GLTFLoader.js` — Three.js r128 GLTFLoader, MIT License.
 `assets/hero-ranger.glb` nella v123 deriva da KayKit Adventurers FREE Rogue_Hooded e animazioni Rig_Medium, CC0, selezionati/modificati per ORVATHIA. Licenza: `licenses/kaykit-adventurers__License.txt`.
+
+## ORVATHIA village zone v133
+`assets/orvathia-village-zone.glb` e una zona modellata originale assemblata/ottimizzata per ORVATHIA da modelli selezionati CC0, nessun pack intero redistribuito:
+- Quaternius Medieval Village MegaKit, Stylized Nature MegaKit, Fantasy Props MegaKit — CC0, licenze gia in `licenses/*-License_Standard.txt`.
+- Seahill Wilds Complete e Seahill Towns Complete — CC0, licenze `licenses/seahill-wilds__LICENSE.txt`, `licenses/seahill-towns__LICENSE.txt`.
+- KayKit Dungeon Pack FREE — CC0, licenza `licenses/kaykit-dungeon-pack__License.txt`.
+- Kenney Castle Kit — CC0, licenza `licenses/kenney-castle-kit-License.txt`.
+`assets/paving-stones.jpg` deriva da ambientCG PavingStones141, CC0, ridotta a 256px; evidenza `licenses/ambientcg-CC0-EVIDENZA.txt`.
