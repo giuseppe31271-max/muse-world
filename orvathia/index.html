@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v103</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v104</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -6693,5 +6693,102 @@ ren.domElement.style.filter='saturate(1.28) contrast(1.10) brightness(1.02) sepi
   '#hint{display:none!important}'
  ].join('');
  document.head.appendChild(css)}
+
+
+// ===== v104 concept via di mezzo: pochi elementi forti =====
+// Anello del Tramonto (landmark originale ORVATHIA) rinforzato e materico,
+// Guardiano come silhouette scura leggibile contro il sole basso dentro l'anello,
+// cielo piu profondo (via il velo slavato), primo piano ripulito.
+// Mini-loading v97 (orvTravel/orvZones) invariato e reale: nessuna attesa finta.
+scene.updateMatrixWorld(true);
+const B104=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T104=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+ren.domElement.style.filter='saturate(1.34) contrast(1.16) brightness(.99) sepia(.10)';
+
+// ---- cielo profondo: velo viola in alto, corallo tenuto solo all'orizzonte ----
+{
+ const top=mesh(new THREE.PlaneGeometry(240,46),T104(0x2e2358,.42),0,52,-99,scene);top.castShadow=false;
+ const mid=mesh(new THREE.PlaneGeometry(240,20),T104(0x5a3a78,.20),0,34,-98.5,scene);mid.castShadow=false;
+}
+
+// ---- Anello del Tramonto rinforzato: pietra scura spessa + bordo caldo ----
+{
+ const G=new THREE.Group();G.position.set(0,0,-66);scene.add(G);
+ const ring=mesh(new THREE.TorusGeometry(17.5,3.5,10,56,Math.PI*1.62),B104(0x4a3468),0,16.5,0,G);
+ ring.rotation.z=Math.PI*.69;ring.castShadow=false;
+ const rim=mesh(new THREE.TorusGeometry(20.6,.85,8,56,Math.PI*1.62),B104(0xff9a5c),0,16.5,.4,G);
+ rim.rotation.z=Math.PI*.69;rim.castShadow=false;
+ const inner=mesh(new THREE.TorusGeometry(14.2,.42,8,52,Math.PI*1.62),T104(0x8ff0ff,.9),0,16.5,.8,G);
+ inner.rotation.z=Math.PI*.69;inner.castShadow=false;
+ // conci di pietra: blocchi lungo l'arco, l'anello si legge come costruzione antica
+ for(let i=0;i<13;i++){
+  const a=Math.PI*.69+(i/12)*Math.PI*1.62;
+  const x=Math.cos(a)*17.5,y=16.5+Math.sin(a)*17.5;
+  const block=mesh(new THREE.BoxGeometry(3.1,4.3,1.8),B104(i%2?0x5a4078:0x6a4a88),x,y,1.2,G);
+  block.rotation.z=a-Math.PI/2;block.castShadow=false;
+ }
+}
+
+// ---- Guardiano silhouette scura dentro l'anello, contro il sole ----
+{
+ const G=new THREE.Group();G.position.set(0,0,-60);scene.add(G);
+ const dark=B104(0x2a1e44),dark2=B104(0x35265a);
+ const robe=mesh(new THREE.ConeGeometry(8.6,19,11),dark,0,9.5,-.6,G);robe.scale.z=.5;robe.castShadow=false;
+ const torso=mesh(new THREE.CylinderGeometry(3.4,6.4,15,9),dark,0,8.5,0,G);torso.scale.z=.55;torso.castShadow=false;
+ const chest=mesh(new THREE.SphereGeometry(4.6,14,10),dark2,0,15.2,0,G);chest.scale.set(1.25,.82,.55);chest.castShadow=false;
+ const head=mesh(new THREE.SphereGeometry(2.7,14,10),dark,0,19.6,0,G);head.scale.set(.92,1.12,.72);head.castShadow=false;
+ [-1,1].forEach(s=>{
+  // corna curve a tubo verso l'alto
+  const curve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(s*2.2,21.2,0),new THREE.Vector3(s*4.6,22.6,0),
+   new THREE.Vector3(s*6.2,25.2,0),new THREE.Vector3(s*6.0,28.4,0)]);
+  const horn=mesh(new THREE.TubeGeometry(curve,14,.62,7),dark,0,0,0,G);horn.castShadow=false;
+  const tip=mesh(new THREE.ConeGeometry(.55,2.6,7),B104(0xffd66e),s*6.0,29.6,0,G);tip.castShadow=false;
+  // spalle a punte e braccia lunghe con artigli
+  const spike=mesh(new THREE.ConeGeometry(1.5,4.6,7),dark,s*6.4,17.6,0,G);spike.rotation.z=-s*.5;spike.castShadow=false;
+  const arm=mesh(new THREE.CylinderGeometry(1.05,1.7,12.5,8),dark,s*7.6,10.5,0,G);arm.rotation.z=s*.16;arm.castShadow=false;
+  for(let f=0;f<3;f++){
+   const claw=mesh(new THREE.ConeGeometry(.42,2.8,6),dark2,s*(8.9+(f-1)*.9),3.4,0,G);
+   claw.rotation.x=Math.PI;claw.rotation.z=s*(f-1)*.22;claw.castShadow=false;
+  }
+  const eye=mesh(new THREE.OctahedronGeometry(.42,0),B104(0x8ff0ff),s*1.05,19.9,1.9,G);
+  eye.scale.y=1.5;eye.castShadow=false;
+ });
+ const core=mesh(new THREE.OctahedronGeometry(1.25,0),B104(0x7fe8ff),0,13.6,2.6,G);
+ core.scale.y=1.7;core.castShadow=false;
+ const coreGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x70d8ff,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));
+ coreGlow.scale.set(9,9,1);coreGlow.position.set(0,13.6,3);G.add(coreGlow);
+ // velo pesca leggero solo alla base: profondita senza slavare la silhouette
+ const base=mesh(new THREE.PlaneGeometry(46,7),T104(0xffbe96,.14),0,3.4,2.5,G);base.castShadow=false;
+}
+
+// ---- declutter primo piano: via fiori bianchi/rosa piccoli vicino al sentiero ----
+{
+ const heroSet=new Set();hero.traverse(o=>heroSet.add(o.uuid));
+ const wp=new THREE.Vector3();let hidden=0;
+ scene.traverse(o=>{
+  if(!o.isMesh||heroSet.has(o.uuid)||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(wp.z<0||Math.abs(wp.x)>8.5||wp.y>1.6)return;
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const pale=(c.r>.8&&c.g>.72&&c.b>.72)||(c.r>.78&&c.g>.4&&c.g<.78&&c.b>.55);
+  if(r<.5&&pale){o.visible=false;hidden++}
+ });
+ console.log('v104 pois primo piano rimossi',hidden);
+ // via le piastre pallide del vecchio gigante centrale: resta una sola silhouette
+ let plates=0;const wp2=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(!o.isMesh||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp2);
+  if(wp2.z>-34||wp2.z<-82||Math.abs(wp2.x)>13||wp2.y<3||wp2.y>24)return;
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:0;
+  const c=o.material.color;
+  if(r>.7&&c.r>.62&&c.g>.58&&c.b>.55){o.visible=false;plates++}
+ });
+ console.log('v104 piastre pallide rimosse',plates);
+}
 
 </script></body></html>
