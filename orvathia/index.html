@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v107</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v108</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -2431,7 +2431,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!=='ConeGeometry')r
 scene.fog.color.setHex(0x9a7fae);scene.fog.near=64;scene.fog.far=235;
 ren.domElement.style.filter='saturate(1.18) contrast(1.05) brightness(1.04)';ren.toneMappingExposure=1.05;
 // Eroe: blu pieno dipinto, cappuccio meno cupola, sciarpa turchese e cristallo protagonisti
-hero.scale.set(.50,.60,.50);heroPos.x=-1.35;heroPos.z=9.4;camPitch=.27;
+hero.scale.set(.50,.60,.50);heroPos.x=-0.95;heroPos.z=9.4;camPitch=.27;
 cloak.material=new THREE.MeshStandardMaterial({color:0x2450a8,roughness:.86,flatShading:true});
 hood.geometry=new THREE.SphereGeometry(1.02,18,14);hood.scale.set(.88,1.24,.92);
 hood.material=new THREE.MeshStandardMaterial({color:0x2a56b4,roughness:.86,flatShading:true});
@@ -7022,5 +7022,75 @@ ridge107(-74,3.5,0x4c3d7d,.66,2.2,11);
  const cl2=mesh(new THREE.SphereGeometry(1,12,8),T107(0xffc0a0,.55),x+w*.28,y+h*.45,z+.4,scene);
  cl2.scale.set(w*.55,h*.8,1);cl2.castShadow=false;
 });
+
+
+// ===== v108 concept via di mezzo: eroe leggibile, valle luminosa =====
+// Principi originali: pochi elementi forti, landmark Anello del Tramonto,
+// meraviglia/esplorazione, menu pulito. Mini-loading v97 reale invariato.
+scene.updateMatrixWorld(true);
+const B108=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T108=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+heroPos.x=-0.95;heroPos.z=9.55;camPitch=.25;
+ren.toneMappingExposure=1.12;
+{
+ const pts=[new THREE.Vector3(-.25,2.05,.18),new THREE.Vector3(-.95,1.95,.28),new THREE.Vector3(-1.55,1.62,.34),new THREE.Vector3(-2.05,1.78,.38)];
+ const scarf=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,.16,8),B108(0x1fb6c9),0,0,0,hero);
+ scarf.castShadow=false;
+ const pts2=[new THREE.Vector3(-.2,1.9,.22),new THREE.Vector3(-.8,1.68,.3),new THREE.Vector3(-1.35,1.38,.36)];
+ const scarf2=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2),16,.11,8),B108(0x1599ad),0,0,0,hero);
+ scarf2.castShadow=false;
+ [[-2.05,1.78,.38],[-1.35,1.38,.36]].forEach(([x,y,z])=>{
+  for(let i=0;i<3;i++){const f=mesh(new THREE.ConeGeometry(.045,.28,6),B108(0xf2c14e),x-.08,y-.16,z+(i-1)*.09,hero);f.rotation.z=.5;f.castShadow=false;}
+ });
+ const rim=mesh(new THREE.TorusGeometry(.52,.07,8,20),B108(0xf2c14e),0,2.62,.05,hero);
+ rim.rotation.x=1.15;rim.castShadow=false;
+ [-.62,.62].forEach(x=>{
+  const sh=mesh(new THREE.SphereGeometry(.3,12,9),B108(0x2a4d9b),x,2.18,.05,hero);
+  sh.scale.set(1.15,.72,.9);sh.castShadow=false;
+  const trim=mesh(new THREE.TorusGeometry(.3,.035,6,16),B108(0xf2c14e),x,2.18,.18,hero);
+  trim.rotation.x=.4;trim.castShadow=false;
+ });
+ const cry=mesh(new THREE.OctahedronGeometry(.34),T108(0x7df3ff,.92),1.02,3.05,.15,hero);
+ cry.scale.y=1.7;cry.castShadow=false;
+ const halo=mesh(new THREE.SphereGeometry(.55,14,10),T108(0x54e0ff,.18),1.02,3.05,.15,hero);
+ halo.castShadow=false;
+}
+{
+ [[-.4,6.5,2.6],[.3,2.5,3.2],[-.2,-2,3.8],[.2,-7,4.4]].forEach(([x,z,r])=>{
+  const p=mesh(new THREE.CircleGeometry(r,20),T108(0xffb36b,.16),x,.06,z,scene);
+  p.rotation.x=-Math.PI/2;p.castShadow=false;
+ });
+ [-3.4,3.4].forEach(x=>{
+  for(let i=0;i<9;i++){
+   const g=mesh(new THREE.ConeGeometry(.2,.55,7),B108(i%2?0x2e7d3c:0x256b32),x+(i%3-1)*.35,.25,7-i*2.1,scene);
+   g.castShadow=false;
+  }
+ });
+}
+{
+ const core=mesh(new THREE.OctahedronGeometry(.8),T108(0x7df3ff,.8),0,11.5,-47.4,scene);
+ core.scale.y=1.8;core.castShadow=false;
+ const coreHalo=mesh(new THREE.SphereGeometry(1.6,14,10),T108(0x54e0ff,.12),0,11.5,-47.4,scene);
+ coreHalo.castShadow=false;
+}
+{
+ [[-18,34,-85],[-13,36,-85],[16,37,-85],[21,35,-85]].forEach(([x,y,z])=>{
+  [-1,1].forEach(s=>{
+   const w=mesh(new THREE.PlaneGeometry(2.2,.28),B108(0x2c2440),x+s*1.05,y,z,scene);
+   w.rotation.z=s*.42;w.castShadow=false;
+  });
+ });
+ for(let i=0;i<26;i++){
+  const x=((Math.sin(i*12.9898)*43758.5453)%1)*14;
+  const z=8-(i%9)*2.4, y=1+((i*37)%10)/6;
+  const f=mesh(new THREE.SphereGeometry(.07,8,6),T108(0xffd98a,.9),x,y,z,scene);
+  f.castShadow=false;
+ }
+}
+{
+ const st=document.createElement('style');
+ st.textContent='#questHud{max-width:38vw!important;opacity:.84}#vig{opacity:.46}';
+ document.head.appendChild(st);
+}
 
 </script></body></html>
