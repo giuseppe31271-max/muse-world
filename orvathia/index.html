@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v111</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v112</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -7537,6 +7537,70 @@ console.log('v111 declutter oggetti nascosti',hidden111);
  if(q){q.style.maxWidth='46vw';q.style.fontSize='12px';q.style.opacity='.92';}
  const hint=document.getElementById('exploreHint');
  if(hint)hint.style.opacity='.75';
+}
+
+// ===== v112 strutturale: meno oggetti, piu qualita =====
+// Direzione approvata Giuseppe: sottrarre clutter, eroe/Guardiano leggibili,
+// asset coerenti, feedback runico e stato persistente mantenuti,
+// mini-loading reale mantenuto. Niente nuove magie/contenuti. Originale nostro.
+scene.updateMatrixWorld(true);
+let hidden112=0;
+function hide112(o){if(o&&o.visible!==false){o.visible=false;hidden112++}}
+ren.toneMappingExposure=1.06;
+ren.domElement.style.filter='saturate(1.10) contrast(1.05) brightness(1.03) sepia(.05)';
+if(scene.fog){scene.fog.color.setHex(0xd9a08e);scene.fog.near=42;scene.fog.far=195;}
+camPitch=.245;
+if(typeof houses!=='undefined')houses.forEach(h=>{if(h.g&&h.g.position.z>-17&&Math.abs(h.g.position.x)<15)hide112(h.g);});
+if(typeof trees!=='undefined')trees.forEach(t=>{if(t.g&&!t.noGrow&&t.g.position.z>-6&&Math.abs(t.g.position.x)<13)hide112(t.g);});
+{
+ const heroSet=new Set();hero.traverse(o=>heroSet.add(o.uuid));
+ const wp=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(!o.isMesh||o.isInstancedMesh||heroSet.has(o.uuid)||!o.geometry||!o.material||!o.material.color)return;
+  o.getWorldPosition(wp);
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const r=o.geometry.boundingSphere?o.geometry.boundingSphere.radius:9;
+  const c=o.material.color;
+  const pale=c.r>.62&&c.g>.55&&c.b>.45;
+  const blueRoof=c.b>c.r*1.18&&c.b>.38&&c.g>.25;
+  const pinkFlower=c.r>.62&&c.b>.38&&c.g<.62;
+  const whiteFlower=c.r>.78&&c.g>.74&&c.b>.68;
+  // Cottage e volumi chiari troppo vicini ai lati: aprono il corridoio visivo.
+  if(wp.z>-46&&wp.z<14&&Math.abs(wp.x)>3.4&&Math.abs(wp.x)<18&&wp.y>.4&&wp.y<9&&r>.18&&(pale||blueRoof))hide112(o);
+  // Fiori a pois in primo piano: via, resta erba profonda.
+  else if(wp.z>-7&&wp.z<15&&Math.abs(wp.x)>1.9&&Math.abs(wp.x)<12&&wp.y<1.25&&r<.55&&(pinkFlower||whiteFlower))hide112(o);
+  // Piccole decorazioni laterali pallide/rosa.
+  else if(wp.z>-7&&wp.z<14&&Math.abs(wp.x)>2.6&&Math.abs(wp.x)<12&&wp.y<3.2&&r<.8&&(pale||pinkFlower))hide112(o);
+  // Guardiano lontano: da blocco nero a silhouette atmosferica viola.
+  if(wp.z<-18&&wp.z>-82&&Math.abs(wp.x)<16&&wp.y>2.5&&wp.y<26){
+   const cyan=c.b>.55&&c.g>.5&&c.r<.55;
+   const gold=c.r>.62&&c.g>.42&&c.b<.38;
+   if(!cyan&&!gold&&c.r<.42&&c.g<.42&&c.b<.58){
+    o.material=o.material.clone();
+    o.material.color.setHex(0x5a4a78);
+    if(o.material.emissive)o.material.emissive.setHex(0x120e28);
+    o.material.transparent=true;o.material.opacity=.90;
+   }
+  }
+ });
+}
+if(typeof grassInst!=='undefined'&&grassInst.count)grassInst.count=Math.floor(grassInst.count*.75);
+scene.traverse(o=>{if(o.isSprite){const p=new THREE.Vector3();o.getWorldPosition(p);if(p.z>-8&&p.z<15&&Math.abs(p.x)<12&&p.y<7)hide112(o);}});
+console.log('v112 declutter oggetti nascosti',hidden112);
+{
+ // Eroe: sciarpa turchese leggibile, cristallo emissivo, bordo cappuccio caldo.
+ hero.traverse(o=>{
+  if(!o.isMesh||!o.material||!o.material.color)return;
+  const c=o.material.color;
+  if(c.g>.42&&c.b>.48&&c.r<.32){
+   o.material=o.material.clone();o.material.color.setHex(0x12b5c9);
+   if(o.material.emissive){o.material.emissive.setHex(0x06424d);o.material.emissiveIntensity=.85;}
+  }
+ });
+ const q=document.getElementById('questHud');
+ if(q){q.style.maxWidth='43vw';q.style.fontSize='11.5px';q.style.opacity='.90';}
+ const mm=document.getElementById('minimap');
+ if(mm){mm.style.transform='scale(.90)';mm.style.transformOrigin='top right';mm.style.opacity='.92';}
 }
 
 </script></body></html>
