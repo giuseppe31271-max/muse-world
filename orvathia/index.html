@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v80</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v81</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -3867,6 +3867,129 @@ halo80.castShadow=false;
 })(0);
 scene.updateMatrixWorld(true);
 
+
+// ===== v81 concept via di mezzo: cottage, ponte, minimappa, aiuole, Guardiano stratificato =====
+scene.updateMatrixWorld(true);
+const B81=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T81=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+const keep81=o=>{let a=o;while(a){if(a===hero||a===guardian||npcs.some(n=>n.g===a))return true;a=a.parent}return false};
+ren.domElement.style.filter='saturate(1.28) contrast(1.08) brightness(1.04)';
+scene.fog.color.setHex(0xf0b0a8);
+{const d=document.createElement('div');d.id='minimap81';
+ d.innerHTML='<svg viewBox="0 0 76 76" width="76" height="76"><rect width="76" height="76" fill="#6f9e52"/><path d="M52,-4 C46,16 60,30 54,48 C50,62 58,70 56,80" stroke="#2e7fd6" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M36,80 C34,58 40,44 36,28 C33,16 38,6 37,-4" stroke="#d9b77e" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#f2e2bc"><rect x="14" y="34" width="8" height="6"/><rect x="22" y="22" width="7" height="5"/><rect x="44" y="18" width="7" height="5"/><rect x="16" y="52" width="7" height="5"/></g><g fill="#2e6b3e"><circle cx="12" cy="16" r="6"/><circle cx="64" cy="58" r="7"/><circle cx="12" cy="66" r="5"/><circle cx="64" cy="12" r="5"/></g><circle cx="37" cy="20" r="5" fill="#ffb52e" stroke="#fff3d6" stroke-width="1.6"/><text x="37" y="23.5" font-size="8" font-weight="bold" text-anchor="middle" fill="#5a3200">!</text><circle id="mmHero" cx="37" cy="52" r="4" fill="#2c63c4" stroke="#fff" stroke-width="2"/><text x="38" y="10" font-size="8" font-weight="bold" text-anchor="middle" fill="#fff">N</text></svg>';
+ const css=document.createElement('style');
+ css.textContent='#minimap81{position:fixed;top:6px;right:58px;z-index:5;width:76px;height:76px;border-radius:50%;overflow:hidden;border:3px solid #d9b77e;box-shadow:0 4px 14px #0008;pointer-events:none;display:none}body.explore #minimap81{display:block}';
+ document.head.appendChild(css);document.body.appendChild(d);
+ setInterval(()=>{const h=document.getElementById('mmHero');if(!h)return;
+  h.setAttribute('cx',Math.max(6,Math.min(70,37+heroPos.x*1.1)));
+  h.setAttribute('cy',Math.max(6,Math.min(70,52+heroPos.z*1.1)));},300);}
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||keep81(o))return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);const pr=o.geometry.parameters||{};
+ if(o.geometry.type==='ConeGeometry'&&(pr.radius||9)<.58&&(pr.height||9)<1.5&&wp.z>-20&&wp.z<16&&Math.abs(wp.x)<10.5&&wp.y<2.2)o.visible=false;
+ if(o.geometry.type==='ConeGeometry'&&(pr.radius||0)>4&&wp.z<-35)o.visible=false;
+ if(o.geometry.type==='BoxGeometry'&&wp.x<-3.2&&wp.x>-9.5&&wp.z>0&&wp.z<14&&wp.y<6.5)o.visible=false;
+ if(o.geometry.type==='BoxGeometry'&&wp.x>4.5&&wp.x<10&&wp.z>0&&wp.z<12&&wp.y<5)o.visible=false;
+});
+{const cols=[0xb98d5a,0xa87c4e,0xc7a06b,0x9c7448,0xbfae94];
+ for(let i=0;i<26;i++){const z=15.5-i*1.35,cx=.3-i*.03+Math.sin(i*1.4)*.3;
+  [-1.15,0,1.15].forEach((off,j)=>{if((i+j)%5===4)return;
+   const x=cx+off+((i*7+j*3)%3-1)*.18;
+   const e=mesh(new THREE.CircleGeometry(1,14),B81(0x5e422a),x,groundH(x,z)+.16,z,scene);
+   e.rotation.x=-Math.PI/2;e.scale.set(.66,.44,1);e.castShadow=false;
+   const s=mesh(new THREE.CircleGeometry(1,14),B81(cols[(i+j)%5]),x,groundH(x,z)+.19,z,scene);
+   s.rotation.x=-Math.PI/2;s.scale.set(.56,.36,1);s.castShadow=false;});}}
+function cottage81(x,z,ry,sc,roofC){
+ const C=new THREE.Group();C.position.set(x,groundH(x,z),z);C.rotation.y=ry;C.scale.setScalar(sc);scene.add(C);
+ const box=(w,h,d,c,px,py,pz,rz=0)=>{const m=mesh(new THREE.BoxGeometry(w,h,d),B81(c),px,py,pz,C);m.rotation.z=rz;m.castShadow=false;return m};
+ box(4.8,.7,3.9,0x8a7a68,0,.35,0);
+ box(4.6,3.4,3.7,0xf6e3bc,0,2.35,0);
+ box(4.7,.28,3.8,0x6b4423,0,4.05,0);
+ box(3.1,.22,4.3,roofC,-1.28,5.05,0,.72);box(3.1,.22,4.3,roofC,1.28,5.05,0,-.72);
+ box(.5,.3,4.35,0x3a2a4e,0,5.95,0);
+ {const s=new THREE.Shape();s.moveTo(-2.3,4.1);s.lineTo(2.3,4.1);s.lineTo(0,5.9);s.closePath();
+  const g=mesh(new THREE.ShapeGeometry(s),B81(0xf6e3bc),0,0,1.87,C);g.castShadow=false;}
+ [-2.15,-.75,.75,2.15].forEach(px=>box(.24,3.4,.1,0x6b4423,px,2.35,1.9));
+ box(4.6,.24,.1,0x6b4423,0,3.85,1.9);box(4.6,.24,.1,0x6b4423,0,.95,1.9);
+ box(1.5,.2,.1,0x6b4423,-1.45,3.1,1.92,.6);box(1.5,.2,.1,0x6b4423,1.45,3.1,1.92,-.6);
+ [[-1.45,2.9],[1.45,2.9],[0,4.75]].forEach(w=>{
+  box(.95,1.15,.08,0xffc65e,w[0],w[1],1.94);
+  box(.1,1.15,.1,0x5a3a22,w[0],w[1],1.98);box(.95,.1,.1,0x5a3a22,w[0],w[1],1.98);
+  box(1.15,.3,.4,0x7a4a26,w[0],w[1]-.75,2.05);
+  for(let i=0;i<5;i++){const f=mesh(new THREE.SphereGeometry(.15,8,7),B81([0xff8fb3,0xff6e8a,0xb388ff][i%3]),w[0]-.42+i*.21,w[1]-.52,2.12,C);f.castShadow=false;}});
+ box(1.05,2.1,.1,0x7a4a26,0,1.75,1.94);
+ const aw=box(2.6,.14,1.15,0x2c63c4,0,3.05,2.35);aw.rotation.x=.42;
+ box(.4,.55,.4,0xffd98a,1.15,2.55,2.2);
+ box(.09,2.4,.09,0x5a3a22,-2.45,3.1,1.7);
+ {const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(1.05,0);s.lineTo(1.05,-1.7);s.lineTo(.52,-1.32);s.lineTo(0,-1.7);s.closePath();
+  const b=mesh(new THREE.ShapeGeometry(s),B81(0x2456b4),-2.42,4.25,1.78,C);b.castShadow=false;
+  const d=mesh(new THREE.CircleGeometry(.3,4),B81(0xffffff),-1.9,3.55,1.84,C);d.rotation.z=Math.PI/4;d.castShadow=false;}
+ box(.62,1.5,.62,0x9c8a76,1.55,5.9,-.7);
+ for(let i=0;i<4;i++){const sm=mesh(new THREE.SphereGeometry(.20+i*.10,10,8),T81(0xffffff,.34-i*.06),1.55+i*.3,6.9+i*.62,-.7,C);sm.castShadow=false;}
+ C.traverse(o=>{o.castShadow=false});return C;}
+cottage81(-5.6,5.8,.55,.92,0x2e4a8e);
+cottage81(-7.4,-16.5,.3,.8,0xb45a34);
+cottage81(4.6,-23,-.25,.72,0x2e4a8e);
+cottage81(-5.2,-26,.2,.66,0xb45a34);
+{const P=new THREE.Group();P.position.set(7.1,groundH(7.1,-9.5)+.1,-9.5);P.rotation.y=-.55;scene.add(P);
+ for(let i=0;i<9;i++){const t=i/8,x=-3.2+t*6.4,y=Math.sin(t*Math.PI)*1.05;
+  const p=mesh(new THREE.BoxGeometry(.78,.2,2.5),B81(i%2?0x8a5a30:0x9c6a38),x,y,0,P);
+  p.rotation.z=Math.cos(t*Math.PI)*.42;p.castShadow=false;
+  [-1.18,1.18].forEach(z=>{const post=mesh(new THREE.BoxGeometry(.16,1.0,.16),B81(0x6b4423),x,y+.55,z,P);post.castShadow=false;});}
+ [-1.18,1.18].forEach(z=>{for(let i=0;i<8;i++){const t=(i+.5)/8,x=-3.2+t*6.4,y=Math.sin(t*Math.PI)*1.05+1.05;
+  const r=mesh(new THREE.BoxGeometry(.86,.14,.14),B81(0x7a4a26),x,y,z,P);r.rotation.z=Math.cos(t*Math.PI)*.42;r.castShadow=false;}});
+ const arch=mesh(new THREE.TorusGeometry(2.5,.42,8,18,Math.PI),B81(0x8a7a68),0,-.15,0,P);arch.castShadow=false;
+ [-3.4,3.4].forEach(x=>{const ab=mesh(new THREE.BoxGeometry(1.1,1.6,2.7),B81(0x7d6c5a),x,-.5,0,P);ab.castShadow=false;});
+ {const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.95,0);s.lineTo(.95,-1.55);s.lineTo(.47,-1.2);s.lineTo(0,-1.55);s.closePath();
+  const b=mesh(new THREE.ShapeGeometry(s),B81(0x2456b4),-.47,1.0,1.32,P);b.castShadow=false;
+  const d=mesh(new THREE.CircleGeometry(.27,4),B81(0xffffff),0,.42,1.38,P);d.rotation.z=Math.PI/4;d.castShadow=false;}
+ P.traverse(o=>{o.castShadow=false});}
+[[-5.6,13.5],[5.9,13.2],[-5.0,7.5],[5.4,6.8],[-6.2,16.5],[6.4,16.2]].forEach((p,ci)=>{
+ for(let i=0;i<16;i++){const x=p[0]+((i*43)%11)/4-1.25,z=p[1]+((i*31)%9)/4-1;
+  const g=mesh(new THREE.SphereGeometry(.42+(i%3)*.12,9,7),B81(i%3?0x357a2e:0x4f9a3e),x,groundH(x,z)+.3,z,scene);
+  g.scale.y=.62;g.castShadow=false;
+  if(i%2===0){const f=mesh(new THREE.SphereGeometry(.17,8,7),B81([0xff8fb3,0xffd66e,0xb388ff,0xff9e5e,0xffffff][(i+ci)%5]),x+.2,groundH(x,z)+.62,z+.15,scene);f.castShadow=false;}}});
+{const F=new THREE.Group();F.position.set(-4.7,groundH(-4.7,11),11);F.rotation.y=.5;scene.add(F);
+ for(let i=0;i<5;i++){const p=mesh(new THREE.BoxGeometry(.2,1.5,.2),B81(0x6b4423),i*1.15,.75,0,F);p.castShadow=false;}
+ [.55,1.12].forEach(y=>{const r=mesh(new THREE.BoxGeometry(4.9,.16,.12),B81(0x7a4a26),2.3,y,.08,F);r.castShadow=false;});}
+for(let i=0;i<34;i++){const x=-38+i*2.3+((i*17)%3)*.5;if(Math.abs(x)<7)continue;
+ const t=mesh(new THREE.ConeGeometry(1.5+(i%3)*.4,4.6+(i%4),7),B81(i%2?0x3a3568:0x2e4a5e),x,3.4,-86-(i%3)*3,scene);t.castShadow=false;}
+{const cliff=mesh(new THREE.BoxGeometry(7,17,2),B81(0x5a4c8e),31,8.5,-98,scene);cliff.castShadow=false;
+ [29.6,31,32.4].forEach((x,i)=>{const w=mesh(new THREE.PlaneGeometry(1.0-i*.18,13),T81(0xdff6ff,.85),x,7.5,-96.8,scene);w.castShadow=false;});
+ const foam=mesh(new THREE.CircleGeometry(2.6,16),T81(0xffffff,.6),31,1.1,-96.5,scene);foam.scale.y=.35;foam.castShadow=false;
+ [[35.5,15.5,2.2,7],[38.5,14,1.8,5.4],[33,13.6,1.5,4.4]].forEach(t=>{
+  const tw=mesh(new THREE.BoxGeometry(t[2],t[3],1.6),B81(0x4a3f78),t[0],t[1],-99,scene);tw.castShadow=false;
+  const rf=mesh(new THREE.ConeGeometry(t[2]*.85,2.2,4),B81(0x33295e),t[0],t[1]+t[3]/2+1.1,-99,scene);rf.rotation.y=Math.PI/4;rf.castShadow=false;});
+ const win=mesh(new THREE.PlaneGeometry(.55,.8),B81(0xffc65e),35.5,16.4,-98.1,scene);win.castShadow=false;}
+{const G=new THREE.Group();G.position.set(1.2,5.2,-91);G.scale.setScalar(.94);scene.add(G);
+ const shape=(pts,color,z=.95)=>{const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B81(color),0,0,z,G);m.castShadow=false;return m};
+ shape([[-2.5,21.6],[0,22.5],[2.5,21.6],[1.9,18.4],[.8,17.4],[-.8,17.4],[-1.9,18.4]],0x5f4f94,.9);
+ shape([[-1.5,18.2],[1.5,18.2],[.9,16.6],[-.9,16.6]],0x4c3f7c,.96);
+ [-1,1].forEach(sd=>{
+  shape([[sd*2.2,21.9],[sd*5.6,23.2],[sd*7.6,24.6],[sd*6.9,22.2],[sd*4.4,20.6],[sd*2.4,20.4]],0x524684,.88);
+  shape([[sd*4.6,16.9],[sd*8.6,15.9],[sd*9.4,14.2],[sd*6.2,13.6],[sd*4.8,14.8]],0x463a7c,.98);
+  shape([[sd*7.6,14.6],[sd*10.2,12.6],[sd*10.8,7.2],[sd*9.0,6.8],[sd*7.4,10.4]],0x55488c,.92);
+  [0,1,2].forEach(i=>shape([[sd*(9.2+i*.7),7.0],[sd*(9.7+i*.7),5.2],[sd*(10.2+i*.7),7.0]],0x3f3468,.98));
+  shape([[sd*1.2,9.8],[sd*3.6,9.6],[sd*4.2,4.2],[sd*2.4,3.6],[sd*1.0,6.4]],0x4c3f7c,.9);
+  const eye=mesh(new THREE.CircleGeometry(.42,12),B81(0x8ff4ff),sd*1.05,20.7,1.05,G);eye.castShadow=false;});
+ shape([[-2.9,16.4],[2.9,16.4],[2.2,12.6],[0,11.4],[-2.2,12.6]],0x6b5ca6,1.0);
+ [[0,14.9,.5,2.4],[-1.55,13.6,.34,1.3],[1.55,13.6,.34,1.3]].forEach(r=>{
+  const m=mesh(new THREE.PlaneGeometry(r[2],r[3]),B81(0x54e6ff),r[0],r[1],1.08,G);m.castShadow=false;});
+ const mist=mesh(new THREE.CircleGeometry(11,22),T81(0xf6c3c8,.34),0,3.4,1.2,G);mist.scale.y=.26;mist.castShadow=false;
+ G.traverse(o=>{o.castShadow=false});}
+{const H=new THREE.Group();hero.add(H);
+ const shape=(pts,color,z=.8)=>{const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
+  const m=mesh(new THREE.ShapeGeometry(s),B81(color),0,0,z,H);m.castShadow=false;return m};
+ shape([[-.7,3.6],[-2.5,2.9],[-3.5,1.7],[-2.4,1.95],[-2.9,1.0],[-1.2,1.35],[-.75,2.2]],0x1a4396,.55);
+ shape([[-.5,4.5],[-2.3,4.75],[-3.4,4.15],[-2.2,3.95],[-.55,4.05]],0x0e9db8,.86);
+ const sparks=[];
+ for(let i=0;i<7;i++){const sp=mesh(new THREE.OctahedronGeometry(.11,0),B81(0x9fe8ff),1.92+Math.cos(i*2.4)*.85,6.95+Math.sin(i*2.4)*.85,.75,H);sp.castShadow=false;sparks.push(sp);}
+ (function anim81(t){const s=(t||0)/1000;
+  H.rotation.z=Math.sin(s*1.4)*.008;
+  sparks.forEach((sp,i)=>{sp.position.y=6.95+Math.sin(s*2+i*2.4)*.9;sp.rotation.y=s*3+i;});
+  requestAnimationFrame(anim81);})(0);}
+scene.updateMatrixWorld(true);
 
 loop();
 </script></body></html>
