@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v86</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v87</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -4527,6 +4527,135 @@ scene.updateMatrixWorld(true);
 {[[-4.6,14.5,3.4,0x2e7d46],[-5.2,10.5,2.8,0x3f9e57],[4.8,14,3.0,0x2e7d46],[-4.2,4.5,2.4,0x35914f]].forEach(p=>{
  const m=mesh(new THREE.CircleGeometry(p[2],20),B86(p[3]),p[0],groundH(p[0],p[1])+.09,p[1],scene);
  m.rotation.x=-Math.PI/2;m.scale.set(1.3,.75,1);m.castShadow=false;});}
+scene.updateMatrixWorld(true);
+
+
+
+// ===== v87 concept via di mezzo: volume eroe, Guardiano in foschia, creste morbide, primo piano vivo =====
+scene.updateMatrixWorld(true);
+const B87=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T87=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+ren.domElement.style.filter='saturate(1.18) contrast(1.08) brightness(1.015)';
+scene.fog.color.setHex(0xd9a0b4);scene.fog.near=54;scene.fog.far=240;
+// cielo piu luminoso e arioso: azzurro-viola in alto, pesca all'orizzonte, sole morbido dietro il Guardiano
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.30,.38,.78);vec3 mid=vec3(.92,.55,.66);vec3 low=vec3(1.,.74,.46);vec3 c=h>.14?mix(mid,top,smoothstep(.14,.66,h)):mix(low,mid,smoothstep(-.05,.14,h));vec3 sd=normalize(vec3(-.06,.05,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.40)*pow(s,70.)*1.25+vec3(1.,.60,.36)*pow(s,4.)*.38;gl_FragColor=vec4(c,1.);}';
+sky.material.needsUpdate=true;
+// eroe: leggermente piu presente ma ancora piccolo sul sentiero, camera appena piu bassa
+hero.scale.set(.395,.51,.395);heroPos.x=-1.15;heroPos.z=9.2;camPitch=.285;
+// montagne: coni lontani abbassati e schiariti in lavanda, meno denti triangolari
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||!o.material||!o.material.color)return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}if(keep)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(o.geometry.type==='ConeGeometry'&&wp.z<-38&&wp.y>1.5){o.scale.y*=.72;o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0x9a86c8),.38)}
+ if(wp.z<-62&&wp.y>6&&o.material.color.b>o.material.color.r){o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0xb79ad0),.30)}
+});
+// creste morbide dipinte a strati con varco centrale per il Guardiano
+{const ridge=(pts,color,z,op)=>{
+  const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length-1;i++){const xc=(pts[i][0]+pts[i+1][0])/2,yc=(pts[i][1]+pts[i+1][1])/2;sh.quadraticCurveTo(pts[i][0],pts[i][1],xc,yc)}
+  sh.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);sh.lineTo(70,-4);sh.lineTo(-70,-4);sh.closePath();
+  const m=mesh(new THREE.ShapeGeometry(sh),op<1?T87(color,op):B87(color),0,0,z,scene);m.castShadow=false;return m};
+ ridge([[-70,10],[-48,24],[-30,15],[-17,21],[-8,12],[8,12],[18,22],[32,14],[50,25],[70,11]],0x8d76bc,-112,.82);
+ ridge([[-70,4],[-44,15],[-26,7],[-13,13],[-6,6],[7,6],[15,14],[29,6],[46,16],[70,5]],0x6d5aa8,-98,.90);
+ // foresta scura ai piedi delle creste
+ for(let i=0;i<46;i++){const x=-38+i*1.7+((i*29)%10)/9,z=-52-((i*37)%14);
+  if(Math.abs(x)<5)continue;
+  const t=mesh(new THREE.ConeGeometry(1.15+(i%3)*.3,3.6+(i%4)*.7,7),B87(i%3?0x2c5a4a:0x356b52),x,2.4,z,scene);t.castShadow=false;}
+}
+// Guardiano: velato dalla foschia, bordo caldo, nucleo/occhi leggibili senza essere un blocco
+{const veil=mesh(new THREE.CircleGeometry(17,28),T87(0xf4b294,.10),0,15,-88,scene);veil.scale.set(1.15,1,1);veil.castShadow=false;
+ const veil2=mesh(new THREE.CircleGeometry(15,26),T87(0xf8c4a4,.16),0,4,-84,scene);veil2.scale.set(1.7,.34,1);veil2.castShadow=false;
+ const rim=mesh(new THREE.CircleGeometry(8.6,28),T87(0xffc98a,.16),0,24.5,-95,scene);rim.castShadow=false;
+ const coreGlow=mesh(new THREE.CircleGeometry(2.5,24),T87(0x7ef0ff,.22),0,15.5,-90,scene);coreGlow.castShadow=false;
+ (function anim87g(t){const s=(t||0)/1000;veil.material.opacity=.09+Math.sin(s*.7)*.015;coreGlow.scale.setScalar(1+Math.sin(s*2.1)*.10);requestAnimationFrame(anim87g);})(0);}
+// villaggio: clutter destro vicino al fiume arretrato, finestre calde piu leggibili
+scene.children.forEach(o=>{
+ if(!o.isGroup)return;const px=o.position.x,pz=o.position.z;
+ if(px>4.2&&px<9.5&&pz>-14&&pz<7&&o.children.length>=8){o.position.x+=2.6;o.position.z-=1.6;o.scale.multiplyScalar(.90)}
+ if(px<-4.6&&px>-9.5&&pz>-12&&pz<6&&o.children.length>=10){o.position.x-=1.7;o.scale.multiplyScalar(.93)}
+});
+// sentiero: ciottoli meno a pois, terra calda centrale consumata, bordi vivi
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||o.geometry.type!=='SphereGeometry'||!o.material||!o.material.color)return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}if(keep)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp),c=o.material.color;
+ if(Math.abs(wp.x)<2.4&&wp.z>-20&&wp.z<17&&wp.y<1.2&&c.r>c.g&&c.g>c.b){o.material=o.material.clone();o.material.color.multiplyScalar(.86);o.scale.y*=.82}
+});
+{for(let i=0;i<24;i++){const z=15.8-i*1.45,x=((i*47)%13)/8-.75;
+  const wear=mesh(new THREE.CircleGeometry(.85+(i%3)*.2,16),T87(0x7a5636,.34),x,groundH(x,z)+.20,z,scene);
+  wear.rotation.x=-Math.PI/2;wear.scale.set(1.15,.72,1);wear.castShadow=false;}
+ // ciuffi e fiori ai bordi, irregolari
+ for(let i=0;i<34;i++){const z=15-i*1.05,side=i%2?1:-1,x=side*(2.35+((i*31)%10)/16);
+  const tuft=mesh(new THREE.SphereGeometry(.30+(i%3)*.08,9,6),B87(i%3?0x2e7d46:0x3f9e57),x,groundH(x,z)+.18,z,scene);
+  tuft.scale.set(1.35,.55,.95);tuft.castShadow=false;
+  if(i%3===0){const f=mesh(new THREE.SphereGeometry(.12,8,6),B87([0xff6e9a,0xffd66e,0xffffff,0xff8a5e][i%4]),x,groundH(x,z)+.46,z+.15,scene);f.castShadow=false;}}
+}
+// primo piano: via macchie verdi piatte enormi, cornice viva agli angoli
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||o.geometry.type!=='CircleGeometry'||!o.material||!o.material.color)return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}if(keep)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp),c=o.material.color;
+ if(wp.z>3&&wp.y<1.4&&c.g>c.r&&c.g>c.b&&Math.abs(wp.x)>2.6){o.scale.multiplyScalar(.58);o.material=o.material.clone();o.material.color.multiplyScalar(.92)}
+});
+{[[-4.4,14.6],[4.5,13.4],[-4.8,9.8]].forEach((c,ci)=>{
+ for(let i=0;i<15;i++){const x=c[0]+((i*53+ci*19)%24)/12-1,z=c[1]+((i*37)%18)/12-.7;
+  const leaf=mesh(new THREE.SphereGeometry(.27+(i%3)*.08,9,6),B87(i%3?0x2e7d46:0x47a85c),x,groundH(x,z)+.20,z,scene);
+  leaf.scale.set(1.3,.52,1);leaf.castShadow=false;
+  if(i%2===0){const f=mesh(new THREE.SphereGeometry(.105,8,6),B87([0xff6e9a,0xffd66e,0xff8a5e,0xffffff,0xb388ff][(i+ci)%5]),x+.14,groundH(x,z)+.44,z+.12,scene);f.castShadow=false;}}});
+ // lanterna calda in primo piano a sinistra, cornice concept
+ const L=new THREE.Group();L.position.set(-4.95,groundH(-4.95,11.8),11.8);L.scale.setScalar(.78);scene.add(L);
+ const post=mesh(new THREE.CylinderGeometry(.10,.13,3.3,8),B87(0x4a3018),0,1.65,0,L);post.castShadow=false;
+ const arm=mesh(new THREE.BoxGeometry(1.05,.12,.12),B87(0x4a3018),.38,3.22,0,L);arm.castShadow=false;
+ const lamp=mesh(new THREE.BoxGeometry(.50,.66,.50),B87(0xffa63e),.80,2.72,0,L);lamp.castShadow=false;
+ const cap=mesh(new THREE.ConeGeometry(.54,.42,4),B87(0x2e2016),.80,3.26,0,L);cap.rotation.y=Math.PI/4;cap.castShadow=false;
+ const halo=mesh(new THREE.CircleGeometry(1.0,22),T87(0xffb85e,.27),.80,2.72,.34,L);halo.castShadow=false;
+ (function anim87l(t){halo.scale.setScalar(1+Math.sin((t||0)/430)*.10);requestAnimationFrame(anim87l);})(0);
+}
+// eroe volumetrico: spalle, cappuccio con bordo, braccia, mantello laterale 3D, sciarpa a tubo
+hero.traverse(o=>{
+ if(!o.isMesh||!o.geometry||o.geometry.type!=='ShapeGeometry'||!o.material||!o.material.color)return;
+ const c=o.material.color;
+ // vecchie sciarpe piatte ad ala (turchesi, larghe) ridotte: resta il tubo nuovo
+ o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;
+ if(b&&c.g>.45&&c.b>.55&&c.r<.25&&(b.max.x-b.min.x)>1.15)o.visible=false;
+});
+{const H=new THREE.Group();hero.add(H);
+ const sph=(r,color,x,y,z,sx=1,sy=1,sz=1)=>{const m=mesh(new THREE.SphereGeometry(r,14,10),B87(color),x,y,z,H);m.scale.set(sx,sy,sz);m.castShadow=false;return m};
+ // spalle e torso sotto il mantello
+ sph(.62,0x1d4aa8,-.78,4.18,.30,1,.78,.72);sph(.62,0x1d4aa8,.78,4.18,.30,1,.78,.72);
+ sph(.88,0x224fae,0,3.55,.18,1.05,1.25,.62);
+ // cappuccio: cupola con bordo caldo e punta raccolta
+ sph(.78,0x1a3f8c,0,5.28,.12,1,1.12,.82);
+ const rim=mesh(new THREE.TorusGeometry(.64,.075,8,22),B87(0x2a5cc0),0,5.14,.68,H);rim.rotation.x=.22;rim.castShadow=false;
+ const tip=mesh(new THREE.ConeGeometry(.30,1.05,9),B87(0x1a3f8c),-.18,6.18,-.05,H);tip.rotation.z=.38;tip.castShadow=false;
+ // braccia con maniche a cono e mani; destra verso il bastone
+ const armL=mesh(new THREE.CylinderGeometry(.20,.34,1.75,9),B87(0x1d4aa8),-1.12,3.35,.42,H);armL.rotation.z=.34;armL.castShadow=false;
+ const armR=mesh(new THREE.CylinderGeometry(.20,.34,1.85,9),B87(0x1d4aa8),1.22,3.55,.45,H);armR.rotation.z=-.48;armR.castShadow=false;
+ sph(.22,0xf2c49a,-1.42,2.55,.55);sph(.22,0xf2c49a,1.72,2.95,.62);
+ // pannelli laterali del mantello ruotati in 3D, orlo strappato
+ const panel=(side,color)=>{
+  const sh=new THREE.Shape();sh.moveTo(0,4.35);sh.lineTo(side*1.05,4.15);sh.lineTo(side*1.28,1.55);sh.lineTo(side*.78,.55);sh.lineTo(side*.45,1.05);sh.lineTo(side*.12,.62);sh.closePath();
+  const m=mesh(new THREE.ShapeGeometry(sh),B87(color),0,0,.55,H);m.rotation.y=side*-.42;m.castShadow=false;return m};
+ panel(-1,0x173a86);panel(1,0x1d4aa8);
+ // sciarpa turchese a tubo curvo che svolazza a sinistra + anello al collo
+ const collar=mesh(new THREE.TorusGeometry(.52,.17,9,20),B87(0x0e9db8),0,4.62,.48,H);collar.rotation.x=1.25;collar.castShadow=false;
+ const curve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.35,4.62,.55),new THREE.Vector3(-1.25,4.48,.72),
+  new THREE.Vector3(-2.05,4.02,.80),new THREE.Vector3(-2.55,3.35,.72),new THREE.Vector3(-2.30,2.85,.60)]);
+ const scarf=mesh(new THREE.TubeGeometry(curve,24,.135,8),B87(0x12b5cf),0,0,0,H);scarf.castShadow=false;
+ const scarfTip=mesh(new THREE.ConeGeometry(.24,.72,8),B87(0x0e9db8),-2.28,2.58,.58,H);scarfTip.rotation.z=.25;scarfTip.castShadow=false;
+ // stivali visibili sotto l'orlo
+ [[-.42],[.42]].forEach(s=>{const boot=mesh(new THREE.BoxGeometry(.42,.72,.78),B87(0x33241a),s[0],.34,.42,H);boot.castShadow=false;
+  const toe=mesh(new THREE.BoxGeometry(.42,.24,.42),B87(0x241a12),s[0],.12,.92,H);toe.castShadow=false;});
+ (function anim87h(t){const s=(t||0)/1000;
+  scarf.rotation.z=Math.sin(s*1.9)*.045;scarfTip.rotation.z=.25+Math.sin(s*1.9+.4)*.10;
+  H.position.y=Math.sin(s*2.2)*.035;
+  requestAnimationFrame(anim87h);})(0);}
+// HUD explore piu pulita: quest raccolta e traslucida, pad leggero
+{const css=document.createElement('style');
+ css.textContent='body.explore #questHud{max-width:46vw;font-size:11px;line-height:1.35;background:rgba(24,14,38,.44)!important;border:1px solid rgba(255,214,110,.35)!important}body.explore #pad{opacity:.82}body.explore #pad button{background:rgba(24,14,38,.30)!important}body.explore #exploreBtn{background:rgba(24,14,38,.44)!important}';
+ document.head.appendChild(css);}
 scene.updateMatrixWorld(true);
 
 </script></body></html>
