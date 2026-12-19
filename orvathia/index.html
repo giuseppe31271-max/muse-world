@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v95</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v96</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -5656,6 +5656,144 @@ awning95(-5.1,-13.5,.18,'#b85a34','#ffe9c4');
 }
 {const css=document.createElement('style');
  css.textContent='body.explore #questHud{background:rgba(24,20,54,.52);backdrop-filter:blur(3px);border:1px solid rgba(255,205,130,.35);border-radius:14px}';
+ document.head.appendChild(css);
+}
+scene.updateMatrixWorld(true);
+
+
+// ===== v96 concept via di mezzo: eroe volumetrico, corna curve, creste morbide, sentiero vivo =====
+scene.updateMatrixWorld(true);
+const B96=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const T96=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S96=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.92,flatShading:true,...o});
+ren.domElement.style.filter='saturate(1.22) contrast(1.09) brightness(1.015)';
+// ---- eroe: volume vero sopra la lastra dipinta ----
+{
+ // pannelli laterali del mantello ruotati in 3D (ombra a sinistra, luce calda a destra)
+ [-1,1].forEach(sd=>{
+  const sh=new THREE.Shape();
+  sh.moveTo(0,4.35);sh.bezierCurveTo(sd*.75,3.4,sd*1.05,1.8,sd*1.18,.35);
+  sh.lineTo(sd*.55,.72);sh.lineTo(sd*.28,.28);sh.lineTo(0,.62);sh.closePath();
+  const panel=mesh(new THREE.ShapeGeometry(sh),B96(sd<0?0x162c66:0x2a4f9e),sd*1.18,0,.86,hero);
+  panel.rotation.y=sd*.62;panel.castShadow=false;
+  // spallaccio e manica a cono con mano
+  const pad=mesh(new THREE.SphereGeometry(.62,12,9),S96(0x2c56a8),sd*1.42,4.02,.72,hero);
+  pad.scale.set(1.15,.72,.95);pad.castShadow=false;
+  const sleeve=mesh(new THREE.ConeGeometry(.46,1.85,10),S96(sd<0?0x1e3f86:0x2c56a8),sd*1.72,2.95,.78,hero);
+  sleeve.rotation.z=sd*.22;sleeve.castShadow=false;
+  const cuff=mesh(new THREE.CylinderGeometry(.34,.40,.34,10),S96(0xf2e2c2),sd*1.92,2.08,.82,hero);
+  cuff.rotation.z=sd*.22;cuff.castShadow=false;
+  const hand=mesh(new THREE.SphereGeometry(.27,10,8),S96(0xe8b48c),sd*1.98,1.82,.86,hero);
+  hand.castShadow=false;
+ });
+ // cintura, fibbia e sacca davanti al mantello
+ const belt=mesh(new THREE.BoxGeometry(2.15,.30,.10),S96(0x4a2f18),0,2.02,1.10,hero);belt.castShadow=false;
+ const buckle=mesh(new THREE.BoxGeometry(.42,.34,.08),S96(0xe8c56e,{metalness:.55,roughness:.35}),0,2.02,1.17,hero);buckle.castShadow=false;
+ const satchel=mesh(new THREE.BoxGeometry(.78,.88,.34),S96(0x7a5028),1.02,1.52,1.08,hero);satchel.rotation.z=-.08;satchel.castShadow=false;
+ const flap=mesh(new THREE.BoxGeometry(.84,.34,.08),S96(0x5f3d1e),1.02,1.86,1.27,hero);flap.castShadow=false;
+ const clasp=mesh(new THREE.OctahedronGeometry(.13,0),B96(0x35d6f5),1.02,1.70,1.32,hero);clasp.castShadow=false;
+ // punta cappuccio raccolta e bordo
+ const tip=mesh(new THREE.ConeGeometry(.34,1.05,9),S96(0x2c56a8),-.28,5.42,.72,hero);
+ tip.rotation.z=.72;tip.castShadow=false;
+ // sciarpa turchese a tubo curvo che cade a sinistra, con frange
+ const curve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.55,4.28,1.02),new THREE.Vector3(-1.55,4.05,1.06),
+  new THREE.Vector3(-2.35,3.55,1.02),new THREE.Vector3(-2.85,2.95,.98)]);
+ const scarf=mesh(new THREE.TubeGeometry(curve,20,.17,8),S96(0x12a8bc),0,0,0,hero);scarf.castShadow=false;
+ const curve2=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.45,4.18,1.04),new THREE.Vector3(-1.35,3.82,1.08),
+  new THREE.Vector3(-2.05,3.28,1.04),new THREE.Vector3(-2.45,2.72,1.0)]);
+ const scarf2=mesh(new THREE.TubeGeometry(curve2,20,.12,8),S96(0x0e8296),0,0,0,hero);scarf2.castShadow=false;
+ [-2.85,-2.62,-2.42].forEach((x,i)=>{
+  const fr=mesh(new THREE.BoxGeometry(.09,.44,.05),B96(0x17c4d8),x,2.72-i*.06,1.0,hero);
+  fr.rotation.z=.3;fr.castShadow=false});
+ // bastone di legno leggibile a destra, verso il cristallo
+ const staff=mesh(new THREE.CylinderGeometry(.085,.11,4.6,8),S96(0x5f3d1e),2.12,2.55,.86,hero);
+ staff.rotation.z=-.06;staff.castShadow=false;
+ [-1,1].forEach(sd=>{
+  const claw=mesh(new THREE.ConeGeometry(.11,.62,7),S96(0xe8c56e,{metalness:.5,roughness:.35}),2.26+sd*.22,4.92,.88,hero);
+  claw.rotation.z=-sd*.55;claw.castShadow=false});
+}
+// ---- Guardiano lontano: corna curve a tubo, spalle a punte, foschia alla base ----
+{
+ const gm=B96(0x4a3d68);
+ [-1,1].forEach(sd=>{
+  const curve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(sd*2.6,16.4,-82),new THREE.Vector3(sd*4.6,17.6,-82),
+   new THREE.Vector3(sd*5.9,19.6,-82),new THREE.Vector3(sd*6.1,22.0,-82)]);
+  const horn=mesh(new THREE.TubeGeometry(curve,18,.52,8),gm,0,0,0,scene);horn.castShadow=false;
+  const spike=mesh(new THREE.ConeGeometry(.85,3.4,7),gm,sd*5.6,13.6,-82,scene);
+  spike.rotation.z=-sd*.5;spike.castShadow=false;
+  const claw=mesh(new THREE.ConeGeometry(.55,2.6,7),gm,sd*6.4,6.4,-82,scene);
+  claw.rotation.z=sd*.35;claw.castShadow=false;
+ });
+ // piastra petto e rune ciano
+ const chest=new THREE.Shape();
+ chest.moveTo(-2.7,13.2);chest.lineTo(2.7,13.2);chest.lineTo(1.7,9.2);chest.lineTo(0,8.2);chest.lineTo(-1.7,9.2);chest.closePath();
+ const plate=mesh(new THREE.ShapeGeometry(chest),B96(0x3c3158),0,0,-81.4,scene);plate.castShadow=false;
+ [[0,11.6,.5],[-1.15,10.5,.32],[1.15,10.5,.32],[0,9.7,.36]].forEach(p=>{
+  const r=mesh(new THREE.OctahedronGeometry(p[2],0),B96(0x35d6f5),p[0],p[1],-81.2,scene);
+  r.scale.y=1.6;r.castShadow=false});
+ // bande di foschia alla base
+ [[0,3.4,26,.20],[0,5.2,20,.14],[0,1.8,32,.24]].forEach(p=>{
+  const mist=mesh(new THREE.PlaneGeometry(p[2],2.6),T96(0xffc9a8,p[3]),p[0],p[1],-80.5,scene);
+  mist.castShadow=false});
+}
+// ---- creste morbide dipinte (curve, non triangoli) ai lati ----
+function softRidge96(sign,color,z,base,amp){
+ const sh=new THREE.Shape();const x0=sign*12,x1=sign*72;
+ sh.moveTo(x0,base);
+ sh.bezierCurveTo(sign*24,base+amp,sign*32,base+amp*.35,sign*42,base+amp*.95);
+ sh.bezierCurveTo(sign*52,base+amp*1.25,sign*60,base+amp*.4,x1,base+amp*.55);
+ sh.lineTo(x1,-6);sh.lineTo(x0,-6);sh.closePath();
+ const m=mesh(new THREE.ShapeGeometry(sh),B96(color),0,0,z,scene);m.castShadow=false;return m;
+}
+softRidge96(-1,0x7a68b8,-84,9,10);softRidge96(1,0x7a68b8,-84,9,10);
+softRidge96(-1,0x584a94,-76,5,8);softRidge96(1,0x584a94,-76,5,8);
+// foresta scura ai piedi delle creste
+{let seed=961;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let i=0;i<46;i++){const sd=i%2?1:-1;const x=sd*(13+rnd()*34),z=-62-rnd()*10;
+  const pine=mesh(new THREE.ConeGeometry(1.1+rnd()*.9,3.6+rnd()*2.2,7),B96(0x2c2450),x,1.8,z,scene);
+  pine.castShadow=false}
+}
+// ---- sentiero: ciottoli piccoli sfalsati sopra le lastre, bordi erbosi ----
+{let seed=962;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ const cols=[0x7a5c3e,0x6b4f34,0x86664a,0x5f4630];
+ for(let i=0;i<64;i++){const z=13.8-i*.42;const t=(13.8-z)/27;
+  const n=2+(i%2);
+  for(let k=0;k<n;k++){
+   const x=(k-(n-1)/2)*(.95+t*.5)+(rnd()-.5)*.42;
+   const st=mesh(new THREE.DodecahedronGeometry(.22+rnd()*.11,0),S96(cols[(i+k)%4]),x,groundH(x,z)+.10,z+(rnd()-.5)*.3,scene);
+   st.scale.set(1.25,.42,1);st.rotation.y=rnd()*3;st.castShadow=false}
+  if(i%3===0){[-1,1].forEach(sd=>{
+   const x=sd*(2.65+t*.9)+(rnd()-.5)*.3;
+   const mound=mesh(new THREE.SphereGeometry(.30+rnd()*.16,10,7),S96(i%6?0x244d24:0x2f612c),x,groundH(x,z)+.12,z,scene);
+   mound.scale.y=.55;mound.castShadow=false})}
+ }
+ // aiuole raccolte agli angoli del primo piano
+ [[-4.9,12.9],[5.0,12.5],[-5.6,9.6],[5.7,9.2]].forEach((c,ci)=>{
+  const bed=mesh(new THREE.SphereGeometry(1.25,12,8),S96(0x2c5c2e),c[0],groundH(c[0],c[1])+.10,c[1],scene);
+  bed.scale.set(1.35,.34,.9);bed.castShadow=false;
+  for(let i=0;i<12;i++){const x=c[0]+(rnd()-.5)*2.1,z=c[1]+(rnd()-.5)*1.2;
+   const fl=mesh(new THREE.SphereGeometry(.11+rnd()*.07,8,7),S96([0xff9ab8,0xffd66e,0xffffff,0xc49ae8][(i+ci)%4]),x,groundH(x,z)+.42+rnd()*.18,z,scene);
+   fl.castShadow=false}
+ });
+}
+// ---- villaggio: stendardi e aloni caldi leggibili ----
+function banner96(x,z,rotY){
+ const G=new THREE.Group();G.position.set(x,groundH(x,z),z);G.rotation.y=rotY;scene.add(G);
+ const pole=mesh(new THREE.CylinderGeometry(.07,.09,3.6,7),S96(0x5f3d1e),0,1.8,0,G);pole.castShadow=false;
+ const cloth=mesh(new THREE.PlaneGeometry(1.05,1.7),B96(0x2e5aa8),.56,2.55,0,G);cloth.castShadow=false;
+ const sigil=mesh(new THREE.OctahedronGeometry(.26,0),B96(0xe8c56e),.56,2.72,.04,G);sigil.scale.y=1.5;sigil.castShadow=false;
+ const tipB=mesh(new THREE.ConeGeometry(.14,.5,7),S96(0xe8c56e,{metalness:.5,roughness:.35}),0,3.85,0,G);tipB.castShadow=false;
+}
+banner96(-3.9,-3.4,.25);banner96(4.6,-7.6,-.3);banner96(-4.8,-10.8,.15);
+[[-4.4,-2.2],[5.0,-5.6],[-5.6,-8.4],[4.2,-12.4]].forEach(p=>{
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb35e,transparent:true,opacity:.38,depthWrite:false,blending:THREE.AdditiveBlending}));
+ glow.scale.setScalar(2.7);glow.position.set(p[0],groundH(p[0],p[1])+2.0,p[1]);scene.add(glow)});
+// ---- HUD explore più leggera ----
+{const css=document.createElement('style');
+ css.textContent='body.explore #questHud{max-width:46vw;font-size:13px;line-height:1.3;background:rgba(24,20,54,.48);backdrop-filter:blur(3px)}';
  document.head.appendChild(css);
 }
 scene.updateMatrixWorld(true);
