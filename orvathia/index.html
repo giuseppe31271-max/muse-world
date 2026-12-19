@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v77</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v78</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -3364,7 +3364,7 @@ scene.traverse(o=>{
 if(typeof campfire!=='undefined'){campfire.position.set(4.9,groundH(4.9,6.5),6.5);campfire.scale.setScalar(.68)}
 scene.updateMatrixWorld(true);
 
-// ===== v77 concept via di mezzo: cottage protagonista, Guardiano ridisegnato, eroe a pieghe =====
+// ===== v78 concept via di mezzo: cottage protagonista, Guardiano ridisegnato, eroe a pieghe =====
 scene.updateMatrixWorld(true);
 const B77=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
 const keep77=o=>{let a=o;while(a){if(a===hero||a===guardian||npcs.some(n=>n.g===a))return true;a=a.parent}return false};
@@ -3475,6 +3475,122 @@ hero.traverse(o=>{if(o.geometry&&(o.geometry.type==='TubeGeometry'))o.visible=fa
  // Pieghe cappuccio: archi scuri.
  [-0.35,0.3].forEach((x,i)=>{const arc=mesh(new THREE.TorusGeometry(0.62-i*0.16,0.07,6,16,Math.PI*0.95),B77(0x16386e),x,4.72,1.02,hero);
   arc.rotation.z=0.25+i*0.5;arc.castShadow=false;});
+}
+scene.updateMatrixWorld(true);
+
+
+// ===== v78 concept via di mezzo: creste dipinte, sentiero lastricato, ponte, eroe morbido =====
+scene.updateMatrixWorld(true);
+const B78=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const keep78=o=>{let a=o;while(a){if(a===hero||a===guardian||npcs.some(n=>n.g===a))return true;a=a.parent}return false};
+// Via i coni-montagna residui lontani: restano solo creste stratificate dipinte.
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||keep78(o))return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp);const pr=o.geometry.parameters||{};
+ if(o.geometry.type==='ConeGeometry'&&wp.z<-18&&wp.y>1.6&&(pr.radius||0)>1.15&&(pr.height||0)>2.6)o.visible=false;
+});
+// Creste lontane a strati con varco centrale per il Guardiano, come concept.
+function ridge78(z,base,amp,color,seed){
+ const pts=[];for(let x=-95;x<=95;x+=7.6){
+  const gap=Math.max(0,1-Math.abs(x-2)/26);
+  const y=base+amp*(0.45+0.55*Math.abs(Math.sin(x*0.055+seed)))*(1-gap*0.72)+Math.sin(x*0.21+seed*3)*amp*0.12;
+  pts.push([x,Math.max(base*0.55,y)]);}
+ const s=new THREE.Shape();s.moveTo(-95,-2);pts.forEach(p=>s.lineTo(p[0],p[1]));s.lineTo(95,-2);s.closePath();
+ const m=mesh(new THREE.ShapeGeometry(s),B78(color),0,0,z,scene);m.castShadow=m.receiveShadow=false;return m;
+}
+ridge78(-118,16,26,0x6a5aa8,1.7);
+ridge78(-104,11,20,0x55488f,4.2);
+ridge78(-90,7,13,0x423a75,2.6);
+// Foresta scura ai piedi delle creste: pini silhouette in due file.
+for(let i=0;i<46;i++){
+ const x=-58+i*2.6+Math.sin(i*7.3)*0.8;if(Math.abs(x-2)<7)continue;
+ const z=-62-(i%3)*4.5,h=3.4+((i*37)%10)/10*2.2;
+ const p=mesh(new THREE.ConeGeometry(h*0.34,h,7),B78(i%2?0x2c4a63:0x35536b),x,h/2+1.2,z,scene);
+ p.castShadow=false;
+}
+// Sentiero lastricato caldo: grandi pietre piatte sfalsate su banda terra scura.
+{const band=mesh(new THREE.PlaneGeometry(4.6,46),B78(0x6e4f30),0.35,0.045,-4,scene);
+ band.rotation.x=-Math.PI/2;band.rotation.z=0.02;band.receiveShadow=false;band.castShadow=false;
+ const cols=[0xc9a06b,0xb98d58,0xd6b07c,0xa87f52,0xc39a68];
+ for(let i=0;i<34;i++){
+  const z=13.5-i*1.32,x=0.35+Math.sin(i*1.7)*0.55+((i%2)?0.75:-0.75);
+  const st=mesh(new THREE.CircleGeometry(0.95+((i*29)%10)/22,9),B78(cols[i%5]),x,0.075+i*0.0006,z,scene);
+  st.rotation.x=-Math.PI/2;st.rotation.z=i*0.7;st.scale.set(1.25,0.82,1);st.castShadow=false;st.receiveShadow=false;
+  const st2=mesh(new THREE.CircleGeometry(0.55+((i*17)%10)/30,8),B78(cols[(i+2)%5]),x+((i%2)?-1.55:1.55),0.07,z-0.6,scene);
+  st2.rotation.x=-Math.PI/2;st2.scale.set(1.2,0.8,1);st2.castShadow=false;st2.receiveShadow=false;
+ }
+ // Ciuffi d'erba e fiori ai bordi del sentiero.
+ for(let i=0;i<60;i++){
+  const z=12-i*0.72,sd=i%2?1:-1,x=0.35+sd*(2.45+((i*13)%10)/14);
+  const g=mesh(new THREE.ConeGeometry(0.24,0.62,6),B78(i%3?0x3f7d34:0x57a047),x,0.3,z,scene);g.castShadow=false;
+  if(i%4===0){const f=mesh(new THREE.SphereGeometry(0.14,8,6),B78([0xff8fb3,0xffd66e,0xb388ff,0xff9e5e][i%4]),x+sd*0.25,0.52,z+0.2,scene);f.castShadow=false;}
+ }
+}
+// Ponte di legno ad arco sul fiume a destra, con parapetti, pali e stendardo blu.
+{const BR=new THREE.Group();BR.position.set(7.6,0,-11.5);BR.rotation.y=-0.55;BR.scale.setScalar(0.82);scene.add(BR);
+ const wood=B78(0x7a5230),wood2=B78(0x8f6238),dark=B78(0x5a3a22);
+ for(let i=0;i<11;i++){
+  const t=i/10,x=-3.6+t*7.2,y=0.55+Math.sin(t*Math.PI)*1.05;
+  const pl=mesh(new THREE.BoxGeometry(0.72,0.16,2.3),i%2?wood:wood2,x,y,0,BR);
+  pl.rotation.z=Math.cos(t*Math.PI)*0.42;pl.castShadow=false;
+ }
+ [-1.08,1.08].forEach(zz=>{
+  for(let i=0;i<7;i++){const t=i/6,x=-3.6+t*7.2,y=0.55+Math.sin(t*Math.PI)*1.05;
+   const post=mesh(new THREE.BoxGeometry(0.18,1.05,0.18),dark,x,y+0.5,zz,BR);post.castShadow=false;}
+  for(let i=0;i<10;i++){const t=(i+0.5)/10,x=-3.6+t*7.2,y=1.62+Math.sin(t*Math.PI)*1.05;
+   const rail=mesh(new THREE.BoxGeometry(0.78,0.14,0.14),wood2,x,y,zz,BR);
+   rail.rotation.z=Math.cos(t*Math.PI)*0.42;rail.castShadow=false;}
+ });
+ const ban=mesh(new THREE.PlaneGeometry(0.95,1.6),B78(0x2c5fa8),0.4,0.75,1.22,BR);ban.castShadow=false;
+ const sig=mesh(new THREE.CircleGeometry(0.3,5),B78(0xeaf4ff),0.4,1.05,1.26,BR);sig.castShadow=false;
+ // Rocce di sponda.
+ [[-4.3,0.25,1.5,0.8],[4.4,0.3,-1.4,0.95],[-4.6,0.2,-1.6,0.65],[4.7,0.22,1.6,0.7]].forEach(r=>{
+  const rock=mesh(new THREE.DodecahedronGeometry(r[3],0),B78(0x7d7f92),r[0],r[1],r[2],BR);
+  rock.scale.y=0.62;rock.castShadow=false;});
+}
+// Lanterna calda in primo piano a sinistra, cornice concept.
+{const L=new THREE.Group();L.position.set(-5.4,0,9.5);L.scale.setScalar(0.9);scene.add(L);
+ mesh(new THREE.BoxGeometry(0.3,3.6,0.3),B78(0x5a3a22),0,1.8,0,L);
+ mesh(new THREE.BoxGeometry(1.5,0.24,0.24),B78(0x5a3a22),0.6,3.55,0,L);
+ const lamp=mesh(new THREE.BoxGeometry(0.62,0.85,0.62),B78(0xffb84e),1.25,2.85,0,L);lamp.castShadow=false;
+ mesh(new THREE.ConeGeometry(0.62,0.5,4),B78(0x4a2f1a),1.25,3.5,0,L).rotation.y=Math.PI/4;
+ const glow=mesh(new THREE.CircleGeometry(1.05,18),
+  new THREE.MeshBasicMaterial({color:0xffc65e,transparent:true,opacity:0.2,depthWrite:false}),1.25,2.85,0.4,L);
+ glow.castShadow=false;
+ L.traverse(o=>{o.castShadow=false});}
+// Nuvole rosa piatte stratificate nel cielo.
+[[-26,30,-105,15,2.6,0xf7a8b8],[18,35,-108,19,3.1,0xf49bb4],[-6,40,-110,13,2.2,0xfbc0c0],
+ [34,27,-102,11,2.0,0xf7a8b8],[-40,24,-100,10,1.8,0xf49bb4]].forEach(c=>{
+ const cl=mesh(new THREE.CircleGeometry(1,22),
+  new THREE.MeshBasicMaterial({color:c[5],transparent:true,opacity:0.55,depthWrite:false}),c[0],c[1],c[2],scene);
+ cl.scale.set(c[3],c[4],1);cl.castShadow=false;});
+// Eroe morbido: mantello a goccia con orlo strappato sopra le pieghe squadrate, cappuccio a punta.
+{const s=new THREE.Shape();
+ s.moveTo(-0.85,1.9);s.quadraticCurveTo(-1.25,0.4,-1.35,-1.15);
+ s.lineTo(-0.95,-0.82);s.lineTo(-0.55,-1.3);s.lineTo(-0.12,-0.9);s.lineTo(0.3,-1.34);
+ s.lineTo(0.72,-0.88);s.lineTo(1.08,-1.22);s.quadraticCurveTo(1.3,0.3,0.85,1.9);
+ s.quadraticCurveTo(0,2.25,-0.85,1.9);s.closePath();
+ const cloak78=mesh(new THREE.ShapeGeometry(s),B78(0x2456a8),0,2.05,1.34,hero);cloak78.castShadow=false;
+ const s2=new THREE.Shape();
+ s2.moveTo(-0.4,1.75);s2.quadraticCurveTo(-0.55,0.2,-0.5,-1.05);s2.lineTo(-0.1,-0.78);
+ s2.lineTo(0.28,-1.1);s2.quadraticCurveTo(0.5,0.3,0.42,1.75);s2.quadraticCurveTo(0,1.95,-0.4,1.75);s2.closePath();
+ const fold78=mesh(new THREE.ShapeGeometry(s2),B78(0x2f68c0),-0.18,2.0,1.38,hero);fold78.castShadow=false;
+ // Emblema runico chiaro sul dorso.
+ const emb=mesh(new THREE.CircleGeometry(0.3,4),B78(0x9fd8ff),0.05,2.95,1.42,hero);
+ emb.rotation.z=Math.PI/4;emb.castShadow=false;
+ // Punta cappuccio raccolta all'indietro.
+ const tip=mesh(new THREE.ConeGeometry(0.42,1.25,8),B78(0x1e4a96),-0.28,5.55,0.72,hero);
+ tip.rotation.z=0.85;tip.castShadow=false;
+ // Braccio verso il bastone con manica a cono e mano.
+ const arm=mesh(new THREE.ConeGeometry(0.42,1.7,8),B78(0x2456a8),1.35,3.25,0.95,hero);
+ arm.rotation.z=1.95;arm.castShadow=false;
+ const hand=mesh(new THREE.SphereGeometry(0.24,10,8),B78(0xf2c49b),2.05,2.85,0.95,hero);hand.castShadow=false;
+ // Cristallo più grande e saturo con alone.
+ const crys=mesh(new THREE.OctahedronGeometry(0.34,0),B78(0x12b8d8),2.35,4.7,0.9,hero);
+ crys.scale.y=1.65;crys.castShadow=false;
+ const halo=mesh(new THREE.CircleGeometry(0.62,20),
+  new THREE.MeshBasicMaterial({color:0x54e6ff,transparent:true,opacity:0.16,depthWrite:false}),2.35,4.7,0.78,hero);
+ halo.castShadow=false;
 }
 scene.updateMatrixWorld(true);
 
