@@ -9683,4 +9683,113 @@ window.__orv129={arms:0,hiddenClutter:0,patches:0,trees:0,heroRig:false};
  console.log('v129 animated hero valley',window.__orv129);
 }
 
+
+// ===== v130: composizione concept, eroe con mantello/sciarpa/staffa, Guardiano atmosferico =====
+document.title='ORVATHIA — Valle al tramonto v130';
+window.__orv130={hidden:0,flowers:0,clouds:0,heroParts:0};
+{
+ const M=(c,r=.95,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?.9:0,flatShading:true});
+ const B=(c,o=1)=>new THREE.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1});
+ const add=(geo,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
+ const wp=new THREE.Vector3(),box=new THREE.Box3(),sz=new THREE.Vector3();
+ // Declutter: pietre bianche piccole sul sentiero e blob chiari in primo piano.
+ scene.traverse(o=>{
+  if(!o.isMesh||!o.visible)return;o.getWorldPosition(wp);box.setFromObject(o);box.getSize(sz);
+  const hex=o.material&&o.material.color?o.material.color.getHexString():'';
+  const pale=['e8e2d4','f2ead8','ffffff','e6ddcb','d9d2c2'].includes(hex);
+  const smallStone=/Dodecahedron|Icosahedron/.test(o.geometry.type)&&pale&&sz.x<1.9&&wp.z>-46&&wp.z<13&&wp.x>-7&&wp.x<13;
+  if(smallStone){o.visible=false;window.__orv130.hidden++}
+  if(o.isInstancedMesh&&(o.count===46||o.count===80)){o.visible=false;window.__orv130.hidden++}
+  if(o.isInstancedMesh&&/Dodecahedron|Icosahedron/.test(o.geometry.type)&&o.material&&o.material.color){
+   o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0x9a7a5c),.55);
+  }
+ });
+ // Sentiero dipinto unico: ciottoli caldi grandi, bordi irregolari, niente pois bianchi.
+ const pc=document.createElement('canvas');pc.width=256;pc.height=1024;const g=pc.getContext('2d');
+ g.fillStyle='#8a5f3d';g.fillRect(0,0,256,1024);
+ for(let i=0;i<260;i++){const x=18+(i*47)%220,y=(i*83)%1024,w=34+(i*13)%42,h=20+(i*7)%24;
+  g.fillStyle=['#c99a68','#b98558','#dcb27e','#a8744c'][i%4];
+  g.beginPath();g.ellipse(x,y,w/2,h/2,(i%5)*.35,0,Math.PI*2);g.fill();
+  g.strokeStyle='rgba(90,55,30,.45)';g.lineWidth=3;g.stroke();}
+ const ptex=new THREE.CanvasTexture(pc);ptex.wrapS=ptex.wrapT=THREE.RepeatWrapping;ptex.repeat.set(1,3);
+ const path=add(new THREE.PlaneGeometry(4.9,74,1,24),new THREE.MeshBasicMaterial({map:ptex}),2.9,.17,-24);
+ path.rotation.x=-Math.PI/2;path.rotation.z=.035;path.receiveShadow=true;path.visible=false;
+ // Bordi fioriti e ciuffi: colore concept senza clutter bianco.
+ const dummy=new THREE.Object3D();
+ [[0xff7fa5,70],[0xffd166,55],[0xb388ff,55],[0xffffff,35]].forEach(([c,count],ci)=>{
+  const f=new THREE.InstancedMesh(new THREE.SphereGeometry(.13,7,5),M(c,.8),count);
+  for(let i=0;i<count;i++){const z=11-Math.pow((i%47)/47,1.1)*62,side=(i+ci)%2?1:-1;
+   dummy.position.set(3.45+side*(3.2+((i*29)%37)/16),.2,z);dummy.scale.set(.72,.52,.72);dummy.rotation.set(0,i,0);dummy.updateMatrix();f.setMatrixAt(i,dummy.matrix);window.__orv130.flowers++}
+  f.instanceMatrix.needsUpdate=true;scene.add(f);
+ });
+ [[0x2f7038,130],[0x4c8a3d,110],[0x6f9a3d,80]].forEach(([c,count],ci)=>{
+  const gr=new THREE.InstancedMesh(new THREE.ConeGeometry(.22,.85,6),M(c),count);
+  for(let i=0;i<count;i++){const z=12-Math.pow((i%61)/61,1.08)*68,side=(i+ci)%2?1:-1;
+   dummy.position.set(3.45+side*(4.4+((i*41)%83)/7),.3,z);dummy.scale.set(.72,.58+((i*7)%10)/18,.72);dummy.rotation.set(0,i*1.3,side*.08);dummy.updateMatrix();gr.setMatrixAt(i,dummy.matrix)}
+  gr.instanceMatrix.needsUpdate=true;scene.add(gr);
+ });
+ // Lanterne cornice e staccionata calda ai lati del sentiero.
+ const wood=M(0x5d3d26),lampMat=M(0xffc06a,.5,0xcc7722);
+ [[-4.6,5],[6.8,-3],[-5.2,-15],[7.4,-25],[-5.8,-36]].forEach(([x,z])=>{
+  add(new THREE.CylinderGeometry(.13,.17,2.7,7),wood,x,1.35,z);
+  add(new THREE.BoxGeometry(.62,.72,.62),lampMat,x,2.85,z);
+  add(new THREE.ConeGeometry(.55,.45,4),M(0x3b2a4a),x,3.42,z).rotation.y=Math.PI/4;
+ });
+ for(let i=0;i<9;i++){const z=7-i*4.2;add(new THREE.BoxGeometry(.22,1.25,.22),wood,-4.1,.62,z);add(new THREE.BoxGeometry(.18,.18,4.2),wood,-4.1,.95,z-2)}
+ // Nuvole corallo stratificate e creste viola laterali.
+ [[-24,34,-118,15],[20,39,-126,18],[-8,46,-138,13],[34,30,-112,11]].forEach(([x,y,z,s])=>{
+  const cl=add(new THREE.SphereGeometry(1,14,8),B(0xff9a7a,.82),x,y,z);cl.scale.set(s,s*.22,s*.35);cl.castShadow=false;window.__orv130.clouds++;
+  const cl2=add(new THREE.SphereGeometry(1,14,8),B(0xffc09a,.72),x+s*.35,y+1.1,z+1);cl2.scale.set(s*.65,s*.16,s*.3);cl2.castShadow=false;
+ });
+ [[-56,-118,42,62,0x6a5596],[58,-124,46,68,0x5d4a8a],[-72,-150,56,82,0x7a63a8],[76,-158,60,88,0x6a5596]].forEach(([x,z,w,h,c])=>{
+  const mt=add(new THREE.ConeGeometry(w,h,5),M(c),x,h/2-4,z);mt.scale.z=.42;mt.rotation.y=.35;mt.castShadow=false;
+ });
+ // Cascata e castello lontani a destra, originali e discreti.
+ const fall=add(new THREE.PlaneGeometry(3.2,24),B(0xbfeaff,.78),39,13,-104);fall.castShadow=false;
+ [[35,29,-106,5,13],[41,32,-108,6,17],[47,28,-106,4.5,11]].forEach(([x,y,z,w,h])=>{
+  add(new THREE.BoxGeometry(w,h,w),M(0x4a3a6a),x,y,z).castShadow=false;
+  add(new THREE.ConeGeometry(w*.72,4,4),M(0x2e4a82),x,y+h/2+2,z).rotation.y=Math.PI/4;
+ });
+ // Guardiano: più lontano, desaturato, velato da foschia, nucleo vivo.
+ if(typeof guardian116!=='undefined'){
+  guardian116.position.set(1.4,-1.4,-116);guardian116.scale.multiplyScalar(1.02);
+  guardian116.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material=o.material.clone();
+   o.material.color.lerp(new THREE.Color(0x55467e),.42);o.material.roughness=1}});
+  [-16,0,16].forEach((x,i)=>{const mist=add(new THREE.SphereGeometry(1,14,8),B(0xf2b8c6,.18),x,3.5+i,-116-i*5);mist.scale.set(24,4.2,5);mist.castShadow=false});
+ }
+ // Eroe: mantello a campana strappato, cappuccio a punta, sciarpa turchese, staffa con cristallo.
+ hero.scale.set(.36,.48,.36);hero.rotation.y=.10;heroPos.x=.55;heroPos.z=9.55;camPitch=.25;cam.fov=51;cam.updateProjectionMatrix();
+ const cloakMat=M(0x2e4a82),cloakDark=M(0x24365f),turq=M(0x1fb6b2,.75),gold=M(0xd9a441,.55,0x664411);
+ const cloak=add(new THREE.CylinderGeometry(.95,1.85,3.6,14,3,true),cloakMat,0,2.55,.72,hero);cloak.scale.z=.72;window.__orv130.heroParts++;
+ for(let i=0;i<5;i++){const tail=add(new THREE.ConeGeometry(.30,.85,5),i%2?cloakDark:cloakMat,-.95+i*.48,.82,.86,hero);tail.rotation.x=Math.PI;tail.scale.z=.38;window.__orv130.heroParts++}
+ const hood=add(new THREE.ConeGeometry(1.02,1.85,12),cloakDark,0,5.55,.18,hero);hood.rotation.x=.22;hood.scale.z=.82;window.__orv130.heroParts++;
+ const scarf=add(new THREE.TorusGeometry(.82,.24,8,18),turq,0,4.72,.28,hero);scarf.rotation.x=Math.PI/2.25;window.__orv130.heroParts++;
+ const scarfTails=[];
+ [-1,1].forEach(side=>{const t=add(new THREE.BoxGeometry(.42,2.15,.12),turq,side*.78,3.65,1.05,hero);t.rotation.z=side*.28;t.rotation.x=.18;scarfTails.push(t);window.__orv130.heroParts++});
+ const belt=add(new THREE.TorusGeometry(1.02,.13,7,18),M(0x6b4423),0,2.72,.38,hero);belt.rotation.x=Math.PI/2.1;belt.scale.z=.72;
+ add(new THREE.BoxGeometry(.72,.82,.34),M(0x8a5f3d),.82,2.25,.92,hero);
+ const staff=new THREE.Group();staff.position.set(1.72,2.55,.15);staff.rotation.z=-.10;hero.add(staff);
+ add(new THREE.CylinderGeometry(.11,.14,5.6,8),M(0x5d3d26),0,0,0,staff);
+ const crystal=add(new THREE.OctahedronGeometry(.58,0),new THREE.MeshBasicMaterial({color:0x35d6ff}),0,3.25,0,staff);crystal.scale.y=1.45;window.__orv130.heroParts++;
+ [-1,1].forEach(side=>{const claw=add(new THREE.ConeGeometry(.17,.85,6),gold,side*.48,2.82,0,staff);claw.rotation.z=side*-.55});
+ const glow=new THREE.PointLight(0x54e0ff,1.15,7);glow.position.set(0,3.25,.4);staff.add(glow);
+ let tries=0;const styleHero=setInterval(()=>{
+  const ranger=hero.getObjectByName('OrvathiaHeroRangerCC0');
+  if(!ranger){if(++tries>40)clearInterval(styleHero);return}
+  clearInterval(styleHero);
+  ranger.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();
+   if(/Cape/.test(o.name))o.material.color.setHex(0x2e4a82);
+   else if(/Head|Mask/.test(o.name))o.material.color.setHex(0x24365f);
+   else if(/Body|Arm|Leg/.test(o.name))o.material.color.setHex(0x3a5a94);
+   o.material.roughness=.92;if(o.material.map)o.material.map=null}});
+ },350);
+ ren.toneMappingExposure=1.12;scene.fog.color.setHex(0xc99ab8);scene.fog.near=58;scene.fog.far=285;
+ if(typeof sun!=='undefined'){sun.color.setHex(0xff9a52);sun.intensity=2.6;sun.position.set(-26,22,-46)}
+ const style=document.createElement('style');
+ style.textContent='#questHud{max-width:44vw!important;font-size:11px!important;background:rgba(35,24,52,.30)!important}#pad{transform:scale(.78);transform-origin:bottom left;opacity:.84}';
+ document.head.appendChild(style);
+ (function anim(t){const s=(t||0)/1000;scarfTails.forEach((tail,i)=>{tail.rotation.x=.18+Math.sin(s*2.4+i*Math.PI)*.13;tail.rotation.z=(i?1:-1)*(.28+Math.sin(s*1.8+i)*.05)});crystal.rotation.y=s*1.4;crystal.position.y=3.25+Math.sin(s*2.1)*.09;glow.intensity=1.05+Math.sin(s*3)*.22;requestAnimationFrame(anim)})(0);
+ console.log('v130 concept composition',window.__orv130);
+}
+
 </script></body></html>
