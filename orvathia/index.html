@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v43</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v44</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1352,7 +1352,7 @@ hero.scale.set(.60,.72,.60);cloak.material.color.setHex(0x2456c8);hood.material.
 camPitch=.34;
 document.getElementById('exploreHint').style.opacity='.32';
 
-// ===== v43 concept via di mezzo: cielo blu-viola, Guardiano centrale, cornice viva =====
+// ===== v44 concept via di mezzo: cielo blu-viola, Guardiano centrale, cornice viva =====
 ren.domElement.style.filter='saturate(1.30) contrast(1.08) brightness(1.01)';
 ren.toneMappingExposure=1.06;scene.fog.color.setHex(0x7a5f9e);scene.fog.near=70;scene.fog.far=250;
 sun.intensity=2.3;sun.color.setHex(0xffa050);rim.intensity=.85;rim.color.setHex(0x7a9aff);
@@ -1379,13 +1379,28 @@ scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.
 river.position.x=14.2;river.scale.x=1.25;
 {const css=document.createElement('style');css.textContent='body.explore #questHud{font-size:11px;max-width:50vw}body.explore #state{font-size:11px}body.explore #hHp{transform:scale(.88);transform-origin:top left}';document.head.appendChild(css)}
 
-// v43 verso concept via di mezzo: cielo meno rosa, foschia blu-viola, HUD explore pulita, primo piano meno affollato
+// v44 verso concept via di mezzo: cielo meno rosa, foschia blu-viola, HUD explore pulita, primo piano meno affollato
 scene.fog.color.setHex(0x5a4a78);scene.fog.near=48;scene.fog.far=165;ren.toneMappingExposure=1.06;
 {const css=document.createElement('style');css.textContent='body.explore #exploreHint{bottom:calc(150px + env(safe-area-inset-bottom));left:18px;right:18px;font-size:11px;background:#1c102ad9}body.explore #questHud{max-width:56vw}body.explore #state{opacity:.92}';document.head.appendChild(css)}
 lanternStrings.forEach((b,i)=>{if(i%2)b.visible=false});
 godRays.forEach(r=>r.visible=false);
 clouds.forEach(c=>{if(c.material)c.material.opacity=.12;else c.traverse(o=>{if(o.material)o.material.opacity=.12})});
 hero.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&o.material.color&&o.material.color.getHex()===0x2b3f68)o.material=o.material.clone(),o.material.color.setHex(0x3a5a94)});
+
+// ===== v44 concept via di mezzo: ora dorata, cielo azzurro-pesca, vista pulita =====
+ren.domElement.style.filter='saturate(1.22) contrast(1.07) brightness(1.03)';
+ren.toneMappingExposure=1.10;scene.fog.color.setHex(0x8a729e);scene.fog.near=62;scene.fog.far=230;
+sun.intensity=2.45;sun.color.setHex(0xffb060);rim.intensity=.65;rim.color.setHex(0x8ab4ff);
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.24,.42,.86);vec3 mid=vec3(.98,.62,.48);vec3 low=vec3(1.,.78,.46);vec3 c=h>.16?mix(mid,top,smoothstep(.16,.58,h)):mix(low,mid,smoothstep(-.06,.16,h));vec3 sd=normalize(vec3(.30,.10,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.36)*pow(s,90.)*1.9+vec3(1.,.58,.30)*pow(s,5.)*.42;gl_FragColor=vec4(c,1.);}';sky.material.needsUpdate=true;
+cloudMat.color.setHex(0xffc4a3);cloudMat.opacity=.30;
+hero.scale.set(.52,.66,.52);cloak.material.color.setHex(0x2a5cc4);hood.material.color.setHex(0x2a5cc4);
+camPitch=.33;
+// montagne azzurro-viola ariose, gigante più trasparente
+scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.position.z<-60&&o.position.y>3){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.82;if(o.material.color)o.material.color.setHex(0x6a63a8)}
+ if(o.isGroup&&o.position.z===-124){o.position.set(4,-3,-132);o.scale.setScalar(.76);o.traverse(m=>{if(m.isMesh&&m.material){m.material=m.material.clone();m.material.transparent=true;if(m.material.opacity>.4)m.material.opacity=.48}})}
+ if(o.isInstancedMesh&&(o.count===42||o.count===86||o.count===72))o.count=Math.floor(o.count*.72)});
+// HUD explore più leggera
+{const css=document.createElement('style');css.textContent='body.explore #questHud{font-size:10.5px;max-width:48vw;padding:7px 10px}body.explore #state{font-size:10.5px;padding:6px 9px}body.explore #exploreHint{display:none!important}body.explore #pad{opacity:.92}';document.head.appendChild(css)}
 
 setExplore(true);
 document.getElementById('regionBtn').addEventListener('click',()=>{audioInit();region=region===1?2:1;bossMax=region===2?150:100;applyRegion();try{repair()}catch(e){console.error('region repair',e)}
