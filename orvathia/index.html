@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v89</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v90</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -4817,6 +4817,79 @@ scene.traverse(o=>{
 hero.scale.set(.37,.485,.37);heroPos.x=-1.15;heroPos.z=9.2;camPitch=.29;
 {const trim=mesh(new THREE.TorusGeometry(.95,.05,6,24,Math.PI),B89(0xd9a94e),0,1.05,1.06,hero);
  trim.rotation.z=Math.PI;trim.castShadow=false;}
+scene.updateMatrixWorld(true);
+
+
+// ===== v90 concept via di mezzo: pulizia strati accumulati, eroe volumetrico, valle leggibile =====
+scene.updateMatrixWorld(true);
+const B90=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide});
+const T90=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+ren.domElement.style.filter='saturate(1.16) contrast(1.07) brightness(1.02)';
+ren.toneMappingExposure=1.0;
+// cielo: blu-viola in alto, corallo solo all'orizzonte (via il velo rosa)
+sky.material.fragmentShader='varying vec3 vP;void main(){float h=normalize(vP).y;vec3 top=vec3(.30,.38,.82);vec3 mid=vec3(.72,.48,.78);vec3 low=vec3(1.,.66,.38);vec3 c=h>.10?mix(mid,top,smoothstep(.02,.24,h)):mix(low,mid,smoothstep(-.05,.10,h));vec3 sd=normalize(vec3(-.03,.045,-1.));float s=max(dot(normalize(vP),sd),0.);c+=vec3(1.,.72,.38)*pow(s,110.)*1.5+vec3(1.,.56,.30)*pow(s,6.)*.34;gl_FragColor=vec4(c,1.);}';
+sky.material.needsUpdate=true;
+scene.fog.color.setHex(0x9a6a92);scene.fog.near=58;scene.fog.far=240;
+// PULIZIA: lastre sentiero accumulate -> piccole e calde; macchie verdi/fiori primo piano -> sobri
+scene.traverse(o=>{
+ if(!o.isMesh||!o.geometry||!o.material||!o.material.color)return;
+ let a=o,keep=false;while(a){if(a===hero||a===guardian)keep=true;a=a.parent}if(keep)return;
+ const wp=new THREE.Vector3();o.getWorldPosition(wp),c=o.material.color;
+ const flat=Math.abs(o.rotation.x+Math.PI/2)<.35;
+ if(o.geometry.type==='CircleGeometry'&&flat&&wp.z>-16&&wp.z<18&&wp.y<1.1&&Math.abs(wp.x)<3.4){
+  o.scale.x*=.36;o.scale.y*=.36;
+  o.material=o.material.clone();o.material.color.lerp(new THREE.Color(0x9a7a52),.45);}
+ if(o.geometry.type==='SphereGeometry'&&wp.z>0&&wp.y<1.5&&Math.abs(wp.x)>1.7){
+  o.scale.multiplyScalar(.55);
+  if(c.g>c.r&&c.g>c.b){o.material=o.material.clone();o.material.color.multiplyScalar(.82)}}
+ if(o.geometry.type==='CircleGeometry'&&flat&&wp.z>1&&wp.y<1.1&&Math.abs(wp.x)>2.3&&c.g>c.r&&c.g>c.b){
+  o.scale.x*=.34;o.scale.y*=.34;o.material=o.material.clone();o.material.color.multiplyScalar(.85);}
+});
+// sentiero coerente: nastro terra calda + ciottoli piccoli sfalsati con contorno
+{const ribbonPts=[];for(let i=0;i<=20;i++){const z=17-i*1.9;ribbonPts.push(new THREE.Vector3(Math.sin(z*.14)*.55,groundH(0,z)+.10,z))}
+ const curve=new THREE.CatmullRomCurve3(ribbonPts);
+ const ribbon=mesh(new THREE.TubeGeometry(curve,40,.98,7,false),B90(0x7a5c3a),0,0,0,scene);
+ ribbon.scale.y=.10;ribbon.castShadow=false;
+ for(let i=0;i<34;i++){const z=16.5-i*1.12,x=Math.sin(z*.14)*.55+(i%2?.62:-.62)+((i*29)%7)/22-.14,y=groundH(x,z);
+  const edge=mesh(new THREE.CircleGeometry(.46-(i%3)*.05,8),B90(0x54402a),x,y+.17,z,scene);
+  edge.rotation.x=-Math.PI/2;edge.rotation.z=i*.8;edge.scale.set(1.25,.8,1);edge.castShadow=false;
+  const stone=mesh(new THREE.CircleGeometry(.38-(i%3)*.05,8),B90(i%2?0xb08a5c:0xbd9868),x,y+.20,z,scene);
+  stone.rotation.x=-Math.PI/2;stone.rotation.z=i*.8;stone.scale.set(1.25,.8,1);stone.castShadow=false;}}
+// eroe volumetrico: mantello a lathe sopra la lastra piatta, pieghe laterali ruotate, sciarpa a tubo
+{const H=new THREE.Group();hero.add(H);
+ const pts=[];for(let i=0;i<=9;i++){const t=i/9;pts.push(new THREE.Vector2(1.52-1.02*Math.pow(t,1.5),.35+t*3.85))}
+ const cloak90=mesh(new THREE.LatheGeometry(pts,16),B90(0x1d4a9e),0,0,.18,H);
+ cloak90.scale.set(1,1,.72);cloak90.castShadow=false;
+ [-1,1].forEach(side=>{const panel=mesh(new THREE.ConeGeometry(.72,3.5,7),B90(side<0?0x173a86:0x2656b8),side*1.02,2.05,.42,H);
+  panel.scale.z=.34;panel.rotation.set(.10,side*.55,-side*.20);panel.castShadow=false;
+  const hem90=mesh(new THREE.ConeGeometry(.30,.85,5),B90(0x173a86),side*.72,.62,.78,H);
+  hem90.rotation.x=Math.PI;hem90.castShadow=false;});
+ const hood90=mesh(new THREE.SphereGeometry(1.02,16,12),B90(0x2656b8),0,4.78,.05,H);
+ hood90.scale.set(.94,1.12,.92);hood90.castShadow=false;
+ const tip90=mesh(new THREE.ConeGeometry(.34,1.25,8),B90(0x1d4a9e),-.62,5.62,-.05,H);
+ tip90.rotation.z=.95;tip90.castShadow=false;
+ const scarfRing=mesh(new THREE.TorusGeometry(.78,.20,8,20),B90(0x14b8c8),0,3.98,.28,H);
+ scarfRing.rotation.x=Math.PI/2-.22;scarfRing.castShadow=false;
+ const scarfCurve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-.55,3.95,.55),new THREE.Vector3(-1.55,3.80,.72),
+  new THREE.Vector3(-2.35,3.42,.66),new THREE.Vector3(-2.45,3.05,.55)]);
+ const scarf90=mesh(new THREE.TubeGeometry(scarfCurve,16,.125,7,false),B90(0x14b8c8),0,0,0,H);
+ scarf90.scale.z=.55;scarf90.castShadow=false;
+ const emblem90=mesh(new THREE.CircleGeometry(.27,4),B90(0xd9a94e),0,3.28,1.16,H);
+ emblem90.rotation.z=Math.PI/4;emblem90.castShadow=false;
+ const core90=mesh(new THREE.CircleGeometry(.13,4),B90(0x7ef0ff),0,3.28,1.19,H);
+ core90.rotation.z=Math.PI/4;core90.castShadow=false;
+ const belt90=mesh(new THREE.BoxGeometry(1.45,.24,.16),B90(0x4a3018),0,2.34,1.10,H);belt90.castShadow=false;
+ const pouch90=mesh(new THREE.BoxGeometry(.54,.62,.30),B90(0x7a5636),.74,1.94,1.08,H);pouch90.castShadow=false;}
+hero.scale.set(.40,.52,.40);heroPos.x=-1.05;heroPos.z=9.2;camPitch=.30;
+// Guardiano: alone caldo sobrio, resta focale nella foschia
+{const halo90=mesh(new THREE.CircleGeometry(7.5,26),T90(0xffa860,.13),.3,13,-42,scene);halo90.castShadow=false;}
+// aiuole raccolte agli angoli, lanterna sinistra leggibile
+{[[-3.6,10.5],[3.7,10.8],[-3.9,5.5],[4.0,5.8]].forEach(p=>{
+ for(let i=0;i<7;i++){const x=p[0]+((i*37)%10)/8-.6,z=p[1]+((i*53)%10)/9-.55;
+  const f=mesh(new THREE.SphereGeometry(.13+(i%3)*.035,8,7),B90([0xff7ab0,0xffd66e,0xb48cff,0xffffff][i%4]),x,groundH(x,z)+.34,z,scene);
+  f.castShadow=false;
+  const leaf=mesh(new THREE.ConeGeometry(.20,.5,6),B90(0x2e7d46),x,groundH(x,z)+.18,z,scene);leaf.castShadow=false;}});}
 scene.updateMatrixWorld(true);
 
 </script></body></html>
