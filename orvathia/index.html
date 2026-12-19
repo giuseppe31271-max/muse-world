@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v58</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v59</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -1900,7 +1900,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3()
  }});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:24vw;background:#160e2a44}body.explore #pad{opacity:.48}';document.head.appendChild(css)}
 
-// ===== v58 concept via di mezzo: eroe pulito, alone sole sobrio, primo piano ordinato =====
+// ===== v59 concept via di mezzo: eroe pulito, alone sole sobrio, primo piano ordinato =====
 // eroe: via borsa squadrata, spallaccio e blocchi dorso che rompono la silhouette del mantello
 hero.traverse(o=>{if(!o.isMesh||!o.geometry)return;
  if(o.geometry.type==='BoxGeometry'&&o.position.y>1.2&&o.position.y<3.4&&Math.abs(o.position.x)>.9)o.visible=false;
@@ -1917,7 +1917,7 @@ scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3()
 scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.x)<5&&o.position.z<16&&o.position.y<.35){o.scale.x*=.85;o.scale.z*=.85}});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:24vw;background:#160e2a3d}body.explore #pad{opacity:.46}';document.head.appendChild(css)}
 
-// ===== v58 concept via di mezzo: primo piano pulito, eroe mago leggibile, grade profondo =====
+// ===== v59 concept via di mezzo: primo piano pulito, eroe mago leggibile, grade profondo =====
 // via lastre/pannelli bianchi verticali in primo piano che rompono la scena concept
 scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
  if(wp.z>-20&&wp.z<13&&Math.abs(wp.x)>2.2&&Math.abs(wp.x)<10&&wp.y<3.2&&o.geometry.type==='BoxGeometry'){
@@ -1948,6 +1948,32 @@ scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='CylinderGeometry'
  o.scale.x*=.88;o.scale.z*=.88;
  if(o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(0x6e5133)}
 }});
+{const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:23vw;background:#160e2a38}body.explore #pad{opacity:.44}';document.head.appendChild(css)}
+
+// ===== v59 concept via di mezzo: montagne viola, sentiero caldo, eroe mago =====
+// nebbia rosa-viola: le montagne restano viola come concept, niente tinta arancione
+if(scene.fog){scene.fog.color.setHex(0x9a6a8c);scene.fog.near=54;scene.fog.far=185}
+ren.toneMappingExposure=1.04;
+ren.domElement.style.filter='saturate(1.18) contrast(1.13) brightness(1.0)';
+// sentiero: nastro terra piu caldo/scuro e stretto visivamente, erba profonda ai lati
+{const pa=terrain.geometry.attributes.position,ca=terrain.geometry.attributes.color;
+ const dirt=new THREE.Color(0x9a7448),grass=new THREE.Color(0x3f6b32);
+ for(let i=0;i<pa.count;i++){const x=pa.getX(i),z=pa.getZ(i);
+  if(Math.abs(x)<3.4&&z>-38&&z<17){const c=dirt.clone().lerp(grass,Math.max(0,(Math.abs(x)-2.2)/1.2)*.75);ca.setXYZ(i,c.r,c.g,c.b)}}
+ ca.needsUpdate=true;}
+// eroe: mantello meno campana, vita leggibile, cappuccio pulito, sciarpa e bastone protagonisti
+hero.scale.set(.54,.63,.54);
+cloak.scale.set(.80,1.04,.80);hem.scale.set(.80,1,.80);hood.scale.set(.94,1.16,.94);
+tip.visible=false;
+const v59Sash=mesh(new THREE.TorusGeometry(1.08,.14,8,26),M(0x6b4423,{map:woodTex,roughness:.7}),0,2.62,.30,hero);
+v59Sash.rotation.x=Math.PI/2;v59Sash.scale.set(1,.80,1);v59Sash.castShadow=false;
+const v59ScarfTail=box(.86,2.55,1.02,.62,2.35,.12,M(0xd9552c,{roughness:.8}),hero);
+v59ScarfTail.rotation.set(.10,0,-.30);v59ScarfTail.castShadow=false;
+staff.rotation.z=.20;crystal.scale.set(1.35,2.15,1.35);
+// fiori bianchi primo piano ridotti: prato concept, non coriandoli
+scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const wp=new THREE.Vector3();o.getWorldPosition(wp);
+ if(wp.z>-12&&wp.z<13&&Math.abs(wp.x)>2.6&&Math.abs(wp.x)<9&&wp.y<.9&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius<.22&&o.material&&o.material.color){
+  const c=o.material.color;if(c.r>.85&&c.g>.85&&c.b>.85)o.visible=false;}});
 {const css=document.createElement('style');css.textContent='body.explore #questHud{max-width:23vw;background:#160e2a38}body.explore #pad{opacity:.44}';document.head.appendChild(css)}
 
 loop();
