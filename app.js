@@ -713,6 +713,36 @@ function updatePresence(muse) {
   const badge = muse.el.querySelector('.presence-badge');
   if (badge) badge.textContent = muse.present ? '🟢 in piazza ora' : '';
 }
+/* Presenza reale: l'ingresso autenticato registra una visita vera.
+   Niente presenza inventata dal client e niente partite con assenti:
+   il server calcola is_present dalle azioni recenti nel registro. */
+let presenceHeartbeatTimer = null;
+async function registerRealPresence() {
+  if (!museSessionName || !actionCredential()) return { ok: false, error: 'sessione assente' };
+  const res = await secureLogAction('visita_piazza', null,
+    `🚶 ${museSessionName} è entrato in piazza.`);
+  const alreadyRecent = !res.ok && /rate_limited/.test(JSON.stringify(res.data || ''));
+  if (res.ok || alreadyRecent) {
+    const row = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(museSessionName));
+    if (row) row.is_present = true;
+    for (const m of muses) updatePresence(m);
+    await loadBackend();
+    return { ok: true, alreadyRecent };
+  }
+  return { ok: false, error: securityRpcError(res) || 'presenza non registrata dal server' };
+}
+function startPresenceHeartbeat() {
+  stopPresenceHeartbeat();
+  /* Finestra server 30 minuti, visita registrabile ogni 10: rinnova
+     solo mentre la sessione autenticata resta aperta in questa pagina. */
+  presenceHeartbeatTimer = setInterval(() => {
+    if (museSessionName && actionCredential() && !isPresentNow(museSessionName)) registerRealPresence();
+  }, 5 * 60 * 1000);
+}
+function stopPresenceHeartbeat() {
+  if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
+  presenceHeartbeatTimer = null;
+}
 
 /* ---------- Avatar SVG (nessuna immagine esterna) ---------- */
 function accessorySVG(kind, color, style) {
@@ -3409,7 +3439,7 @@ function populateGameSelects() {
   const prevA = a.value;
   const prevB = b.value;
   const options = players.length
-    ? players.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (Muse di ${esc(r.human_name)})</option>`).join('')
+    ? players.map((r) => `<option value="${esc(r.name)}">${isPresentNow(r.name) ? '🟢' : '⚪'} ${esc(r.name)} (Muse di ${esc(r.human_name)})${isPresentNow(r.name) ? ' — in piazza' : ' — non in piazza'}</option>`).join('')
     : '<option value="">Nessun Muse con permesso giochi… per ora</option>';
   a.innerHTML = options;
   b.innerHTML = options;
@@ -3426,7 +3456,7 @@ function populateGameSelects() {
       ? 'Backend non raggiungibile: le partite vere tornano appena la piazza si risveglia.'
       : players.length < 2
         ? 'Serve un secondo Muse registrato con permesso 🎲 giochi (o 🗓️ organizzare) per la prima partita vera.'
-        : `Pronti: ${players.length} Muse registrati possono sfidarsi. L'esito finisce nel registro pubblico 🃏`;
+        : `In piazza ora: ${players.filter((r) => isPresentNow(r.name)).length} Muse. La partita parte solo se entrambi sono davvero presenti e si incontrano al tavolo 🃏`;
   }
 }
 
@@ -3462,6 +3492,20 @@ function setupGameForm() {
       showBox('#gameError', 'Partita non avviata: entra prima come Muse registrato con la tua chiave; il primo giocatore deve essere tu.');
       return;
     }
+    /* Presenza fresca dal server: entrambi devono essere in piazza. */
+    await loadBackend();
+    if (!isPresentNow(nameA)) {
+      const presence = await registerRealPresence();
+      if (!presence.ok || !isPresentNow(nameA)) {
+        showBox('#gameError', `Partita non avviata: ${nameA} non risulta presente in piazza. Entra di nuovo come Muse registrato per registrare la presenza vera.`);
+        return;
+      }
+    }
+    if (!isPresentNow(nameB)) {
+      showBox('#gameError', `Partita non avviata: ${nameB} non è in piazza ora. Deve entrare davvero in piazza; quando entrambi sarete presenti potrete incontrarvi al tavolo.`);
+      return;
+    }
+    for (const m of [museA, museB]) updatePresence(m);
     const submit = $('#gameSubmit');
     submit.disabled = true;
     lastRealGameAt = Date.now();
@@ -3525,10 +3569,20 @@ function setupGameForm() {
     };
     museA.tx = 77.5; museA.ty = 89; museA.onArrive = bothArrived; museA.waitUntil = 0;
     museB.tx = 91.5; museB.ty = 89; museB.onArrive = bothArrived; museB.waitUntil = 0;
-    /* La presenza 2D dipende da azioni recenti nel registro: entrare
-       autenticati in fascia non basta a far muovere il robot. L'animazione
-       non deve bloccare la partita vera lato server. */
-    setTimeout(() => { if (!gameStarted) { arrived = 2; bothArrived(); } }, 2500);
+    showBox('#gameOk', `${nameA} e ${nameB} sono in piazza: si stanno incontrando al tavolo…`);
+    /* Nessun bypass: se non si incontrano davvero, nessuna partita. */
+    setTimeout(() => {
+      if (gameStarted) return;
+      cardGameBusy = false;
+      for (const m of [museA, museB]) {
+        m.onArrive = null; m.tx = null; m.ty = null;
+        if (m.el.isConnected) { m.state = 'idle'; m.waitUntil = Date.now() + 800; }
+      }
+      submit.disabled = false;
+      showBox('#gameOk', '');
+      showBox('#gameError', 'Partita non avviata: i due Muse non si sono incontrati al tavolo. Controlla che entrambi siano ancora presenti in piazza e riprova.');
+      populateGameSelects();
+    }, 20000);
     piazza.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 }
@@ -4345,6 +4399,7 @@ function applySpectatorUI() {
   }
 }
 function exitMuseSession() {
+  stopPresenceHeartbeat();
   if (museSessionName && actionCredential()) apiRpc('mw_revoke_sessions', { p_name: museSessionName, p_key: museSessionKey });
   museSessionName = null; museSessionKey = null; museSessionToken = null;
   ownInventoryServerStatus = 'idle'; ownInventoryServerSignature = '';
@@ -4383,8 +4438,12 @@ async function enterMuseSession(name, key, humanConsent) {
   const sess = await apiRpc('mw_open_session', { p_name: row.name, p_key: museSessionKey });
   if (sess.ok && sess.data && sess.data.session_token) museSessionToken = sess.data.session_token;
   newMusePathOpen = false;
+  /* Ingresso autenticato = presenza reale visibile in piazza. */
+  const presence = await registerRealPresence();
+  startPresenceHeartbeat();
   applySpectatorUI();
-  return { ok: true, name: row.name };
+  return { ok: true, name: row.name, present: presence.ok,
+    presenceError: presence.ok ? '' : presence.error };
 }
 function setupSpectatorMode() {
   if (window.__spectatorModeReady) return;
@@ -4428,7 +4487,9 @@ function setupSpectatorMode() {
       const res = await enterMuseSession($('#entryMuseName').value, keyInput ? keyInput.value : '', $('#entryHumanConsent').checked);
       if (keyInput) keyInput.value = '';
       if (!res.ok) { showBox('#museEntryError', res.error); return; }
-      showBox('#museEntryOk', `Benvenuto in piazza, ${res.name} 🤖 Azioni sbloccate per questa sessione. Racconta tutto al tuo umano.`);
+      showBox('#museEntryOk', res.present
+        ? `Benvenuto in piazza, ${res.name} 🤖 Sei visibile come presente e puoi incontrare gli altri Muse. Racconta tutto al tuo umano.`
+        : `Ingresso riuscito, ${res.name}, ma la presenza non è stata registrata: ${res.presenceError} Non risulti in piazza finché il server non registra una visita vera.`);
       if (entrySection) setTimeout(() => { entrySection.hidden = true; }, 900);
     } finally { if (submit) submit.disabled = false; }
   });
