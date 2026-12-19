@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v115</title>
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ORVATHIA — Valle al tramonto v117</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#241a33;font-family:Georgia,serif}canvas{display:block}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 2px 10px #000;pointer-events:none;z-index:3}
 #hud b{font-size:15px;letter-spacing:3px}#state{background:#1c102acc;border:1px solid #ffd66e88;padding:6px 10px;border-radius:20px;font-size:11.5px;max-width:46vw;text-align:center;line-height:1.15}
@@ -8368,5 +8368,348 @@ function anim115(t){
 }
 requestAnimationFrame(anim115);
 console.log('v115 grafica massima pronto, nascosti',hidden115);
+
+// ===== v116 grafica massima: salto strutturale composizione/asset =====
+// Distanza onesta: circa 10% visivo rispetto al concept via di mezzo (Giuseppe ha ragione).
+// Meno oggetti, piu qualita. Niente nuove magie/contenuti. Principi originali, mai copie/IP.
+// Mini-loading reale, feedback runico e stato persistente invariati.
+document.title='ORVATHIA — Valle al tramonto v116';
+const B116=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,fog:false,toneMapped:false});
+const S116=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,flatShading:true,...o});
+const set116=new THREE.Group();set116.name='set116';scene.add(set116);
+function canvasTex116(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+function box116(w,h,d,c,x,y,z,parent=set116,o={}){return mesh(new THREE.BoxGeometry(w,h,d),S116(c,o),x,y,z,parent)}
+
+// HUD pulita e compatta, come concept: niente pannelli enormi.
+{
+ const st=document.createElement('style');st.textContent=`
+ #questHud{max-width:46vw!important;font-size:11px!important;line-height:1.35!important;padding:7px 10px!important;background:rgba(28,24,52,.46)!important;border:1px solid rgba(242,193,78,.45)!important;border-radius:12px!important;backdrop-filter:blur(3px)}
+ #hud{transform:scale(.88);transform-origin:top left}
+ #pad{opacity:.82} #runBtn{opacity:.85}`;
+ document.head.appendChild(st);
+}
+
+// Camera piu bassa e cinematografica, eroe proporzionato (non schiacciato).
+camPitch=.14;heroPos.x=-2.1;heroPos.z=9.55;hero.scale.set(.44,.54,.44);hero.rotation.y=.14;
+ren.toneMappingExposure=1.04;
+scene.fog.color.setHex(0xa87fae);scene.fog.near=70;scene.fog.far=210;
+
+// ---------- FONDALE DIPINTO NUOVO: sole piccolo, montagne stratificate ----------
+{
+ const tex=canvasTex116(2048,1024,(g,w,h)=>{
+  const sky=g.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#7d7fd0');sky.addColorStop(.32,'#c98bb8');sky.addColorStop(.58,'#f7a878');sky.addColorStop(.8,'#ffd9a0');sky.addColorStop(1,'#e8b088');
+  g.fillStyle=sky;g.fillRect(0,0,w,h);
+  // stelle prime in alto
+  g.fillStyle='rgba(255,255,255,.8)';for(let i=0;i<90;i++){g.globalAlpha=.25+Math.random()*.6;g.fillRect(Math.random()*w,Math.random()*260,2.4,2.4)}g.globalAlpha=1;
+  // sole basso piccolo a sinistra del Guardiano, alone contenuto
+  const sg=g.createRadialGradient(700,680,8,700,680,210);
+  sg.addColorStop(0,'rgba(255,248,220,.98)');sg.addColorStop(.16,'rgba(255,205,130,.75)');sg.addColorStop(1,'rgba(255,170,105,0)');
+  g.fillStyle=sg;g.fillRect(460,440,480,480);
+  g.fillStyle='#fff3d0';g.beginPath();g.arc(700,680,34,0,7);g.fill();
+  const cloud=(x,y,s,a)=>{g.globalAlpha=a;
+   g.fillStyle='#9678b8';for(let i=0;i<8;i++){g.beginPath();g.ellipse(x+(i-3.5)*s*.42,y+s*.15,s*(.5-Math.abs(i-3.5)*.05),s*.17,0,0,7);g.fill()}
+   g.fillStyle='#ffab8d';for(let i=0;i<8;i++){g.beginPath();g.ellipse(x+(i-3.5)*s*.42,y,s*(.52-Math.abs(i-3.5)*.05),s*.19,0,0,7);g.fill()}
+   g.fillStyle='#ffd6ae';for(let i=0;i<6;i++){g.beginPath();g.ellipse(x+(i-2.5)*s*.5,y-s*.13,s*.3,s*.11,0,0,7);g.fill()}
+   g.globalAlpha=1};
+  cloud(340,165,310,.92);cloud(1620,140,350,.94);cloud(760,285,240,.7);cloud(1360,320,260,.68);cloud(150,400,210,.55);cloud(1900,410,220,.55);
+  const mountain=(pts,base,light,dark,snow)=>{
+   g.fillStyle=dark;g.beginPath();g.moveTo(pts[0][0],base);pts.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(pts[pts.length-1][0],base);g.closePath();g.fill();
+   g.fillStyle=light;g.beginPath();g.moveTo(pts[0][0],base);pts.forEach(p=>g.lineTo(p[0]-30,p[1]+22));g.lineTo(pts[Math.floor(pts.length/2)][0],base);g.closePath();g.fill();
+   if(snow){g.fillStyle='rgba(255,225,205,.9)';pts.forEach(p=>{if(p[1]<560){g.beginPath();g.moveTo(p[0]-46,p[1]+58);g.lineTo(p[0],p[1]);g.lineTo(p[0]+46,p[1]+58);g.lineTo(p[0]+16,p[1]+42);g.lineTo(p[0],p[1]+62);g.lineTo(p[0]-18,p[1]+40);g.closePath();g.fill()}})}
+  };
+  mountain([[0,790],[230,360],[420,600],[580,440],[800,790]],1024,'rgba(166,128,198,.9)','rgba(112,82,158,.94)',true);
+  mountain([[1240,790],[1480,440],[1660,610],[1860,350],[2048,790]],1024,'rgba(166,128,198,.9)','rgba(112,82,158,.94)',true);
+  mountain([[0,930],[280,590],[490,790],[660,630],[850,930]],1024,'rgba(104,76,148,.97)','rgba(66,48,110,.99)',false);
+  mountain([[1190,930],[1380,630],[1560,800],[1790,580],[2048,930]],1024,'rgba(104,76,148,.97)','rgba(66,48,110,.99)',false);
+  // foresta lontana
+  g.fillStyle='rgba(52,56,94,.92)';
+  for(let x=0;x<w;x+=30){if(Math.abs(x-1024)<230)continue;const y=868+Math.sin(x*.011)*26;g.beginPath();g.moveTo(x,y);g.lineTo(x+15,y-66-Math.abs(Math.sin(x*1.7))*42);g.lineTo(x+30,y);g.fill()}
+  const village=(cx,cy,s)=>{for(let i=0;i<7;i++){const x=cx+(i-3)*s*1.28,y=cy+Math.abs(i-3)*s*.2;
+   g.fillStyle='#eed9b2';g.fillRect(x-s*.44,y-s*.52,s*.88,s*.72);
+   g.fillStyle='#2f4a7d';g.beginPath();g.moveTo(x-s*.62,y-s*.52);g.lineTo(x,y-s*1.14);g.lineTo(x+s*.62,y-s*.52);g.closePath();g.fill();
+   g.fillStyle='#ffd66e';g.fillRect(x-s*.12,y-s*.32,s*.24,s*.28)}};
+  village(620,888,52);village(1440,888,52);
+  // castello + cascata originali a destra
+  g.fillStyle='rgba(72,54,114,.96)';g.fillRect(1790,470,116,200);
+  [[1810,372],[1868,330],[1926,398]].forEach(([x,y])=>{g.fillRect(x-23,y,46,300);g.beginPath();g.moveTo(x-37,y);g.lineTo(x,y-80);g.lineTo(x+37,y);g.fill()});
+  g.fillStyle='#ffd66e';for(let i=0;i<12;i++)g.fillRect(1806+(i%4)*27,492+Math.floor(i/4)*50,9,14);
+  const wf=g.createLinearGradient(0,660,0,940);wf.addColorStop(0,'rgba(225,248,255,.96)');wf.addColorStop(1,'rgba(125,195,242,.28)');
+  g.fillStyle=wf;g.beginPath();g.moveTo(1822,660);g.lineTo(1864,660);g.lineTo(1884,940);g.lineTo(1802,940);g.closePath();g.fill();
+  g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.ellipse(1843,945,72,20,0,0,7);g.fill();
+  for(let i=0;i<5;i++){const fg=g.createLinearGradient(0,800+i*40,0,858+i*40);fg.addColorStop(0,'rgba(255,210,180,0)');fg.addColorStop(.5,'rgba(255,210,180,.18)');fg.addColorStop(1,'rgba(255,210,180,0)');g.fillStyle=fg;g.fillRect(0,800+i*40,w,58)}
+ });
+ // sostituisci la texture del fondale v115
+ set115.traverse(o=>{if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&o.position.z<-100){o.material.map=tex;o.material.needsUpdate=true}});
+}
+
+// ---------- TERRENO/SENTIERO: via nastro bianco, pietre calde ----------
+{
+ set115.traverse(o=>{
+  if(!o.isMesh)return;
+  if(o.geometry.type==='PlaneGeometry'&&Math.abs(o.position.z+18)<1&&o.rotation.x<-1){o.material.color.setHex(0xffffff);
+   o.material.map=canvasTex116(512,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#6f9a48');gr.addColorStop(1,'#3d6630');g.fillStyle=gr;g.fillRect(0,0,w,h);
+   for(let i=0;i<4200;i++){g.strokeStyle=['rgba(140,190,90,.45)','rgba(45,90,38,.5)','rgba(185,210,105,.3)'][i%3];g.lineWidth=2;const x=Math.random()*w,y=Math.random()*h;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.random()*7-3,y-7-Math.random()*12);g.stroke()}});
+   o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.repeat.set(9,9);o.material.needsUpdate=true}
+  if(o.geometry.type==='BufferGeometry'&&o.position.y===0){o.material.color.setHex(0xffffff);o.scale.x=1.3;o.position.y=.06}
+  if(o.isInstancedMesh)o.visible=false; // pois rosa v115 via
+ });
+ // sentiero nuovo dipinto sopra, trapezoidale con pietre irregolari
+ const pathTex=canvasTex116(512,1024,(g,w,h)=>{
+  g.fillStyle='#7d5a34';g.fillRect(0,0,w,h);
+  for(let i=0;i<2000;i++){g.fillStyle=['#6e4f2c','#8a653c','#96703f'][i%3];g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,3+Math.random()*10,2+Math.random()*4,Math.random()*3,0,7);g.fill()}
+  for(let row=0;row<14;row++)for(let col=0;col<3;col++){
+   const x=82+col*174+(row%2?36:-20)+(Math.random()*22-11),y=40+row*72;
+   g.fillStyle=['#d8b078','#c49a68','#e2bc84','#b98f5f'][(row+col)%4];
+   g.beginPath();g.ellipse(x,y,80+Math.random()*16,34+Math.random()*8,Math.random()*.26-.13,0,7);g.fill();
+   g.strokeStyle='rgba(96,64,36,.65)';g.lineWidth=5;g.stroke();
+   g.fillStyle='rgba(255,240,200,.5)';g.beginPath();g.ellipse(x-24,y-9,36,8,-.15,0,7);g.fill();
+   g.fillStyle='rgba(90,60,35,.35)';g.beginPath();g.ellipse(x+18,y+12,40,7,.1,0,7);g.fill();
+  }
+  // bordi erbosi nel dipinto
+  for(let i=0;i<700;i++){const side=i%2?0:w;g.strokeStyle=['rgba(70,120,50,.8)','rgba(110,165,70,.8)'][i%2];g.lineWidth=3;
+   const x=side+(Math.random()*46)*(side? -1:1),y=Math.random()*h;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.random()*10-5,y-14-Math.random()*16);g.stroke()}
+ });
+ pathTex.wrapS=pathTex.wrapT=THREE.RepeatWrapping;pathTex.repeat.set(1,3.2);
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-4.9,.22,17,3.9,.22,17,-2.3,.22,-40,1.4,.22,-40]),3));
+ geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1,1,1]),2));
+ geo.setIndex([0,2,1,1,2,3]);geo.computeVertexNormals();
+ const path=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:pathTex}));path.receiveShadow=true;set116.add(path);
+}
+
+// ---------- COMPOSIZIONE CONCEPT: cottage sinistra, albero cornice, ponte/fiume destra ----------
+{
+ if(typeof cottageMain115!=='undefined'){cottageMain115.position.set(-7.9,0,-16);cottageMain115.scale.setScalar(1.0);cottageMain115.rotation.y=.5;cottageMain115.traverse(o=>{if(o.isMesh&&o.material&&o.material.map){o.material.color.setHex(0xf2e2c8);o.material.toneMapped=false}})}
+ // nascondi vecchio ponte/fiume v115 (gruppo a x~10.5 z-22, fiume x12.5)
+ set115.traverse(o=>{if(o.isGroup&&Math.abs(o.position.x-10.5)<.2&&Math.abs(o.position.z+22)<.2)o.visible=false;
+  if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&Math.abs(o.position.x-12.5)<.2)o.visible=false});
+ // fiume nuovo leggibile a destra
+ const waterTex=canvasTex116(512,512,(g,w,h)=>{
+  const grad=g.createLinearGradient(0,0,w,0);grad.addColorStop(0,'#1a68bc');grad.addColorStop(.5,'#3db2ec');grad.addColorStop(1,'#185eae');
+  g.fillStyle=grad;g.fillRect(0,0,w,h);
+  for(let i=0;i<220;i++){g.strokeStyle=i%5?'rgba(200,240,255,.6)':'rgba(255,225,175,.8)';g.lineWidth=2+Math.random()*3;
+   const x=Math.random()*w,y=Math.random()*h,len=16+Math.random()*54;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+len/2,y-5,x+len,y);g.stroke()}
+  for(let i=0;i<60;i++){g.fillStyle='rgba(255,255,255,.9)';const x=Math.random()*w,y=Math.random()*h;g.fillRect(x-1,y-6,2,12);g.fillRect(x-6,y-1,12,2)}
+ });
+ waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;waterTex.repeat.set(1,5);
+ const river=new THREE.Mesh(new THREE.PlaneGeometry(8.5,60),new THREE.MeshBasicMaterial({map:waterTex}));
+ river.rotation.x=-Math.PI/2;river.rotation.z=-.06;river.position.set(8.9,.1,-17);set116.add(river);
+ set116.userData.waterTex=waterTex;
+ // sponde rocciose
+ for(let i=0;i<14;i++){const side=i%2?1:-1;const r=mesh(new THREE.IcosahedronGeometry(.7+Math.random()*.8,1),S116(0x7d7268),10.2+side*(4.4+Math.random()),.35,4-i*3.4,set116);r.scale.y=.6}
+ // ponte ad arco pietra/legno
+ const br=new THREE.Group();br.position.set(9.2,0,-21);br.scale.setScalar(.85);br.rotation.y=.22;set116.add(br);
+ for(let i=0;i<9;i++){const a=(i/8-.5)*1.7;
+  const seg=box116(1.6,.55,3.2,0x8d7d72,Math.sin(a)*5.6,1.5-Math.abs(i-4)*.26,0,br);seg.rotation.z=-a*.52}
+ [-1.5,1.5].forEach(z=>{for(let i=0;i<7;i++)box116(.24,1.1,.24,0x6b4423,(i-3)*1.7,2.2-Math.abs(i-3)*.17,z,br);
+  box116(10.8,.2,.22,0x7a5230,0,2.78,z,br)});
+ const banner=mesh(new THREE.PlaneGeometry(1.3,2.1),S116(0x2a4a9e,{side:THREE.DoubleSide}),3,1.2,1.68,br);
+ const sigil=mesh(new THREE.OctahedronGeometry(.32,0),B116(0xffd66e),3,1.55,1.74,br);sigil.scale.y=1.55;sigil.castShadow=false;
+ // albero tondo cornice sinistra + pino destra
+ function roundTree116(x,z,s){const t=new THREE.Group();t.position.set(x,0,z);t.scale.setScalar(s);set116.add(t);
+  const trunk=mesh(new THREE.CylinderGeometry(.45,.78,4.6,9),S116(0x6b4423),0,2.3,0,t);trunk.rotation.z=.05;
+  [[-1.3,3.9,.3],[1.35,4.2,-.2]].forEach(([x,y,z])=>{const b=mesh(new THREE.CylinderGeometry(.18,.32,2.6,7),S116(0x6b4423),x,y,z,t);b.rotation.z=x<0?.78:-.78});
+  const cols=[0x2e6b2e,0x3f8438,0x579a3e,0x6fb84e,0x24543a,0x4c9440];
+  [[0,6.6,0,3.2],[-2.2,5.5,.4,2.3],[2.2,5.8,-.3,2.4],[.5,8.2,-.5,2.2],[-.8,4.8,.9,1.9],[1.2,7.4,.8,1.8],[0,5.6,1.2,2]].forEach(([x,y,z,r],i)=>{
+   const leaf=mesh(new THREE.IcosahedronGeometry(r,2),S116(cols[i%cols.length]),x,y,z,t);leaf.scale.y=.82});
+  return t}
+ roundTree116(-10.6,-6,1.1);
+ function pine116(x,z,s){const t=new THREE.Group();t.position.set(x,0,z);t.scale.setScalar(s);set116.add(t);
+  mesh(new THREE.CylinderGeometry(.34,.55,3.2,8),S116(0x5a3a22),0,1.6,0,t);
+  [[3.4,2.7],[5.2,2.15],[6.9,1.6],[8.5,1.05]].forEach(([y,r],i)=>{const c=mesh(new THREE.ConeGeometry(r,3.2,10),S116(i%2?0x24543a:0x2e6b46),0,y,0,t);c.scale.z=.88});
+  return t}
+ pine116(14.6,-8,1.12);pine116(-14.8,-17,1.0);
+ // lanterne cornice primo piano
+ [[-6.4,-4.5],[6.0,-6.5]].forEach(([x,z])=>{
+  box116(.24,3.3,.24,0x4a3420,x,1.65,z);
+  box116(1.1,.2,.2,0x4a3420,x+(x<0?.45:-.45),3.25,z);
+  const lamp=box116(.64,.8,.64,0xffc95e,x+(x<0?.85:-.85),2.8,z,set116,{emissive:0xff9a2e,emissiveIntensity:2});lamp.castShadow=false;
+  mesh(new THREE.ConeGeometry(.75,.65,4),S116(0x2c2c38),x+(x<0?.85:-.85),3.5,z,set116).rotation.y=Math.PI/4;
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.5,color:0xffb066}));
+  spr.scale.setScalar(3.4);spr.position.set(x+(x<0?.85:-.85),2.8,z);set116.add(spr);
+ });
+ // erba/fiori curati ai bordi, niente pois sparsi
+ const blade=new THREE.InstancedMesh(new THREE.ConeGeometry(.1,.95,5),new THREE.MeshBasicMaterial({color:0x477a34,fog:false}),420);
+ const flower=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.15,0),new THREE.MeshBasicMaterial({color:0xe8a0b8,fog:false}),70);
+ const d=new THREE.Object3D();let bi=0,fi=0;
+ for(let i=0;i<420;i++){const side=i%2?1:-1,z=14-Math.random()*50;
+  const pathX=-.5-(14-z)*.02;
+  d.position.set(pathX+side*(3.4+Math.random()*4.6),.42,z);
+  d.rotation.set(Math.random()*.5-.25,Math.random()*3,Math.random()*.5-.25);
+  d.scale.setScalar(.55+Math.random()*.85);d.updateMatrix();blade.setMatrixAt(bi++,d.matrix);
+  if(i%12===0&&fi<70){d.position.x=pathX+side*(3.2+Math.random()*2.4);d.position.y=.34;d.scale.setScalar(.45+Math.random()*.5);d.updateMatrix();flower.setMatrixAt(fi++,d.matrix)}}
+ blade.count=bi;flower.count=fi;set116.add(blade,flower);
+}
+
+// ---------- GUARDIANO RIMODELLATO: gambe, torso, braccia, testa, corna ----------
+const guardian116=new THREE.Group();guardian116.position.set(1.6,-1.4,-112);guardian116.scale.setScalar(.68);set116.add(guardian116);
+{
+ if(typeof guardian115!=='undefined')guardian115.visible=false;
+ const stone=B116(0x211a44),stone2=B116(0x2e2458),dark=B116(0x140f2e),rim=B116(0x4a3566);
+ // gambe possenti separate, niente campana
+ [-1,1].forEach(side=>{
+  const leg=mesh(new THREE.CylinderGeometry(2.0,2.9,13,10),stone,side*3.4,6.5,0,guardian116);leg.scale.z=.78;leg.rotation.z=side*.1;
+  const foot=mesh(new THREE.IcosahedronGeometry(2.2,1),dark,side*4.3,.8,1.2,guardian116);foot.scale.set(1.15,.55,1.4);
+  const shin=box116(2.6,4.6,.7,0x3d2f68,side*3.7,6.8,2.2,guardian116);shin.material=stone2;shin.rotation.z=side*.08;
+ });
+ // bacino + torso rastremato verso l'alto, petto largo
+ const pelvis=mesh(new THREE.CylinderGeometry(5.6,4.6,4.5,10),dark,0,14.5,0,guardian116);pelvis.scale.z=.74;
+ const torso=mesh(new THREE.CylinderGeometry(6.6,4.9,10,11),stone,0,21,0,guardian116);torso.scale.z=.72;
+ const chest=mesh(new THREE.CylinderGeometry(7.4,6.4,5.2,11),stone2,0,27.5,0,guardian116);chest.scale.z=.72;
+ // piastre pettorali stratificate
+ for(let r=0;r<3;r++)for(let i=0;i<5-r;i++){
+  const p=box116(2.3-r*.3,1.25,.55,0x3d2f68,(i-(4-r)/2)*(2.15-r*.25),29.2-r*2.1,4.55-r*.35,guardian116);
+  p.material=(i+r)%2?stone2:rim;p.rotation.z=((i-(4-r)/2))*.1;p.rotation.x=-.14;
+ }
+ // testa con muso, mascella, cresta
+ const head=mesh(new THREE.SphereGeometry(3.4,18,14),stone,0,34,0,guardian116);head.scale.set(.96,1.14,.9);
+ const muzzle=mesh(new THREE.CylinderGeometry(1.15,1.9,3.6,9),dark,0,31.4,1.9,guardian116);muzzle.rotation.x=.5;muzzle.scale.z=.8;
+ const jaw=box116(2.5,1,2.6,0x1b1538,0,29.9,2.1,guardian116);jaw.material=dark;jaw.rotation.x=.22;
+ for(let i=0;i<5;i++){const spike=mesh(new THREE.ConeGeometry(.5,2.6-Math.abs(i-2)*.4,7),dark,(i-2)*1.05,37.6-Math.abs(i-2)*.5,-.7,guardian116);spike.rotation.x=-.35}
+ [-1,1].forEach(side=>{
+  // corna curve grandi verso l'alto e in fuori, punte oro
+  const curve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(side*2.7,36.2,0),new THREE.Vector3(side*6.6,37.4,0),
+   new THREE.Vector3(side*9.4,40,0),new THREE.Vector3(side*9.0,43.6,0),new THREE.Vector3(side*7.6,45.8,0)]);
+  mesh(new THREE.TubeGeometry(curve,28,.78,9,false),dark,0,0,0,guardian116);
+  const tip=mesh(new THREE.ConeGeometry(.55,2.8,8),B116(0xffd66e),side*7.45,46.9,0,guardian116);tip.rotation.z=side*.35;tip.castShadow=false;
+  // spalle a piastre con punte
+  const shoulder=mesh(new THREE.IcosahedronGeometry(3.5,1),stone2,side*7.6,29.5,0,guardian116);shoulder.scale.set(1.05,.85,.82);
+  for(let i=0;i<3;i++){const spike=mesh(new THREE.ConeGeometry(.75,4.2-i*.55,7),dark,side*(7+i*1.25),32.8-i*.55,0,guardian116);spike.rotation.z=-side*(.42+i*.2)}
+  // braccia lunghe separate dal torso, artigli
+  const upper=mesh(new THREE.CylinderGeometry(1.9,2.4,10,9),stone,side*9.6,24,0,guardian116);upper.rotation.z=side*.22;upper.scale.z=.78;
+  const fore=mesh(new THREE.CylinderGeometry(1.5,2.0,10,9),stone2,side*11.2,15.5,.4,guardian116);fore.rotation.z=side*.1;fore.scale.z=.78;
+  const hand=mesh(new THREE.IcosahedronGeometry(1.9,1),dark,side*11.9,10.2,.8,guardian116);hand.scale.set(.9,1.15,.8);
+  for(let i=0;i<3;i++){const claw=mesh(new THREE.ConeGeometry(.42,3.4,7),dark,side*(11.9+(i-1)*.95),7.6,1.3,guardian116);claw.rotation.x=Math.PI;claw.rotation.z=side*.16}
+  const eye=mesh(new THREE.SphereGeometry(.5,12,9),B116(0x8df5ff),side*1.35,34.8,2.95,guardian116);eye.castShadow=false;
+ });
+ const core=mesh(new THREE.OctahedronGeometry(1.3,0),B116(0x54e0ff),0,24.6,5.1,guardian116);core.scale.y=1.8;core.castShadow=false;guardian116.userData.core=core;
+ const coreGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:.32,color:0x54e0ff}));
+ coreGlow.scale.setScalar(6);coreGlow.position.set(0,24.6,5.6);guardian116.add(coreGlow);
+ for(let i=0;i<8;i++){const crack=box116(.3,1.9,.18,0x7df3ff,Math.sin(i*2.1)*3.1,22.4-i*1.25,4.9-i*.22,guardian116);crack.material=B116(0x7df3ff);crack.rotation.z=Math.sin(i)*.55;crack.castShadow=false}
+ // foschia alla base, piedi nel mare di nebbia come concept
+ for(let i=0;i<4;i++){const mist=mesh(new THREE.SphereGeometry(13-i*1.6,20,12),
+  new THREE.MeshBasicMaterial({color:0xf6c4a4,transparent:true,opacity:.16-i*.02,depthWrite:false,fog:false}),-6+i*4.2,2.6+i*1.15,5.5,guardian116);
+  mist.scale.set(1.5,.3,.66);mist.castShadow=false}
+}
+
+// Via sole/halo accumulati e vecchi nastri sentiero: una sola luce, un solo sentiero.
+{
+ const wp=new THREE.Vector3();
+ scene.traverse(o=>{
+  if(o.parent===set116||(o.parent&&o.parent.parent===set116))return;
+  if(o.isSprite){o.getWorldPosition(wp);if(wp.z<-45&&o.scale.x>12)o.visible=false}
+  if(o.isMesh&&o.parent===scene){
+   if(o.geometry.type==='BufferGeometry')o.visible=false;
+   if(o.geometry.type==='CircleGeometry'&&o.material.color&&o.material.color.getHex()===0xffb36b)o.visible=false;
+   if(o.geometry.type==='ShapeGeometry'){if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();if(o.geometry.boundingSphere.radius>50)o.visible=false}
+  }
+ });
+}
+function anim116(t){
+ requestAnimationFrame(anim116);
+ const s=t*.001;
+ guardian116.position.y=-1.4+Math.sin(s*.6)*.34;
+ const pulse=1+.13*Math.sin(s*2.1);
+ guardian116.userData.core.scale.set(pulse,1.8*pulse,pulse);
+ if(set116.userData.waterTex)set116.userData.waterTex.offset.y=s*.04;
+}
+requestAnimationFrame(anim116);
+console.log('v116 grafica massima pronto');
+
+// ===== v117 legale/inattaccabile: tecniche generali riscritte originali =====
+// Nessun codice Small Magic copiato: clone v2.2.1 non riuscito/negato (403), quindi
+// nessuna parte sostanziale MIT usata e nessuna attribuzione MIT dovuta per questo blocco.
+// Mai codice attuale Patch licence fuori Patch, mai asset Mixamo/Sonniss/immagini/musica.
+// Principi generali applicati in modo originale ORVATHIA: feedback multisensoriale a strati,
+// particelle in pool riusabile, detriti con gravita/rotazione, luce d'impatto, segno persistente
+// sul terreno che svanisce, materiali leggibili. Grafica prima, niente nuove magie/contenuti.
+document.title='ORVATHIA — Valle al tramonto v117';
+const fx117=new THREE.Group();fx117.name='fx117-originale';scene.add(fx117);
+const dummy117=new THREE.Object3D();
+const sparkGeo117=new THREE.TetrahedronGeometry(.16,0);
+const sparkMat117=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,toneMapped:false});
+const sparks117=new THREE.InstancedMesh(sparkGeo117,sparkMat117,180);
+sparks117.instanceMatrix.setUsage(THREE.DynamicDrawUsage);sparks117.frustumCulled=false;fx117.add(sparks117);
+const shardGeo117=new THREE.DodecahedronGeometry(.28,0);
+const shardMat117=new THREE.MeshStandardMaterial({color:0x8a6a52,roughness:.95,flatShading:true,transparent:true,opacity:0});
+const shards117=new THREE.InstancedMesh(shardGeo117,shardMat117,90);
+shards117.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shards117.frustumCulled=false;fx117.add(shards117);
+const pool117=[];
+for(let i=0;i<180;i++)pool117.push({p:new THREE.Vector3(0,-50,0),v:new THREE.Vector3(),r:Math.random()*6.28,vr:(Math.random()-.5)*9,s:.5+Math.random()*1.4,life:0});
+const poolS117=[];
+for(let i=0;i<90;i++)poolS117.push({p:new THREE.Vector3(0,-50,0),v:new THREE.Vector3(),r:Math.random()*6.28,vr:(Math.random()-.5)*7,s:.6+Math.random()*1.7,life:0,rest:false});
+const ring117=mesh(new THREE.RingGeometry(.92,1,72),new THREE.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}),0,.08,-13,fx117);
+ring117.rotation.x=-Math.PI/2;ring117.castShadow=ring117.receiveShadow=false;
+const ring117b=mesh(new THREE.RingGeometry(.86,.9,72),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}),0,.1,-13,fx117);
+ring117b.rotation.x=-Math.PI/2;ring117b.castShadow=ring117b.receiveShadow=false;
+const scorch117=mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0x2b1d33,transparent:true,opacity:0,depthWrite:false}),0,.045,-13,fx117);
+scorch117.rotation.x=-Math.PI/2;scorch117.castShadow=scorch117.receiveShadow=false;
+const impact117=new THREE.PointLight(0x9fe8ff,0,42,1.7);impact117.position.set(0,3,-13);fx117.add(impact117);
+let fxT117=99,lastShock117=99;
+function burst117(){
+ const col=new THREE.Color(spell&&spell.color?spell.color:0x9fe8ff);
+ sparkMat117.color.copy(col).lerp(new THREE.Color(0xffffff),.35);
+ ring117.material.color.copy(col);impact117.color.copy(col);
+ const pw=Math.max(.55,Math.min(1.8,power||1));
+ pool117.forEach((a,i)=>{
+  const ang=Math.random()*Math.PI*2,rad=Math.random()*5.5;
+  a.p.set(Math.cos(ang)*rad,.35+Math.random()*1.4,-13+Math.sin(ang)*rad*.72);
+  a.v.set(Math.cos(ang)*(3+Math.random()*9)*pw,5+Math.random()*11*pw,Math.sin(ang)*(3+Math.random()*7)*pw);
+  a.life=1.15+Math.random()*.85;
+ });
+ poolS117.forEach(a=>{
+  const ang=Math.random()*Math.PI*2,rad=1+Math.random()*7;
+  a.p.set(Math.cos(ang)*rad,.5+Math.random()*2.2,-13+Math.sin(ang)*rad*.7);
+  a.v.set(Math.cos(ang)*(2+Math.random()*6)*pw,6+Math.random()*10*pw,Math.sin(ang)*(2+Math.random()*5)*pw);
+  a.life=2.4+Math.random()*1.2;a.rest=false;
+ });
+ fxT117=0;
+}
+// Primo piano originale piu materico: ciuffi bassi ai bordi, mai nel corridoio.
+{
+ const blade=new THREE.ConeGeometry(.07,.48,5);
+ const mat=new THREE.MeshStandardMaterial({color:0x2e6339,roughness:1,flatShading:true});
+ const grass=new THREE.InstancedMesh(blade,mat,260);let gi=0;
+ for(let i=0;i<260;i++){
+  const side=i%2?1:-1,x=side*(4.6+Math.random()*7.5),z=8-Math.random()*24;
+  dummy117.position.set(x,.28,z);dummy117.rotation.set((Math.random()-.5)*.45,Math.random()*3,(Math.random()-.5)*.45);
+  const s=.7+Math.random()*1.15;dummy117.scale.set(s,s,s);dummy117.updateMatrix();grass.setMatrixAt(gi++,dummy117.matrix);
+ }
+ grass.instanceMatrix.needsUpdate=true;fx117.add(grass);
+}
+let prev117=performance.now();
+function anim117(now){
+ requestAnimationFrame(anim117);
+ const dt=Math.min(.05,(now-prev117)/1000);prev117=now;
+ if(typeof shockT!=='undefined'&&shockT<lastShock117&&shockT<.08)burst117();
+ if(typeof shockT!=='undefined')lastShock117=shockT;
+ if(fxT117<4){
+  fxT117+=dt;const k=Math.min(1,fxT117/1.25),fade=Math.max(0,1-fxT117/2.6);
+  sparkMat117.opacity=.95*fade;shardMat117.opacity=Math.min(1,fxT117*5)*Math.max(0,1-Math.max(0,fxT117-2.7)/1.1);
+  ring117.scale.setScalar(1+k*17*(power||1));ring117.material.opacity=.72*(1-k);
+  const k2=Math.max(0,Math.min(1,(fxT117-.22)/1.35));
+  ring117b.scale.setScalar(1+k2*12*(power||1));ring117b.material.opacity=.55*(1-k2);
+  scorch117.scale.setScalar(3.2+5.5*(power||1));scorch117.material.opacity=.34*Math.max(0,1-fxT117/3.8);
+  impact117.intensity=85*Math.max(0,1-fxT117/.85);
+  pool117.forEach((a,i)=>{
+   if(a.life>0){a.life-=dt;a.v.y-=13*dt;a.v.multiplyScalar(1-.55*dt);a.p.addScaledVector(a.v,dt);a.r+=a.vr*dt;
+    if(a.p.y<.12){a.p.y=.12;a.v.y*=-.28;a.v.x*=.72;a.v.z*=.72}}
+   dummy117.position.copy(a.p);dummy117.rotation.set(a.r,a.r*1.3,a.r*.7);
+   const s=a.life>0?a.s*Math.min(1,a.life*2):.001;dummy117.scale.set(s,s,s);dummy117.updateMatrix();sparks117.setMatrixAt(i,dummy117.matrix);
+  });
+  poolS117.forEach((a,i)=>{
+   if(a.life>0&&!a.rest){a.life-=dt;a.v.y-=17*dt;a.p.addScaledVector(a.v,dt);a.r+=a.vr*dt;
+    if(a.p.y<.28){a.p.y=.28;a.rest=true}}
+   dummy117.position.copy(a.p);dummy117.rotation.set(a.r,a.r*.8,a.r*1.2);
+   const s=a.life>0?a.s:.001;dummy117.scale.set(s,s*.72,s);dummy117.updateMatrix();shards117.setMatrixAt(i,dummy117.matrix);
+  });
+  sparks117.instanceMatrix.needsUpdate=true;shards117.instanceMatrix.needsUpdate=true;
+ }
+}
+requestAnimationFrame(anim117);
+console.log('v117 effetti originali legali pronti');
 
 </script></body></html>
