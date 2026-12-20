@@ -71,3 +71,26 @@ SwiftShader).
 Verifica: `../verify-duello-turni.mjs` (pianificazione, PRONTO,
 esecuzione, turno successivo, Fuoco-Bolla, Tornado, Tornado di Fuoco,
 scadenza timer, screenshot `duello-turni-*.png`).
+
+## Presentazione Anime v1
+Stesso duello a turni, meccaniche/valori/interazioni invariati; il concept
+ufficiale è riferimento di atmosfera/palette/camera/effetti, personaggi
+non copiati. Camera pianificazione bassa tre quarti dietro il giocatore
+(cielo, case, alberi, fontana, entrambi i Mage, cerchio movimento,
+destinazione, mira, Mage fantasma semitrasparente, etichette TU/BOT).
+Esecuzione: segni sopra i grimori, primo piano grimorio, poi ampia
+cinematografica con breve rallentamento sugli impatti importanti.
+Grafica anime: cel shading a blocchi, contorni su case/fontana, cielo
+dipinto al tramonto con nuvole rosa/arancio/viola, piazza di pietra con
+disegno circolare teal/oro, case fantasy con torrette e finestre calde,
+alberi stilizzati, lanterne, fontana con getto. Mage più grande con
+cappello, grimorio aperto in mano sinistra con anello runico luminoso,
+bastone sulla schiena. Effetti veri senza scritte: Fuoco-Bolla con
+increspatura, scintille, gocce, nuvola di vapore bianco che si espande
+sale e si dissolve, schizzi e sfrigolio; Bolla trasparente con riflessi
+e bolle interne; Fuoco con nucleo bianco/arancio, scia, scintille, luce
+e onda d'urto; Tornado verde acqua con nastri, anelli runici, foglie,
+pagine, polvere e detriti, distruttibili reattivi. Solo numeri di danno
+piccoli. Normale predefinita con danni/KO/Vittoria/Sconfitta/Rivincita;
+Allenamento, qualità e Debug nel menu ⚙️.
+Verifica: `../verify-duello-anime.mjs`, screenshot `duello-anime-*.png`.
