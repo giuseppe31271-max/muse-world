@@ -83,3 +83,43 @@ step fisica dal Debug in Alta (obiettivo ≥60 FPS medi).
 Vedi `THIRD_PARTY_NOTICES.md` e `licenses/`: Rapier Apache-2.0,
 KayKit Adventurers CC0, Three.js/GLTFLoader MIT. Effetti e campo di
 vento: implementazioni originali.
+
+## v3 — forma e leggibilità (fisica invariata)
+
+Intervento solo visuale/regia sulla v2 approvata sul Motorola (136 corpi,
+60 FPS medi, step 2,40–3,06 ms): **nessuna modifica** a campo di vento,
+corpi, giunti, Bolla fisica o prestazioni.
+
+- **Imbuto vero**: profilo con base stretta e violenta, ventre irregolare
+  che respira, sommità larga, strappata e inclinata; niente parete
+  verticale continua né cilindro. Bande diagonali spesse in shader con
+  fase coerente su tutti gli strati (rotazione leggibile anche da fermo),
+  solchi scuri tra le bande, vento chiaro menta/crema in contrasto col
+  tramonto, bordo definito (niente effetto vetro grigio), polvere densa
+  alla base, strisce di vento allungate. Anelli runici quasi spenti
+  (opacità 0,07): non sono più l'elemento dominante.
+- **Mage** più grande e di tre quarti (non più camera dietro il cappello),
+  braccio alzato, pagine del grimorio più grandi che volano, mantello e
+  cappello/testa sbattuti dal vento.
+- **Avversario** più grande; Bolla visiva più ampia (collider invariato)
+  con bordo luminoso, riflesso speculare e trasparenza; impatto barile
+  con deformazione più marcata, schizzi, onda, spinta e rallentamento
+  (meccanica v2 invariata).
+- **Camera**: anticipazione con entrambi leggibili, pieno largo e pulito,
+  avvicinamento all'impatto senza oggetti enormi davanti, finale sulle
+  conseguenze.
+- **Debug**: titolo spostato a destra in modalità Debug (niente
+  sovrapposizione), pillola fase nascosta; frame peggiore azzerato dopo
+  il preriscaldamento e a ogni **Guarda/Rivedi**, con grazia di 0,35 s
+  dall'inizio sequenza. Obiettivo sul Motorola: frame peggiore <25 ms,
+  ≥60 FPS medi, step fisica <5 ms — da confermare sul telefono, non
+  dichiarato qui.
+
+Verifica v3: `../verify-tornado-fisico-v3.mjs` (headless orizzontale
+915×412, SwiftShader): video continuo con Debug
+`tornado-fisico-v3-debug.mp4`, screenshot pulito
+`tornado-fisico-v3-pieno-pulito.png`, screenshot Debug
+start/pieno/impatto/conseguenze, conteggi corpi/giunti/urti barile-Bolla,
+reset e seconda sequenza, zero errori console. Le misure FPS/frame
+headless sono emulazione CPU/SwiftShader e **non** rappresentano il
+Motorola (v2 lì: 60 FPS medi stabili, frame medio 16,7 ms).
