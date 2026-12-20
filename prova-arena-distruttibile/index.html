@@ -39,13 +39,16 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 #targets{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
 .target{border:2px solid #d9a441;background:#263b7a;color:#ffe9bd;border-radius:10px 10px 0 0;padding:7px 14px;font-weight:900;cursor:pointer}
 .target.sel{background:#e67a24;color:#fff;transform:translateY(-5px)}
-#flower{position:relative;width:min(170px,30vh);height:min(170px,30vh);margin:4px auto 0}
-.petal{position:absolute;left:50%;top:50%;width:44px;height:74px;margin:-74px 0 0 -22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:#d8c49a;border:2px solid #b98d4f;transform-origin:50% 100%;transition:all .4s;opacity:.55}
-.petal.lit{background:radial-gradient(circle at 50% 80%,#fff2c8,#ffb03c 65%,#ff7a16);box-shadow:0 0 22px #ffb03c;opacity:1}
-#flowerCore{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#8a6a34;border:3px solid #d9a441;transition:all .4s}
-#flower.bloom #flowerCore{background:radial-gradient(circle,#fff8dc,#ffd27a);box-shadow:0 0 34px #ffd27a}
-#flower.pulse{animation:pulse 1s infinite alternate}
-@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+#sacredSymbol{position:relative;width:min(170px,30vh);height:min(170px,30vh);margin:4px auto 0}
+#sacredSymbol svg{display:block;width:100%;height:100%;overflow:visible}
+#sacredSymbol .ink{fill:none;stroke:#8a5a22;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#sacredSymbol .symbolCircle{opacity:.16;transition:opacity .55s ease,filter .55s ease}
+#sacredSymbol .symbolStage{opacity:0;transform-origin:100px 100px;transform:scale(.965) rotate(-1.5deg);transition:opacity .55s ease,transform .55s ease,filter .55s ease}
+#sacredSymbol[data-step="1"] .symbolCircle,#sacredSymbol[data-step="2"] .symbolCircle{opacity:.82;filter:drop-shadow(0 0 4px rgba(255,176,60,.38))}
+#sacredSymbol[data-step="1"] .symbol4,#sacredSymbol[data-step="2"] .symbol5{opacity:.92;transform:scale(1) rotate(0);filter:drop-shadow(0 0 5px rgba(255,176,60,.42))}
+#sacredSymbol.complete .symbolCircle,#sacredSymbol.complete .symbol5{filter:drop-shadow(0 0 7px rgba(255,190,80,.52))}
+#sacredSymbol.pulse{animation:symbolPulse 1.6s ease-in-out infinite alternate}
+@keyframes symbolPulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.018);filter:brightness(1.08)}}
 #spellName{font-size:clamp(17px,2.4vw,23px);white-space:nowrap;font-weight:900;letter-spacing:.1em;color:#263b7a;min-height:26px}
 #inkLine{height:4px;margin:8px 18px;border-radius:99px;background:linear-gradient(90deg,transparent,#ff8a1e,transparent);opacity:0;transition:opacity .4s}
 #book.waiting .sign{visibility:hidden}
@@ -80,7 +83,7 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 <button class="sign" data-sign="avanti">→ Freccia avanti</button><button class="sign" data-sign="acqua">≈ Acqua</button>
 <button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button></div>
 <div id="hint">Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
-<div class="page right"><h3>GRIMORIO</h3><div id="flower"><div id="flowerCore"></div></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
+<div class="page right"><h3>GRIMORIO</h3><div id="sacredSymbol" data-step="0" aria-label="Simbolo del grimorio"><svg viewBox="0 0 200 200" role="img" aria-hidden="true"><circle class="ink symbolCircle" cx="100" cy="100" r="88"/><g class="symbolStage symbol4"><rect class="ink" x="37.8" y="37.8" width="124.4" height="124.4"/></g><g class="symbolStage symbol5"><polygon class="ink" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="ink" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/></g></svg></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
 <div id="split"><div class="half l"><div class="splitSub">APPRENDISTA</div><div class="eye"></div><div class="splitName">TORNADO</div></div>
 <div class="half r"><div class="splitSub">RIVALE DEL VESPRO</div><div class="eye"></div><div class="splitName">PALLA DI FUOCO</div></div></div>
 <button id="choose">✦ Scegli i segni</button><button id="skip">Salta ▸▸ · tieni premuto = accelera</button>
@@ -1244,8 +1247,8 @@ let arenaAcc=0;
 // Pezzi approvati invariati: cambia solo camera, HUD e tempo di riproduzione
 // della sequenza magie approvata (rimappata in 6,5 s di esecuzione).
 const $=id=>document.getElementById(id);
-const flower=$('flower');for(let i=0;i<6;i++){const pt=document.createElement('div');pt.className='petal';pt.style.transform=`rotate(${i*60}deg)`;flower.insertBefore(pt,$('flowerCore'))}
-const petals=[...document.querySelectorAll('.petal')];
+const sacredSymbol=$('sacredSymbol');
+function setSacredSymbol(step){sacredSymbol.dataset.step=step;sacredSymbol.classList.toggle('complete',step>=2);if(step<2)sacredSymbol.classList.remove('pulse')}
 const EXPECTED=['su','vortice'];let signStep=0,targetSel='nemico';
 const CINE=[ // nome, durata, spellDa, spellA
  ['carica',1.0,2.4,4.3],['formazione',0.8,4.3,7.5],['lancio',0.7,7.5,8.7],
@@ -1257,7 +1260,7 @@ function setBar(id,v){v=Math.round(v);$(id).style.width=v+'%';const n=$(id+'Num'
 function setBars(mE,oE,oG,oV){setBar('mEnergia',mE);setBar('oEnergia',oE);setBar('oGuardia',oG);setBar('oVita',oV)}
 function resetRegia(){regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};signStep=0;
  document.querySelectorAll('.sign').forEach(b=>b.classList.remove('ok','bad'));
- petals.forEach(pt=>pt.classList.remove('lit'));flower.classList.remove('bloom','pulse');
+ setSacredSymbol(0);sacredSymbol.classList.remove('pulse');
  $('spellName').textContent='';$('inkLine').style.opacity=0;
  $('book').className='';$('split').className='';document.body.classList.remove('cine');
  $('choose').style.display='block';$('choose').textContent='✦ Scegli i segni';$('skip').style.display='none';
@@ -1270,7 +1273,7 @@ function setState(st){regia.state=st;regia.t=0;$('phase').textContent=PHASE_LABE
  if(st==='done')$('choose').textContent='↻ Nuovo turno';
  $('skip').style.display=CINE.some(c=>c[0]===st)?'block':'none';$('replay').style.display=(st==='camA'||st==='done')?'block':'none';
  if(st==='done'){setBars(55,70,55,88);$('outcome').innerHTML='Tornado assorbe Palla di Fuoco · Rivale: Guardia −45 · Vita −12';$('outcome').style.display='block'}
- if(st==='wait'){flower.classList.add('pulse')}
+ if(st==='wait'){sacredSymbol.classList.add('pulse')}
  if(st==='scontro')regia.flashDone=false;}
 $('choose').onclick=()=>{if(regia.state==='done'){resetArena();resetRegia();setState('camA');return}
  if(regia.state==='camA')setState('toB')};
@@ -1279,16 +1282,16 @@ document.querySelectorAll('.target').forEach(b=>b.onclick=()=>{targetSel=b.datas
 document.querySelectorAll('.sign').forEach(b=>{const badge=document.createElement('span');badge.className='step';b.appendChild(badge);b.onclick=()=>{
  if(regia.state!=='input')return;
  if(b.dataset.sign===EXPECTED[signStep]){badge.textContent=signStep+1;b.classList.add('ok');
-  petals[signStep*3].classList.add('lit');petals[signStep*3+1].classList.add('lit');signStep++;
+  signStep++;setSacredSymbol(signStep);
   $('inkLine').style.opacity=signStep/2;
   $('hint').textContent=signStep<2?'Segno 1 registrato · ora ◎ Vortice':'Combinazione completa';
-  if(signStep>=EXPECTED.length){petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');
+  if(signStep>=EXPECTED.length){
    $('spellName').textContent='TORNADO · '+targetSel.toUpperCase();
    setTimeout(()=>{if(regia.state==='input')setState('wait')},650)}}
  else{b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),420);
   $('hint').textContent=signStep===0?'Segno non valido per questa prova · inizia con ↑ Freccia su':'Combinazione non disponibile in questa prova · sequenza azzerata';
   if(signStep>0){signStep=0;document.querySelectorAll('.sign').forEach(x=>x.classList.remove('ok'));
-   petals.forEach(pt=>pt.classList.remove('lit'));$('inkLine').style.opacity=0;
+   setSacredSymbol(0);$('inkLine').style.opacity=0;
    setTimeout(()=>{if(regia.state==='input')$('hint').textContent='Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice'},1100)}}}});
 let skipHold=null;
 $('skip').addEventListener('pointerdown',()=>{skipHold=setTimeout(()=>{regia.speed=2.6;skipHold='held'},220)});
@@ -1336,9 +1339,9 @@ function updateRegia(dt){
 // screenshot deterministici: ?regia=camA|input|wait|reveal|carica|formazione|lancio|inseguimento|scontro|reazione|conseguenze
 const regiaParam=q.get('regia');
 if(regiaParam){if(regiaParam==='input'){signStep=1;const sb=document.querySelector('[data-sign="su"]');sb.classList.add('ok');sb.querySelector('.step').textContent='1';$('hint').textContent='Segno 1 registrato · ora ◎ Vortice';
-   petals[0].classList.add('lit');petals[1].classList.add('lit')}
+   setSacredSymbol(1)}
   if(['wait','reveal'].includes(regiaParam)||CINE.some(c=>c[0]===regiaParam)){
-   signStep=2;petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');$('spellName').textContent='TORNADO · NEMICO'}
+   signStep=2;setSacredSymbol(2);$('spellName').textContent='TORNADO · NEMICO'}
   setState(regiaParam);regia.t=regiaParam==='scontro'?0.55:0.45;
   const seg=CINE.find(c=>c[0]===regiaParam);if(seg)regia.spell=lerp(seg[2],seg[3],clamp(regia.t/seg[1]));}
 let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now(),lastFrameMs=performance.now();
