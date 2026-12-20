@@ -1,36 +1,37 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Arena circolare</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2340;font-family:system-ui;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none}#c{width:100%;height:100%;display:block}
-#fps{position:fixed;right:8px;top:8px;background:#0007;padding:4px 8px;border-radius:999px;font-size:11px;border:0;color:#fff;cursor:pointer;z-index:40}
+#fps{display:none;position:fixed;right:8px;top:8px;background:#0007;padding:4px 8px;border-radius:999px;font-size:11px;border:0;color:#fff;cursor:pointer;z-index:40}
 #replay{position:fixed;right:12px;bottom:12px;border:0;border-radius:999px;padding:11px 18px;background:#f3e6cf;color:#263b7a;font-weight:800;z-index:40}
-#rotate{display:none;position:fixed;inset:auto 12px 64px 12px;text-align:center;background:#000a;padding:12px;border-radius:14px;z-index:50}@media(orientation:portrait){#rotate{display:block}}
-.hud{position:fixed;top:10px;width:min(30vw,300px);z-index:30;text-shadow:0 2px 6px #000;pointer-events:none}
+#rotate{display:none;position:fixed;inset:auto 12px 118px 12px;pointer-events:none;text-align:center;background:#000a;padding:12px;border-radius:14px;z-index:50}@media(orientation:portrait){#rotate{display:block}}
+.hud{position:fixed;top:10px;width:min(27vw,270px);z-index:30;text-shadow:0 2px 6px #000;pointer-events:none}
 #hudL{left:12px}#hudR{right:12px;text-align:right}
 .hud .who{font-weight:900;letter-spacing:.06em;font-size:13px;margin-bottom:4px}
 .bar{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10px;font-weight:800}
 #hudR .bar{flex-direction:row-reverse}
-.bar .lab{width:52px}#hudR .lab{text-align:left}#hudL .lab{text-align:right}
+.bar .lab{width:76px}.bar .num{width:30px;text-align:right;font-variant-numeric:tabular-nums}#hudR .lab{text-align:left}#hudL .lab{text-align:right}
 .track{flex:1;height:9px;background:#0009;border:1px solid #fff8;border-radius:99px;overflow:hidden}
 .fill{height:100%;border-radius:99px;transition:width .35s}
 #hudR .fill{margin-left:auto}
 .vita{background:linear-gradient(90deg,#ff5a3c,#ffb03c)}.guardia{background:linear-gradient(90deg,#3cc8ff,#9be7ff)}.energia{background:linear-gradient(90deg,#8b3dff,#ff7ad9)}
-#phase{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;background:#0008;padding:5px 14px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+#phase{position:fixed;top:10px;opacity:.92;left:50%;transform:translateX(-50%);z-index:30;background:#0008;padding:5px 14px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+#outcome{display:none;position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:34;background:#160f2bd9;border:1px solid #ffd27a88;border-radius:14px;padding:9px 16px;font-weight:800;text-align:center;box-shadow:0 8px 28px #0009;white-space:nowrap}
 #choose{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:35;border:2px solid #ffd27a;border-radius:999px;padding:13px 26px;background:linear-gradient(180deg,#263b7a,#16224d);color:#ffe9bd;font-weight:900;font-size:16px;box-shadow:0 6px 24px #000a;cursor:pointer}
 #skip{position:fixed;right:12px;bottom:64px;z-index:35;border:1px solid #fff9;border-radius:999px;padding:10px 16px;background:#000a;color:#fff;font-weight:800;display:none;cursor:pointer}
 #cineTop,#cineBot{position:fixed;left:0;right:0;height:0;background:#000;z-index:25;transition:height .45s}
 #cineTop{top:0}#cineBot{bottom:0}
 body.cine #cineTop,body.cine #cineBot{height:7vh}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:26}
-#book{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%) perspective(900px) rotateX(7deg);width:min(62vw,760px);height:min(72vh,430px);z-index:32;display:none;filter:drop-shadow(0 18px 34px #000c)}
+#book{position:fixed;left:50%;top:53%;transform:translate(-50%,-50%) perspective(900px) rotateX(4deg);width:min(90vw,880px);height:min(76vh,440px);z-index:32;display:none;filter:drop-shadow(0 18px 34px #000c)}
 #book.open{display:block}
 #book .cover{position:absolute;inset:-14px -18px;background:linear-gradient(135deg,#2a3f7d,#101c42);border:3px solid #d9a441;border-radius:18px}
 #book .pages{position:absolute;inset:0;display:flex;border-radius:10px;overflow:hidden}
-.page{flex:1;background:linear-gradient(160deg,#f7e8c8,#ecd9ae);color:#3a2a18;padding:14px 16px;position:relative}
+.page{flex:1;min-width:0;background:linear-gradient(160deg,#f7e8c8,#ecd9ae);color:#3a2a18;padding:12px 16px;position:relative;overflow:hidden}
 .page.left{border-right:3px solid #b98d4f;box-shadow:inset -18px 0 24px #0003}
 .page.right{box-shadow:inset 18px 0 24px #0003;text-align:center}
 .page h3{margin:2px 0 10px;font-size:13px;letter-spacing:.14em;color:#6b4a1e}
 #signs{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .sign{border:2px solid #b98d4f;background:#fff8e6;border-radius:14px;padding:10px 4px;font-weight:900;font-size:15px;color:#4a3418;cursor:pointer;min-height:52px}
-.sign:active{transform:scale(.96)}
+.sign{position:relative}.sign:active{transform:scale(.96)}.sign .step{position:absolute;right:7px;top:5px;width:22px;height:22px;border-radius:50%;background:#263b7a;color:#fff;display:none;align-items:center;justify-content:center;font-size:12px}.sign.ok .step{display:flex}.sign.ok{outline:3px solid #fff3}
 .sign.ok{background:#ffd27a;border-color:#ff8a1e;box-shadow:0 0 16px #ffb03c}
 .sign.bad{animation:shake .35s;background:#f3b8a0}
 @keyframes shake{25%{transform:translateX(-4px) rotate(-1deg)}75%{transform:translateX(4px) rotate(1deg)}}
@@ -38,14 +39,14 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 #targets{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
 .target{border:2px solid #d9a441;background:#263b7a;color:#ffe9bd;border-radius:10px 10px 0 0;padding:7px 14px;font-weight:900;cursor:pointer}
 .target.sel{background:#e67a24;color:#fff;transform:translateY(-5px)}
-#flower{position:relative;width:170px;height:170px;margin:8px auto 2px}
+#flower{position:relative;width:min(170px,30vh);height:min(170px,30vh);margin:4px auto 0}
 .petal{position:absolute;left:50%;top:50%;width:44px;height:74px;margin:-74px 0 0 -22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:#d8c49a;border:2px solid #b98d4f;transform-origin:50% 100%;transition:all .4s;opacity:.55}
 .petal.lit{background:radial-gradient(circle at 50% 80%,#fff2c8,#ffb03c 65%,#ff7a16);box-shadow:0 0 22px #ffb03c;opacity:1}
 #flowerCore{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#8a6a34;border:3px solid #d9a441;transition:all .4s}
 #flower.bloom #flowerCore{background:radial-gradient(circle,#fff8dc,#ffd27a);box-shadow:0 0 34px #ffd27a}
 #flower.pulse{animation:pulse 1s infinite alternate}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
-#spellName{font-size:21px;font-weight:900;letter-spacing:.1em;color:#263b7a;min-height:26px}
+#spellName{font-size:clamp(17px,2.4vw,23px);white-space:nowrap;font-weight:900;letter-spacing:.1em;color:#263b7a;min-height:26px}
 #inkLine{height:4px;margin:8px 18px;border-radius:99px;background:linear-gradient(90deg,transparent,#ff8a1e,transparent);opacity:0;transition:opacity .4s}
 #book.waiting .sign{visibility:hidden}
 #book.waiting #hint{visibility:hidden}
@@ -57,20 +58,20 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 .half.l{border-right:3px solid #ffd27a}.half.r{border-left:3px solid #c99aff}
 .eye{width:86px;height:38px;opacity:.92;border-radius:50%;background:radial-gradient(circle at 50% 50%,#1a1208 0 16px,#d98a1f 17px 30px,#fff4e0 31px);border:3px solid #0009;box-shadow:0 0 26px #ffb03c88}
 .half.r .eye{background:radial-gradient(circle at 50% 50%,#12081f 0 16px,#9b4dff 17px 30px,#f2e8ff 31px);box-shadow:0 0 26px #9b4dff88}
-.splitName{font-size:clamp(20px,4.5vw,40px);font-weight:900;letter-spacing:.12em;text-shadow:0 3px 14px #000}
+.splitName{font-size:clamp(20px,4vw,38px);white-space:nowrap;font-weight:900;letter-spacing:.12em;text-shadow:0 3px 14px #000}
 .half.l .splitName{color:#ffd27a}.half.r .splitName{color:#d9b8ff}
 .splitSub{font-weight:800;letter-spacing:.2em;font-size:12px}
 </style></head>
 <body><canvas id="c"></canvas><button id="fps" title="Nascondi FPS">caricamento…</button>
 <div class="hud" id="hudL"><div class="who">APPRENDISTA</div>
-<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="mVita" style="width:100%"></div></div></div>
-<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="mGuardia" style="width:100%"></div></div></div>
-<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="mEnergia" style="width:100%"></div></div></div></div>
+<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="mVita" style="width:100%"></div></div><span class="num" id="mVitaNum">100</span></div>
+<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="mGuardia" style="width:100%"></div></div><span class="num" id="mGuardiaNum">100</span></div>
+<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="mEnergia" style="width:100%"></div></div><span class="num" id="mEnergiaNum">100</span></div></div>
 <div class="hud" id="hudR"><div class="who">RIVALE DEL VESPRO</div>
-<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="oVita" style="width:100%"></div></div></div>
-<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="oGuardia" style="width:100%"></div></div></div>
-<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="oEnergia" style="width:100%"></div></div></div></div>
-<div id="phase">CAM A · INIZIO ROUND</div>
+<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="oVita" style="width:100%"></div></div><span class="num" id="oVitaNum">100</span></div>
+<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="oGuardia" style="width:100%"></div></div><span class="num" id="oGuardiaNum">100</span></div>
+<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="oEnergia" style="width:100%"></div></div><span class="num" id="oEnergiaNum">100</span></div></div>
+<div id="phase">CAMERA FISSA · INIZIO ROUND</div><div id="outcome"></div>
 <div id="cineTop"></div><div id="cineBot"></div><div id="flash"></div>
 <div id="book"><div class="cover"></div>
 <div id="targets"><button class="target sel" data-target="nemico">NEMICO</button><button class="target" data-target="centro">CENTRO</button><button class="target" data-target="se">SÉ STESSO</button></div>
@@ -78,7 +79,7 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 <button class="sign" data-sign="cerchio">○ Cerchio</button><button class="sign" data-sign="su">↑ Freccia su</button>
 <button class="sign" data-sign="avanti">→ Freccia avanti</button><button class="sign" data-sign="acqua">≈ Acqua</button>
 <button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button></div>
-<div id="hint">Prova regia — Tornado: ↑ Freccia su → ◎ Vortice</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
+<div id="hint">Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
 <div class="page right"><h3>GRIMORIO</h3><div id="flower"><div id="flowerCore"></div></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
 <div id="split"><div class="half l"><div class="splitSub">APPRENDISTA</div><div class="eye"></div><div class="splitName">TORNADO</div></div>
 <div class="half r"><div class="splitSub">RIVALE DEL VESPRO</div><div class="eye"></div><div class="splitName">PALLA DI FUOCO</div></div></div>
@@ -105,14 +106,15 @@ cloudBand(360,395,900,40,3);cloudBand(1500,375,1050,44,7);cloudBand(820,440,1250
 cloudBand(1780,465,760,30,17);cloudBand(240,485,720,27,23);cloudBand(1180,515,980,22,29);
 cloudBand(520,545,820,17,31);cloudBand(1660,552,760,15,37);
 for(let i=0;i<130;i++){const px=(i*613)%2048,py=290+((i*271)%150);sg.fillStyle='rgba(255,240,220,'+(.12+((i*29)%10)/10*.3)+')';sg.fillRect(px,py,2.2,2.2);}
-const skyTex=new THREE.CanvasTexture(skyC);skyTex.encoding=THREE.LinearEncoding;
+const skyTex=new THREE.CanvasTexture(skyC);skyTex.encoding=THREE.LinearEncoding;skyTex.anisotropy=8;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(46,40,20),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false}));sky.rotation.y=-Math.PI/2;scene.add(sky);
 // sun glow sprite
 function glowTex(inner='rgba(255,240,200,1)',outer='rgba(255,140,40,0)'){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,inner);g.addColorStop(.35,'rgba(255,190,90,.75)');g.addColorStop(1,outer);x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,depthWrite:false,fog:false}));sun.position.set(-2.2,3.1,20);sun.scale.set(9,9,1);sun.material.opacity=.34;scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xffd9b0,0x5a4a7d,.62));
-const key=new THREE.DirectionalLight(0xffb877,1.05);key.position.set(3.2,5.2,4.6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.position.set(5.5,8.5,7.5);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;key.shadow.camera.far=32;key.shadow.bias=-0.0004;key.shadow.normalBias=.025;scene.add(key);
-const fill=new THREE.DirectionalLight(0xffe2c4,1.0);fill.position.set(1.5,2.2,-4);scene.add(fill);
+scene.add(new THREE.HemisphereLight(0xffd9b0,0x4a3a68,.46));
+const key=new THREE.DirectionalLight(0xffa866,1.28);key.position.set(3.2,5.2,4.6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=2;key.position.set(5.5,8.5,7.5);key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;key.shadow.camera.far=32;key.shadow.bias=-0.0004;key.shadow.normalBias=.025;scene.add(key);
+const fill=new THREE.DirectionalLight(0xffe2c4,.42);fill.position.set(1.5,2.2,-4);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xff9a7a,.55);rim.position.set(-5,3.2,6);scene.add(rim);
 // simple arena floor
 const floor=new THREE.Mesh(new THREE.CircleGeometry(7.5,64),new THREE.MeshStandardMaterial({color:0x6b5a63,roughness:.95}));
 floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
@@ -267,7 +269,7 @@ function updateSigns(t,now){
 // ===== TORNADO ANIME REALISTICO (prova separata, shader/particelle originali) =====
 // Fasi: nubi si accumulano -> filo quasi trasparente scende -> dust whirl a terra
 // -> touchdown -> crescita a wedge grosso -> detriti/inflow -> dissipazione.
-const TOR_X=-1.30, TOR_Z=-0.95, CLOUD_Y=4.65;
+const TOR_X=-0.68, TOR_Z=1.35, CLOUD_Y=4.65; // offset staging: avversaria resta visibile dietro/al lato del funnel in camera fissa
 const torGroup=new THREE.Group();torGroup.position.set(TOR_X,0,TOR_Z);scene.add(torGroup);
 const torUniforms={uTime:{value:0},uForm:{value:0},uDescend:{value:0},uGrow:{value:0},uFade:{value:0},uTouch:{value:0},uFire:{value:0},uFirePhase:{value:0}};
 // --- Nube temporalesca: punti morbidi grandi, shader con rotazione mesociclonica ---
@@ -687,28 +689,48 @@ const torEmbers=(()=>{const n=650,pos=new Float32Array(n*3),seed=new Float32Arra
  const pts=new THREE.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=20;torGroup.add(pts);return pts;})();
 // Traiettoria: ingresso curvo -> cattura a spirale attorno all'asse -> assorbimento
 const FIRE_T0=7.6,CAPTURE_T=9.0,ABSORB_T=10.55;
-const fireStart=new THREE.Vector3(4.35,2.78,-3.45);
-const _fp=new THREE.Vector3(),_fp2=new THREE.Vector3(),_fv=new THREE.Vector3();
+// La palla nasce dalla mano/grimorio dell'avversaria: ancora mondiale aggiornata
+// dalla posa reale, mai da un punto libero vicino al Mage o alla camera.
+const oppCastAnchor=new THREE.Vector3(-3.55,1.42,-0.05);
+const _castHand=new THREE.Vector3(),_castBook=new THREE.Vector3();
+function refreshOppCastAnchor(){
+ if(oppBones['J_Bip_L_Hand']&&oppGrim){
+  oppBones['J_Bip_L_Hand'].getWorldPosition(_castHand);
+  oppGrim.getWorldPosition(_castBook);
+  _castHand.lerp(_castBook,.38);_castHand.y+=.16;
+  // verso il centro arena/tornado, appena davanti a mano e grimorio
+  _castHand.x+=.24;_castHand.z-=.10;
+  oppCastAnchor.lerp(_castHand,.65);
+ }
+ return oppCastAnchor;
+}
+const _fp=new THREE.Vector3(),_fp2=new THREE.Vector3(),_fv=new THREE.Vector3(),_fc1=new THREE.Vector3(),_fc2=new THREE.Vector3(),_fend=new THREE.Vector3();
 function firePosAt(t,out){
  if(t<CAPTURE_T){
   const k=smooth((t-FIRE_T0)/(CAPTURE_T-FIRE_T0));
-  const ang0=-0.42,r0=2.3;
-  _fv.set(TOR_X+Math.cos(ang0)*r0,2.45,TOR_Z+Math.sin(ang0)*r0*0.92);
-  out.lerpVectors(fireStart,_fv,k);
-  out.y+=Math.sin(k*Math.PI)*0.22;
-  out.z+=Math.sin(k*Math.PI)*0.35; // curva verso camera, poi il vortice la richiama
+  const ang0=-2.83,r0=2.3; // ingresso dal lato avversaria del vortice
+  _fend.set(TOR_X+Math.cos(ang0)*r0,2.38,TOR_Z+Math.sin(ang0)*r0*0.92);
+  _fc1.copy(oppCastAnchor).add(new THREE.Vector3(.72,.34,-.18));
+  _fc2.copy(_fend).add(new THREE.Vector3(-.78,.30,.34));
+  const u=1-k;
+  out.set(0,0,0)
+   .addScaledVector(oppCastAnchor,u*u*u)
+   .addScaledVector(_fc1,3*u*u*k)
+   .addScaledVector(_fc2,3*u*k*k)
+   .addScaledVector(_fend,k*k*k);
   return k;
  }
  const k=smooth((t-CAPTURE_T)/(ABSORB_T-CAPTURE_T));
- const ang=-0.42+k*Math.PI*2*2.25;                 // 2,25 giri di cattura
+ const ang=-2.83+k*Math.PI*2*2.25;                 // 2,25 giri di cattura
  const radius=2.3*Math.pow(0.55/2.3,k);            // raggio si chiude esponenziale
  out.set(TOR_X+Math.cos(ang)*radius,
-         2.45+(1.62-2.45)*k+Math.sin(k*Math.PI)*0.18,
+         2.38+(1.62-2.38)*k+Math.sin(k*Math.PI)*0.18,
          TOR_Z+Math.sin(ang)*radius*0.92);
  return 1;
 }
 let fireAmount=0;
 function updateFire(t){
+ refreshOppCastAnchor();
  fireAmount=smooth((t-9.75)/1.15);
  const absorb=smooth((t-10.18)/0.42);
  const visible=t>FIRE_T0-0.05&&t<ABSORB_T+0.08;
@@ -720,7 +742,7 @@ function updateFire(t){
   // orienta/allunga lungo la velocita istantanea (tangenziale in spirale)
   firePosAt(Math.min(ABSORB_T,t+0.045),_fp2);_fv.subVectors(_fp2,_fp);
   const speed=_fv.length();
-  const grow=(0.72+0.28*smooth((t-FIRE_T0)/0.55))*(1-absorb*0.82);
+  const grow=(0.16+0.84*smooth((t-FIRE_T0)/0.62))*(1-absorb*0.82); // nasce piccola in mano, poi si forma
   const stretch=1+clamp(speed*0.85,0,0.38)*(t>CAPTURE_T?1:0.45);
   fireGroup.scale.set(grow*stretch,grow*(1-(stretch-1)*0.55),grow*1.12);
   fireGroup.rotation.z=Math.atan2(_fv.y,_fv.x)*0.85-0.18;
@@ -1222,38 +1244,45 @@ const CINE=[ // nome, durata, spellDa, spellA
  ['carica',1.0,2.4,4.3],['formazione',0.8,4.3,7.5],['lancio',0.7,7.5,8.7],
  ['inseguimento',0.8,8.7,10.3],['scontro',1.2,10.3,13.9],['reazione',0.7,13.9,15.0],
  ['conseguenze',1.0,15.0,17.6]];
-const PHASE_LABEL={camA:'CAM A · INIZIO ROUND',toB:'CAM B · GRIMORIO',input:'CAM B · SCEGLI I SEGNI',wait:'ATTESA AVVERSARIO',reveal:'RIVELAZIONE',carica:'CARICA',formazione:'FORMAZIONE',lancio:'LANCIO',inseguimento:'INSEGUIMENTO',scontro:'SCONTRO',reazione:'REAZIONE',conseguenze:'CONSEGUENZE',done:'FINE TURNO · CAM A'};
+const PHASE_LABEL={camA:'CAMERA FISSA · INIZIO ROUND',toB:'GRIMORIO',input:'SCEGLI I SEGNI',wait:'ATTESA AVVERSARIO',reveal:'RIVELAZIONE',carica:'CARICA',formazione:'FORMAZIONE',lancio:'LANCIO',inseguimento:'PALLA CATTURATA',scontro:'SCONTRO',reazione:'REAZIONE',conseguenze:'CONSEGUENZE',done:'FINE TURNO'};
 let regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};
-function setBars(mE,oE,oG,oV){$('mEnergia').style.width=mE+'%';$('oEnergia').style.width=oE+'%';$('oGuardia').style.width=oG+'%';$('oVita').style.width=oV+'%'}
+function setBar(id,v){v=Math.round(v);$(id).style.width=v+'%';const n=$(id+'Num');if(n)n.textContent=v}
+function setBars(mE,oE,oG,oV){setBar('mEnergia',mE);setBar('oEnergia',oE);setBar('oGuardia',oG);setBar('oVita',oV)}
 function resetRegia(){regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};signStep=0;
  document.querySelectorAll('.sign').forEach(b=>b.classList.remove('ok','bad'));
  petals.forEach(pt=>pt.classList.remove('lit'));flower.classList.remove('bloom','pulse');
  $('spellName').textContent='';$('inkLine').style.opacity=0;
  $('book').className='';$('split').className='';document.body.classList.remove('cine');
  $('choose').style.display='block';$('choose').textContent='✦ Scegli i segni';$('skip').style.display='none';
- setBars(100,100,100,100);$('mVita').style.width='100%';$('mGuardia').style.width='100%'}
+ setBars(100,100,100,100);setBar('mVita',100);setBar('mGuardia',100);$('outcome').style.display='none';$('hint').textContent='Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice'}
 function setState(st){regia.state=st;regia.t=0;$('phase').textContent=PHASE_LABEL[st]||st;
  $('book').className=(st==='input'||st==='toB')?'open':(st==='wait'?'open waiting':'');
  $('split').className=st==='reveal'?'open':'';
- document.body.classList.toggle('cine',['reveal','carica','formazione','lancio','inseguimento','scontro','reazione','conseguenze'].includes(st));
+ document.body.classList.remove('cine'); // niente letterbox: arena e HUD restano interi
  $('choose').style.display=(st==='camA'||st==='done')?'block':'none';
  if(st==='done')$('choose').textContent='↻ Nuovo turno';
- $('skip').style.display=CINE.some(c=>c[0]===st)?'block':'none';
+ $('skip').style.display=CINE.some(c=>c[0]===st)?'block':'none';$('replay').style.display=(st==='camA'||st==='done')?'block':'none';
+ if(st==='done'){setBars(55,70,55,88);$('outcome').innerHTML='Tornado assorbe Palla di Fuoco · Rivale: Guardia −45 · Vita −12';$('outcome').style.display='block'}
  if(st==='wait'){flower.classList.add('pulse')}
  if(st==='scontro')regia.flashDone=false;}
 $('choose').onclick=()=>{if(regia.state==='done'){resetArena();resetRegia();setState('camA');return}
  if(regia.state==='camA')setState('toB')};
 document.querySelectorAll('.target').forEach(b=>b.onclick=()=>{targetSel=b.dataset.target;
  document.querySelectorAll('.target').forEach(x=>x.classList.toggle('sel',x===b))});
-document.querySelectorAll('.sign').forEach(b=>b.onclick=()=>{
+document.querySelectorAll('.sign').forEach(b=>{const badge=document.createElement('span');badge.className='step';b.appendChild(badge);b.onclick=()=>{
  if(regia.state!=='input')return;
- if(b.dataset.sign===EXPECTED[signStep]){b.classList.add('ok');petals[signStep*3].classList.add('lit');petals[signStep*3+1].classList.add('lit');signStep++;
+ if(b.dataset.sign===EXPECTED[signStep]){badge.textContent=signStep+1;b.classList.add('ok');
+  petals[signStep*3].classList.add('lit');petals[signStep*3+1].classList.add('lit');signStep++;
   $('inkLine').style.opacity=signStep/2;
+  $('hint').textContent=signStep<2?'Segno 1 registrato · ora ◎ Vortice':'Combinazione completa';
   if(signStep>=EXPECTED.length){petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');
    $('spellName').textContent='TORNADO · '+targetSel.toUpperCase();
    setTimeout(()=>{if(regia.state==='input')setState('wait')},650)}}
- else{b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),380);
-  const lit=petals.find(pt=>pt.classList.contains('lit'));if(lit)lit.classList.remove('lit')}});
+ else{b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),420);
+  $('hint').textContent=signStep===0?'Segno non valido per questa prova · inizia con ↑ Freccia su':'Combinazione non disponibile in questa prova · sequenza azzerata';
+  if(signStep>0){signStep=0;document.querySelectorAll('.sign').forEach(x=>x.classList.remove('ok'));
+   petals.forEach(pt=>pt.classList.remove('lit'));$('inkLine').style.opacity=0;
+   setTimeout(()=>{if(regia.state==='input')$('hint').textContent='Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice'},1100)}}}});
 let skipHold=null;
 $('skip').addEventListener('pointerdown',()=>{skipHold=setTimeout(()=>{regia.speed=2.6;skipHold='held'},220)});
 $('skip').addEventListener('pointerup',()=>{if(skipHold&&skipHold!=='held'){clearTimeout(skipHold);
@@ -1262,48 +1291,36 @@ $('skip').addEventListener('pointerup',()=>{if(skipHold&&skipHold!=='held'){clea
    setBars(55,70,55,88);setState('conseguenze');regia.t=0.85}
   regia.speed=1;skipHold=null});
 let start=performance.now();$('replay').onclick=()=>{resetArena();resetRegia();setState('camA')};
-const fpsEl=$('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
+const fpsEl=$('fps');if(q.get('debug')||q.get('fps')==='1')fpsEl.style.display='block';fpsEl.onclick=()=>fpsEl.style.display='none';
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 // inquadrature regia (coordinate arena approvata: Mage +x sinistra schermo)
-const CAM={
- A:{p:new THREE.Vector3(5.85,2.40,-3.55),t:new THREE.Vector3(-1.35,1.02,0.30),fov:55},
- B:{p:new THREE.Vector3(5.05,1.92,-1.85),t:new THREE.Vector3(3.85,1.02,-0.05),fov:46},
- wait:{p:new THREE.Vector3(5.45,2.18,-2.75),t:new THREE.Vector3(1.2,1.0,0.15),fov:52},
- mageClose:{p:new THREE.Vector3(5.35,1.75,-2.35),t:new THREE.Vector3(3.68,1.25,0.38),fov:40},
- oppClose:{p:new THREE.Vector3(-5.75,1.72,-2.55),t:new THREE.Vector3(-3.98,1.22,0.38),fov:40},
- form:{p:new THREE.Vector3(0.85,0.92,-5.85),t:new THREE.Vector3(TOR_X,2.05,TOR_Z),fov:52},
- wide:{p:new THREE.Vector3(0.15,2.05,-8.85),t:new THREE.Vector3(-0.15,1.15,0.2),fov:48},
- react:{p:new THREE.Vector3(-5.95,1.85,-2.95),t:new THREE.Vector3(-3.98,1.30,0.38),fov:38}};
+// CAMERA FISSA unica, come foto Giuseppe: dietro la spalla del Mage in basso
+// a sinistra, avversaria più piccola a destra, centro arena libero. Nessun
+// taglio, tracking, orbita o shake durante tutto il turno.
+const CAM={FIXED:{p:new THREE.Vector3(6.52,2.34,-2.02),t:new THREE.Vector3(-2.45,0.94,0.26),fov:49}};
 const _cp=new THREE.Vector3(),_ct=new THREE.Vector3();
-function camLerp(a,b,k){_cp.lerpVectors(a.p,b.p,k);_ct.lerpVectors(a.t,b.t,k);camera.fov=lerp(a.fov,b.fov,k)}
-function camSet(a){_cp.copy(a.p);_ct.copy(a.t);camera.fov=a.fov}
+function camSet(){_cp.copy(CAM.FIXED.p);_ct.copy(CAM.FIXED.t);camera.fov=CAM.FIXED.fov}
 function updateRegia(dt){
  regia.t+=dt*regia.speed;const st=regia.state,k=clamp(regia.t);
- if(st==='camA'||st==='done'){camSet(CAM.A);if(st==='camA')regia.spell=1.25}
- else if(st==='toB'){camLerp(CAM.A,CAM.B,smooth(regia.t/0.8));regia.spell=1.25+smooth(regia.t/0.8)*0.5;
-  if(regia.t>=0.8)setState('input')}
- else if(st==='input'){camSet(CAM.B);regia.spell=1.75}
- else if(st==='wait'){camLerp(CAM.B,CAM.wait,smooth(regia.t/0.7));regia.spell=1.9;
+ camSet();
+ if(st==='camA'||st==='done'){if(st==='camA')regia.spell=1.25}
+ else if(st==='toB'){regia.spell=1.25+smooth(regia.t/0.45)*0.5;
+  if(regia.t>=0.45)setState('input')}
+ else if(st==='input'){regia.spell=1.75}
+ else if(st==='wait'){regia.spell=1.9;
   if(regia.t>=1.5)setState('reveal')}
- else if(st==='reveal'){camSet(CAM.wait);regia.spell=2.4;if(regia.t>=0.7)setState('carica')}
+ else if(st==='reveal'){regia.spell=2.4;if(regia.t>=0.7)setState('carica')}
  else{const seg=CINE.find(c=>c[0]===st);if(!seg){setState('done');return}
   const u=clamp(regia.t/seg[1]);
   const e=st==='scontro'?(u<.35?u*.55/.35:0.55+0.45*smooth((u-.35)/.65)):u; // slow-mo al contatto
   regia.spell=lerp(seg[2],seg[3],e);
-  if(st==='carica'){const cut=Math.floor(regia.t/0.25)%2;camSet(cut?CAM.oppClose:CAM.mageClose);
-   setBars(lerp(100,55,u),lerp(100,70,u),100,100)}
-  else if(st==='formazione')camLerp(CAM.mageClose,CAM.form,smooth(u));
-  else if(st==='lancio')camLerp(CAM.form,CAM.wide,smooth(u));
-  else if(st==='inseguimento'){firePosAt(Math.min(regia.spell,ABSORB_T),_fp);
-   _cp.set(_fp.x+2.35,_fp.y+0.45,_fp.z-3.35);_ct.copy(_fp);camera.fov=46}
-  else if(st==='scontro'){const ang=lerp(-0.5,0.42,smooth(u));
-   _cp.set(TOR_X+Math.sin(ang)*6.1,2.15,TOR_Z-Math.cos(ang)*6.1);_ct.set(TOR_X,1.75,TOR_Z);camera.fov=48;
-   if(!regia.flashDone&&u>0.06){regia.flashDone=true;$('flash').style.transition='none';$('flash').style.opacity=.85;
+  if(st==='carica')setBars(lerp(100,55,u),lerp(100,70,u),100,100);
+  else if(st==='scontro'){
+   if(!regia.flashDone&&u>0.06){regia.flashDone=true;$('flash').style.transition='none';$('flash').style.opacity=.34;
     requestAnimationFrame(()=>{$('flash').style.transition='opacity .45s';$('flash').style.opacity=0})}
-   const sh=(1-u)*0.055;_cp.x+=(Math.random()-.5)*sh;_cp.y+=(Math.random()-.5)*sh;
    setBars(55,70,lerp(100,55,smooth(u)),100)}
-  else if(st==='reazione'){camSet(CAM.react);setBars(55,70,55,lerp(100,88,smooth(u)))}
-  else if(st==='conseguenze'){camLerp(CAM.wide,CAM.A,smooth(u));setBars(55,70,55,88)}
+  else if(st==='reazione')setBars(55,70,55,lerp(100,88,smooth(u)));
+  else if(st==='conseguenze')setBars(55,70,55,88);
   if(regia.t>=seg[1]){const idx=CINE.indexOf(seg);
    if(idx<CINE.length-1)setState(CINE[idx+1][0]);else setState('done')}}
  camera.position.copy(_cp);camera.lookAt(_ct);camera.updateProjectionMatrix();
@@ -1311,7 +1328,7 @@ function updateRegia(dt){
 }
 // screenshot deterministici: ?regia=camA|input|wait|reveal|carica|formazione|lancio|inseguimento|scontro|reazione|conseguenze
 const regiaParam=q.get('regia');
-if(regiaParam){if(regiaParam==='input'){signStep=1;document.querySelector('[data-sign="su"]').classList.add('ok');
+if(regiaParam){if(regiaParam==='input'){signStep=1;const sb=document.querySelector('[data-sign="su"]');sb.classList.add('ok');sb.querySelector('.step').textContent='1';$('hint').textContent='Segno 1 registrato · ora ◎ Vortice';
    petals[0].classList.add('lit');petals[1].classList.add('lit')}
   if(['wait','reveal'].includes(regiaParam)||CINE.some(c=>c[0]===regiaParam)){
    signStep=2;petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');$('spellName').textContent='TORNADO · NEMICO'}
