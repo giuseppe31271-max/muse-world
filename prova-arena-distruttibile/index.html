@@ -1,6 +1,89 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Arena circolare</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2340;font-family:system-ui;color:#fff}#c{width:100%;height:100%;display:block}#hud{position:fixed;left:12px;top:10px;text-shadow:0 2px 8px #000;font-weight:700;letter-spacing:.04em}#fps{position:fixed;right:8px;top:8px;background:#0007;padding:4px 8px;border-radius:999px;font-size:11px;border:0;color:#fff;cursor:pointer}#replay{position:fixed;right:12px;bottom:12px;border:0;border-radius:999px;padding:11px 18px;background:#f3e6cf;color:#263b7a;font-weight:800}#rotate{display:none;position:fixed;inset:auto 12px 64px 12px;text-align:center;background:#000a;padding:12px;border-radius:14px}@media(orientation:portrait){#rotate{display:block}}</style></head>
-<body><canvas id="c"></canvas><button id="fps" title="Nascondi FPS">caricamento…</button><div id="rotate">Ruota il telefono in orizzontale</div><button id="replay">Rivincita</button>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2340;font-family:system-ui;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none}#c{width:100%;height:100%;display:block}
+#fps{position:fixed;right:8px;top:8px;background:#0007;padding:4px 8px;border-radius:999px;font-size:11px;border:0;color:#fff;cursor:pointer;z-index:40}
+#replay{position:fixed;right:12px;bottom:12px;border:0;border-radius:999px;padding:11px 18px;background:#f3e6cf;color:#263b7a;font-weight:800;z-index:40}
+#rotate{display:none;position:fixed;inset:auto 12px 64px 12px;text-align:center;background:#000a;padding:12px;border-radius:14px;z-index:50}@media(orientation:portrait){#rotate{display:block}}
+.hud{position:fixed;top:10px;width:min(30vw,300px);z-index:30;text-shadow:0 2px 6px #000;pointer-events:none}
+#hudL{left:12px}#hudR{right:12px;text-align:right}
+.hud .who{font-weight:900;letter-spacing:.06em;font-size:13px;margin-bottom:4px}
+.bar{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10px;font-weight:800}
+#hudR .bar{flex-direction:row-reverse}
+.bar .lab{width:52px}#hudR .lab{text-align:left}#hudL .lab{text-align:right}
+.track{flex:1;height:9px;background:#0009;border:1px solid #fff8;border-radius:99px;overflow:hidden}
+.fill{height:100%;border-radius:99px;transition:width .35s}
+#hudR .fill{margin-left:auto}
+.vita{background:linear-gradient(90deg,#ff5a3c,#ffb03c)}.guardia{background:linear-gradient(90deg,#3cc8ff,#9be7ff)}.energia{background:linear-gradient(90deg,#8b3dff,#ff7ad9)}
+#phase{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;background:#0008;padding:5px 14px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+#choose{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:35;border:2px solid #ffd27a;border-radius:999px;padding:13px 26px;background:linear-gradient(180deg,#263b7a,#16224d);color:#ffe9bd;font-weight:900;font-size:16px;box-shadow:0 6px 24px #000a;cursor:pointer}
+#skip{position:fixed;right:12px;bottom:64px;z-index:35;border:1px solid #fff9;border-radius:999px;padding:10px 16px;background:#000a;color:#fff;font-weight:800;display:none;cursor:pointer}
+#cineTop,#cineBot{position:fixed;left:0;right:0;height:0;background:#000;z-index:25;transition:height .45s}
+#cineTop{top:0}#cineBot{bottom:0}
+body.cine #cineTop,body.cine #cineBot{height:7vh}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:26}
+#book{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%) perspective(900px) rotateX(7deg);width:min(62vw,760px);height:min(72vh,430px);z-index:32;display:none;filter:drop-shadow(0 18px 34px #000c)}
+#book.open{display:block}
+#book .cover{position:absolute;inset:-14px -18px;background:linear-gradient(135deg,#2a3f7d,#101c42);border:3px solid #d9a441;border-radius:18px}
+#book .pages{position:absolute;inset:0;display:flex;border-radius:10px;overflow:hidden}
+.page{flex:1;background:linear-gradient(160deg,#f7e8c8,#ecd9ae);color:#3a2a18;padding:14px 16px;position:relative}
+.page.left{border-right:3px solid #b98d4f;box-shadow:inset -18px 0 24px #0003}
+.page.right{box-shadow:inset 18px 0 24px #0003;text-align:center}
+.page h3{margin:2px 0 10px;font-size:13px;letter-spacing:.14em;color:#6b4a1e}
+#signs{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sign{border:2px solid #b98d4f;background:#fff8e6;border-radius:14px;padding:10px 4px;font-weight:900;font-size:15px;color:#4a3418;cursor:pointer;min-height:52px}
+.sign:active{transform:scale(.96)}
+.sign.ok{background:#ffd27a;border-color:#ff8a1e;box-shadow:0 0 16px #ffb03c}
+.sign.bad{animation:shake .35s;background:#f3b8a0}
+@keyframes shake{25%{transform:translateX(-4px) rotate(-1deg)}75%{transform:translateX(4px) rotate(1deg)}}
+#hint{margin-top:10px;font-size:12px;font-weight:700;color:#6b4a1e}
+#targets{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+.target{border:2px solid #d9a441;background:#263b7a;color:#ffe9bd;border-radius:10px 10px 0 0;padding:7px 14px;font-weight:900;cursor:pointer}
+.target.sel{background:#e67a24;color:#fff;transform:translateY(-5px)}
+#flower{position:relative;width:170px;height:170px;margin:8px auto 2px}
+.petal{position:absolute;left:50%;top:50%;width:44px;height:74px;margin:-74px 0 0 -22px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:#d8c49a;border:2px solid #b98d4f;transform-origin:50% 100%;transition:all .4s;opacity:.55}
+.petal.lit{background:radial-gradient(circle at 50% 80%,#fff2c8,#ffb03c 65%,#ff7a16);box-shadow:0 0 22px #ffb03c;opacity:1}
+#flowerCore{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#8a6a34;border:3px solid #d9a441;transition:all .4s}
+#flower.bloom #flowerCore{background:radial-gradient(circle,#fff8dc,#ffd27a);box-shadow:0 0 34px #ffd27a}
+#flower.pulse{animation:pulse 1s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+#spellName{font-size:21px;font-weight:900;letter-spacing:.1em;color:#263b7a;min-height:26px}
+#inkLine{height:4px;margin:8px 18px;border-radius:99px;background:linear-gradient(90deg,transparent,#ff8a1e,transparent);opacity:0;transition:opacity .4s}
+#book.waiting .sign{visibility:hidden}
+#book.waiting #hint{visibility:hidden}
+#waitMsg{display:none;font-weight:900;color:#6b4a1e;margin-top:8px}
+#book.waiting #waitMsg{display:block}
+#split{position:fixed;inset:0;z-index:28;display:none}
+#split.open{display:flex}
+.half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(180deg,#0006,#0002 45%,#0007)}
+.half.l{border-right:3px solid #ffd27a}.half.r{border-left:3px solid #c99aff}
+.eye{width:86px;height:38px;opacity:.92;border-radius:50%;background:radial-gradient(circle at 50% 50%,#1a1208 0 16px,#d98a1f 17px 30px,#fff4e0 31px);border:3px solid #0009;box-shadow:0 0 26px #ffb03c88}
+.half.r .eye{background:radial-gradient(circle at 50% 50%,#12081f 0 16px,#9b4dff 17px 30px,#f2e8ff 31px);box-shadow:0 0 26px #9b4dff88}
+.splitName{font-size:clamp(20px,4.5vw,40px);font-weight:900;letter-spacing:.12em;text-shadow:0 3px 14px #000}
+.half.l .splitName{color:#ffd27a}.half.r .splitName{color:#d9b8ff}
+.splitSub{font-weight:800;letter-spacing:.2em;font-size:12px}
+</style></head>
+<body><canvas id="c"></canvas><button id="fps" title="Nascondi FPS">caricamento…</button>
+<div class="hud" id="hudL"><div class="who">APPRENDISTA</div>
+<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="mVita" style="width:100%"></div></div></div>
+<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="mGuardia" style="width:100%"></div></div></div>
+<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="mEnergia" style="width:100%"></div></div></div></div>
+<div class="hud" id="hudR"><div class="who">RIVALE DEL VESPRO</div>
+<div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="oVita" style="width:100%"></div></div></div>
+<div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="oGuardia" style="width:100%"></div></div></div>
+<div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="oEnergia" style="width:100%"></div></div></div></div>
+<div id="phase">CAM A · INIZIO ROUND</div>
+<div id="cineTop"></div><div id="cineBot"></div><div id="flash"></div>
+<div id="book"><div class="cover"></div>
+<div id="targets"><button class="target sel" data-target="nemico">NEMICO</button><button class="target" data-target="centro">CENTRO</button><button class="target" data-target="se">SÉ STESSO</button></div>
+<div class="pages"><div class="page left"><h3>SEGNI</h3><div id="signs">
+<button class="sign" data-sign="cerchio">○ Cerchio</button><button class="sign" data-sign="su">↑ Freccia su</button>
+<button class="sign" data-sign="avanti">→ Freccia avanti</button><button class="sign" data-sign="acqua">≈ Acqua</button>
+<button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button></div>
+<div id="hint">Prova regia — Tornado: ↑ Freccia su → ◎ Vortice</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
+<div class="page right"><h3>GRIMORIO</h3><div id="flower"><div id="flowerCore"></div></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
+<div id="split"><div class="half l"><div class="splitSub">APPRENDISTA</div><div class="eye"></div><div class="splitName">TORNADO</div></div>
+<div class="half r"><div class="splitSub">RIVALE DEL VESPRO</div><div class="eye"></div><div class="splitName">PALLA DI FUOCO</div></div></div>
+<button id="choose">✦ Scegli i segni</button><button id="skip">Salta ▸▸ · tieni premuto = accelera</button>
+<div id="rotate">Ruota il telefono in orizzontale</div><button id="replay">Rivincita</button>
 <script src="three.min.js"></script><script src="assets/GLTFLoader.js"></script>
 <script>
 const q=new URLSearchParams(location.search), fixedT=q.has('t')?parseFloat(q.get('t')):null;
@@ -1127,26 +1210,137 @@ function updateArena(t){
 }
 let arenaAcc=0;
 
-let start=performance.now();document.getElementById('replay').onclick=()=>{resetArena();start=performance.now()};const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
+
+// ===== REGIA GIUSEPPE (20 dic 2026): CAM A casa / CAM B grimorio / montaggio =====
+// Pezzi approvati invariati: cambia solo camera, HUD e tempo di riproduzione
+// della sequenza magie approvata (rimappata in 6,5 s di esecuzione).
+const $=id=>document.getElementById(id);
+const flower=$('flower');for(let i=0;i<6;i++){const pt=document.createElement('div');pt.className='petal';pt.style.transform=`rotate(${i*60}deg)`;flower.insertBefore(pt,$('flowerCore'))}
+const petals=[...document.querySelectorAll('.petal')];
+const EXPECTED=['su','vortice'];let signStep=0,targetSel='nemico';
+const CINE=[ // nome, durata, spellDa, spellA
+ ['carica',1.0,2.4,4.3],['formazione',0.8,4.3,7.5],['lancio',0.7,7.5,8.7],
+ ['inseguimento',0.8,8.7,10.3],['scontro',1.2,10.3,13.9],['reazione',0.7,13.9,15.0],
+ ['conseguenze',1.0,15.0,17.6]];
+const PHASE_LABEL={camA:'CAM A · INIZIO ROUND',toB:'CAM B · GRIMORIO',input:'CAM B · SCEGLI I SEGNI',wait:'ATTESA AVVERSARIO',reveal:'RIVELAZIONE',carica:'CARICA',formazione:'FORMAZIONE',lancio:'LANCIO',inseguimento:'INSEGUIMENTO',scontro:'SCONTRO',reazione:'REAZIONE',conseguenze:'CONSEGUENZE',done:'FINE TURNO · CAM A'};
+let regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};
+function setBars(mE,oE,oG,oV){$('mEnergia').style.width=mE+'%';$('oEnergia').style.width=oE+'%';$('oGuardia').style.width=oG+'%';$('oVita').style.width=oV+'%'}
+function resetRegia(){regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};signStep=0;
+ document.querySelectorAll('.sign').forEach(b=>b.classList.remove('ok','bad'));
+ petals.forEach(pt=>pt.classList.remove('lit'));flower.classList.remove('bloom','pulse');
+ $('spellName').textContent='';$('inkLine').style.opacity=0;
+ $('book').className='';$('split').className='';document.body.classList.remove('cine');
+ $('choose').style.display='block';$('choose').textContent='✦ Scegli i segni';$('skip').style.display='none';
+ setBars(100,100,100,100);$('mVita').style.width='100%';$('mGuardia').style.width='100%'}
+function setState(st){regia.state=st;regia.t=0;$('phase').textContent=PHASE_LABEL[st]||st;
+ $('book').className=(st==='input'||st==='toB')?'open':(st==='wait'?'open waiting':'');
+ $('split').className=st==='reveal'?'open':'';
+ document.body.classList.toggle('cine',['reveal','carica','formazione','lancio','inseguimento','scontro','reazione','conseguenze'].includes(st));
+ $('choose').style.display=(st==='camA'||st==='done')?'block':'none';
+ if(st==='done')$('choose').textContent='↻ Nuovo turno';
+ $('skip').style.display=CINE.some(c=>c[0]===st)?'block':'none';
+ if(st==='wait'){flower.classList.add('pulse')}
+ if(st==='scontro')regia.flashDone=false;}
+$('choose').onclick=()=>{if(regia.state==='done'){resetArena();resetRegia();setState('camA');return}
+ if(regia.state==='camA')setState('toB')};
+document.querySelectorAll('.target').forEach(b=>b.onclick=()=>{targetSel=b.dataset.target;
+ document.querySelectorAll('.target').forEach(x=>x.classList.toggle('sel',x===b))});
+document.querySelectorAll('.sign').forEach(b=>b.onclick=()=>{
+ if(regia.state!=='input')return;
+ if(b.dataset.sign===EXPECTED[signStep]){b.classList.add('ok');petals[signStep*3].classList.add('lit');petals[signStep*3+1].classList.add('lit');signStep++;
+  $('inkLine').style.opacity=signStep/2;
+  if(signStep>=EXPECTED.length){petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');
+   $('spellName').textContent='TORNADO · '+targetSel.toUpperCase();
+   setTimeout(()=>{if(regia.state==='input')setState('wait')},650)}}
+ else{b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),380);
+  const lit=petals.find(pt=>pt.classList.contains('lit'));if(lit)lit.classList.remove('lit')}});
+let skipHold=null;
+$('skip').addEventListener('pointerdown',()=>{skipHold=setTimeout(()=>{regia.speed=2.6;skipHold='held'},220)});
+$('skip').addEventListener('pointerup',()=>{if(skipHold&&skipHold!=='held'){clearTimeout(skipHold);
+   // salta: avanza fisica a passi per non perdere distruzione/conseguenze
+   let guard=0;while(regia.spell<17.55&&guard++<420){regia.spell=Math.min(17.6,regia.spell+0.045);physReady&&physStep(regia.spell)}
+   setBars(55,70,55,88);setState('conseguenze');regia.t=0.85}
+  regia.speed=1;skipHold=null});
+let start=performance.now();$('replay').onclick=()=>{resetArena();resetRegia();setState('camA')};
+const fpsEl=$('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now();
-const camA=new THREE.Vector3(0.72,2.42,-8.30),camB=new THREE.Vector3(0.62,2.28,-7.95),tarA=new THREE.Vector3(-0.15,0.92,0.32),tarB=new THREE.Vector3(-0.15,0.90,0.30),ct=new THREE.Vector3();
+// inquadrature regia (coordinate arena approvata: Mage +x sinistra schermo)
+const CAM={
+ A:{p:new THREE.Vector3(5.85,2.40,-3.55),t:new THREE.Vector3(-1.35,1.02,0.30),fov:55},
+ B:{p:new THREE.Vector3(5.05,1.92,-1.85),t:new THREE.Vector3(3.85,1.02,-0.05),fov:46},
+ wait:{p:new THREE.Vector3(5.45,2.18,-2.75),t:new THREE.Vector3(1.2,1.0,0.15),fov:52},
+ mageClose:{p:new THREE.Vector3(5.35,1.75,-2.35),t:new THREE.Vector3(3.68,1.25,0.38),fov:40},
+ oppClose:{p:new THREE.Vector3(-5.75,1.72,-2.55),t:new THREE.Vector3(-3.98,1.22,0.38),fov:40},
+ form:{p:new THREE.Vector3(0.85,0.92,-5.85),t:new THREE.Vector3(TOR_X,2.05,TOR_Z),fov:52},
+ wide:{p:new THREE.Vector3(0.15,2.05,-8.85),t:new THREE.Vector3(-0.15,1.15,0.2),fov:48},
+ react:{p:new THREE.Vector3(-5.95,1.85,-2.95),t:new THREE.Vector3(-3.98,1.30,0.38),fov:38}};
+const _cp=new THREE.Vector3(),_ct=new THREE.Vector3();
+function camLerp(a,b,k){_cp.lerpVectors(a.p,b.p,k);_ct.lerpVectors(a.t,b.t,k);camera.fov=lerp(a.fov,b.fov,k)}
+function camSet(a){_cp.copy(a.p);_ct.copy(a.t);camera.fov=a.fov}
+function updateRegia(dt){
+ regia.t+=dt*regia.speed;const st=regia.state,k=clamp(regia.t);
+ if(st==='camA'||st==='done'){camSet(CAM.A);if(st==='camA')regia.spell=1.25}
+ else if(st==='toB'){camLerp(CAM.A,CAM.B,smooth(regia.t/0.8));regia.spell=1.25+smooth(regia.t/0.8)*0.5;
+  if(regia.t>=0.8)setState('input')}
+ else if(st==='input'){camSet(CAM.B);regia.spell=1.75}
+ else if(st==='wait'){camLerp(CAM.B,CAM.wait,smooth(regia.t/0.7));regia.spell=1.9;
+  if(regia.t>=1.5)setState('reveal')}
+ else if(st==='reveal'){camSet(CAM.wait);regia.spell=2.4;if(regia.t>=0.7)setState('carica')}
+ else{const seg=CINE.find(c=>c[0]===st);if(!seg){setState('done');return}
+  const u=clamp(regia.t/seg[1]);
+  const e=st==='scontro'?(u<.35?u*.55/.35:0.55+0.45*smooth((u-.35)/.65)):u; // slow-mo al contatto
+  regia.spell=lerp(seg[2],seg[3],e);
+  if(st==='carica'){const cut=Math.floor(regia.t/0.25)%2;camSet(cut?CAM.oppClose:CAM.mageClose);
+   setBars(lerp(100,55,u),lerp(100,70,u),100,100)}
+  else if(st==='formazione')camLerp(CAM.mageClose,CAM.form,smooth(u));
+  else if(st==='lancio')camLerp(CAM.form,CAM.wide,smooth(u));
+  else if(st==='inseguimento'){firePosAt(Math.min(regia.spell,ABSORB_T),_fp);
+   _cp.set(_fp.x+2.35,_fp.y+0.45,_fp.z-3.35);_ct.copy(_fp);camera.fov=46}
+  else if(st==='scontro'){const ang=lerp(-0.5,0.42,smooth(u));
+   _cp.set(TOR_X+Math.sin(ang)*6.1,2.15,TOR_Z-Math.cos(ang)*6.1);_ct.set(TOR_X,1.75,TOR_Z);camera.fov=48;
+   if(!regia.flashDone&&u>0.06){regia.flashDone=true;$('flash').style.transition='none';$('flash').style.opacity=.85;
+    requestAnimationFrame(()=>{$('flash').style.transition='opacity .45s';$('flash').style.opacity=0})}
+   const sh=(1-u)*0.055;_cp.x+=(Math.random()-.5)*sh;_cp.y+=(Math.random()-.5)*sh;
+   setBars(55,70,lerp(100,55,smooth(u)),100)}
+  else if(st==='reazione'){camSet(CAM.react);setBars(55,70,55,lerp(100,88,smooth(u)))}
+  else if(st==='conseguenze'){camLerp(CAM.wide,CAM.A,smooth(u));setBars(55,70,55,88)}
+  if(regia.t>=seg[1]){const idx=CINE.indexOf(seg);
+   if(idx<CINE.length-1)setState(CINE[idx+1][0]);else setState('done')}}
+ camera.position.copy(_cp);camera.lookAt(_ct);camera.updateProjectionMatrix();
+ window.__regia={state:regia.state,t:+regia.t.toFixed(2),spell:+regia.spell.toFixed(2),target:targetSel,signStep};
+}
+// screenshot deterministici: ?regia=camA|input|wait|reveal|carica|formazione|lancio|inseguimento|scontro|reazione|conseguenze
+const regiaParam=q.get('regia');
+if(regiaParam){if(regiaParam==='input'){signStep=1;document.querySelector('[data-sign="su"]').classList.add('ok');
+   petals[0].classList.add('lit');petals[1].classList.add('lit')}
+  if(['wait','reveal'].includes(regiaParam)||CINE.some(c=>c[0]===regiaParam)){
+   signStep=2;petals.forEach(pt=>pt.classList.add('lit'));flower.classList.add('bloom');$('spellName').textContent='TORNADO · NEMICO'}
+  setState(regiaParam);regia.t=regiaParam==='scontro'?0.55:0.45;
+  const seg=CINE.find(c=>c[0]===regiaParam);if(seg)regia.spell=lerp(seg[2],seg[3],clamp(regia.t/seg[1]));}
+let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now(),lastFrameMs=performance.now();
 function frame(){
- requestAnimationFrame(frame);const nowMs=performance.now();let t=window.__fixedT!==undefined?window.__fixedT:(fixedT!==null?fixedT:Math.min(19.8,(nowMs-start)/1000));const now=t;
+ requestAnimationFrame(frame);const nowMs=performance.now();
+ const dt=Math.min(.05,(nowMs-lastFrameMs)/1000);lastFrameMs=nowMs;
+ const now=nowMs/1000; // respiro vivo anche a spell fermo (CAM A/input)
+ let t;
+ if(fixedT!==null&&!regiaParam){t=fixedT;
+   const ck=smooth(t/5.6);camera.position.lerpVectors(new THREE.Vector3(0.72,2.42,-8.30),new THREE.Vector3(0.62,2.28,-7.95),ck);
+   camera.lookAt(-0.15,0.92,0.32);camera.fov=43;camera.updateProjectionMatrix();
+   $('choose').style.display='none';}
+ else{updateRegia(regiaParam?0:dt);t=regia.spell}
  applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateArena(t);
  motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
- const ck=smooth(t/5.6);camera.position.lerpVectors(camA,camB,ck);camera.position.x+=Math.sin(ck*Math.PI)*.16;camera.position.y+=Math.sin(now*.8)*.012;
- ct.lerpVectors(tarA,tarB,ck);
  const view=q.get('view');
- if(view==='front'){camera.position.set(0,1.22,-2.55);ct.set(0,1.08,0)}
- else if(view==='side'){camera.position.set(-2.65,1.18,-.15);ct.set(0,1.02,-.12)}
- else if(view==='top'){camera.position.set(0,3.35,-.72);ct.set(0,.92,-.10)}
- camera.lookAt(ct);renderer.render(scene,camera);
+ if(view==='front'){camera.position.set(0,1.22,-2.55);camera.lookAt(0,1.08,0)}
+ else if(view==='side'){camera.position.set(-2.65,1.18,-.15);camera.lookAt(0,1.02,-.12)}
+ else if(view==='top'){camera.position.set(0,3.35,-.72);camera.lookAt(0,.92,-.10)}
+ renderer.render(scene,camera);
  frames++;winFrames++;
  if(nowMs-winStart>=500){const f=winFrames*1000/(nowMs-winStart);if(t>.3&&t<19.4)fpsMin=Math.min(fpsMin,f);winFrames=0;winStart=nowMs}
  if(nowMs-fpsStart>=1000){fpsAvg=frames*1000/(nowMs-fpsStart);frames=0;fpsStart=nowMs;
-  document.getElementById('fps').textContent='FPS medio '+fpsAvg.toFixed(0)+' · min '+(fpsMin===999?'—':fpsMin.toFixed(0))+' · '+t.toFixed(1)+'s'+(q.get('debug')&&window.__arena?' · corpi '+window.__arena.bodies+' giunti rotti '+window.__arena.broken+'/'+window.__arena.joints:'')}
+  fpsEl.textContent='FPS medio '+fpsAvg.toFixed(0)+' · min '+(fpsMin===999?'—':fpsMin.toFixed(0))+' · '+regia.state+' '+t.toFixed(1)+'s'+(q.get('debug')&&window.__arena?' · corpi '+window.__arena.bodies+' giunti rotti '+window.__arena.broken+'/'+window.__arena.joints:'')}
  window.__t=t;window.__fps={avg:fpsAvg,min:fpsMin===999?null:fpsMin};
 }
 frame();
+
 </script></body></html>
