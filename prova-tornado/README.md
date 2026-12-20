@@ -1,4 +1,4 @@
-# Prova Tornado — Tramonto Magico (base v4 approvata)
+# Prova Tornado — Tramonto Magico (base v4 approvata, micro-correzioni)
 
 Aprire `index.html?debug=1&quality=high` sul telefono e premere Tornado.
 La scena parte in **Tramonto** con Debug visibile; il pulsante
@@ -25,6 +25,15 @@ potenza, vibrazione leggera al picco e quasi assente in dissipazione.
 Suono di vento procedurale WebAudio senza file esterni: parte al
 Tornado, sale in formazione, forte in movimento, scende in
 dissipazione, volume moderato.
+
+Micro-correzioni Tramonto: sentiero grigio-lilla, rocce e cassa
+desaturate (legno al tramonto, non arancione neon), erba leggermente
+piu verde e leggibile senza verde neon, luce del grimorio sul terreno
+ridotta di circa il 40% in intensita e raggio, scie a spirale piu
+spesse, morbide e diffuse (niente ragnatele) con bordo caldo e ombra
+blu/viola. Inquadratura a riposo identica Giorno/Tramonto (stessa
+posizione camera e FOV 44); la variazione FOV durante la magia torna
+esattamente al valore iniziale a fine ciclo.
 
 Prestazioni: niente post-processing/bloom. Qualita Alta: 670
 particelle, 12 draw call Tornado, draw scena circa 77 e renderer
