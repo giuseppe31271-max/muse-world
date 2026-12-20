@@ -51,7 +51,7 @@ for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.047,.043,.096,28,1,tr
 const grimLight=new THREE.PointLight(0xffc37a,0,1.8);scene.add(grimLight);
 
 new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
- model=gltf.scene;model.position.set(.95,0,.18);scene.add(model);blob.position.set(.95,.01,.18);
+ model=gltf.scene;model.position.set(.95,0,.58);scene.add(model);blob.position.set(.95,.01,.58);
  model.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.name&&o.name.startsWith('HairJoint'))hairBones.push(o);
   if(o.name&&o.name.startsWith('ORV_Scarf'))scarfBones.push(o);
   if(o.name==='GuantoDestro')o.visible=false;
