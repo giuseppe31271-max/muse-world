@@ -40,15 +40,21 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 .target{border:2px solid #d9a441;background:#263b7a;color:#ffe9bd;border-radius:10px 10px 0 0;padding:7px 14px;font-weight:900;cursor:pointer}
 .target.sel{background:#e67a24;color:#fff;transform:translateY(-5px)}
 #sacredSymbol{position:relative;width:min(170px,30vh);height:min(170px,30vh);margin:4px auto 0}
-#sacredSymbol svg{display:block;width:100%;height:100%;overflow:visible}
-#sacredSymbol .ink{fill:none;stroke:#8a5a22;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#sacredSymbol::before{content:"";position:absolute;inset:-13%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,92,.46) 0,rgba(255,170,42,.28) 42%,rgba(255,128,22,.12) 63%,transparent 73%);opacity:0;transform:scale(.84);transition:opacity .55s ease,transform .55s ease;pointer-events:none}
+#sacredSymbol[data-step="1"]::before{opacity:.86;transform:scale(1)}
+#sacredSymbol[data-step="2"]::before{opacity:1;transform:scale(1.05)}
+#sacredSymbol svg{position:relative;z-index:1;display:block;width:100%;height:100%;overflow:visible}
+#sacredSymbol .ink{fill:none;stroke:#8a5a22;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke .55s ease,stroke-width .55s ease}
+#sacredSymbol .core{fill:none;stroke:#fff3b3;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .55s ease}
 #sacredSymbol .symbolCircle{opacity:.16;transition:opacity .55s ease,filter .55s ease}
 #sacredSymbol .symbolStage{opacity:0;transform-origin:100px 100px;transform:scale(.965) rotate(-1.5deg);transition:opacity .55s ease,transform .55s ease,filter .55s ease}
-#sacredSymbol[data-step="1"] .symbolCircle,#sacredSymbol[data-step="2"] .symbolCircle{opacity:.82;filter:drop-shadow(0 0 4px rgba(255,176,60,.38))}
-#sacredSymbol[data-step="1"] .symbol4,#sacredSymbol[data-step="2"] .symbol5{opacity:.92;transform:scale(1) rotate(0);filter:drop-shadow(0 0 5px rgba(255,176,60,.42))}
-#sacredSymbol.complete .symbolCircle,#sacredSymbol.complete .symbol5{filter:drop-shadow(0 0 7px rgba(255,190,80,.52))}
+#sacredSymbol[data-step="1"] .ink,#sacredSymbol[data-step="2"] .ink{stroke:#f59b00;stroke-width:4.4}
+#sacredSymbol[data-step="1"] .symbolCircle,#sacredSymbol[data-step="2"] .symbolCircle{opacity:1;filter:drop-shadow(0 0 3px rgba(255,244,170,.95)) drop-shadow(0 0 8px rgba(255,170,0,.9)) drop-shadow(0 0 18px rgba(255,115,0,.55))}
+#sacredSymbol[data-step="1"] .symbol4,#sacredSymbol[data-step="2"] .symbol5{opacity:1;transform:scale(1) rotate(0);filter:drop-shadow(0 0 3px rgba(255,244,170,.98)) drop-shadow(0 0 9px rgba(255,170,0,.95)) drop-shadow(0 0 20px rgba(255,115,0,.58))}
+#sacredSymbol[data-step="1"] .symbolCircleCore,#sacredSymbol[data-step="1"] .symbol4 .core,#sacredSymbol[data-step="2"] .symbolCircleCore,#sacredSymbol[data-step="2"] .symbol5 .core{opacity:.96;filter:drop-shadow(0 0 4px rgba(255,210,80,.95))}
+#sacredSymbol.complete .symbolCircle,#sacredSymbol.complete .symbol5{filter:drop-shadow(0 0 4px rgba(255,246,184,1)) drop-shadow(0 0 11px rgba(255,176,0,.96)) drop-shadow(0 0 24px rgba(255,115,0,.62))}
 #sacredSymbol.pulse{animation:symbolPulse 1.6s ease-in-out infinite alternate}
-@keyframes symbolPulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.018);filter:brightness(1.08)}}
+@keyframes symbolPulse{from{transform:scale(1);filter:brightness(1.04)}to{transform:scale(1.02);filter:brightness(1.16)}}
 #spellName{font-size:clamp(17px,2.4vw,23px);white-space:nowrap;font-weight:900;letter-spacing:.1em;color:#263b7a;min-height:26px}
 #inkLine{height:4px;margin:8px 18px;border-radius:99px;background:linear-gradient(90deg,transparent,#ff8a1e,transparent);opacity:0;transition:opacity .4s}
 #book.waiting .sign{visibility:hidden}
@@ -83,7 +89,7 @@ body.cine #cineTop,body.cine #cineBot{height:7vh}
 <button class="sign" data-sign="avanti">→ Freccia avanti</button><button class="sign" data-sign="acqua">≈ Acqua</button>
 <button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button></div>
 <div id="hint">Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
-<div class="page right"><h3>GRIMORIO</h3><div id="sacredSymbol" data-step="0" aria-label="Simbolo del grimorio"><svg viewBox="0 0 200 200" role="img" aria-hidden="true"><circle class="ink symbolCircle" cx="100" cy="100" r="88"/><g class="symbolStage symbol4"><rect class="ink" x="37.8" y="37.8" width="124.4" height="124.4"/></g><g class="symbolStage symbol5"><polygon class="ink" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="ink" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/></g></svg></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
+<div class="page right"><h3>GRIMORIO</h3><div id="sacredSymbol" data-step="0" aria-label="Simbolo del grimorio"><svg viewBox="0 0 200 200" role="img" aria-hidden="true"><circle class="ink symbolCircle" cx="100" cy="100" r="88"/><circle class="core symbolCircleCore" cx="100" cy="100" r="88"/><g class="symbolStage symbol4"><rect class="ink" x="37.8" y="37.8" width="124.4" height="124.4"/><rect class="core" x="37.8" y="37.8" width="124.4" height="124.4"/></g><g class="symbolStage symbol5"><polygon class="ink" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="ink" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/><polygon class="core" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="core" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/></g></svg></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
 <div id="split"><div class="half l"><div class="splitSub">APPRENDISTA</div><div class="eye"></div><div class="splitName">TORNADO</div></div>
 <div class="half r"><div class="splitSub">RIVALE DEL VESPRO</div><div class="eye"></div><div class="splitName">PALLA DI FUOCO</div></div></div>
 <button id="choose">✦ Scegli i segni</button><button id="skip">Salta ▸▸ · tieni premuto = accelera</button>
