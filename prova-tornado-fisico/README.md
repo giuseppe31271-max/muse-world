@@ -7,13 +7,14 @@ localmente in `assets/rapier.es.js`). Nessuna traiettoria programmata per
 casse, barili o assi: se un barile colpisce la Bolla, è perché il campo di
 vento ce l'ha portato e l'urto è un contatto Rapier.
 
-## Corpi rigidi: 218 dinamici + statici
+## Corpi rigidi v2: 136 dinamici + statici
 
-- 12 casse intere, 5 casse composte di assi (30 corpi), 14 barili cilindri,
-  18 assi + 6 travi, 22 tegole, 20 pietre, 12 parti di fontana (bordo
-  giuntato ad anello + frammenti), bancarella 16 corpi, torretta
-  legno-pietra 22 corpi, 8 segmenti di recinto (32 corpi), 7 sacchi, 7 vasi.
-- **148 giunti fissi rompibili** (casse composte, fontana, bancarella,
+- 10 casse intere grandi, 3 casse composte di assi (18 corpi), 10 barili
+  grandi, 7 assi + 3 travi in pile ordinate, 8 tegole grandi in pile,
+  8 pietre grandi in fila, 10 parti di fontana, bancarella 16 corpi,
+  torretta legno-pietra 22 corpi, 4 segmenti di recinto (16 corpi),
+  4 sacchi e 4 vasi grandi. Piazza ordinata prima, distrutta dopo.
+- **108 giunti fissi rompibili** (casse composte, fontana, bancarella,
   torretta, recinti): ogni passo si stima il carico (differenza di
   accelerazione del vento × massa ridotta + separazione ancore + velocità
   relativa) e il giunto viene rimosso oltre soglia; gli urti forti
@@ -35,7 +36,7 @@ Passo fisico fisso 1/60 s con accumulatore.
 
 ## Bolla fisica
 
-La Bolla avversaria è un **corpo dinamico** con collider sfera (r=1,45),
+La Bolla avversaria è un **corpo dinamico** con collider sfera (r=1,58),
 gravità 0 e molla PD verso l'avversario (l'ancora si sposta verso il
 vortice con la forza del Tornado): gli urti la deformano nello shader
 (direzione e intensità dal contatto vero), la spingono e l'avversario la
@@ -50,7 +51,7 @@ primo urto forte di barile.
 Sequenza ~6,7 s **Guarda/Rivedi**, telefono in orizzontale, camera bassa e
 vicina (Mage grande a sinistra con braccio alzato, grimorio, mantello e
 cappello nel vento; avversario in Bolla trasparente a destra). Imbuto
-shader a 5 strati, 6 nastri a spirale chiari/scuri larghi e leggibili,
+shader a 5 strati, 8 nastri a spirale chiari/scuri larghi e leggibili,
 anelli runici, polvere alla base. Particelle decorative **1260 in Alta**
 (1150 GPU grandi: polvere morbida, foglie, pagine, gocce fontana, strisce
 di vento allungate; +110 istanziate foglie/pagine; niente puntini).
