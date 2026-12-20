@@ -1,0 +1,392 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ORVATHIA — Tornado</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2340;font-family:system-ui;color:#fff}#c{width:100%;height:100%;display:block}#hud{position:fixed;left:12px;top:10px;text-shadow:0 2px 8px #000;font-weight:700;letter-spacing:.04em}#fps{position:fixed;right:8px;top:8px;background:#0007;padding:4px 8px;border-radius:999px;font-size:11px;border:0;color:#fff;cursor:pointer}#replay{position:fixed;right:12px;bottom:12px;border:0;border-radius:999px;padding:11px 18px;background:#f3e6cf;color:#263b7a;font-weight:800}#rotate{display:none;position:fixed;inset:auto 12px 64px 12px;text-align:center;background:#000a;padding:12px;border-radius:14px}@media(orientation:portrait){#rotate{display:block}}</style></head>
+<body><canvas id="c"></canvas><button id="fps" title="Nascondi FPS">caricamento…</button><div id="rotate">Ruota il telefono in orizzontale</div><button id="replay">Rivedi</button>
+<script src="three.min.js"></script><script src="assets/GLTFLoader.js"></script>
+<script>
+const q=new URLSearchParams(location.search), fixedT=q.has('t')?parseFloat(q.get('t')):null;
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x8a5a68,7,16);
+const camera=new THREE.PerspectiveCamera(42,1,.1,50);
+// sunset sky dome
+const skyC=document.createElement('canvas');skyC.width=16;skyC.height=512;const sg=skyC.getContext('2d');const gr=sg.createLinearGradient(0,0,0,512);
+gr.addColorStop(0,'#35406e');gr.addColorStop(.38,'#7d5a83');gr.addColorStop(.62,'#e8835a');gr.addColorStop(.78,'#ffc37a');gr.addColorStop(1,'#5b4058');sg.fillStyle=gr;sg.fillRect(0,0,16,512);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(24,32,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(skyC),side:THREE.BackSide,fog:false}));scene.add(sky);
+// sun glow sprite
+function glowTex(inner='rgba(255,240,200,1)',outer='rgba(255,140,40,0)'){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,inner);g.addColorStop(.35,'rgba(255,190,90,.75)');g.addColorStop(1,outer);x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
+const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,depthWrite:false,fog:false}));sun.position.set(-5,2.2,7);sun.scale.set(4.2,4.2,1);sun.material.opacity=.32;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffd9b0,0x35406e,.42));
+const key=new THREE.DirectionalLight(0xffb877,1.05);key.position.set(-3,4.5,3.5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=3;key.shadow.camera.bottom=-1;scene.add(key);
+const fill=new THREE.DirectionalLight(0xffe2c4,.85);fill.position.set(1.5,2.2,-4);scene.add(fill);
+// simple arena floor
+const floor=new THREE.Mesh(new THREE.CircleGeometry(7.5,64),new THREE.MeshStandardMaterial({color:0x6b5a63,roughness:.95}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.55,1.62,64),new THREE.MeshBasicMaterial({color:0xd9a441,transparent:true,opacity:.55,side:THREE.DoubleSide}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.006;scene.add(ring);
+const ring2=ring.clone();ring2.scale.set(.62,.62,1);ring2.material=ring.material.clone();ring2.material.opacity=.35;scene.add(ring2);
+// contact shadow blob
+const blob=new THREE.Mesh(new THREE.CircleGeometry(.62,32),new THREE.MeshBasicMaterial({map:glowTex('rgba(0,0,0,.55)','rgba(0,0,0,0)'),transparent:true,depthWrite:false}));
+blob.rotation.x=-Math.PI/2;blob.position.y=.01;blob.scale.set(1.25,.72,1);scene.add(blob);
+// drifting embers/leaves
+const pGeo=new THREE.BufferGeometry(),pn=260,pPos=new Float32Array(pn*3);
+for(let i=0;i<pn;i++){pPos[i*3]=(Math.random()-.5)*7;pPos[i*3+1]=Math.random()*3;pPos[i*3+2]=(Math.random()-.5)*5}
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:.018,transparent:true,opacity:.75,depthWrite:false}));scene.add(motes);
+
+let model,bones={},poseData,grim,bookmark,pageMats=[],faceMeshes=[],hairBones=[],scarfBones=[];
+const signGroup=new THREE.Group();scene.add(signGroup);const signs=[];
+function runeTexture(kind){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');for(const pass of [0,1]){x.strokeStyle=pass?'#ffd27a':'rgba(58,24,8,.92)';x.fillStyle=x.strokeStyle;x.shadowColor=pass?'#ff8a1e':'rgba(0,0,0,0)';x.shadowBlur=pass?13:0;x.lineWidth=pass?13:25;x.lineCap='round';x.lineJoin='round';
+ x.beginPath();
+ if(kind===0){ // diamante con punto: segno 1
+  x.moveTo(128,34);x.lineTo(196,128);x.lineTo(128,222);x.lineTo(60,128);x.closePath();x.stroke();
+  x.beginPath();x.arc(128,128,17,0,Math.PI*2);x.fill();
+ }else if(kind===1){ // freccia su: segno 2
+  x.moveTo(128,226);x.lineTo(128,58);x.moveTo(58,126);x.lineTo(128,42);x.lineTo(198,126);x.stroke();
+  x.beginPath();x.moveTo(76,226);x.lineTo(180,226);x.stroke();
+ }else{ // vortice a spirale aperta: segno 3
+  for(let i=0;i<=90;i++){const a=i/90*Math.PI*3.4,r=12+i/90*82;const px=128+r*Math.cos(a),py=128+r*Math.sin(a);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
+ }
+} return new THREE.CanvasTexture(c)}
+for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.047,.043,.096,28,1,true,-.78,1.56);const s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));signGroup.add(s);signs.push(s)}
+const grimLight=new THREE.PointLight(0xffc37a,0,1.8);scene.add(grimLight);
+
+new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
+ model=gltf.scene;model.position.set(.95,0,.58);scene.add(model);blob.position.set(.95,.01,.58);
+ model.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.name&&o.name.startsWith('HairJoint'))hairBones.push(o);
+  if(o.name&&o.name.startsWith('ORV_Scarf'))scarfBones.push(o);
+  if(o.name==='GuantoDestro')o.visible=false;
+  if(o.isMesh){o.castShadow=true;o.receiveShadow=false;if(o.morphTargetDictionary&&'ORV_Determinata'in o.morphTargetDictionary)faceMeshes.push(o);
+   if(o.name&&o.name.startsWith('GrimorioFacciaPagina')){pageMats.push(o.material);if(o.material.color)o.material.color.setHex(0xcbb894)}
+   const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(!m)return;
+    if(/HAIR/.test(m.name)&&m.name!=='CioccaArgento')m.color.setHex(0x17464a);
+    if(m.name==='CioccaArgento')m.color.setHex(0xd8dee6);
+    if(/EyeIris|FaceBrow/.test(m.name)&&m.map&&m.map.image&&!m.userData.b1){m.userData.b1=1;const img=m.map.image,c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height),t=/EyeIris/.test(m.name)?[217,138,31]:[23,70,74];for(let i=0;i<d.data.length;i+=4){const l=(d.data[i]*.299+d.data[i+1]*.587+d.data[i+2]*.114)/255,f=l<.82?.35+.65*(l/.82):1+.35*((l-.82)/.18);d.data[i]=Math.min(255,t[0]*f);d.data[i+1]=Math.min(255,t[1]*f);d.data[i+2]=Math.min(255,t[2]*f)}x.putImageData(d,0,0);const tx=new THREE.CanvasTexture(c);tx.flipY=m.map.flipY;tx.encoding=m.map.encoding;m.map=tx;m.color.setHex(0xffffff);m.needsUpdate=true}
+    if(m.name==='GrimorioCopertina'){m.color.setHex(0x2a3f7d);if(m.emissive){m.emissive.setHex(0x16224d);m.emissiveIntensity=.55}}})}});
+grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');if(grim){grim.position.set(-.06,1.14,-.52);grim.rotation.order='YXZ';grim.rotation.set(1.15,Math.PI-.45,-.55);const star=model.getObjectByName('GrimorioStellaSegnalibro');if(star)star.position.set(.02,.30,.02);grim.children.forEach(n=>{if(/Dorso|Segnalibro/.test(n.name))return;const side=Math.sign(n.position.x);if(!side)return;const a=side*0.65,cs=Math.cos(a),sn=Math.sin(a),dx=n.position.x,dz=n.position.z-0.03;n.position.x=cs*dx+sn*dz;n.position.z=0.03-sn*dx+cs*dz;n.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),a))})}
+ model.traverse(o=>{
+  if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR|Ciocca)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR|Ciocca/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
+ buildPoses();
+ window.__ready=true;start=performance.now();
+},undefined,e=>{document.getElementById('fps').textContent='errore caricamento';console.error(e)});
+
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)},lerp=(a,b,t)=>a+(b-a)*t;
+const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),qe=new THREE.Quaternion(),axis=new THREE.Vector3();
+let restPose={},neutralPose={},duelPose={};
+function rotWorldJS(name,ax,ay,az,deg){const b=bones[name];if(!b)return;model.updateMatrixWorld(true);
+ const pw=new THREE.Quaternion();b.parent.getWorldQuaternion(pw);
+ const qw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(ax,ay,az).normalize(),deg*Math.PI/180);
+ const local=pw.clone().invert().multiply(qw).multiply(pw);b.quaternion.premultiply(local);model.updateMatrixWorld(true)}
+function capturePose(){const m={};for(const n in bones)m[n]={q:bones[n].quaternion.clone(),p:bones[n].position.clone()};return m}
+function resetToRest(){for(const n in bones){bones[n].quaternion.copy(restPose[n].q);bones[n].position.copy(restPose[n].p)}model.updateMatrixWorld(true)}
+function buildPoses(){restPose=capturePose();
+ // Blender axes -> glTF: X->X, Y->Z, Z->-Y
+ const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,9],['J_Bip_L_UpperLeg',0,0,1,-9],['J_Bip_C_Head',1,0,0,0],['ORV_ScarfLong1',1,0,0,-12],['ORV_ScarfLong1',0,0,1,-8],['ORV_ScarfShort1',1,0,0,-10],['ORV_ScarfShort1',0,0,1,8]];
+ N.forEach(o=>rotWorldJS(...o));neutralPose=capturePose();resetToRest();
+ const D=[['J_Bip_R_UpperLeg',0,0,1,13],['J_Bip_L_UpperLeg',0,0,1,-13],['J_Bip_R_UpperLeg',1,0,0,-10],['J_Bip_R_LowerLeg',1,0,0,7],['J_Bip_R_Foot',1,0,0,3],['J_Bip_R_Foot',0,0,1,-7],['J_Bip_L_UpperLeg',1,0,0,7],['J_Bip_L_LowerLeg',1,0,0,-4],['J_Bip_L_Foot',1,0,0,-3],['J_Bip_L_Foot',0,0,1,7],['J_Bip_C_Spine',0,1,0,-6],['J_Bip_C_Chest',0,1,0,-9],['J_Bip_C_Chest',1,0,0,2],['J_Bip_R_UpperArm',0,1,0,78],['J_Bip_R_UpperArm',0,0,1,18],['J_Bip_R_LowerArm',0,1,0,8],['J_Bip_R_LowerArm',0,0,1,-4],['J_Bip_R_Hand',0,1,0,-10],['J_Bip_R_Hand',1,0,0,48],['J_Bip_R_Hand',0,0,1,18],['J_Bip_R_Index1',0,0,1,11],['J_Bip_R_Middle1',0,0,1,3],['J_Bip_R_Ring1',0,0,1,-5],['J_Bip_R_Little1',0,0,1,-13],['J_Bip_R_Thumb1',0,0,1,18],['J_Bip_L_UpperArm',0,0,1,68],['J_Bip_L_UpperArm',1,0,0,-18],['J_Bip_L_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,-4],['J_Bip_C_Head',1,0,0,-2],['ORV_ScarfLong1',1,0,0,-16],['ORV_ScarfLong1',0,0,1,-14],['ORV_ScarfLong2',1,0,0,4],['ORV_ScarfShort1',1,0,0,-14],['ORV_ScarfShort1',0,0,1,12],['ORV_ScarfShort2',1,0,0,4]];
+ D.forEach(o=>rotWorldJS(...o));bones['J_Bip_C_Hips'].position.y-=.030;duelPose=capturePose();resetToRest()}
+function applyPose(t,now){
+ if(!neutralPose['J_Bip_C_Hips'])return;const k=smooth((t-1.25)/1.15);
+ for(const name in bones){const a=neutralPose[name],b=duelPose[name];const bone=bones[name];
+  qa.copy(a.q).slerp(b.q,k);bone.quaternion.copy(qa);bone.position.lerpVectors(a.p,b.p,k);}
+ // breathing + living sway (additive, small)
+ const br=Math.sin(now*1.7)*.012, sway=Math.sin(now*.9)*.018;
+ const add=(name,x,y,z,s=1)=>{const b=bones[name];if(!b)return;qe.setFromEuler(new THREE.Euler(x*s,y*s,z*s));b.quaternion.multiply(qe)};
+ add('J_Bip_C_Chest',br,sway*.4,sway*.25);add('J_Bip_C_UpperChest',br*.7,0,sway*.35);
+ add('J_Bip_C_Hips',0,0,Math.sin(now*.9)*.006);
+ hairBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.6+i)*.018,0,Math.sin(now*1.25+i*1.7)*.022));b.quaternion.multiply(qe)});
+ scarfBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.35+i*1.2)*.07,Math.sin(now*.95+i)*.03,Math.sin(now*1.15+i*1.5)*.075));b.quaternion.multiply(qe)});
+ // determined expression
+ const ek=smooth((t-2.15)/.75);faceMeshes.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek*.12});
+ if(grim){const base=grim.userData.base||(grim.userData.base={p:grim.position.clone(),r:grim.rotation.clone()});
+  grim.position.set(base.p.x,base.p.y+Math.sin(now*1.45)*.014+smooth((t-2.6)/1)*.020,base.p.z);
+  grim.rotation.set(base.r.x+Math.sin(now*1.1)*.025,base.r.y+Math.sin(now*.8)*.035,base.r.z+Math.sin(now*1.3)*.02);}
+ if(bookmark)bookmark.rotation.z=0;
+ const glow=smooth((t-2.75)/1.1);pageMats.forEach(m=>{if(m.emissive){m.emissive.setHex(0xffb85c);m.emissiveIntensity=.03+glow*.11}});
+ if(grim){grim.getWorldPosition(grimLight.position);grimLight.position.z+=.18;grimLight.intensity=glow*.38}
+}
+const elbow=new THREE.Vector3(),hand=new THREE.Vector3(),tmp=new THREE.Vector3();
+function updateSigns(t,now){
+ if(!bones['J_Bip_R_LowerArm'])return;bones['J_Bip_R_LowerArm'].getWorldPosition(elbow);bones['J_Bip_R_Hand'].getWorldPosition(hand);
+ const axisV=hand.clone().sub(elbow).normalize();
+ const glow=smooth((t-2.75)/1.1);
+ signs.forEach((s,i)=>{const on=smooth((t-(2.6+i*.5))/.38);tmp.lerpVectors(elbow,hand,.34+i*.24);
+  let n=camera.position.clone().sub(tmp);n.addScaledVector(axisV,-n.dot(axisV)).normalize();
+  const x=new THREE.Vector3().crossVectors(axisV,n).normalize();
+  const m=new THREE.Matrix4().makeBasis(x,axisV,n);s.quaternion.setFromRotationMatrix(m);
+  s.position.copy(tmp);s.material.opacity=on*(.55+.45*glow)*.98});
+}
+
+// ===== TORNADO ANIME REALISTICO (prova separata, shader/particelle originali) =====
+// Fasi: nubi si accumulano -> filo quasi trasparente scende -> dust whirl a terra
+// -> touchdown -> crescita a wedge grosso -> detriti/inflow -> dissipazione.
+const TOR_X=-1.30, TOR_Z=-0.95, CLOUD_Y=4.65;
+const torGroup=new THREE.Group();torGroup.position.set(TOR_X,0,TOR_Z);scene.add(torGroup);
+const torUniforms={uTime:{value:0},uForm:{value:0},uDescend:{value:0},uGrow:{value:0},uFade:{value:0},uTouch:{value:0}};
+// --- Nube temporalesca: punti morbidi grandi, shader con rotazione mesociclonica ---
+function makeCloudPoints(n,seedBase){
+ const pos=new Float32Array(n*3),seed=new Float32Array(n*4);
+ for(let i=0;i<n;i++){const s1=seededRand(seedBase+i*1.37),s2=seededRand(seedBase+i*2.91+40),s3=seededRand(seedBase+i*4.13+80),s4=seededRand(seedBase+i*5.71+120);
+  seed.set([s1,s2,s3,s4],i*4);pos.set([0,0,0],i*3);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ g.setAttribute('aSeed',new THREE.BufferAttribute(seed,4));
+ const mat=new THREE.ShaderMaterial({uniforms:torUniforms,transparent:true,depthWrite:false,
+ vertexShader:`
+  attribute vec4 aSeed;uniform float uTime;uniform float uForm;uniform float uGrow;uniform float uFade;
+  varying float vA;varying float vShade;varying float vSeed;
+  void main(){
+   float ang0=aSeed.x*6.28318;
+   float rr=pow(aSeed.y,0.62);
+   // da veli sparsi ai bordi a disco compatto sopra il tornado
+   float radius=mix(4.6+rr*2.6,0.25+rr*3.05,uForm);
+   float spin=uTime*(0.10+0.30*(1.0-rr))*(0.35+0.65*uForm);
+   float ang=ang0+spin;
+   // wall cloud abbassata al centro, incudine piu alta ai bordi
+   float y=mix(6.3+aSeed.z*1.1,${CLOUD_Y.toFixed(2)}-0.55*(1.0-rr)*(1.0-rr)+aSeed.z*0.85-rr*0.15,uForm);
+   y+=sin(uTime*0.7+aSeed.x*40.0)*0.05;
+   vec3 p=vec3(cos(ang)*radius*1.18,y,sin(ang)*radius*0.78);
+   vec4 mv=modelViewMatrix*vec4(p,1.0);
+   float size=mix(90.0,190.0,aSeed.w)*(0.75+0.55*uForm);
+   gl_PointSize=size*(7.5/max(1.0,-mv.z));
+   vA=(0.10+0.42*uForm)*(1.0-uFade*0.55)*(0.55+0.45*aSeed.z);
+   vShade=clamp(0.25+0.75*rr+aSeed.z*0.35,0.0,1.25);
+   vSeed=aSeed.x*17.0;
+   gl_Position=projectionMatrix*mv;
+  }`,
+ fragmentShader:`
+  precision highp float;uniform float uTime;varying float vA;varying float vShade;varying float vSeed;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float fbm(vec2 p){float v=0.,a=.55;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.07+vec2(13.7,7.9);a*=.52;}return v;}
+  void main(){
+   vec2 uv=gl_PointCoord-0.5;
+   float ca=cos(vSeed),sa=sin(vSeed);uv=mat2(ca,-sa,sa,ca)*uv;
+   float d=length(uv*vec2(1.0,1.55));
+   float n=fbm(gl_PointCoord*5.0+vSeed+vec2(uTime*0.03,0.0));
+   float body=smoothstep(0.52,0.10,d+n*0.22);
+   if(body<0.004) discard;
+   vec3 dark=vec3(0.10,0.12,0.20);vec3 mid=vec3(0.24,0.27,0.38);vec3 lit=vec3(0.62,0.55,0.62);
+   vec3 col=mix(dark,mid,clamp(vShade,0.0,1.0));
+   col=mix(col,lit,smoothstep(0.75,1.2,vShade)*0.55);
+   // bordo tramonto sul lato sinistro/basso della nube
+   col+=vec3(0.85,0.38,0.16)*smoothstep(0.15,-0.45,uv.x)*smoothstep(0.3,-0.3,uv.y)*0.20;
+   gl_FragColor=vec4(col,body*vA);
+  }`});
+ const pts=new THREE.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=6;torGroup.add(pts);return pts;
+}
+function seededRand(seed){let x=Math.sin(seed*127.1)*43758.5453;return x-Math.floor(x)}
+const cloudBack=makeCloudPoints(200,11.3);
+const cloudFront=makeCloudPoints(120,71.9);cloudFront.renderOrder=16;
+// --- Funnel: superfici annidate con profilo, piega dell'asse e bande elicoidali ---
+const funnelVert=`
+uniform float uTime;uniform float uDescend;uniform float uGrow;uniform float uFade;uniform float uLayer;
+varying vec2 vUv;varying float vAng;varying float vY;varying float vFres;
+void main(){
+ vUv=uv;
+ float y01=uv.y; // 0 basso, 1 alto (geometria traslata 0..1)
+ float topY=${CLOUD_Y.toFixed(2)}-0.35;
+ float tipY=mix(topY-0.25,0.02,uDescend);
+ float y=mix(tipY,topY,pow(y01,0.92));
+ // profilo: filo sottile in discesa, poi wedge largo in basso e bocca larga in nube
+ float thin=mix(0.035,0.30,pow(y01,1.6));
+ float wedge=mix(1.00,1.82,pow(y01,1.25));
+ float radius=mix(thin,wedge,uGrow);
+ radius*= (1.0-uFade*0.55);
+ radius*= 1.0+uLayer*0.16;
+ float ang=atan(position.z,position.x);
+ // rotazione differenziale: piu veloce in basso/vicino all'asse
+ float spin=uTime*(3.4-uLayer*0.85)*(0.35+0.65*uGrow);
+ float a=ang+spin;
+ // ondulazione radiale: mai cilindro liscio
+ float wob=1.0+0.16*sin(a*3.0+y01*9.0-uTime*5.0)+0.10*sin(a*7.0-y01*14.0+uTime*7.0);
+ float r=radius*wob;
+ // asse piegato e serpeggiante, punta che cerca terra
+ float bend=(1.0-y01)*(1.0-y01);
+ float cx=sin(uTime*0.9+y01*2.2)*0.34*bend+sin(uTime*2.3)*0.10*bend;
+ float cz=cos(uTime*0.7+y01*1.8)*0.20*bend;
+ vec3 p=vec3(cx+cos(a)*r,y,cz+sin(a)*r*0.92);
+ vAng=ang;vY=y01;
+ vec3 nrm=normalize(vec3(cos(a),0.25,sin(a)));
+ vec4 wp=modelMatrix*vec4(p,1.0);
+ vec3 viewDir=normalize(cameraPosition-wp.xyz);
+ vFres=abs(dot(normalize(mat3(modelMatrix)*nrm),viewDir));
+ gl_Position=projectionMatrix*viewMatrix*wp;
+}`;
+const funnelFrag=`
+precision highp float;
+uniform float uTime;uniform float uDescend;uniform float uGrow;uniform float uFade;uniform float uLayer;uniform float uTouch;
+varying vec2 vUv;varying float vAng;varying float vY;varying float vFres;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.55;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(17.3,9.1);a*=.52;}return v;}
+void main(){
+ float t=uTime;
+ // coordinate elicoidali: bande che salgono ruotando
+ vec2 hel=vec2(vAng*1.9, vY*7.0 - t*2.1);
+ float n=fbm(hel*vec2(1.4,1.0));
+ float n2=fbm(vec2(vAng*4.2, vY*13.0 - t*3.6));
+ float bands=smoothstep(0.32,0.78,n*0.72+n2*0.45);
+ float streaks=smoothstep(0.62,0.95,sin(vAng*5.0+vY*22.0-t*9.0+n*6.0)*0.5+0.5);
+ // polvere marrone in basso, condensazione grigio-blu in alto
+ vec3 dust=vec3(0.34,0.27,0.21);vec3 mid=vec3(0.27,0.31,0.41);vec3 pale=vec3(0.56,0.60,0.70);
+ vec3 col=mix(dust,mid,smoothstep(0.02,0.42,vY));
+ col=mix(col,pale,smoothstep(0.45,1.0,vY)*0.65);
+ col=mix(col,vec3(0.16,0.18,0.26),smoothstep(0.55,0.95,bands)*0.45);
+ col+=vec3(0.9,0.45,0.2)*smoothstep(0.6,1.0,vY)*0.08; // riflesso tramonto in bocca
+ float vertical=smoothstep(0.0,0.10,vY)*smoothstep(1.0,0.86,vY);
+ float body=(0.38+0.62*bands+0.26*streaks)*mix(0.22,1.0,pow(vFres,0.65));
+ // filo quasi trasparente, poi corpo denso
+ float density=mix(0.16,1.0,uGrow);
+ float alpha=body*vertical*density*(1.0-uFade);
+ alpha*=mix(0.75,0.42,uLayer); // strati esterni piu velati
+ if(alpha<0.004) discard;
+ gl_FragColor=vec4(col,clamp(alpha,0.0,0.92));
+}`;
+function funnelLayer(layer,side,order){
+ const geo=new THREE.CylinderGeometry(1,1,1,96,72,true);geo.translate(0,0.5,0);
+ const uniforms={uTime:torUniforms.uTime,uDescend:torUniforms.uDescend,uGrow:torUniforms.uGrow,uFade:torUniforms.uFade,uTouch:torUniforms.uTouch,uLayer:{value:layer}};
+ const mat=new THREE.ShaderMaterial({uniforms,vertexShader:funnelVert,fragmentShader:funnelFrag,transparent:true,depthWrite:false,side});
+ const m=new THREE.Mesh(geo,mat);m.frustumCulled=false;m.renderOrder=order;torGroup.add(m);return m;
+}
+const funnelCore=funnelLayer(0,THREE.FrontSide,11);
+const funnelMid=funnelLayer(1,THREE.DoubleSide,12);
+const funnelOuter=funnelLayer(2,THREE.BackSide,10);
+// --- Polvere a terra: punti shader in spirale verso l'asse e in salita ---
+function makeDustPoints(n,sizeMul,seedBase,order){
+ const pos=new Float32Array(n*3),seed=new Float32Array(n*4);
+ for(let i=0;i<n;i++)seed.set([seededRand(seedBase+i*1.61),seededRand(seedBase+i*2.77+30),seededRand(seedBase+i*3.93+60),seededRand(seedBase+i*5.17+90)],i*4);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ g.setAttribute('aSeed',new THREE.BufferAttribute(seed,4));
+ const mat=new THREE.ShaderMaterial({uniforms:{uTime:torUniforms.uTime,uGrow:torUniforms.uGrow,uTouch:torUniforms.uTouch,uFade:torUniforms.uFade,uSize:{value:sizeMul}},
+ transparent:true,depthWrite:false,
+ vertexShader:`
+  attribute vec4 aSeed;uniform float uTime;uniform float uGrow;uniform float uTouch;uniform float uFade;uniform float uSize;
+  varying float vA;varying float vMix;
+  void main(){
+   float life=fract(aSeed.x+uTime*(0.16+aSeed.y*0.22)*(0.5+0.8*uGrow));
+   float ang=aSeed.x*6.28318+uTime*(2.2+3.2*uGrow)/(0.45+aSeed.y)+life*7.0;
+   float radius=mix(2.5+aSeed.y*1.6,0.30+aSeed.z*0.55,pow(life,0.72))*(0.45+0.75*uGrow);
+   float y=pow(life,1.7)*(0.5+aSeed.w*2.6*uGrow)+0.04;
+   vec3 p=vec3(cos(ang)*radius,y,sin(ang)*radius*0.92);
+   vec4 mv=modelViewMatrix*vec4(p,1.0);
+   gl_PointSize=uSize*(0.6+aSeed.w)*(7.5/max(1.0,-mv.z))*(0.7+life*1.5);
+   vA=uTouch*(1.0-uFade)*sin(life*3.14159)*0.52;
+   vMix=life;
+   gl_Position=projectionMatrix*mv;
+  }`,
+ fragmentShader:`
+  precision highp float;varying float vA;varying float vMix;
+  void main(){
+   vec2 uv=gl_PointCoord-0.5;float d=length(uv*vec2(1.0,1.5));
+   float body=smoothstep(0.5,0.08,d);
+   if(body<0.004) discard;
+   vec3 col=mix(vec3(0.46,0.37,0.29),vec3(0.55,0.55,0.60),vMix);
+   gl_FragColor=vec4(col,body*vA);
+  }`});
+ const pts=new THREE.Points(g,mat);pts.frustumCulled=false;pts.renderOrder=order;torGroup.add(pts);return pts;
+}
+const dustGround=makeDustPoints(800,26,201.7,13);
+const dustRise=makeDustPoints(450,17,301.3,14);
+// --- Detriti: schegge irregolari orbitanti (niente coriandoli) ---
+const DEBRIS_N=150;
+const debris=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
+ new THREE.MeshStandardMaterial({roughness:.9,metalness:0}),DEBRIS_N);
+debris.frustumCulled=false;debris.renderOrder=9;torGroup.add(debris);
+const debrisSeed=[];
+{const c=new THREE.Color();
+ for(let i=0;i<DEBRIS_N;i++){debrisSeed.push([seededRand(i*1.31+7),seededRand(i*2.17+21),seededRand(i*3.71+43),seededRand(i*5.03+67)]);
+  c.setHSL(0.06+debrisSeed[i][3]*0.05,0.18+debrisSeed[i][1]*0.14,0.10+debrisSeed[i][2]*0.13);
+  debris.setColorAt(i,c);}
+ debris.instanceColor.needsUpdate=true;}
+const _dm=new THREE.Matrix4(),_dq=new THREE.Quaternion(),_de=new THREE.Euler(),_dv=new THREE.Vector3(),_ds=new THREE.Vector3();
+function updateDebris(t,grow,touch,fade){
+ const vis=touch*(1-fade);
+ debris.visible=vis>0.02;
+ if(!debris.visible)return;
+ for(let i=0;i<DEBRIS_N;i++){const s=debrisSeed[i];
+  const life=(s[0]+t*(0.10+s[1]*0.13))%1;
+  const ang=s[0]*6.283+t*(2.4+3.4*grow)/(0.5+s[1])+life*8.5;
+  const radius=(1.9-life*1.25+s[2]*0.4)*(0.4+0.68*grow);
+  const y=0.08+Math.pow(life,1.6)*(0.7+s[3]*3.1*grow);
+  _dv.set(Math.cos(ang)*radius,y,Math.sin(ang)*radius*0.92);
+  _de.set(t*(2+s[1]*5)+s[0]*9,t*(3+s[2]*6),t*(1.5+s[3]*4));
+  _dq.setFromEuler(_de);
+  const sc=(0.018+s[2]*0.05)*Math.min(1,vis*2)*(0.6+grow*0.7);
+  _ds.set(sc*(1.5+s[3]*1.6),sc*0.4,sc);
+  _dm.compose(_dv,_dq,_ds);debris.setMatrixAt(i,_dm);}
+ debris.instanceMatrix.needsUpdate=true;
+}
+// --- Bande di inflow: nastri curvi che alimentano la nube ---
+const inflowUniforms={uTime:torUniforms.uTime,uForm:torUniforms.uForm,uFade:torUniforms.uFade};
+const inflowMat=new THREE.ShaderMaterial({uniforms:inflowUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`uniform float uTime;varying vec2 vUv;
+  void main(){vUv=uv;vec3 p=position;
+   float a=uTime*0.35*(0.4+uv.x);
+   float ca=cos(a),sa=sin(a);p.xz=mat2(ca,-sa,sa,ca)*p.xz;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+ fragmentShader:`precision highp float;uniform float uTime;uniform float uForm;uniform float uFade;varying vec2 vUv;
+  void main(){
+   float flow=smoothstep(0.35,0.9,sin((vUv.x*10.0-uTime*2.6)+sin(vUv.y*6.28)*1.2)*0.5+0.5);
+   float edge=smoothstep(0.0,0.35,vUv.y)*smoothstep(1.0,0.65,vUv.y)*smoothstep(0.0,0.18,vUv.x)*smoothstep(1.0,0.8,vUv.x);
+   float alpha=flow*edge*0.05*uForm*(1.0-uFade);
+   if(alpha<0.004) discard;
+   gl_FragColor=vec4(vec3(0.55,0.58,0.68),alpha);}`});
+for(let i=0;i<5;i++){
+ const pts=[];const baseAng=i/5*Math.PI*2;
+ for(let j=0;j<=24;j++){const k=j/24;const r=3.6-k*2.5;const a=baseAng+k*2.4;
+  pts.push(new THREE.Vector3(Math.cos(a)*r,4.35+k*0.75,Math.sin(a)*r*0.78));}
+ const curve=new THREE.CatmullRomCurve3(pts);
+ const geo=new THREE.TubeGeometry(curve,48,0.16,6,false);
+ const m=new THREE.Mesh(geo,inflowMat);m.frustumCulled=false;m.renderOrder=8;torGroup.add(m);
+}
+// anello di polvere/scavo a terra
+const scour=new THREE.Mesh(new THREE.CircleGeometry(1,64),
+ new THREE.MeshBasicMaterial({color:0x3d3230,transparent:true,opacity:0,depthWrite:false}));
+scour.rotation.x=-Math.PI/2;scour.position.y=0.014;scour.renderOrder=2;torGroup.add(scour);
+const torLight=new THREE.PointLight(0x8fa3c8,0,11);torLight.position.set(TOR_X,3.4,TOR_Z-1.6);scene.add(torLight);
+const skyBaseColor=sky.material.color.clone();
+function updateTornado(t){
+ const form=smooth((t-1.7)/2.6);            // nubi si accumulano
+ const descend=smooth((t-3.9)/1.9);          // filo scende
+ const touch=smooth((t-5.35)/0.55);          // dust whirl / touchdown
+ const grow=smooth((t-5.7)/2.7);             // crescita a wedge
+ const fade=smooth((t-11.0)/1.6);            // dissipazione
+ torUniforms.uTime.value=t;torUniforms.uForm.value=form;
+ torUniforms.uDescend.value=descend;torUniforms.uGrow.value=grow;
+ torUniforms.uFade.value=fade;torUniforms.uTouch.value=touch;
+ const funnelVis=descend>0.01&&fade<0.99;
+ funnelCore.visible=funnelMid.visible=funnelOuter.visible=funnelVis;
+ dustGround.visible=dustRise.visible=touch>0.01&&fade<0.99;
+ updateDebris(t,grow,touch,fade);
+ scour.scale.setScalar(0.6+touch*2.3+grow*0.8);
+ scour.material.opacity=touch*0.34*(1-fade*0.6);
+ torLight.intensity=form*0.85*(1-fade*0.5);
+ // il cielo si oscura con la tempesta, il tramonto resta ai bordi
+ const dark=1-form*0.42+fade*0.18;
+ sky.material.color.copy(skyBaseColor).multiplyScalar(dark);
+ sun.material.opacity=0.32*(1-form*0.75);
+ scene.fog.color.setHex(0x8a5a68).lerp(new THREE.Color(0x4a4a5e),form*0.75);
+}
+
+let start=performance.now();document.getElementById('replay').onclick=()=>start=performance.now();const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now();
+const camA=new THREE.Vector3(3.7,2.55,-9.8),camB=new THREE.Vector3(3.2,2.35,-9.1),tarA=new THREE.Vector3(-0.30,2.05,-0.5),tarB=new THREE.Vector3(-0.38,2.0,-0.5),ct=new THREE.Vector3();
+function frame(){
+ requestAnimationFrame(frame);const nowMs=performance.now();let t=window.__fixedT!==undefined?window.__fixedT:(fixedT!==null?fixedT:Math.min(13.2,(nowMs-start)/1000));const now=t;
+ applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);updateTornado(t);
+ motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
+ const ck=smooth(t/5.6);camera.position.lerpVectors(camA,camB,ck);camera.position.x+=Math.sin(ck*Math.PI)*.16;camera.position.y+=Math.sin(now*.8)*.012;
+ ct.lerpVectors(tarA,tarB,ck);
+ const view=q.get('view');
+ if(view==='front'){camera.position.set(0,1.22,-2.55);ct.set(0,1.08,0)}
+ else if(view==='side'){camera.position.set(-2.65,1.18,-.15);ct.set(0,1.02,-.12)}
+ else if(view==='top'){camera.position.set(0,3.35,-.72);ct.set(0,.92,-.10)}
+ camera.lookAt(ct);renderer.render(scene,camera);
+ frames++;winFrames++;
+ if(nowMs-winStart>=500){const f=winFrames*1000/(nowMs-winStart);if(t>.3&&t<12.8)fpsMin=Math.min(fpsMin,f);winFrames=0;winStart=nowMs}
+ if(nowMs-fpsStart>=1000){fpsAvg=frames*1000/(nowMs-fpsStart);frames=0;fpsStart=nowMs;
+  document.getElementById('fps').textContent='FPS medio '+fpsAvg.toFixed(0)+' · min '+(fpsMin===999?'—':fpsMin.toFixed(0))+' · '+t.toFixed(1)+'s'}
+ window.__t=t;window.__fps={avg:fpsAvg,min:fpsMin===999?null:fpsMin};
+}
+frame();
+</script></body></html>
