@@ -35,7 +35,7 @@ const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:
 
 let model,bones={},poseData,grim,bookmark,pageMats=[],faceMeshes=[],hairBones=[],scarfBones=[];
 const signGroup=new THREE.Group();scene.add(signGroup);const signs=[];
-function runeTexture(kind){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='#ffe1a0';x.fillStyle='#ffe1a0';x.lineCap='round';x.lineJoin='round';x.shadowColor='#ff8a1e';x.shadowBlur=16;x.lineWidth=17;
+function runeTexture(kind){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='#ffe1a0';x.fillStyle='#ffe1a0';x.lineCap='round';x.lineJoin='round';x.shadowColor='#ff8a1e';x.shadowBlur=22;x.lineWidth=24;
  x.beginPath();
  if(kind===0){ // diamante con punto: segno 1
   x.moveTo(128,34);x.lineTo(196,128);x.lineTo(128,222);x.lineTo(60,128);x.closePath();x.stroke();
@@ -47,7 +47,7 @@ function runeTexture(kind){const c=document.createElement('canvas');c.width=c.he
   for(let i=0;i<=90;i++){const a=i/90*Math.PI*3.4,r=12+i/90*82;const px=128+r*Math.cos(a),py=128+r*Math.sin(a);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
  }
  return new THREE.CanvasTexture(c)}
-for(let i=0;i<3;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false}));s.scale.set(.09,.09,1);signGroup.add(s);signs.push(s)}
+for(let i=0;i<3;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false}));s.scale.set(.18,.18,1);signGroup.add(s);signs.push(s)}
 const promise=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,opacity:0,depthWrite:false}));promise.scale.set(.16,.16,1);scene.add(promise);
 const promiseLight=new THREE.PointLight(0xffb85c,0,2.2);scene.add(promiseLight);
 const grimLight=new THREE.PointLight(0xffc37a,0,1.8);scene.add(grimLight);
@@ -56,9 +56,15 @@ new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
  model=gltf.scene;scene.add(model);
  model.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.name&&o.name.startsWith('HairJoint'))hairBones.push(o);
   if(o.name&&o.name.startsWith('ORV_Scarf'))scarfBones.push(o);
+  if(o.name==='GuantoDestro')o.visible=false;
   if(o.isMesh){o.castShadow=true;o.receiveShadow=false;if(o.morphTargetDictionary&&'ORV_Determinata'in o.morphTargetDictionary)faceMeshes.push(o);
-   if(o.name&&o.name.startsWith('GrimorioFacciaPagina')){pageMats.push(o.material);if(o.material.color)o.material.color.setHex(0xcbb894)}const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(!m)return;if(/HAIR/.test(m.name)&&m.name!=='CioccaArgento')m.color.setHex(0x1d5a60);if(/EyeIris/.test(m.name)){m.color.setHex(0xe08a1e);if(m.emissive){m.emissive.setHex(0x552f00);m.emissiveIntensity=.5}}if(m.name==='CioccaArgento'&&m.emissive){m.emissive.setHex(0x555f6b);m.emissiveIntensity=.35}})}});
- ['Hair001','Hairs'].forEach(n=>{const h=model.getObjectByName(n);if(h){h.position.y+=.024;h.position.z+=.012}});grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');buildPoses();
+   if(o.name&&o.name.startsWith('GrimorioFacciaPagina')){pageMats.push(o.material);if(o.material.color)o.material.color.setHex(0xcbb894)}const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(!m)return;if(/HAIR/.test(m.name)&&m.name!=='CioccaArgento')m.color.setHex(0x1d5a60);if(/EyeIris/.test(m.name)){m.map=null;m.color.setHex(0xd98a1f);m.transparent=false;m.opacity=1;if(m.emissive){m.emissive.setHex(0x9a5200);m.emissiveIntensity=.9}}if(/EyeHighlight/.test(m.name)){m.transparent=true;m.opacity=.38;m.color.setHex(0xffffff)}if(/EyeWhite/.test(m.name)){m.color.setHex(0xf3e4cf)}if(/EyeExtra/.test(m.name)){m.color.setHex(0xb96a12)}if(m.name==='CioccaArgento'){m.map=null;m.color.setHex(0xe9eff6);m.transparent=false;m.opacity=1;if(m.emissive){m.emissive.setHex(0x77879a);m.emissiveIntensity=.55}}})}});
+ ['Hair001','Hairs'].forEach(n=>{const h=model.getObjectByName(n);if(h){h.position.y+=.024;h.position.z+=.012}});grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');
+ const lockMat=new THREE.MeshBasicMaterial({color:0xd8dee6,side:THREE.DoubleSide});
+ [[.034,.192,-.114,.048,.130,-.08],[.062,.182,-.106,.026,.105,-.22]].forEach(a=>{const sh=new THREE.Shape();sh.moveTo(-a[3]/2,0);sh.quadraticCurveTo(-a[3]*.62,-a[4]*.45,0,-a[4]);sh.quadraticCurveTo(a[3]*.55,-a[4]*.42,a[3]/2,0);sh.quadraticCurveTo(0,a[4]*.10,-a[3]/2,0);const lock=new THREE.Mesh(new THREE.ShapeGeometry(sh,12),lockMat);lock.position.set(a[0],a[1],a[2]);lock.rotation.z=a[5];lock.rotation.y=-.12;bones['J_Bip_C_Head'].add(lock)});
+ const irisMat=new THREE.MeshBasicMaterial({color:0xd98a1f,side:THREE.DoubleSide}),pupilMat=new THREE.MeshBasicMaterial({color:0x2a1600,side:THREE.DoubleSide}),hiMat=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
+ [-1,1].forEach(side=>{const iris=new THREE.Mesh(new THREE.CircleGeometry(.0135,24),irisMat);iris.scale.set(.78,1.25,1);iris.position.set(side*.034,.052,-.094);iris.rotation.y=side*.10;bones['J_Bip_C_Head'].add(iris);const pupil=new THREE.Mesh(new THREE.CircleGeometry(.0055,18),pupilMat);pupil.scale.set(.75,1.3,1);pupil.position.set(side*.034-.004,.052,-.096);bones['J_Bip_C_Head'].add(pupil);const hi=new THREE.Mesh(new THREE.CircleGeometry(.0026,12),hiMat);hi.position.set(side*.034-.007,.060,-.097);bones['J_Bip_C_Head'].add(hi)});
+ buildPoses();
  window.__ready=true;start=performance.now();
 },undefined,e=>{document.getElementById('fps').textContent='errore caricamento';console.error(e)});
 
@@ -73,9 +79,9 @@ function capturePose(){const m={};for(const n in bones)m[n]={q:bones[n].quaterni
 function resetToRest(){for(const n in bones){bones[n].quaternion.copy(restPose[n].q);bones[n].position.copy(restPose[n].p)}model.updateMatrixWorld(true)}
 function buildPoses(){restPose=capturePose();
  // Blender axes -> glTF: X->X, Y->Z, Z->-Y
- const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,-10],['J_Bip_L_UpperLeg',0,0,1,10],['J_Bip_C_Head',1,0,0,0]];
+ const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,-10],['J_Bip_L_UpperLeg',0,0,1,10],['J_Bip_C_Head',1,0,0,0],['ORV_ScarfLong1',1,0,0,-34],['ORV_ScarfLong1',0,0,1,-24],['ORV_ScarfShort1',1,0,0,-30],['ORV_ScarfShort1',0,0,1,26]];
  N.forEach(o=>rotWorldJS(...o));neutralPose=capturePose();resetToRest();
- const D=[['J_Bip_R_UpperLeg',0,0,1,-9],['J_Bip_L_UpperLeg',0,0,1,9],['J_Bip_R_UpperLeg',1,0,0,-6],['J_Bip_R_LowerLeg',1,0,0,4],['J_Bip_L_UpperLeg',1,0,0,7],['J_Bip_L_LowerLeg',1,0,0,-8],['J_Bip_C_Spine',0,1,0,-3],['J_Bip_C_Chest',0,1,0,-5],['J_Bip_C_Chest',1,0,0,4],['J_Bip_R_UpperArm',0,0,1,56],['J_Bip_R_UpperArm',1,0,0,-8],['J_Bip_R_LowerArm',0,0,1,-34],['J_Bip_R_LowerArm',0,1,0,-18],['J_Bip_L_UpperArm',0,0,1,68],['J_Bip_L_UpperArm',1,0,0,-18],['J_Bip_L_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,-10],['J_Bip_C_Head',1,0,0,0]];
+ const D=[['J_Bip_R_UpperLeg',0,0,1,-9],['J_Bip_L_UpperLeg',0,0,1,9],['J_Bip_R_UpperLeg',1,0,0,-6],['J_Bip_R_LowerLeg',1,0,0,4],['J_Bip_L_UpperLeg',1,0,0,7],['J_Bip_L_LowerLeg',1,0,0,-8],['J_Bip_C_Spine',0,1,0,-7],['J_Bip_C_Chest',0,1,0,-11],['J_Bip_C_Chest',1,0,0,3],['J_Bip_R_UpperArm',0,0,1,62],['J_Bip_R_UpperArm',1,0,0,-14],['J_Bip_R_LowerArm',0,0,1,-20],['J_Bip_R_LowerArm',0,1,0,-24],['J_Bip_R_Hand',0,1,0,-32],['J_Bip_R_Hand',1,0,0,18],['J_Bip_R_Hand',0,0,1,-10],['J_Bip_R_Index1',0,0,1,11],['J_Bip_R_Middle1',0,0,1,3],['J_Bip_R_Ring1',0,0,1,-5],['J_Bip_R_Little1',0,0,1,-13],['J_Bip_R_Thumb1',0,0,1,18],['J_Bip_L_UpperArm',0,0,1,68],['J_Bip_L_UpperArm',1,0,0,-18],['J_Bip_L_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,-12],['J_Bip_C_Head',1,0,0,-4],['ORV_ScarfLong1',1,0,0,-42],['ORV_ScarfLong1',0,0,1,-55],['ORV_ScarfLong2',1,0,0,10],['ORV_ScarfShort1',1,0,0,-32],['ORV_ScarfShort1',0,0,1,50],['ORV_ScarfShort2',1,0,0,10]];
  D.forEach(o=>rotWorldJS(...o));bones['J_Bip_C_Hips'].position.y-=.045;duelPose=capturePose();resetToRest()}
 function applyPose(t,now){
  if(!neutralPose['J_Bip_C_Hips'])return;const k=smooth((t-1.25)/1.15);
@@ -89,7 +95,7 @@ function applyPose(t,now){
  hairBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.6+i)*.018,0,Math.sin(now*1.25+i*1.7)*.022));b.quaternion.multiply(qe)});
  scarfBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.35+i*1.2)*.07,Math.sin(now*.95+i)*.03,Math.sin(now*1.15+i*1.5)*.075));b.quaternion.multiply(qe)});
  // determined expression
- const ek=smooth((t-2.15)/.75);faceMeshes.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek});
+ const ek=smooth((t-2.15)/.75);faceMeshes.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek*.88});
  if(grim){const base=grim.userData.base||(grim.userData.base={p:grim.position.clone(),r:grim.rotation.clone()});
   grim.position.set(base.p.x,base.p.y+Math.sin(now*1.45)*.018+smooth((t-2.6)/1)*.035,base.p.z);
   grim.rotation.set(base.r.x+Math.sin(now*1.1)*.025,base.r.y+Math.sin(now*.8)*.035,base.r.z+Math.sin(now*1.3)*.02);}
@@ -100,10 +106,10 @@ function applyPose(t,now){
 const elbow=new THREE.Vector3(),hand=new THREE.Vector3(),tmp=new THREE.Vector3();
 function updateSigns(t,now){
  if(!bones['J_Bip_R_LowerArm'])return;bones['J_Bip_R_LowerArm'].getWorldPosition(elbow);bones['J_Bip_R_Hand'].getWorldPosition(hand);
- signs.forEach((s,i)=>{const on=smooth((t-(2.6+i*.5))/.38);tmp.lerpVectors(elbow,hand,.20+i*.30);
-  const cd=camera.position.clone().sub(tmp).normalize();tmp.add(cd.multiplyScalar(.085));tmp.y+=.01;s.position.copy(tmp);const sc=(.055+.030*on)*(1+Math.sin(now*5+i)*.035*on);s.scale.set(sc,sc,1);s.material.opacity=on*.96;s.material.rotation=0});
- const pk=smooth((t-4.25)/.8);promise.position.copy(hand);promise.position.z-=.07;promise.position.y+=.15;promise.position.x-=.13;
- const ps=.055+.07*pk+Math.sin(now*6)*.010*pk;promise.scale.set(ps,ps,1);promise.material.opacity=pk*.95;
+ signs.forEach((s,i)=>{const on=smooth((t-(2.6+i*.5))/.38);tmp.lerpVectors(elbow,hand,-.02+i*.36);
+  const cd=camera.position.clone().sub(tmp).normalize();tmp.add(cd.multiplyScalar(.115));tmp.y+=.065-(i%2)*.080;tmp.x+=(i-1)*.012;s.position.copy(tmp);const sc=(.100+.065*on)*(1+Math.sin(now*5+i)*.035*on);s.scale.set(sc,sc,1);s.material.opacity=on*.96;s.material.rotation=0});
+ const pk=smooth((t-4.25)/.8);promise.position.copy(hand);const hd=hand.clone().sub(elbow).normalize();promise.position.add(hd.multiplyScalar(.13));promise.position.z-=.035;promise.position.y+=.028;
+ const ps=.040+.050*pk+Math.sin(now*6)*.010*pk;promise.scale.set(ps,ps,1);promise.material.opacity=pk*.95;
  promiseLight.position.copy(promise.position);promiseLight.intensity=pk*.55;
 }
 let start=performance.now();document.getElementById('replay').onclick=()=>start=performance.now();const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
