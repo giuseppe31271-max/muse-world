@@ -63,7 +63,7 @@ for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.047,.043,.096,28,1,tr
 const grimLight=new THREE.PointLight(0xffc37a,0,1.8);scene.add(grimLight);
 
 new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
- model=gltf.scene;model.position.set(.95,0,.58);scene.add(model);blob.position.set(.95,.01,.58);
+ model=gltf.scene;model.position.set(3.68,0,.38);model.rotation.y=.62;scene.add(model);blob.position.set(3.68,.01,.38);
  model.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.name&&o.name.startsWith('HairJoint'))hairBones.push(o);
   if(o.name&&o.name.startsWith('ORV_Scarf'))scarfBones.push(o);
   if(o.name==='GuantoDestro')o.visible=false;
@@ -78,8 +78,61 @@ grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('Grimo
  model.traverse(o=>{
   if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR|Ciocca)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR|Ciocca/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
  buildPoses();
- window.__ready=true;start=performance.now();
+ window.__mageReady=true;if(window.__oppReady){window.__ready=true;start=performance.now()}
 },undefined,e=>{document.getElementById('fps').textContent='errore caricamento';console.error(e)});
+
+// ===== AVVERSARIA (Rivale del Vespro) — staging duello fase 1 =====
+// Base AvatarSample D Darkness CC0 (pixiv), outfit/grimorio viola originali.
+// Spawn viola a destra schermo; Mage sullo spawn arancio a sinistra.
+let oppModel,oppBones={},oppNeutral={},oppDuel={},oppGrim,oppFace=[],oppHair=[];
+const oppSignGroup=new THREE.Group();scene.add(oppSignGroup);const oppSigns=[];
+for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.044,.040,.09,28,1,true,-.78,1.56);
+ const sm=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
+ sm.material.color.setHex(0xc99aff);oppSignGroup.add(sm);oppSigns.push(sm)}
+const oppBlob=blob.clone();oppBlob.material=blob.material.clone();oppBlob.position.set(-3.98,.01,.38);scene.add(oppBlob);
+const spawnLightO=new THREE.PointLight(0xff7a1e,.55,3.2);spawnLightO.position.set(3.68,.35,-.4);scene.add(spawnLightO);
+const spawnLightV=new THREE.PointLight(0x8b3dff,.65,3.2);spawnLightV.position.set(-3.98,.35,-.4);scene.add(spawnLightV);
+function oppRot(name,ax,ay,az,deg){const b=oppBones[name];if(!b)return;oppModel.updateMatrixWorld(true);
+ const pw=new THREE.Quaternion();b.parent.getWorldQuaternion(pw);
+ const qw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(ax,ay,az).normalize(),deg*Math.PI/180);
+ const local=pw.clone().invert().multiply(qw).multiply(pw);b.quaternion.premultiply(local);oppModel.updateMatrixWorld(true)}
+function oppCapture(){const m={};for(const n in oppBones)m[n]={q:oppBones[n].quaternion.clone(),p:oppBones[n].position.clone()};return m}
+function oppReset(rest){for(const n in oppBones){oppBones[n].quaternion.copy(rest[n].q);oppBones[n].position.copy(rest[n].p)}oppModel.updateMatrixWorld(true)}
+new THREE.GLTFLoader().load('assets/avversaria.glb',gltf=>{
+ oppModel=gltf.scene;oppModel.position.set(-3.98,0,.38);oppModel.rotation.y=-.62;oppModel.scale.setScalar(1.13);scene.add(oppModel);
+ oppModel.traverse(o=>{if(o.isBone)oppBones[o.name]=o;if(o.name&&o.name.startsWith('HairJoint'))oppHair.push(o);
+  if(o.isMesh){o.castShadow=true;if(o.morphTargetDictionary&&'ORV_Determinata'in o.morphTargetDictionary)oppFace.push(o);
+   const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&/HAIR/.test(m.name))m.color.setHex(0x4a2f7d);if(m&&/EyeIris/.test(m.name))m.color.setHex(0x9b4dff);if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
+ oppGrim=oppModel.getObjectByName('GrimorioRoot');
+ if(oppGrim){oppGrim.position.set(.06,.92,-.44);oppGrim.rotation.order='YXZ';oppGrim.rotation.set(1.15,Math.PI+.45,.55);oppGrim.scale.setScalar(.92)}
+ const rest=oppCapture();
+ const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,9],['J_Bip_L_UpperLeg',0,0,1,-9]];
+ N.forEach(o=>oppRot(...o));oppNeutral=oppCapture();oppReset(rest);
+ const D=[['J_Bip_L_UpperLeg',0,0,1,-13],['J_Bip_R_UpperLeg',0,0,1,13],['J_Bip_L_UpperLeg',1,0,0,-10],['J_Bip_L_LowerLeg',1,0,0,7],['J_Bip_L_Foot',1,0,0,3],['J_Bip_L_Foot',0,0,1,7],['J_Bip_R_UpperLeg',1,0,0,7],['J_Bip_R_LowerLeg',1,0,0,-4],['J_Bip_R_Foot',1,0,0,-3],['J_Bip_R_Foot',0,0,1,-7],['J_Bip_C_Spine',0,1,0,6],['J_Bip_C_Chest',0,1,0,9],['J_Bip_C_Chest',1,0,0,2],['J_Bip_L_UpperArm',0,1,0,-78],['J_Bip_L_UpperArm',0,0,1,-18],['J_Bip_L_LowerArm',0,1,0,-8],['J_Bip_L_LowerArm',0,0,1,4],['J_Bip_L_Hand',0,1,0,10],['J_Bip_L_Hand',1,0,0,48],['J_Bip_L_Hand',0,0,1,-18],['J_Bip_R_UpperArm',0,0,1,-68],['J_Bip_R_UpperArm',1,0,0,-18],['J_Bip_R_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,4],['J_Bip_C_Head',1,0,0,-2]];
+ D.forEach(o=>oppRot(...o));oppBones['J_Bip_C_Hips'].position.y-=.028;oppDuel=oppCapture();oppReset(rest);
+ window.__oppReady=true;if(window.__mageReady){window.__ready=true;start=performance.now()}
+},undefined,e=>console.error('avversaria',e));
+function applyOppPose(t,now){
+ if(!oppModel||!oppNeutral['J_Bip_C_Hips'])return;const k=smooth((t-1.45)/1.15);
+ for(const name in oppBones){const a=oppNeutral[name],b=oppDuel[name],bone=oppBones[name];
+  qa.copy(a.q).slerp(b.q,k);bone.quaternion.copy(qa);bone.position.lerpVectors(a.p,b.p,k)}
+ const br=Math.sin(now*1.55+2)*.012,sway=Math.sin(now*.85+1)*.016;
+ const add=(name,x,y,z)=>{const b=oppBones[name];if(!b)return;qe.setFromEuler(new THREE.Euler(x,y,z));b.quaternion.multiply(qe)};
+ add('J_Bip_C_Chest',br,sway*.4,-sway*.25);add('J_Bip_C_Hips',0,0,Math.sin(now*.85+1)*.006);
+ oppHair.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.5+i)*.016,0,Math.sin(now*1.2+i*1.7)*.02));b.quaternion.multiply(qe)});
+ const ek=smooth((t-2.35)/.75);oppFace.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek*.12});
+ if(oppGrim){const base=oppGrim.userData.base||(oppGrim.userData.base={p:oppGrim.position.clone(),r:oppGrim.rotation.clone()});
+  oppGrim.position.set(base.p.x,base.p.y+Math.sin(now*1.35+2)*.014+smooth((t-2.8)/1)*.018,base.p.z);
+  oppGrim.rotation.set(base.r.x+Math.sin(now*1.05+1)*.025,base.r.y+Math.sin(now*.75)*.035,base.r.z+Math.sin(now*1.25)*.02)}
+ // segni viola sull'avambraccio sinistro (braccio di lancio)
+ if(oppBones['J_Bip_L_LowerArm']){oppBones['J_Bip_L_LowerArm'].getWorldPosition(elbow);oppBones['J_Bip_L_Hand'].getWorldPosition(hand);
+  const axisV=hand.clone().sub(elbow).normalize();const glow=smooth((t-2.95)/1.1);
+  oppSigns.forEach((sg,i)=>{const on=smooth((t-(2.8+i*.5))/.38);tmp.lerpVectors(elbow,hand,.34+i*.24);
+   let n=camera.position.clone().sub(tmp);n.addScaledVector(axisV,-n.dot(axisV)).normalize();
+   const x=new THREE.Vector3().crossVectors(axisV,n).normalize();
+   sg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,axisV,n));
+   sg.position.copy(tmp);sg.material.opacity=on*(.55+.45*glow)*.98})}
+}
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)},lerp=(a,b,t)=>a+(b-a)*t;
 const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),qe=new THREE.Quaternion(),axis=new THREE.Vector3();
@@ -1077,10 +1130,10 @@ let arenaAcc=0;
 let start=performance.now();document.getElementById('replay').onclick=()=>{resetArena();start=performance.now()};const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now();
-const camA=new THREE.Vector3(2.42,3.68,-9.45),camB=new THREE.Vector3(2.28,3.48,-9.05),tarA=new THREE.Vector3(-0.20,0.42,0.35),tarB=new THREE.Vector3(-0.22,0.40,0.30),ct=new THREE.Vector3();
+const camA=new THREE.Vector3(0.72,2.42,-8.30),camB=new THREE.Vector3(0.62,2.28,-7.95),tarA=new THREE.Vector3(-0.15,0.92,0.32),tarB=new THREE.Vector3(-0.15,0.90,0.30),ct=new THREE.Vector3();
 function frame(){
  requestAnimationFrame(frame);const nowMs=performance.now();let t=window.__fixedT!==undefined?window.__fixedT:(fixedT!==null?fixedT:Math.min(19.8,(nowMs-start)/1000));const now=t;
- applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);updateFire(t);updateTornado(t);updateArena(t);
+ applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateArena(t);
  motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
  const ck=smooth(t/5.6);camera.position.lerpVectors(camA,camB,ck);camera.position.x+=Math.sin(ck*Math.PI)*.16;camera.position.y+=Math.sin(now*.8)*.012;
  ct.lerpVectors(tarA,tarB,ck);
