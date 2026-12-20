@@ -1,4 +1,4 @@
-# ORVATHIA — Momento WOW Tornado
+# ORVATHIA — Momento WOW Tornado v2 (orizzontale)
 
 Prova separata `prova-wow-tornado/`: stessa arena e stessi Mage del
 duello a turni, niente HUD complesso, niente nuove magie, storia o
@@ -33,9 +33,10 @@ Audio interamente procedurale (WebAudio, nessun campione esterno):
 vento filtrato e risucchio sub che crescono con la forza della magia,
 pagine del grimorio in anticipazione, legno che si spezza, impatto e
 detriti. Tecnica: shader di rumore su tre strati, nastri animati,
-900 particelle deterministiche in Alta (foglie, polvere, pagine, acqua
-della fontana, scintille verde acqua), detriti instanziati
-(foglie/pagine/assi), fisica semplificata per oggetti aspirati,
+8000 particelle GPU tipizzate in Alta (polvere morbida, foglie
+appuntite, pagine con righe-runa, gocce della fontana, scintille
+verde acqua allungate, schegge) più 600 detriti instanziati
+(foglie/pagine/assi/schegge), fisica semplificata per oggetti aspirati,
 scagliati e ricaduti, case/alberi/lanterne statiche fuse in poche mesh
 per contenere le draw call. Niente cono trasparente con texture.
 
@@ -47,3 +48,6 @@ Obiettivo Motorola Alta: ≥60 FPS medi, frame <16,7 ms durante il
 momento WOW — da confermare sul telefono fisico; le misure headless
 sono emulazione SwiftShader (FPS/frame non rappresentativi).
 Verifica: `../verify-wow-tornado.mjs`, screenshot `wow-tornado-*.png`.
+
+## v2 orizzontale panoramico
+Progettata per telefono in orizzontale (in verticale compare l'invito a ruotare): Mage giocatore a sinistra, avversario a destra, Tornado al centro, camera cinematografica laterale/diagonale, fase e timer in alto al centro, comandi in basso ai lati per i pollici, niente grandi zone vuote di cielo. Materiale Tornado a 5 strati con silhouette irregolare affusolata, erosione da rumore, zone scure e strisce luminose, 9 nastri a spirale a velocità diverse, anelli runici spessi inclinati/deformati, base di polvere densa a più anelli. Mage con braccio destro verso il Tornado, grimorio sinistro con pagine che sbattono e rune che salgono, mantello/cappello nel vento, corpo inclinato. Impatto barile con scia di polvere, Bolla deformata, schizzi, onda d'urto, assi e rallentamento.
