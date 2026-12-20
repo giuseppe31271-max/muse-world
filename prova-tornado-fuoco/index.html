@@ -427,6 +427,86 @@ const heatLight=new THREE.PointLight(0xff5a08,0,12);heatLight.position.set(TOR_X
 const heatGlow=new THREE.Mesh(new THREE.CircleGeometry(2.35,64),
  new THREE.MeshBasicMaterial({map:glowTex('rgba(255,150,40,.85)','rgba(255,60,0,0)'),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
 heatGlow.rotation.x=-Math.PI/2;heatGlow.position.set(TOR_X,0.025,TOR_Z);heatGlow.renderOrder=3;scene.add(heatGlow);
+// suolo bruciato residuo: compare mentre il tornado si dissolve e resta dopo
+const burnUniforms={uBurn:{value:0},uTime:{value:0},uEmber:{value:0}};
+const burnGround=new THREE.Mesh(new THREE.CircleGeometry(2.45,72),new THREE.ShaderMaterial({uniforms:burnUniforms,transparent:true,depthWrite:false,
+ vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`precision highp float;uniform float uBurn;uniform float uTime;uniform float uEmber;varying vec2 vUv;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float fbm(vec2 p){float v=0.,a=.55;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.03+vec2(7.3,3.1);a*=.5;}return v;}
+  void main(){
+   vec2 p=(vUv-.5)*2.0;
+   float grain=fbm(p*4.2+3.7);
+   float r=length(vec2(p.x,p.y*1.16))+(grain-.5)*.34;
+   float edge=1.0-smoothstep(.68,1.0,r);
+   float ash=smoothstep(.58,.82,fbm(p*6.5-2.0))*(1.0-smoothstep(.25,.9,r));
+   float crack=1.0-smoothstep(.015,.075,abs(fbm(p*7.0+11.0)-.52));
+   vec3 col=mix(vec3(.018,.014,.013),vec3(.10,.075,.065),grain);
+   col=mix(col,vec3(.43,.40,.37),ash*.72);
+   col*=1.0-crack*.55;
+   vec2 cell=floor((p+1.0)*34.0);
+   float speck=step(.986,hash(cell))*edge;
+   float pulse=.65+.35*sin(uTime*5.0+hash(cell+4.0)*40.0);
+   col+=vec3(1.0,.30,.025)*speck*uEmber*pulse*1.7;
+   col+=vec3(.85,.16,.01)*crack*uEmber*.16*(.7+.3*sin(uTime*3.0+grain*20.0));
+   float alpha=edge*uBurn*.97;
+   if(alpha<.004)discard;
+   gl_FragColor=vec4(col,alpha);
+  }`}));
+burnGround.rotation.x=-Math.PI/2;burnGround.position.set(TOR_X,.032,TOR_Z);burnGround.scale.set(1,.78,1);burnGround.renderOrder=4;burnGround.visible=false;scene.add(burnGround);
+// fiammelle residue e filo di fumo dopo la dissolvenza
+function flameTexture(){const c=document.createElement('canvas');c.width=128;c.height=192;const x=c.getContext('2d');
+ const path=(w,h,y)=>{x.beginPath();x.moveTo(64,192-y-h);x.bezierCurveTo(64+w*.72,192-y-h*.58,64+w,192-y-h*.25,64+w*.52,192-y);x.bezierCurveTo(64+w*.25,192-y+8,64-w*.25,192-y+8,64-w*.52,192-y);x.bezierCurveTo(64-w,192-y-h*.25,64-w*.62,192-y-h*.55,64,192-y-h);x.closePath()};
+ let g=x.createLinearGradient(0,10,0,192);g.addColorStop(0,'rgba(255,90,0,.15)');g.addColorStop(.45,'rgba(255,105,0,.72)');g.addColorStop(1,'rgba(255,45,0,.92)');x.fillStyle=g;path(46,176,4);x.fill();
+ g=x.createLinearGradient(0,55,0,192);g.addColorStop(0,'rgba(255,190,35,.25)');g.addColorStop(.55,'rgba(255,170,20,.88)');g.addColorStop(1,'rgba(255,95,0,.96)');x.fillStyle=g;path(30,132,4);x.fill();
+ g=x.createLinearGradient(0,105,0,192);g.addColorStop(0,'rgba(255,255,210,.35)');g.addColorStop(1,'rgba(255,225,120,.98)');x.fillStyle=g;path(15,82,4);x.fill();
+ return new THREE.CanvasTexture(c)}
+const residualFlames=[];
+for(let i=0;i<18;i++){
+ const a=seededRand(i*3.17+8)*Math.PI*2,rr=Math.sqrt(seededRand(i*5.71+21))*1.78;
+ const mat=new THREE.SpriteMaterial({map:flameTexture(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+ const sp=new THREE.Sprite(mat);sp.center.set(.5,0);
+ sp.position.set(TOR_X+Math.cos(a)*rr,.035,TOR_Z+Math.sin(a)*rr*.78);
+ sp.renderOrder=21;sp.visible=false;scene.add(sp);
+ residualFlames.push({sp,seed:seededRand(i*7.93+4),base:.20+seededRand(i*9.31+2)*.24});
+}
+const residualSmoke=[];
+for(let i=0;i<16;i++){
+ const a=seededRand(i*4.73+31)*Math.PI*2,rr=Math.sqrt(seededRand(i*6.19+17))*1.55;
+ const mat=new THREE.SpriteMaterial({map:glowTex('rgba(72,66,66,.72)','rgba(72,66,66,0)'),transparent:true,opacity:0,depthWrite:false});
+ const sp=new THREE.Sprite(mat);sp.position.set(TOR_X+Math.cos(a)*rr,.22,TOR_Z+Math.sin(a)*rr*.78);
+ sp.renderOrder=20;sp.visible=false;scene.add(sp);
+ residualSmoke.push({sp,seed:seededRand(i*8.57+12),x:sp.position.x,z:sp.position.z});
+}
+const residualLight=new THREE.PointLight(0xff5a08,0,5.5);residualLight.position.set(TOR_X,.45,TOR_Z);scene.add(residualLight);
+function updateBurnedGround(t){
+ const burn=smooth((t-13.55)/1.65);
+ const residual=smooth((t-14.35)/1.15)*(1-smooth((t-17.15)/2.25));
+ burnUniforms.uBurn.value=burn;burnUniforms.uTime.value=t;
+ burnUniforms.uEmber.value=smooth((t-13.9)/1.1)*(1-smooth((t-17.4)/2.0));
+ burnGround.visible=burn>.01;
+ residualFlames.forEach((f,i)=>{
+  const alive=clamp(residual*1.55-f.seed*.72);
+  const flicker=.78+.22*Math.sin(t*(7+f.seed*5)+f.seed*43)+.08*Math.sin(t*17+i*2.7);
+  const h=f.base*Math.max(0,alive)*flicker;
+  f.sp.visible=h>.012;
+  f.sp.scale.set(h*.58,h,1);
+  f.sp.material.opacity=clamp(alive)*.92;
+  f.sp.material.rotation=Math.sin(t*2.2+f.seed*30)*.10;
+ });
+ residualSmoke.forEach((f,i)=>{
+  const life=fract=>fract-Math.floor(fract);
+  const k=life(f.seed+Math.max(0,t-14.3)*.10);
+  const a=smooth((t-14.3)/1.2)*(1-smooth((t-17.8)/1.8))*Math.sin(k*Math.PI);
+  f.sp.visible=a>.01;
+  f.sp.position.set(f.x+Math.sin(t*.7+f.seed*20)*.08+k*.22,.20+k*.85,f.z);
+  const sc=.42+k*.85;f.sp.scale.set(sc,sc*.72,1);
+  f.sp.material.opacity=a*.16;
+ });
+ residualLight.intensity=residual*(.55+.16*Math.sin(t*11));
+}
+
 function makeWorldPoints(n,size,color,opacity){
  const pos=new Float32Array(n*3),seed=new Float32Array(n);
  for(let i=0;i<n;i++)seed[i]=seededRand(i+13.7);
@@ -538,6 +618,7 @@ function updateTornado(t){
  heatLight.intensity=fireAmount*(2.2+Math.sin(t*13.0)*0.35)*(1-fade);
  heatGlow.material.opacity=fireAmount*0.42*(1-fade);
  heatGlow.scale.setScalar(0.8+fireAmount*0.45+Math.sin(t*7.0)*0.03);
+ updateBurnedGround(t);
  dustGround.visible=dustRise.visible=touch>0.01&&fade<0.99;
  updateDebris(t,grow,touch,fade);
  scour.scale.setScalar(0.6+touch*2.3+grow*0.8);
@@ -557,7 +638,7 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
 let frames=0,fpsStart=performance.now(),fpsAvg=0,fpsMin=999,winFrames=0,winStart=performance.now();
 const camA=new THREE.Vector3(3.7,2.55,-9.8),camB=new THREE.Vector3(3.2,2.35,-9.1),tarA=new THREE.Vector3(-0.30,2.05,-0.5),tarB=new THREE.Vector3(-0.38,2.0,-0.5),ct=new THREE.Vector3();
 function frame(){
- requestAnimationFrame(frame);const nowMs=performance.now();let t=window.__fixedT!==undefined?window.__fixedT:(fixedT!==null?fixedT:Math.min(16.4,(nowMs-start)/1000));const now=t;
+ requestAnimationFrame(frame);const nowMs=performance.now();let t=window.__fixedT!==undefined?window.__fixedT:(fixedT!==null?fixedT:Math.min(19.8,(nowMs-start)/1000));const now=t;
  applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);updateFire(t);updateTornado(t);
  motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
  const ck=smooth(t/5.6);camera.position.lerpVectors(camA,camB,ck);camera.position.x+=Math.sin(ck*Math.PI)*.16;camera.position.y+=Math.sin(now*.8)*.012;
@@ -568,7 +649,7 @@ function frame(){
  else if(view==='top'){camera.position.set(0,3.35,-.72);ct.set(0,.92,-.10)}
  camera.lookAt(ct);renderer.render(scene,camera);
  frames++;winFrames++;
- if(nowMs-winStart>=500){const f=winFrames*1000/(nowMs-winStart);if(t>.3&&t<16.0)fpsMin=Math.min(fpsMin,f);winFrames=0;winStart=nowMs}
+ if(nowMs-winStart>=500){const f=winFrames*1000/(nowMs-winStart);if(t>.3&&t<19.4)fpsMin=Math.min(fpsMin,f);winFrames=0;winStart=nowMs}
  if(nowMs-fpsStart>=1000){fpsAvg=frames*1000/(nowMs-fpsStart);frames=0;fpsStart=nowMs;
   document.getElementById('fps').textContent='FPS medio '+fpsAvg.toFixed(0)+' · min '+(fpsMin===999?'—':fpsMin.toFixed(0))+' · '+t.toFixed(1)+'s'}
  window.__t=t;window.__fps={avg:fpsAvg,min:fpsMin===999?null:fpsMin};
