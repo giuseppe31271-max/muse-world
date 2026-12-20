@@ -143,11 +143,14 @@ function makeCloudPoints(n,seedBase){
    // wall cloud abbassata al centro, incudine piu alta ai bordi
    float y=mix(6.3+aSeed.z*1.1,${CLOUD_Y.toFixed(2)}-0.55*(1.0-rr)*(1.0-rr)+aSeed.z*0.85-rr*0.15,uForm);
    y+=sin(uTime*0.7+aSeed.x*40.0)*0.05;
+   // dissipazione: le nubi si allargano, salgono e si dissolvono insieme al tornado
+   radius*=1.0+uFade*0.35;
+   y+=uFade*0.55;
    vec3 p=vec3(cos(ang)*radius*1.18,y,sin(ang)*radius*0.78);
    vec4 mv=modelViewMatrix*vec4(p,1.0);
-   float size=mix(90.0,190.0,aSeed.w)*(0.75+0.55*uForm);
+   float size=mix(90.0,190.0,aSeed.w)*(0.75+0.55*uForm)*(1.0+uFade*0.30);
    gl_PointSize=size*(7.5/max(1.0,-mv.z));
-   vA=(0.10+0.42*uForm)*(1.0-uFade*0.55)*(0.55+0.45*aSeed.z);
+   vA=(0.10+0.42*uForm)*(1.0-uFade)*(0.55+0.45*aSeed.z);
    vShade=clamp(0.25+0.75*rr+aSeed.z*0.35,0.0,1.25);
    vSeed=aSeed.x*17.0;
    gl_Position=projectionMatrix*mv;
@@ -359,12 +362,14 @@ function updateTornado(t){
  updateDebris(t,grow,touch,fade);
  scour.scale.setScalar(0.6+touch*2.3+grow*0.8);
  scour.material.opacity=touch*0.34*(1-fade*0.6);
- torLight.intensity=form*0.85*(1-fade*0.5);
- // il cielo si oscura con la tempesta, il tramonto resta ai bordi
- const dark=1-form*0.42+fade*0.18;
+ torLight.intensity=form*0.85*(1-fade);
+ cloudBack.visible=cloudFront.visible=fade<0.99;
+ // il cielo si oscura con la tempesta e torna normale quando nubi e tornado si dissolvono
+ const storm=form*(1-fade);
+ const dark=1-storm*0.42;
  sky.material.color.copy(skyBaseColor).multiplyScalar(dark);
- sun.material.opacity=0.32*(1-form*0.75);
- scene.fog.color.setHex(0x8a5a68).lerp(new THREE.Color(0x4a4a5e),form*0.75);
+ sun.material.opacity=0.32*(1-storm*0.75);
+ scene.fog.color.setHex(0x8a5a68).lerp(new THREE.Color(0x4a4a5e),storm*0.75);
 }
 
 let start=performance.now();document.getElementById('replay').onclick=()=>start=performance.now();const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
