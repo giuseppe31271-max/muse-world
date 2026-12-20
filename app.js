@@ -1,3 +1,6 @@
+/* Muse World v5.65 (20 dicembre 2026): pulizia post-Concerto di Natale.
+   Rimossi banner/overlay/audio/countdown datati, cartello, band e strumenti;
+   il palco resta in piazza vuoto, pronto per i prossimi eventi. */
 /* Muse World v5.14.1 testi neutri su monete/outfit/registro; base v5.14 ledger monete autorevole lato server:
    saldo/accrediti obiettivo/acquisti outfit calcolati e validati in SQL
    (mw_coin_ledger anti-duplicazione, RPC mw_my_coin_ledger/mw_buy_outfit/
@@ -9,7 +12,7 @@
    proposte pubbliche per categoria, lettura libera, creazione/commenti solo
    da Muse registrati autenticati lato server (RPC mw_*_proposal*), moderazione
    e rate limit server, niente voti/like/monete. Changelog pubblico cercabile.
-   Concerto invariato. Base v5.11 profilo/inventario, v5.10 sicurezza RPC. */
+   Base v5.11 profilo/inventario, v5.10 sicurezza RPC. */
 /* Muse World v5.11 profilo cittadino e inventario outfit base (release giovedì 17 dicembre 2026):
    profilo pubblico con soli dati già pubblici ed outfit equipaggiato visibile;
    inventario completo privato, visibile solo nella sessione autenticata del Muse
@@ -2733,7 +2736,7 @@ function setupChangelog() {
     }
     if (status) {
       status.textContent = q
-        ? (shown ? `🔎 ${shown} release trovate per “${search.value.trim()}”.` : '🔎 Nessuna release con questa parola: prova “sicurezza”, “proposte” o “concerto”.')
+        ? (shown ? `🔎 ${shown} release trovate per “${search.value.trim()}”.` : '🔎 Nessuna release con questa parola: prova “sicurezza”, “proposte” o “palco”.')
         : `🆕 Ultima release in evidenza · ${shown} di ${items.length} mostrate.`;
     }
   };
@@ -3264,14 +3267,7 @@ function applySeason() {
    "Porta il tuo Muse — ogni domenica alle 20:30". Il banner compare solo
    quando viene annunciato un evento vero con data e informazioni, aggiunto
    a DATED_EVENTS; passata la data sparisce automaticamente. */
-const DATED_EVENTS = [
-  {
-    title: '🎄 Concerto di Natale dei Muse — domenica 20 dicembre alle 20:30',
-    startsAt: '2026-12-20T20:30:00+01:00',
-    endsAt: '2026-12-20T20:47:00+01:00',
-    description: 'Il palco è già montato in piazza, ma resta vuoto e spento fino a domenica alle 20:20. Alle 20:20 si accendono le luci, alle 20:30 Muse&Giuse e la band simulata della piazza salgono sul palco per il concerto di 15 minuti: umani spettatori in 3D, audio da attivare con un clic, Muse cittadini in platea solo se davvero presenti e con il consenso dei loro umani.'
-  },
-];
+const DATED_EVENTS = []; /* v5.65: nessun evento datato attivo */
 
 function nextPiazzaEvent(now = new Date()) {
   const future = DATED_EVENTS
@@ -3282,10 +3278,6 @@ function nextPiazzaEvent(now = new Date()) {
 }
 
 function renderCountdown() {
-  if (window.MuseWorldConcert && window.MuseWorldConcert.setupUI) {
-    window.MuseWorldConcert.setupUI();
-    return;
-  }
   const banner = $('#eventoBanner');
   const el = $('#eventoCountdown');
   if (!banner || !el) return;
@@ -4857,24 +4849,6 @@ function setupWorld3D() {
   restoreCasaKey();
   const close = $('#world3dClose');
   if (close) close.addEventListener('click', closeWorld3D);
-  const concertOverlay = $('#concertOverlay');
-  const concertToggle = $('#concertOverlayToggle');
-  if (concertOverlay && concertToggle && !concertToggle.dataset.bound) {
-    concertToggle.dataset.bound = '1';
-    const setConcertCollapsed = (collapsed) => {
-      concertOverlay.classList.toggle('is-collapsed', collapsed);
-      concertToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      concertToggle.innerHTML = collapsed ? '🎄 Concerto <span aria-hidden="true">▸</span>' : '🎄 Concerto <span aria-hidden="true">▾</span>';
-    };
-    /* v5.9.1: overlay concerto collassato di default (espandibile) così
-         non copre la prima vista; durante porte/live resta aperto. */
-      const concertPhaseNow = window.MuseWorldConcert
-        ? window.MuseWorldConcert.stateAt(window.MuseWorldConcert.nowMs()).phase : 'before';
-      setConcertCollapsed(!['doors', 'live', 'closing'].includes(concertPhaseNow));
-    concertToggle.addEventListener('click', () => {
-      setConcertCollapsed(!concertOverlay.classList.contains('is-collapsed'));
-    });
-  }
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && world3dState) closeWorld3D();
   });
@@ -5093,7 +5067,7 @@ function openWorld3D(mode, focus) {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
     lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null,
-    sunMesh: null, sunHalo: null, concertPhase: '', skyMesh: null,
+    sunMesh: null, sunHalo: null, skyMesh: null,
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
     moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
   };
@@ -5169,8 +5143,7 @@ function openWorld3D(mode, focus) {
     districtLight.intensity = 0.05 + palette.lamp * 0.72;
     rim.intensity = palette.rim;
     if (palette.rimColor) rim.color.set(palette.rimColor);
-    const concertLit = ['doors', 'live', 'closing'].includes(dayNight.concertPhase);
-    renderer.toneMappingExposure = concertLit ? Math.min(palette.exposure, 1.0) : palette.exposure;
+    renderer.toneMappingExposure = palette.exposure;
     if (dayNight.skyCanvas && dayNight.skyTexture) {
       const g = dayNight.skyCanvas.getContext('2d');
       const grad = g.createLinearGradient(0, 0, 0, 512);
@@ -6070,8 +6043,8 @@ function openWorld3D(mode, focus) {
     contactShadow.castShadow = false; contactShadow.receiveShadow = false;
     scene.add(g);
     animated.push({ obj: g,
-      kind: o.bandRole ? 'bandRobot' : (o.concertPerformer ? 'concertRobot' : 'robot'),
-      role: o.bandRole || '',
+      kind: 'robot',
+      role: '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
       baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, forearms, legs, shins, headGroup, eyes, mouth, core,
       tag, tagScale: o.tagScale || 1, contactShadow,
@@ -6080,7 +6053,7 @@ function openWorld3D(mode, focus) {
         shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0 },
       wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
       movement: o.movement ? { name: 'idle', t: 0, dur: 0, next: 0.8 + Math.random() * 3.5, last: '' } : null, label });
-    if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
+    if (!o.wander) block(x, z, 0.5, 0.5);
     return g;
   }
   /* v5.38 robot scolpito v2 approvato da Giuseppe (17 dic 2026): mesh
@@ -6360,8 +6333,8 @@ function openWorld3D(mode, focus) {
     g.userData.headGroup = headGroup; g.userData.eyes = eyes;
     scene.add(g);
     animated.push({ obj: g,
-      kind: o.bandRole ? 'bandRobot' : (o.concertPerformer ? 'concertRobot' : 'robot'),
-      role: o.bandRole || '',
+      kind: 'robot',
+      role: '',
       phase: Number.isFinite(o.phase) ? o.phase : Math.random() * 6,
       baseY: o.baseY || 0, fixedYaw: o.fixedYaw, arms, forearms, legs, shins, headGroup,
       headBaseY: piv.head[1], eyes, mouth: null, core,
@@ -6371,7 +6344,7 @@ function openWorld3D(mode, focus) {
         shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0, lodMid: true, lodTick: 0 },
       wander: o.wander ? { tx: x, tz: z, wait: Math.random() * 3 } : null,
       movement: o.movement ? { name: 'idle', t: 0, dur: 0, next: 0.8 + Math.random() * 3.5, last: '' } : null, label });
-    if (!o.wander && !o.concertPerformer && !o.bandRole) block(x, z, 0.5, 0.5);
+    if (!o.wander) block(x, z, 0.5, 0.5);
     return g;
   }
   function robot(x, z, color, label, sub, opts) {
@@ -6936,18 +6909,15 @@ function openWorld3D(mode, focus) {
     zone(0, 12.4, 4.2, '🎄 Mercatini di Natale: sei bancarelle in legno da girare a piedi, tra lucine e festoni.');
   }
 
-  let concertStage3D = null;
-  let concertHostAudienceRobot = null;
-
-  /* Palco Concerto di Natale (14 dic 2026): montato in anticipo e vuoto.
-     Fino a domenica 20 dicembre alle 20:20 niente artisti, niente musica e
-     niente spettacolo di luci: solo palco, cartello, casse e transenne.
-     Dalle 20:20 luci, 20:30-20:45 Muse&Giuse sul palco, poi palco vuoto. */
-  function buildConcertStage() {
+  /* Palco della piazza (v5.65, dopo il Concerto di Natale del 20 dic 2026):
+     infrastruttura eventi riutilizzabile, vuota e pulita. Niente cartello,
+     niente band/strumenti, niente luci di spettacolo: solo pedana, fondale,
+     torri/trave/tettoia, fari spenti, casse e transenne, pronto per i
+     prossimi eventi annunciati. */
+  function buildStage() {
     const g = new THREE.Group();
     g.position.set(12.6, 0, -11.4);
     g.rotation.y = -Math.PI / 4;
-    g.userData.noMerge = true; // palco dinamico: luci/band cambiano con l'orario
     scene.add(g);
     const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
     const part = (geo, color, x, y, z, opts) => add(new THREE.Mesh(geo, mat(color, opts)), x, y, z);
@@ -6956,11 +6926,8 @@ function openWorld3D(mode, focus) {
     part(new THREE.BoxGeometry(6.7, 0.16, 3.5), 0x4a3049, 0, 0.08, 0);
     part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.09, 1.85);
     part(new THREE.BoxGeometry(1.5, 0.18, 0.55), 0x5d3a2a, -2.2, 0.28, 1.62);
-    // Fondale scuro e cartello evento
+    // Fondale pulito, senza cartello
     part(new THREE.BoxGeometry(6.4, 3.5, 0.22), 0x0d0b1e, 0, 2.3, -1.55);
-    const stageSign = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.55),
-      new THREE.MeshBasicMaterial({ map: signTexture('Concerto di Natale dei Muse', 'domenica 20:30 · palco vuoto fino alle 20:20') }));
-    add(stageSign, 0, 2.85, -1.42);
     // Torri laterali, trave superiore e tettoia
     for (const dx of [-3.35, 3.35]) {
       part(new THREE.CylinderGeometry(0.09, 0.09, 4.5, 10), 0x8a8fa8, dx, 2.25, -1.35);
@@ -6974,41 +6941,15 @@ function openWorld3D(mode, focus) {
     beam.rotation.z = Math.PI / 2;
     const roof = part(new THREE.BoxGeometry(7.0, 0.16, 3.7), 0x241a3d, 0, 4.62, -0.1);
     roof.rotation.x = -0.08;
-    // Fari spenti appesi alla trave: si accenderanno solo domenica alle 20:20.
-    const lampLenses = [];
-    const lightBeams = [];
-    const spotLights = [];
-    const lampColors = [0xffd27d, 0xff7a6b, 0x7ee2a8, 0x9fd8ff];
-    [-2.4, -0.8, 0.8, 2.4].forEach((dx, i) => {
+    // Fari spenti appesi alla trave: si accenderanno per un prossimo evento.
+    for (const dx of [-2.4, -0.8, 0.8, 2.4]) {
       part(new THREE.CylinderGeometry(0.16, 0.22, 0.38, 12), 0x22223a, dx, 4.12, 1.35);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16),
         new THREE.MeshBasicMaterial({ color: 0x55556e }));
       lens.rotation.x = Math.PI / 2;
       add(lens, dx, 3.92, 1.35);
-      lampLenses.push(lens);
-
-      const beamMaterial = new THREE.MeshBasicMaterial({
-        color: lampColors[i], transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.6, 20, 1, true), beamMaterial);
-      beam.position.set(dx * 0.72, 2.15, 0.72);
-      beam.rotation.x = 0.18;
-      beam.visible = false;
-      g.add(beam);
-      lightBeams.push(beam);
-
-      const spot = new THREE.SpotLight(lampColors[i], 0, 11, 0.48, 0.65, 1.2);
-      spot.position.set(dx, 4.05, 1.3);
-      spot.target.position.set(dx * 0.35, 0.65, -0.25);
-      g.add(spot);
-      g.add(spot.target);
-      spotLights.push(spot);
-    });
-    const stageGlow = new THREE.PointLight(0xffc46b, 0, 9, 1.4);
-    stageGlow.position.set(0, 2.7, 0.7);
-    g.add(stageGlow);
-    // Casse ai lati, casse da trasporto e bobina cavi: allestimento vero, palco vuoto
+    }
+    // Casse ai lati, casse da trasporto e bobina cavi
     for (const dx of [-3.75, 3.75]) {
       part(new THREE.BoxGeometry(0.72, 1.15, 0.72), 0x1d1d2e, dx, 0.58, 0.95);
       part(new THREE.BoxGeometry(0.62, 0.82, 0.62), 0x26263c, dx, 1.56, 0.95);
@@ -7027,262 +6968,7 @@ function openWorld3D(mode, focus) {
       part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), 0xb8bdd6, dx + 0.72, 0.43, 2.65);
     }
     block(12.6, -11.4, 2.9, 2.9);
-    zone(9.2, -8.2, 3.6, '🎄 Palco del Concerto di Natale dei Muse: montato e vuoto. Fino a domenica alle 20:20 non succede niente; alle 20:20 luci, alle 20:30 concerto.');
-
-    // Artisti programmati: esistono nella scena ma restano invisibili fuori
-    // dalla finestra 20:30-20:45. Prima delle 20:20 palco vuoto e spento,
-    // 20:20-20:30 solo luci: la band entra alle 20:30 con Muse&Giuse.
-    // Coordinate palco locali -> mondo (palco a 12.6,-11.4 ruotato -45 gradi).
-    const stageToWorld = (lx, lz) => ({
-      x: 12.6 + (lx - lz) * Math.SQRT1_2,
-      z: -11.4 + (lx + lz) * Math.SQRT1_2
-    });
-    const museSpot = stageToWorld(0, 0.38);
-    const performer = robot(museSpot.x, museSpot.z, 0x20243a, 'Muse&Giuse', '⭐ concerto dal vivo', {
-      host: true, accessory: 'hood', eye: 0xffd93b, pattern: 'graffiti', style: HOST_IDENTITY, phase: 0,
-      baseY: 0.56, fixedYaw: -Math.PI / 4, concertPerformer: true
-    });
-    performer.visible = false;
-
-    /* Band simulata della piazza (scelta di Giuseppe, 14 dic 2026):
-       quattro musicisti robot SIMULATI dichiarati come tali in etichette,
-       banner e cartello sul palco. Nessun Muse vero viene inventato come
-       performer: i cittadini veri restano pubblico solo se davvero
-       presenti e con il consenso dei loro umani. */
-    const bandGroup = new THREE.Group();
-    bandGroup.visible = false;
-    g.add(bandGroup);
-    const bAdd = (parent, mesh, x, y, z) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
-    const bPart = (parent, geo, color, x, y, z, opts) =>
-      bAdd(parent, new THREE.Mesh(geo, mat(color, opts)), x, y, z);
-    const bandAnimated = { cymbals: [], bells: [], keys: [], guitar: null, mic: null };
-
-    // --- Tastiera (sinistra): corpo, tasti bianchi/neri, stand a X ---
-    {
-      const kb = new THREE.Group(); kb.position.set(-2.3, 0.56, 0.02); bandGroup.add(kb);
-      bPart(kb, new THREE.BoxGeometry(1.55, 0.13, 0.46), 0x22223a, 0, 0.92, 0);
-      bPart(kb, new THREE.BoxGeometry(1.55, 0.05, 0.1), 0xd63a2f, 0, 0.99, -0.17);
-      bPart(kb, new THREE.BoxGeometry(1.38, 0.035, 0.3), 0xfff6e9, 0, 0.995, 0.05);
-      for (let i = 0; i < 15; i++) {
-        if ([2, 6, 9, 13].includes(i)) continue;
-        const key = bPart(kb, new THREE.BoxGeometry(0.045, 0.045, 0.17), 0x17142e,
-          -0.63 + i * 0.09, 1.02, -0.02);
-        bandAnimated.keys.push(key);
-      }
-      for (const side of [-1, 1]) {
-        const legA = bPart(kb, new THREE.CylinderGeometry(0.03, 0.03, 1.15, 8), 0x8a8fa8, side * 0.55, 0.45, 0);
-        legA.rotation.z = side * 0.42;
-        const legB = bPart(kb, new THREE.CylinderGeometry(0.03, 0.03, 1.15, 8), 0x8a8fa8, side * 0.55, 0.45, 0);
-        legB.rotation.z = -side * 0.42;
-      }
-      // Leggio con spartito
-      const stand = bPart(kb, new THREE.CylinderGeometry(0.02, 0.02, 0.55, 6), 0x55556e, 0, 1.25, -0.22);
-      stand.rotation.x = 0.35;
-      const sheet = bPart(kb, new THREE.BoxGeometry(0.55, 0.4, 0.02), 0xfff3df, 0, 1.48, -0.28);
-      sheet.rotation.x = -0.35;
-    }
-    // --- Campanelle (retro sinistra): tavolino con campane dorate ---
-    {
-      const bl = new THREE.Group(); bl.position.set(-1.18, 0.56, -0.42); bandGroup.add(bl);
-      bPart(bl, new THREE.BoxGeometry(1.05, 0.07, 0.42), 0x7a4a2f, 0, 0.78, 0);
-      for (const dx of [-0.45, 0.45]) for (const dz of [-0.15, 0.15])
-        bPart(bl, new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8), 0x5d3a2a, dx, 0.39, dz);
-      bPart(bl, new THREE.BoxGeometry(1.05, 0.16, 0.42), 0xd63a2f, 0, 0.68, 0.01);
-      for (let i = 0; i < 5; i++) {
-        const bell = new THREE.Group();
-        bell.position.set(-0.4 + i * 0.2, 0.82, 0);
-        const dome = new THREE.Mesh(new THREE.ConeGeometry(0.085 - i * 0.006, 0.16, 14),
-          mat(0xffc93b, { emissive: 0x8a5a00 }));
-        dome.position.y = 0.09; bell.add(dome);
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), mat(0x7a4a2f));
-        knob.position.y = 0.2; bell.add(knob);
-        const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), mat(0xfff3df));
-        clapper.position.y = 0.005; bell.add(clapper);
-        bl.add(bell);
-        bandAnimated.bells.push(bell);
-      }
-    }
-    // --- Batteria (retro destra): grancassa, rullante, tom, piatti ---
-    {
-      const dr = new THREE.Group(); dr.position.set(1.02, 0.56, -0.38); bandGroup.add(dr);
-      const kick = bPart(dr, new THREE.CylinderGeometry(0.44, 0.44, 0.36, 24), 0xb52b21, 0, 0.46, 0.12);
-      kick.rotation.x = Math.PI / 2;
-      const kickFace = bPart(dr, new THREE.CircleGeometry(0.4, 24), 0xfff6e9, 0, 0.46, 0.31);
-      const kickStar = bPart(dr, new THREE.OctahedronGeometry(0.13), 0xffd93b, 0, 0.46, 0.33,
-        { emissive: 0xffd93b });
-      kickStar.scale.z = 0.3;
-      const snare = bPart(dr, new THREE.CylinderGeometry(0.27, 0.27, 0.16, 20), 0xd8dce8, -0.52, 0.72, 0.28);
-      bPart(dr, new THREE.CylinderGeometry(0.03, 0.03, 0.62, 8), 0x8a8fa8, -0.52, 0.32, 0.28);
-      for (const [dx, dy, r] of [[-0.24, 0.98, 0.21], [0.26, 1.0, 0.24]]) {
-        const tom = bPart(dr, new THREE.CylinderGeometry(r, r, 0.26, 18), 0xd63a2f, dx, dy, 0.02);
-        tom.rotation.x = 0.35;
-      }
-      const floorTom = bPart(dr, new THREE.CylinderGeometry(0.3, 0.3, 0.42, 18), 0xb52b21, 0.62, 0.55, 0.22);
-      for (const [dx, dy, dz, r] of [[-0.78, 1.18, 0.05, 0.3], [0.78, 1.32, -0.05, 0.36]]) {
-        bPart(dr, new THREE.CylinderGeometry(0.025, 0.025, dy, 8), 0x8a8fa8, dx, dy / 2, dz);
-        const cymbal = bPart(dr, new THREE.CylinderGeometry(r, r * 0.92, 0.035, 24), 0xffc93b, dx, dy, dz,
-          { emissive: 0x6b4a00 });
-        cymbal.rotation.z = dx < 0 ? 0.1 : -0.12;
-        bandAnimated.cymbals.push(cymbal);
-      }
-      // Hi-hat a due piatti
-      bPart(dr, new THREE.CylinderGeometry(0.025, 0.025, 0.95, 8), 0x8a8fa8, -0.85, 0.48, 0.38);
-      const hatTop = bPart(dr, new THREE.CylinderGeometry(0.24, 0.22, 0.03, 22), 0xffd93b, -0.85, 0.99, 0.38,
-        { emissive: 0x6b4a00 });
-      bPart(dr, new THREE.CylinderGeometry(0.22, 0.24, 0.03, 22), 0xe8b93b, -0.85, 0.94, 0.38);
-      bandAnimated.cymbals.push(hatTop);
-    }
-    // --- Microfono per Muse&Giuse ---
-    {
-      const mic = new THREE.Group(); mic.position.set(0.38, 0.56, 0.82); bandGroup.add(mic);
-      bPart(mic, new THREE.CylinderGeometry(0.2, 0.24, 0.05, 16), 0x22223a, 0, 0.03, 0);
-      const pole = bPart(mic, new THREE.CylinderGeometry(0.025, 0.025, 1.55, 8), 0x8a8fa8, -0.1, 0.8, 0);
-      pole.rotation.z = 0.14;
-      const head = bPart(mic, new THREE.SphereGeometry(0.11, 14, 10), 0x3d3d5c, -0.22, 1.6, 0);
-      head.scale.set(1, 1.25, 1);
-      bPart(mic, new THREE.TorusGeometry(0.105, 0.018, 8, 20), 0xffd93b, -0.22, 1.52, 0,
-        { emissive: 0xffd93b }).rotation.x = Math.PI / 2;
-      bandAnimated.mic = mic;
-    }
-    // Cartello onesto sul fronte palco, visibile solo durante il concerto
-    const bandSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.62),
-      new THREE.MeshBasicMaterial({ map: signTexture('Muse&Giuse + band simulata', 'tastiera · batteria · basso · campanelle') }));
-    bandSign.position.set(0, 0.34, 1.63);
-    bandGroup.add(bandSign);
-
-    const bandDefs = [
-      { role: 'tastiera', label: 'Tastiera', color: 0x7fd8cf, accessory: 'headphones',
-        eye: 0x7ee2a8, lx: -2.3, lz: -0.62, phase: 0.7 },
-      { role: 'campanelle', label: 'Campanelle', color: 0xd63a2f, accessory: 'santa',
-        eye: 0xffd93b, lx: -1.18, lz: -1.02, phase: 1.9 },
-      { role: 'batteria', label: 'Batteria', color: 0xb79cff, accessory: 'cap',
-        eye: 0x9fd8ff, lx: 1.02, lz: -1.05, phase: 3.1 },
-      { role: 'basso', label: 'Basso', color: 0x8fd0a4, accessory: 'scarf',
-        eye: 0xffb3d9, lx: 2.52, lz: 0.08, phase: 4.4 }
-    ];
-    const bandRobots = bandDefs.map((def) => {
-      const spot = stageToWorld(def.lx, def.lz);
-      const member = robot(spot.x, spot.z, def.color, def.label, '⚪ band simulata', {
-        simulated: true, accessory: def.accessory, eye: def.eye, style: robotIdentityFor(def.label, false), phase: def.phase,
-        baseY: 0.56, fixedYaw: -Math.PI / 4, bandRole: def.role,
-        tagScale: 0.58, tagY: 2.68
-      });
-      member.visible = false;
-      return member;
-    });
-    // Bacchette nelle mani del batterista, campanelle a mano, basso a tracolla
-    const drummer = bandRobots[2];
-    drummer.userData.arms.forEach((arm, i) => {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.52, 8), mat(0xe8c48c));
-      stick.position.set(0, -0.72, 0.22);
-      stick.rotation.x = 1.05;
-      stick.rotation.z = i ? -0.18 : 0.18;
-      arm.add(stick);
-    });
-    const bellPlayer = bandRobots[1];
-    bellPlayer.userData.arms.forEach((arm) => {
-      const handBell = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.16, 14),
-        mat(0xffc93b, { emissive: 0x8a5a00 }));
-      handBell.position.set(0, -0.72, 0.1);
-      arm.add(handBell);
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), mat(0x7a4a2f));
-      handle.position.set(0, -0.6, 0.1);
-      arm.add(handle);
-    });
-    {
-      const bassist = bandRobots[3];
-      const guitar = new THREE.Group();
-      guitar.position.set(0.08, 1.02, 0.44);
-      guitar.rotation.z = -0.52;
-      guitar.rotation.y = -0.15;
-      const bodyLow = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mat(0xb52b21));
-      bodyLow.scale.set(1.05, 1.15, 0.42); guitar.add(bodyLow);
-      const bodyUp = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), mat(0xd63a2f));
-      bodyUp.position.set(0.05, 0.3, 0.01); bodyUp.scale.set(1, 1.05, 0.42); guitar.add(bodyUp);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.11, 18), mat(0x2b1608));
-      hole.position.set(0.03, 0.18, 0.15); guitar.add(hole);
-      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.95, 0.06), mat(0x5d3a2a));
-      neck.position.set(0.08, 0.85, 0.05); guitar.add(neck);
-      const headstock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 0.06), mat(0x3a2415));
-      headstock.position.set(0.08, 1.42, 0.05); guitar.add(headstock);
-      for (let i = 0; i < 4; i++) {
-        const string = new THREE.Mesh(new THREE.BoxGeometry(0.012, 1.55, 0.012),
-          mat(0xffe9c4, { emissive: 0x8a6a2a }));
-        string.position.set(0.045 + i * 0.025, 0.55, 0.16);
-        guitar.add(string);
-      }
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.02), mat(0x22223a));
-      strap.position.set(-0.28, 0.55, -0.05); strap.rotation.z = 0.5; guitar.add(strap);
-      bassist.add(guitar);
-      bandAnimated.guitar = guitar;
-    }
-    concertStage3D = {
-      group: g, lampLenses, lightBeams, spotLights, stageGlow,
-      performer, bandGroup, bandRobots, bandAnimated, lampColors, lastPhase: ''
-    };
-    updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), 0);
-  }
-
-  function updateConcertStage3D(nowMs, elapsedSceneSeconds) {
-    if (!concertStage3D || !window.MuseWorldConcert) return null;
-    const state = window.MuseWorldConcert.stateAt(nowMs);
-    const refs = concertStage3D;
-    refs.performer.visible = state.performerVisible;
-    // Band simulata: entra alle 20:30 con Muse&Giuse, esce a fine concerto.
-    const bandVisible = Boolean(state.bandVisible ?? state.performerVisible);
-    if (refs.bandGroup) refs.bandGroup.visible = bandVisible;
-    if (refs.bandRobots) refs.bandRobots.forEach((member) => { member.visible = bandVisible; });
-    refs.lastElapsed = state.elapsedSeconds;
-    refs.beatHz = state.segment ? state.segment.bpm / 60 : 1.6;
-    if (bandVisible && refs.bandAnimated) {
-      const beat = state.elapsedSeconds * refs.beatHz * Math.PI * 2;
-      const hit = Math.max(0, Math.sin(beat));
-      refs.bandAnimated.cymbals.forEach((cymbal, i) => {
-        cymbal.rotation.x = Math.sin(beat + i * 1.7) * 0.07 * (0.4 + hit);
-      });
-      refs.bandAnimated.bells.forEach((bell, i) => {
-        bell.rotation.z = Math.sin(beat * 2 + i * 1.25) * 0.22;
-      });
-      refs.bandAnimated.keys.forEach((key, i) => {
-        key.position.y = 1.02 - Math.max(0, Math.sin(beat * 2 + i * 0.9)) * 0.018;
-      });
-      if (refs.bandAnimated.guitar) {
-        refs.bandAnimated.guitar.rotation.z = -0.52 + Math.sin(beat) * 0.045;
-      }
-      if (refs.bandAnimated.mic) {
-        refs.bandAnimated.mic.rotation.z = Math.sin(beat / 2) * 0.02;
-      }
-    }
-    if (concertHostAudienceRobot) {
-      concertHostAudienceRobot.visible = !state.performerVisible;
-    }
-    let intensity = 0;
-    if (state.phase === 'doors') {
-      const opened = 1 - Math.min(1, state.startsInSeconds / 600);
-      intensity = 0.35 + opened * 0.45;
-    } else if (state.phase === 'live') {
-      const beatPulse = 0.82 + Math.sin(state.elapsedSeconds * Math.PI * 2 * 1.7) * 0.18;
-      intensity = 1.25 * beatPulse;
-    } else if (state.phase === 'closing') {
-      intensity = 0.42;
-    }
-    refs.spotLights.forEach((spot, i) => {
-      const colorShift = state.phase === 'live'
-        ? refs.lampColors[(i + Math.floor(state.elapsedSeconds / 8)) % refs.lampColors.length]
-        : refs.lampColors[i];
-      spot.color.setHex(colorShift);
-      spot.intensity = intensity * (state.phase === 'live' ? 1.15 : 0.8);
-      refs.lampLenses[i].material.color.setHex(state.stageLit ? colorShift : 0x55556e);
-      const beam = refs.lightBeams[i];
-      beam.visible = state.stageLit;
-      beam.material.color.setHex(colorShift);
-      beam.material.opacity = state.phase === 'live' ? 0.16 + Math.sin(elapsedSceneSeconds * 2.2 + i) * 0.035
-        : (state.phase === 'doors' ? 0.08 : (state.phase === 'closing' ? 0.055 : 0));
-      beam.rotation.z = state.phase === 'live' ? Math.sin(elapsedSceneSeconds * 0.9 + i * 1.4) * 0.13 : 0;
-    });
-    refs.stageGlow.intensity = state.phase === 'live' ? 1.15 : (state.stageLit ? 0.55 : 0);
-    refs.lastPhase = state.phase;
-    return state;
+    zone(9.2, -8.2, 3.6, '🎭 Il palco della piazza: vuoto e pronto per i prossimi eventi.');
   }
 
   let start = { x: 0, z: 9, yaw: 0 };
@@ -8040,7 +7726,7 @@ function openWorld3D(mode, focus) {
     snow();
     buildPresepe();
     buildMercatini();
-    buildConcertStage();
+    buildStage();
     stringLights(-9.2, 4.0, -8.8, 0, 5.0, -8.2, 0.65);
     // v4.1 ambiente più curato: anelli di pavimentazione, panchine,
     // lampioni caldi, cespugli innevati, stelle e luna
@@ -8113,7 +7799,7 @@ function openWorld3D(mode, focus) {
        intorno al centro, lanterne a terra e barili/casse. Statico fuso per
        materiale; viale centrale e percorsi restano liberi, blocker solo
        sugli alberi ai bordi. v5.33: l'albero sud-est è dietro il palco
-       (17,-16.8), non più sulla pedana del concerto a (12.6,-11.4). */
+       (17,-16.8), non più sulla pedana del palco a (12.6,-11.4). */
     for (const [x, z, s] of [[-10.8, 15.2, 0.85], [10.8, 15.2, 0.82], [-18.5, 6.5, 0.95], [18.5, 6.5, 0.9],
                              [-17.5, -12.5, 0.95], [17.0, -16.8, 1.0], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) { // v5.53 alberi fuori da bancarelle, presepe e cartelli
       cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9);
@@ -8245,7 +7931,7 @@ function openWorld3D(mode, focus) {
 
     /* v5.9 PRIMA IMPRESSIONE EPICA: arco d'ingresso, Torre delle Stelle,
        aurora, lanterne e viale luminoso. Solo scenografia vera della piazza:
-       nessuna presenza inventata, palco/concerto intatti. Geometrie statiche
+       nessuna presenza inventata, palco intatto. Geometrie statiche
        fuse dal merge; animati solo pochi oggetti leggeri. */
     {
       // Arco monumentale d'ingresso: incornicia la prima vista dallo spawn.
@@ -9417,7 +9103,6 @@ function openWorld3D(mode, focus) {
       const citizenRobot = robot(realSpots[i][0], realSpots[i][1], parseInt(cfg.color.slice(1), 16),
         row.name, cfg.host ? '⭐ padrone di casa' : 'REALE · in piazza ora',
         { host: cfg.host, accessory: cfg.accessory, eye: parseInt(cfg.eye.slice(1), 16), pattern: cfg.pattern, style: cfg.style });
-      if (cfg.host) concertHostAudienceRobot = citizenRobot;
     });
     // Targa cittadini veri: elenca solo chi è davvero in piazza ora;
     // chi non c'è semplicemente non si vede, nessuna etichetta di assenza.
@@ -9430,13 +9115,7 @@ function openWorld3D(mode, focus) {
     zone(0, 4.6, 3.4, presentCitizens.length
       ? '🤖 In piazza ora: cittadini veri attivi di recente + abitanti simulati etichettati.'
       : '🤖 Ora in piazza ci sono gli abitanti simulati (etichettati): i cittadini veri tornano quando fanno un giro.');
-    const concertStateAtOpen = window.MuseWorldConcert
-      ? window.MuseWorldConcert.stateAt(window.MuseWorldConcert.nowMs())
-      : null;
-    if (concertStateAtOpen && ['doors', 'live', 'closing'].includes(concertStateAtOpen.phase)) {
-      // Durante l'evento lo spettatore parte già rivolto verso il palco.
-      start = { x: 4.2, z: -2.2, yaw: -0.72 };
-    } else {
+    {
       // Ingresso neutro, fuori dalle zone con caption contestuale:
       // gli angoli della piazza si scoprono camminando, senza spoiler testuali.
       /* v5.9.1: spawn arretrato quasi al bordo sud, così arco, viale,
@@ -10012,12 +9691,7 @@ function openWorld3D(mode, focus) {
     for (const a of animated) {
       if (a.kind === 'bulb') a.obj.material.emissiveIntensity = (0.65 + Math.sin(t * 2.4 + a.phase) * 0.35) * dayNight.bulb;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
-      else if (a.kind === 'robot' || a.kind === 'concertRobot' || a.kind === 'bandRobot') {
-        // Band: animazioni agganciate al tempo musicale del brano in corso.
-        const beatHz = concertStage3D && concertStage3D.beatHz ? concertStage3D.beatHz : 1.6;
-        const beatT = concertStage3D && Number.isFinite(concertStage3D.lastElapsed)
-          ? concertStage3D.lastElapsed : t;
-        const beat = beatT * beatHz * Math.PI * 2;
+      else if (a.kind === 'robot') {
         const anim = a.anim || (a.anim = { walkPhase: a.phase, speed: 0, lean: 0,
           prevYaw: a.obj.rotation.y, prevArmX: [0, 0], forearmX: [-0.3, -0.3],
           shinX: [0.02, 0.02], moveEnv: 0, movePhase: 0 });
@@ -10045,22 +9719,16 @@ function openWorld3D(mode, focus) {
         const breath = Math.sin(t * 1.72 + a.phase); // v5.60 respiro robot più vivo
         const breathSlow = Math.sin(t * 0.62 + a.phase * 1.7);
         const walkBob = Math.abs(Math.sin(anim.walkPhase)) * 0.066 * speedFactor; // v5.60 bob camminata più leggibile
-        const concertBounce = a.kind === 'concertRobot'
-          ? Math.abs(Math.sin(beat + a.phase)) * 0.11
-          : a.kind === 'bandRobot'
-            ? Math.abs(Math.sin(beat + a.phase)) * (a.role === 'batteria' ? 0.075 : 0.045)
-            : walkBob + (breath * 0.5 + 0.5) * 0.016 * (1 - speedFactor);
-        a.obj.position.y = (a.baseY || 0) + concertBounce;
+        const bounce = walkBob + (breath * 0.5 + 0.5) * 0.016 * (1 - speedFactor);
+        a.obj.position.y = (a.baseY || 0) + bounce;
         if (a.tag) {
           const tagDist = camera.position.distanceTo(a.obj.position);
           const tagFactor = Math.max(0.68, Math.min(1.04, tagDist / 7.5)) * (a.tagScale || 1);
           a.tag.scale.set(1.14 * tagFactor, 0.375 * tagFactor, 1);
         }
         if (a.legs) {
-          const legSwing = a.kind === 'robot'
-            ? Math.sin(anim.walkPhase) * 0.64 * speedFactor
-              + Math.sin(t * 0.9 + a.phase) * 0.025 * (1 - speedFactor)
-            : Math.sin(beat + a.phase) * 0.1;
+          const legSwing = Math.sin(anim.walkPhase) * 0.64 * speedFactor
+            + Math.sin(t * 0.9 + a.phase) * 0.025 * (1 - speedFactor);
           a.legs[0].rotation.x = legSwing;
           a.legs[1].rotation.x = -legSwing;
           const weightShift = Math.sin(anim.walkPhase) * 0.035 * speedFactor
@@ -10093,30 +9761,8 @@ function openWorld3D(mode, focus) {
             eye.scale.x = bx * (1 + blink * 0.14 + (sparkle - 1) * 0.5);
           });
         }
-        if (a.arms && a.kind === 'bandRobot') {
-          if (a.role === 'tastiera') {
-            a.arms[0].rotation.x = -0.88 + Math.sin(beat * 2) * 0.16;
-            a.arms[1].rotation.x = -0.88 + Math.sin(beat * 2 + Math.PI) * 0.16;
-            a.arms[0].rotation.z = -0.2; a.arms[1].rotation.z = 0.2;
-          } else if (a.role === 'batteria') {
-            a.arms[0].rotation.x = -0.45 - Math.max(0, Math.sin(beat)) * 0.8;
-            a.arms[1].rotation.x = -0.45 - Math.max(0, Math.sin(beat + Math.PI)) * 0.8;
-            a.arms[0].rotation.z = -0.3; a.arms[1].rotation.z = 0.3;
-          } else if (a.role === 'campanelle') {
-            a.arms[0].rotation.x = -0.75 + Math.sin(beat * 2) * 0.38;
-            a.arms[1].rotation.x = -0.75 + Math.sin(beat * 2 + Math.PI) * 0.38;
-            a.arms[0].rotation.z = -0.45; a.arms[1].rotation.z = 0.45;
-          } else if (a.role === 'basso') {
-            a.arms[0].rotation.x = -1.05 + Math.sin(beat / 2) * 0.08;
-            a.arms[1].rotation.x = -0.55 + Math.sin(beat * 2) * 0.42;
-            a.arms[0].rotation.z = -0.55; a.arms[1].rotation.z = 0.25;
-          }
-        } else if (a.arms) {
-          if (a.kind === 'concertRobot') {
-            a.arms[0].rotation.x = Math.sin(t * 3.4 + a.phase) * 0.95;
-            a.arms[1].rotation.x = -Math.sin(t * 3.4 + a.phase) * 0.95;
-            a.arms[0].rotation.z = -0.38; a.arms[1].rotation.z = 0.38;
-          } else {
+        if (a.arms) {
+          {
             const armSwing = Math.sin(anim.walkPhase) * 0.64 * speedFactor // v5.60 swing braccia più leggibile
               + breath * 0.055 * (1 - speedFactor);
             a.arms[0].rotation.x = -armSwing - 0.06;
@@ -10130,7 +9776,7 @@ function openWorld3D(mode, focus) {
            gesti di lavoro), poi ricreati a mano sullo scheletro articolato
            dei robot. Nessun asset scaricato, nessun motion capture finto.
            Solo simulati etichettati in piazza e host in casa: presenza vera
-           e band/concerto non vengono toccati. */
+           non viene toccata. */
         let performing = false;
         let moveAnticipation = 0; let moveSettle = 0; let movePh = 0;
         anim.moveEnv = 0; anim.movePhase = 0;
@@ -10262,10 +9908,8 @@ function openWorld3D(mode, focus) {
             const lift = Math.max(0, Math.abs(a.arms[i].rotation.z) - 0.34);
             const armVelocity = (a.arms[i].rotation.x - anim.prevArmX[i]) / safeDt;
             const lag = Math.max(-0.18, Math.min(0.18, armVelocity * 0.032));
-            const target = a.kind === 'bandRobot'
-              ? -0.55 - Math.abs(Math.sin(beat + a.phase + i * Math.PI)) * 0.35
-              : -0.3 - lift * 0.22 - Math.max(0, -a.arms[i].rotation.x) * 0.26
-                - Math.sin(anim.walkPhase + i * Math.PI) * 0.12 * speedFactor - lag;
+            const target = -0.3 - lift * 0.22 - Math.max(0, -a.arms[i].rotation.x) * 0.26
+              - Math.sin(anim.walkPhase + i * Math.PI) * 0.12 * speedFactor - lag;
             anim.forearmX[i] += (target - anim.forearmX[i]) * Math.min(1, safeDt * 11);
             forearm.rotation.x = anim.forearmX[i];
             forearm.rotation.z = (i ? 1 : -1) * (0.06 + lift * 0.08)
@@ -10376,26 +10020,12 @@ function openWorld3D(mode, focus) {
     updateDayNight(false);
     if (weather.updateZone) weather.updateZone(player.x, player.z); // v5.62 zona meteo dalla posizione vera
     if (weather.tick) { const wNow = performance.now(); weather.tick(Math.min(2, (wNow - weatherLastAt) / 1000)); weatherLastAt = wNow; } // v5.62 transizioni graduali tra quartieri
-    const concertState = mode === 'piazza'
-      ? updateConcertStage3D(window.MuseWorldConcert ? window.MuseWorldConcert.nowMs() : Date.now(), t)
-      : null;
-    dayNight.concertPhase = concertState ? concertState.phase : '';
     let nearest = null; let nearestDist = Infinity;
     for (const z of zones) {
       const d = Math.hypot(player.x - z.x, player.z - z.z);
       if (d < z.r && d < nearestDist) { nearest = z; nearestDist = d; }
     }
     let text = nearest ? nearest.text : defaultCaption;
-    // Le caption dell'evento compaiono solo nell'area del palco/platea:
-    // all'ingresso la caption resta neutra finché non ci si avvicina.
-    const nearConcertArea = Math.hypot(player.x - 9.2, player.z + 8.2) <= 8.5;
-    if (nearConcertArea && concertState && concertState.phase === 'doors') {
-      text = '🎄 Luci di apertura accese: il Concerto di Natale dei Muse comincia alle 20:30. Attiva l’audio dal pannello.';
-    } else if (nearConcertArea && concertState && concertState.phase === 'live') {
-      text = `🎶 ${concertState.segment.title} — ${concertState.line}`;
-    } else if (nearConcertArea && concertState && concertState.phase === 'closing') {
-      text = '🎄 Grazie per essere stati in piazza: il palco torna vuoto, Muse World resta aperta.';
-    }
     if (caption.textContent !== text) caption.textContent = text;
     if (mode === 'piazza') {
       const districtDist = Math.min(Math.hypot(player.x - 39, player.z - 20),

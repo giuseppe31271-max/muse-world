@@ -925,63 +925,6 @@ input[readonly]{background:#f3efff!important;color:#463a63;font-weight:800}
 .first-entry-status{font-weight:700;margin:.4rem 0}
 button:disabled{opacity:.45;cursor:not-allowed}
 
-/* Concerto di Natale dei Muse: pannello audio spettatore + overlay 3D */
-.concerto-panel { margin-top: .8rem; display: grid; gap: .55rem; }
-.concerto-status { font-weight: 900; color: #3a2a63 !important; }
-.concerto-now { min-height: 1.45em; font-weight: 700; }
-.concerto-progress {
-  height: 10px; overflow: hidden; border-radius: 999px;
-  background: rgba(58,42,99,.16); border: 1px solid rgba(58,42,99,.18);
-}
-.concerto-progress > span {
-  display: block; width: 0; height: 100%; border-radius: inherit;
-  background: linear-gradient(90deg, #2f7a4a, #ffb84d, #ff7a6b);
-  transition: width .25s linear;
-}
-.concerto-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.concerto-actions button { min-height: 44px; }
-.concerto-error {
-  padding: .65rem .8rem; border-radius: 12px; background: #fff;
-  border: 1.5px solid #d63a2f; color: #8c2118 !important; font-weight: 700;
-}
-.concerto-error[hidden] { display: none; }
-.concerto-program ol { margin: .55rem 0; padding-left: 1.35rem; line-height: 1.55; }
-.concert-overlay {
-  position: absolute; left: 50%; bottom: 5.4rem; transform: translateX(-50%); z-index: 4;
-  width: min(720px, calc(100% - 2rem));
-  display: flex; align-items: center; gap: .9rem;
-  padding: .75rem .9rem; border-radius: 16px;
-  background: rgba(26,20,48,.9); color: #fff3df;
-  border: 1px solid rgba(255,210,125,.65);
-  box-shadow: 0 12px 34px rgba(0,0,0,.35);
-}
-.concert-overlay[hidden] { display: none; }
-.concert-overlay > div { flex: 1; display: grid; gap: .3rem; min-width: 0; }
-.concert-overlay strong { font-size: .98rem; }
-.concert-overlay span[data-concert-now] { font-size: .88rem; line-height: 1.35; color: #ffe9c4; }
-.concert-overlay .concerto-progress { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.2); }
-.concert-overlay button { flex: 0 0 auto; min-height: 46px; }
-@media (max-width: 640px) {
-  .concert-overlay { bottom: 6.2rem; flex-direction: column; align-items: stretch; }
-  .concert-overlay button { width: 100%; }
-  .concerto-actions button { flex: 1 1 100%; }
-}
-.concerto-preview {
-  display: grid; gap: .45rem; padding: .75rem; border-radius: 14px;
-  background: #2e2452; color: #fff3df; border: 1.5px solid #ffd27d;
-}
-.concerto-preview[hidden] { display: none; }
-.concerto-preview span { font-size: .88rem; line-height: 1.4; }
-.concerto-preview-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
-.concerto-preview-actions button {
-  min-height: 38px; padding: .45rem .7rem; border-radius: 999px;
-  border: 1px solid rgba(255,210,125,.75); background: rgba(255,255,255,.1);
-  color: #fff3df; font: inherit; font-weight: 800; cursor: pointer;
-}
-.concerto-preview-actions button:hover { background: rgba(255,210,125,.22); }
-.concerto-preview-overlay { padding: .55rem; }
-.concerto-preview-overlay .concerto-preview-actions button { min-height: 34px; padding: .35rem .55rem; font-size: .82rem; }
-
 
 /* ---------- v5.6: grafica piazza 3D, UI leggera ---------- */
 :root { --radius: 22px; --shadow: 0 14px 38px rgba(43,33,64,.16); }
@@ -1046,14 +989,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
 }
 
-/* Concerto overlay compatto su mobile: la scena resta protagonista */
 @media (max-width: 700px) {
-  .concert-overlay {
-    left:.65rem; right:.65rem; bottom:5.9rem; padding:.65rem .75rem;
-    border-radius:18px; gap:.55rem;
-  }
-  .concert-overlay span { font-size:.82rem; line-height:1.35; }
-  .concert-overlay .btn-primary { min-height:44px; padding:.65rem .8rem; }
   .world3d-caption { bottom:.65rem; max-height:4.6rem; overflow:hidden; }
 }
 
@@ -1065,30 +1001,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   pointer-events: none;
   bottom: calc(.75rem + env(safe-area-inset-bottom, 0px));
 }
-.concert-overlay {
-  z-index: 12;
-  pointer-events: auto;
-  bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px));
-}
-.concert-overlay-toggle {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: .55rem .8rem;
-  border: 1px solid rgba(255,233,196,.55);
-  border-radius: 999px;
-  background: rgba(255,184,77,.16);
-  color: #fff3df;
-  font: inherit;
-  font-weight: 900;
-  cursor: pointer;
-}
-.concert-overlay.is-collapsed {
-  width: auto;
-  padding: .35rem;
-  border-radius: 999px;
-}
-.concert-overlay.is-collapsed > #concertOverlayBody,
-.concert-overlay.is-collapsed > #concertOverlayAudio { display: none !important; }
 .joystick {
   z-index: 30;
   pointer-events: auto;
@@ -1098,26 +1010,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 }
 #joystickKnob { pointer-events: none; }
 @media (max-width: 700px) {
-  .concert-overlay {
-    top: calc(5.15rem + env(safe-area-inset-top, 0px));
-    right: calc(.65rem + env(safe-area-inset-right, 0px));
-    bottom: auto;
-    left: .65rem;
-    width: auto;
-    max-height: min(42dvh, 330px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    transform: none;
-    align-items: stretch;
-  }
-  .concert-overlay.is-collapsed {
-    left: auto;
-    width: auto;
-    max-height: none;
-    overflow: visible;
-  }
-  .concert-overlay-toggle { align-self: flex-start; }
-  .concert-overlay.is-collapsed .concert-overlay-toggle { align-self: auto; }
   .world3d-caption {
     left: calc(8.9rem + env(safe-area-inset-left, 0px));
     right: calc(.65rem + env(safe-area-inset-right, 0px));
