@@ -163,6 +163,10 @@ grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('Grimo
  model.traverse(o=>{
   if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR|Ciocca)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR|Ciocca/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
  buildPoses();
+ // Orientamento duello: ruota l'intero Mage gia in posa approvata verso
+ // l'avversaria (-x), cosi in camera fissa e schiena tre-quarti come foto.
+ // (Ruotare prima di buildPoses aprirebbe le braccia: pose in assi mondo.)
+ model.rotation.y=1.32;
  window.__mageReady=true;if(window.__oppReady){window.__ready=true;start=performance.now()}
 },undefined,e=>{document.getElementById('fps').textContent='errore caricamento';console.error(e)});
 
@@ -195,6 +199,9 @@ new THREE.GLTFLoader().load('assets/avversaria.glb',gltf=>{
  N.forEach(o=>oppRot(...o));oppNeutral=oppCapture();oppReset(rest);
  const D=[['J_Bip_L_UpperLeg',0,0,1,-13],['J_Bip_R_UpperLeg',0,0,1,13],['J_Bip_L_UpperLeg',1,0,0,-10],['J_Bip_L_LowerLeg',1,0,0,7],['J_Bip_L_Foot',1,0,0,3],['J_Bip_L_Foot',0,0,1,7],['J_Bip_R_UpperLeg',1,0,0,7],['J_Bip_R_LowerLeg',1,0,0,-4],['J_Bip_R_Foot',1,0,0,-3],['J_Bip_R_Foot',0,0,1,-7],['J_Bip_C_Spine',0,1,0,6],['J_Bip_C_Chest',0,1,0,9],['J_Bip_C_Chest',1,0,0,2],['J_Bip_L_UpperArm',0,1,0,-78],['J_Bip_L_UpperArm',0,0,1,-18],['J_Bip_L_LowerArm',0,1,0,-8],['J_Bip_L_LowerArm',0,0,1,4],['J_Bip_L_Hand',0,1,0,10],['J_Bip_L_Hand',1,0,0,48],['J_Bip_L_Hand',0,0,1,-18],['J_Bip_R_UpperArm',0,0,1,-68],['J_Bip_R_UpperArm',1,0,0,-18],['J_Bip_R_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,4],['J_Bip_C_Head',1,0,0,-2]];
  D.forEach(o=>oppRot(...o));oppBones['J_Bip_C_Hips'].position.y-=.028;oppDuel=oppCapture();oppReset(rest);
+ // Orientamento duello: avversaria gia in posa ruotata verso il Mage (+x),
+ // fronte tre-quarti in camera fissa, sguardo verso il Mage a sinistra.
+ oppModel.rotation.y=-1.90;
  window.__oppReady=true;if(window.__mageReady){window.__ready=true;start=performance.now()}
 },undefined,e=>console.error('avversaria',e));
 function applyOppPose(t,now){
