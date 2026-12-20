@@ -62,7 +62,7 @@ new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
     if(m.name==='CioccaArgento')m.color.setHex(0xd8dee6);
     if(/EyeIris|FaceBrow/.test(m.name)&&m.map&&m.map.image&&!m.userData.b1){m.userData.b1=1;const img=m.map.image,c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height),t=/EyeIris/.test(m.name)?[217,138,31]:[23,70,74];for(let i=0;i<d.data.length;i+=4){const l=(d.data[i]*.299+d.data[i+1]*.587+d.data[i+2]*.114)/255,f=l<.82?.35+.65*(l/.82):1+.35*((l-.82)/.18);d.data[i]=Math.min(255,t[0]*f);d.data[i+1]=Math.min(255,t[1]*f);d.data[i+2]=Math.min(255,t[2]*f)}x.putImageData(d,0,0);const tx=new THREE.CanvasTexture(c);tx.flipY=m.map.flipY;tx.encoding=m.map.encoding;m.map=tx;m.color.setHex(0xffffff);m.needsUpdate=true}
     if(m.name==='GrimorioCopertina'){m.color.setHex(0x2a3f7d);if(m.emissive){m.emissive.setHex(0x16224d);m.emissiveIntensity=.55}}})}});
-grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');if(grim){grim.position.set(-.24,1.31,-.18);grim.rotation.set(-.62,Math.PI-.58,.10)}
+grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');if(grim){grim.position.set(0,1.16,-.43);grim.rotation.set(.48,Math.PI,0)}
  model.traverse(o=>{
   if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR|Ciocca)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR|Ciocca/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
  buildPoses();
