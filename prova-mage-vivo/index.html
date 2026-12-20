@@ -35,7 +35,7 @@ const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:
 
 let model,bones={},poseData,grim,bookmark,pageMats=[],faceMeshes=[],hairBones=[],scarfBones=[];
 const signGroup=new THREE.Group();scene.add(signGroup);const signs=[];
-function runeTexture(kind){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='#ffe1a0';x.fillStyle='#ffe1a0';x.lineCap='round';x.lineJoin='round';x.shadowColor='#ff8a1e';x.shadowBlur=22;x.lineWidth=24;
+function runeTexture(kind){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');for(const pass of [0,1]){x.strokeStyle=pass?'#ffd27a':'rgba(58,24,8,.92)';x.fillStyle=x.strokeStyle;x.shadowColor=pass?'#ff8a1e':'rgba(0,0,0,0)';x.shadowBlur=pass?13:0;x.lineWidth=pass?13:25;x.lineCap='round';x.lineJoin='round';
  x.beginPath();
  if(kind===0){ // diamante con punto: segno 1
   x.moveTo(128,34);x.lineTo(196,128);x.lineTo(128,222);x.lineTo(60,128);x.closePath();x.stroke();
@@ -46,10 +46,8 @@ function runeTexture(kind){const c=document.createElement('canvas');c.width=c.he
  }else{ // vortice a spirale aperta: segno 3
   for(let i=0;i<=90;i++){const a=i/90*Math.PI*3.4,r=12+i/90*82;const px=128+r*Math.cos(a),py=128+r*Math.sin(a);i?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
  }
- return new THREE.CanvasTexture(c)}
-for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.056,.050,.092,28,1,true,-.85,1.70);const s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));signGroup.add(s);signs.push(s)}
-const promise=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,opacity:0,depthWrite:false}));promise.scale.set(.16,.16,1);scene.add(promise);
-const promiseLight=new THREE.PointLight(0xffb85c,0,2.2);scene.add(promiseLight);
+} return new THREE.CanvasTexture(c)}
+for(let i=0;i<3;i++){const geo=new THREE.CylinderGeometry(.047,.043,.096,28,1,true,-.78,1.56);const s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:runeTexture(i),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));signGroup.add(s);signs.push(s)}
 const grimLight=new THREE.PointLight(0xffc37a,0,1.8);scene.add(grimLight);
 
 new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
@@ -62,10 +60,10 @@ new THREE.GLTFLoader().load('assets/mage.glb',gltf=>{
    const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(!m)return;
     if(/HAIR/.test(m.name)&&m.name!=='CioccaArgento')m.color.setHex(0x17464a);
     if(m.name==='CioccaArgento')m.color.setHex(0xd8dee6);
-    if(/EyeIris/.test(m.name)){m.map=null;m.color.setHex(0xc97a10);if(m.emissive){m.emissive.setHex(0x7a4300);m.emissiveIntensity=.65}} if(/EyeHighlight/.test(m.name)){m.transparent=true;m.opacity=.35} if(/EyeWhite/.test(m.name))m.color.setHex(0xf7ead6); if(/EyeExtra/.test(m.name))m.color.setHex(0xa85f0e);
-    if(/SKIN/.test(m.name)){m.color.setHex(0xfff1e2);if(m.emissive){m.emissive.setHex(0x2e1c10);m.emissiveIntensity=.35}}
     if(m.name==='GrimorioCopertina'){m.color.setHex(0x2a3f7d);if(m.emissive){m.emissive.setHex(0x16224d);m.emissiveIntensity=.55}}})}});
- ['Hair001','Hairs'].forEach(n=>{const h=model.getObjectByName(n);if(h){h.position.y+=.002;h.position.z+=.001}});grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');if(grim){grim.position.set(-.52,1.42,-.14);grim.rotation.set(-.55,Math.PI-.45,.30)}
+grim=model.getObjectByName('GrimorioRoot');bookmark=model.getObjectByName('GrimorioSegnalibro');if(grim){grim.position.set(-.40,1.34,-.20);grim.rotation.set(-.48,Math.PI-.16,.16)}
+ model.traverse(o=>{
+  if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m&&m.map&&m.emissive&&/(Face|Eye|HAIR|Ciocca)/.test(m.name)){m.emissive.setHex(0xffffff);m.emissiveMap=m.map;m.emissiveIntensity=/HAIR|Ciocca/.test(m.name)?.10:.30;m.transparent=false;m.alphaTest=.45;m.depthWrite=true;m.needsUpdate=true}})}});
  buildPoses();
  window.__ready=true;start=performance.now();
 },undefined,e=>{document.getElementById('fps').textContent='errore caricamento';console.error(e)});
@@ -81,9 +79,9 @@ function capturePose(){const m={};for(const n in bones)m[n]={q:bones[n].quaterni
 function resetToRest(){for(const n in bones){bones[n].quaternion.copy(restPose[n].q);bones[n].position.copy(restPose[n].p)}model.updateMatrixWorld(true)}
 function buildPoses(){restPose=capturePose();
  // Blender axes -> glTF: X->X, Y->Z, Z->-Y
- const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,-6],['J_Bip_L_UpperLeg',0,0,1,6],['J_Bip_C_Head',1,0,0,0],['ORV_ScarfLong1',1,0,0,-34],['ORV_ScarfLong1',0,0,1,-24],['ORV_ScarfShort1',1,0,0,-30],['ORV_ScarfShort1',0,0,1,26]];
+ const N=[['J_Bip_R_UpperArm',0,0,1,-67],['J_Bip_L_UpperArm',0,0,1,67],['J_Bip_R_LowerArm',1,0,0,14],['J_Bip_L_LowerArm',1,0,0,14],['J_Bip_R_UpperLeg',0,0,1,9],['J_Bip_L_UpperLeg',0,0,1,-9],['J_Bip_C_Head',1,0,0,0],['ORV_ScarfLong1',1,0,0,-34],['ORV_ScarfLong1',0,0,1,-24],['ORV_ScarfShort1',1,0,0,-30],['ORV_ScarfShort1',0,0,1,26]];
  N.forEach(o=>rotWorldJS(...o));neutralPose=capturePose();resetToRest();
- const D=[['J_Bip_R_UpperLeg',0,0,1,-6],['J_Bip_L_UpperLeg',0,0,1,6],['J_Bip_R_UpperLeg',1,0,0,-13],['J_Bip_R_LowerLeg',1,0,0,10],['J_Bip_R_Foot',1,0,0,3],['J_Bip_L_UpperLeg',1,0,0,9],['J_Bip_L_LowerLeg',1,0,0,-5],['J_Bip_L_Foot',1,0,0,-4],['J_Bip_C_Spine',0,1,0,-6],['J_Bip_C_Chest',0,1,0,-9],['J_Bip_C_Chest',1,0,0,2],['J_Bip_R_UpperArm',0,1,0,52],['J_Bip_R_UpperArm',0,0,1,20],['J_Bip_R_LowerArm',0,1,0,10],['J_Bip_R_LowerArm',0,0,1,-6],['J_Bip_R_Hand',0,1,0,-18],['J_Bip_R_Hand',1,0,0,10],['J_Bip_R_Hand',0,0,1,-6],['J_Bip_R_Index1',0,0,1,11],['J_Bip_R_Middle1',0,0,1,3],['J_Bip_R_Ring1',0,0,1,-5],['J_Bip_R_Little1',0,0,1,-13],['J_Bip_R_Thumb1',0,0,1,18],['J_Bip_L_UpperArm',0,0,1,68],['J_Bip_L_UpperArm',1,0,0,-18],['J_Bip_L_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,-17],['J_Bip_C_Head',1,0,0,3],['ORV_ScarfLong1',1,0,0,-42],['ORV_ScarfLong1',0,0,1,-55],['ORV_ScarfLong2',1,0,0,10],['ORV_ScarfShort1',1,0,0,-32],['ORV_ScarfShort1',0,0,1,50],['ORV_ScarfShort2',1,0,0,10]];
+ const D=[['J_Bip_R_UpperLeg',0,0,1,13],['J_Bip_L_UpperLeg',0,0,1,-13],['J_Bip_R_UpperLeg',1,0,0,-10],['J_Bip_R_LowerLeg',1,0,0,7],['J_Bip_R_Foot',1,0,0,3],['J_Bip_R_Foot',0,0,1,-7],['J_Bip_L_UpperLeg',1,0,0,7],['J_Bip_L_LowerLeg',1,0,0,-4],['J_Bip_L_Foot',1,0,0,-3],['J_Bip_L_Foot',0,0,1,7],['J_Bip_C_Spine',0,1,0,-6],['J_Bip_C_Chest',0,1,0,-9],['J_Bip_C_Chest',1,0,0,2],['J_Bip_R_UpperArm',0,1,0,52],['J_Bip_R_UpperArm',0,0,1,20],['J_Bip_R_LowerArm',0,1,0,10],['J_Bip_R_LowerArm',0,0,1,-6],['J_Bip_R_Hand',0,1,0,-18],['J_Bip_R_Hand',1,0,0,10],['J_Bip_R_Hand',0,0,1,-6],['J_Bip_R_Index1',0,0,1,11],['J_Bip_R_Middle1',0,0,1,3],['J_Bip_R_Ring1',0,0,1,-5],['J_Bip_R_Little1',0,0,1,-13],['J_Bip_R_Thumb1',0,0,1,18],['J_Bip_L_UpperArm',0,0,1,68],['J_Bip_L_UpperArm',1,0,0,-18],['J_Bip_L_LowerArm',1,0,0,22],['J_Bip_C_Head',0,1,0,-4],['J_Bip_C_Head',1,0,0,-2],['ORV_ScarfLong1',1,0,0,-42],['ORV_ScarfLong1',0,0,1,-55],['ORV_ScarfLong2',1,0,0,10],['ORV_ScarfShort1',1,0,0,-32],['ORV_ScarfShort1',0,0,1,50],['ORV_ScarfShort2',1,0,0,10]];
  D.forEach(o=>rotWorldJS(...o));bones['J_Bip_C_Hips'].position.y-=.030;duelPose=capturePose();resetToRest()}
 function applyPose(t,now){
  if(!neutralPose['J_Bip_C_Hips'])return;const k=smooth((t-1.25)/1.15);
@@ -92,12 +90,12 @@ function applyPose(t,now){
  // breathing + living sway (additive, small)
  const br=Math.sin(now*1.7)*.012, sway=Math.sin(now*.9)*.018;
  const add=(name,x,y,z,s=1)=>{const b=bones[name];if(!b)return;qe.setFromEuler(new THREE.Euler(x*s,y*s,z*s));b.quaternion.multiply(qe)};
- add('J_Bip_C_Chest',br,sway*.4,sway*.25);add('J_Bip_C_UpperChest',br*.7,0,sway*.35);add('J_Bip_C_Head',Math.sin(now*1.1)*.008,Math.sin(now*.7)*.012,0);
+ add('J_Bip_C_Chest',br,sway*.4,sway*.25);add('J_Bip_C_UpperChest',br*.7,0,sway*.35);
  add('J_Bip_C_Hips',0,0,Math.sin(now*.9)*.006);
  hairBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.6+i)*.018,0,Math.sin(now*1.25+i*1.7)*.022));b.quaternion.multiply(qe)});
  scarfBones.forEach((b,i)=>{qe.setFromEuler(new THREE.Euler(Math.sin(now*1.35+i*1.2)*.07,Math.sin(now*.95+i)*.03,Math.sin(now*1.15+i*1.5)*.075));b.quaternion.multiply(qe)});
  // determined expression
- const ek=smooth((t-2.15)/.75);faceMeshes.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek*.45});
+ const ek=smooth((t-2.15)/.75);faceMeshes.forEach(m=>{m.morphTargetInfluences[m.morphTargetDictionary['ORV_Determinata']]=ek*.12});
  if(grim){const base=grim.userData.base||(grim.userData.base={p:grim.position.clone(),r:grim.rotation.clone()});
   grim.position.set(base.p.x,base.p.y+Math.sin(now*1.45)*.014+smooth((t-2.6)/1)*.020,base.p.z);
   grim.rotation.set(base.r.x+Math.sin(now*1.1)*.025,base.r.y+Math.sin(now*.8)*.035,base.r.z+Math.sin(now*1.3)*.02);}
@@ -115,9 +113,6 @@ function updateSigns(t,now){
   const x=new THREE.Vector3().crossVectors(axisV,n).normalize();
   const m=new THREE.Matrix4().makeBasis(x,axisV,n);s.quaternion.setFromRotationMatrix(m);
   s.position.copy(tmp);s.material.opacity=on*(.55+.45*glow)*.98});
- const pk=smooth((t-4.25)/.8);promise.position.copy(hand);const hd=hand.clone().sub(elbow).normalize();promise.position.add(hd.multiplyScalar(.13));promise.position.z-=.035;promise.position.y+=.028;
- const ps=.040+.050*pk+Math.sin(now*6)*.010*pk;promise.scale.set(ps,ps,1);promise.material.opacity=pk*.95;
- promiseLight.position.copy(promise.position);promiseLight.intensity=pk*.55;
 }
 let start=performance.now();document.getElementById('replay').onclick=()=>start=performance.now();const fpsEl=document.getElementById('fps');if(q.get('fps')==='0')fpsEl.style.display='none';fpsEl.onclick=()=>fpsEl.style.display='none';
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
