@@ -1586,7 +1586,10 @@ function defensePlan(caster,choice){
   position=hit?charPos(hit):new THREE.Vector3(-.15,0,.38);
  }else if(hit==='player'){position=new THREE.Vector3(2.58,0,.38);rotationY=1.12}
  else if(hit==='bot'){position=new THREE.Vector3(-2.88,0,.38);rotationY=-1.12}
- else{position=new THREE.Vector3(-.15,0,.38);rotationY=.38}
+ // Al Centro il muro deve sbarrare l'asse del duello, con la stessa
+ // orientazione ampia del lato di chi lo evoca. La vecchia rotazione .38
+ // metteva il piano quasi di taglio rispetto alla camera fissa.
+ else{position=new THREE.Vector3(-.15,0,.38);rotationY=caster==='player'?1.12:-1.12}
  return {caster,spell:choice.spell,target:choice.target,protectedSide:hit,position,rotationY};
 }
 function tornadoCenter(caster,choice){
