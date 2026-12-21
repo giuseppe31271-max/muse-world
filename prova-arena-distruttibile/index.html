@@ -1029,72 +1029,223 @@ function updateDefenses(t){
  });
 }
 
-// ===== FULMINE (prima magia integrata da AI Studio Giuseppe, 21 dic 2026) =====
-// Fasi reali: nube scura si addensa -> streamer dal suolo -> leader debole a
-// gradini -> return stroke (il lampo) -> dart leader tremolanti -> archi residui.
-// Geometria spezzata originale nucleo+alone, niente camera shake, niente suolo
-// bruciato (solo Tornado infuocato, regola Giuseppe). Due istanze riusabili.
-function boltPoints(seed,height,spread){
- const pts=[],n=9;
- for(let i=0;i<=n;i++){
-  const u=i/n,y=height*(1-u);
-  const off=(i===0||i===n)?0:(seededRand(seed+i*3.7)-.5)*spread*Math.sin(u*Math.PI);
-  const offZ=(i===0||i===n)?0:(seededRand(seed+i*5.3+40)-.5)*spread*.55*Math.sin(u*Math.PI);
-  pts.push(new THREE.Vector3(off,y,offZ));
+// ===== FULMINE WOW (grafica reale, 21 dic 2026) =====
+// Fisica vera (NOAA/NWS): leader a gradini debole e ramificato scende dalla nube,
+// streamer positivi salgono dal suolo, al contatto il return stroke risale il
+// canale (>99% della luminosita'), poi dart leader ripercorrono lo stesso canale
+// (tremolio a piu' colpi) e resta corrente continua debole + archi a terra.
+// Tecnica: canale frattale midpoint-displacement (tratti lunghi, kink fini),
+// tubi fusi in una sola geometria per strato (nucleo bianco / corona ciano /
+// alone viola), raggio rastremato, shader con onda luminosa che risale il canale,
+// rami gerarchici che si spengono prima del tronco, nube scura con bagliori
+// interni e pioggia, corona/streamer al suolo, flash, scintille con gravita',
+// fumo d'impatto. Niente camera shake, niente suolo bruciato (solo Tornado
+// infuocato, regola Giuseppe), regole/danni/timing invariati. Due istanze.
+function fractalBolt(seed,a,b,rough,levels){
+ let pts=[a.clone(),b.clone()],n=seed*3.1;
+ for(let lv=0;lv<levels;lv++){
+  const next=[pts[0]];
+  for(let i=0;i<pts.length-1;i++){
+   const p=pts[i],q=pts[i+1],mid=p.clone().lerp(q,.5),len=p.distanceTo(q);
+   const dir=q.clone().sub(p).normalize();
+   let side=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,0,1));
+   if(side.lengthSq()<.01)side.set(1,0,0);side.normalize();
+   const side2=new THREE.Vector3().crossVectors(dir,side).normalize();
+   const amp=rough*len;
+   mid.addScaledVector(side,(seededRand(n+=1.37)+seededRand(n+=2.11)-1)*amp);
+   mid.addScaledVector(side2,(seededRand(n+=1.73)+seededRand(n+=2.57)-1)*amp*.62);
+   next.push(mid,q);
+  }
+  pts=next;
  }
  return pts;
 }
-function boltMesh(pts,radius,mat){
- const group=new THREE.Group();
- for(let i=0;i<pts.length-1;i++){
-  const a=pts[i],b=pts[i+1],len=a.distanceTo(b);
-  const seg=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,len,5,1,true),mat);
-  seg.position.copy(a).lerp(b,.5);
-  seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
-  seg.renderOrder=24;group.add(seg);
+function boltGeometry(paths,sides){
+ // paths: [{pts,r0,r1}] raggio rastremato r0->r1 lungo il percorso.
+ // aU: 0 al suolo, 1 alla nube (per l'onda del return stroke nello shader).
+ const pos=[],au=[],idx=[];let base=0;
+ const up=new THREE.Vector3(0,0,1),alt=new THREE.Vector3(1,0,0);
+ for(const path of paths){
+  const pts=path.pts,total=pts.length-1;
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i],u=i/total;
+   const tan=(i<total?pts[i+1].clone().sub(p):p.clone().sub(pts[i-1])).normalize();
+   let n1=new THREE.Vector3().crossVectors(tan,up);
+   if(n1.lengthSq()<.01)n1=new THREE.Vector3().crossVectors(tan,alt);
+   n1.normalize();
+   const n2=new THREE.Vector3().crossVectors(tan,n1).normalize();
+   const r=lerp(path.r0,path.r1,u);
+   for(let s=0;s<sides;s++){
+    const a=s/sides*Math.PI*2,off=n1.clone().multiplyScalar(Math.cos(a)*r).addScaledVector(n2,Math.sin(a)*r);
+    pos.push(p.x+off.x,p.y+off.y,p.z+off.z);
+    au.push(clamp(1-p.y/6.4));
+   }
+  }
+  for(let i=0;i<total;i++)for(let s=0;s<sides;s++){
+   const a=base+i*sides+s,b=base+i*sides+(s+1)%sides,c=a+sides,d=b+sides;
+   idx.push(a,c,b,b,c,d);
+  }
+  base+=pts.length*sides;
  }
- return group;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('aU',new THREE.Float32BufferAttribute(au,1));
+ g.setIndex(idx);
+ g.userData.indexCount=idx.length;
+ return g;
+}
+function boltMaterial(color){
+ return new THREE.ShaderMaterial({
+  uniforms:{uColor:{value:new THREE.Color(color)},uOpacity:{value:0},
+   uWave:{value:-1},uWaveAmp:{value:0},uBase:{value:1}},
+  vertexShader:'attribute float aU;varying float vU;void main(){vU=aU;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 uColor;uniform float uOpacity,uWave,uWaveAmp,uBase;varying float vU;'+
+   'void main(){float d=(vU-uWave)*6.5;float wave=uWaveAmp*exp(-d*d);'+
+   'float a=uOpacity*(uBase+wave);gl_FragColor=vec4(uColor*(1.0+wave*1.6),a);}',
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+}
+function boltMesh(paths,rScale,mat,sides){
+ const scaled=paths.map(p=>({pts:p.pts,r0:p.r0*rScale,r1:p.r1*rScale}));
+ const m=new THREE.Mesh(boltGeometry(scaled,sides||5),mat);
+ m.frustumCulled=false;m.renderOrder=24;return m;
 }
 function makeLightning(seed){
  const group=new THREE.Group();group.visible=false;scene.add(group);
- const coreMat=new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
- const glowMat=new THREE.MeshBasicMaterial({color:0x46c6ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
- const leaderMat=new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
- const H=6.4,pts=boltPoints(seed,H,.85);
- const leader=boltMesh(pts,.018,leaderMat);group.add(leader);
- const core=boltMesh(pts,.045,coreMat);group.add(core);
- const halo=boltMesh(pts,.13,glowMat);group.add(halo);
- const branches=[];
- [[2,1],[4,-1],[6,1]].forEach(([idx,dir],bi)=>{
-  const start=pts[idx],end=start.clone().add(new THREE.Vector3(dir*(.9+bi*.25),-1.5-bi*.3,(seededRand(seed+bi*7)-.5)*.7));
-  const bp=[];for(let i=0;i<=4;i++){const u=i/4;
-   bp.push(start.clone().lerp(end,u).add(new THREE.Vector3(i&&i<4?(seededRand(seed+bi*13+i*3)-.5)*.3:0,0,0)));}
-  const br=boltMesh(bp,.022,coreMat);group.add(br);branches.push(br);
+ const H=6.4;
+ // Canale principale frattale: nube -> suolo, estremi fissi.
+ const mainPts=fractalBolt(seed,new THREE.Vector3(0,H,0),new THREE.Vector3(0,.02,0),.16,5);
+ const mainPath={pts:mainPts,r0:.02,r1:.055};
+ // Rami gerarchici: partono dal tronco, scendono in fuori, si assottigliano;
+ // alcuni hanno sotto-rami. Come i rami veri: non raggiungono il suolo.
+ const branchPaths=[];
+ const branchStarts=[4,7,10,13,17,21,25];
+ branchStarts.forEach((pi,bi)=>{
+  const start=mainPts[pi],dir=(bi%2?1:-1)*(seededRand(seed+bi*7.3)>.25?1:-1);
+  const len=.9+seededRand(seed+bi*3.9)*1.5;
+  const end=start.clone().add(new THREE.Vector3(dir*len*(.55+seededRand(seed+bi*5.1)*.5),
+   -len*(.75+seededRand(seed+bi*6.3)*.45),(seededRand(seed+bi*8.7)-.5)*len*.8));
+  if(end.y<.25)end.y=.25+seededRand(seed+bi)*.4;
+  const bp=fractalBolt(seed+40+bi*13,start,end,.22,3);
+  branchPaths.push({pts:bp,r0:.016,r1:.003});
+  if(bi%2===0){ // sotto-ramo
+   const s2=bp[3],e2=s2.clone().add(new THREE.Vector3(dir*.55,-.7,(seededRand(seed+bi*9.1)-.5)*.5));
+   if(e2.y>.3)branchPaths.push({pts:fractalBolt(seed+90+bi*7,s2,e2,.24,2),r0:.009,r1:.002});
+  }
  });
- const streamers=[];
- [[.55,.3],[-.5,-.25],[.15,-.6]].forEach(([dx,dz],si)=>{
-  const sp=boltPoints(seed+90+si*17,1.15,.34).map(p=>new THREE.Vector3(p.x+dx,1.15-p.y,p.z+dz));
-  const st=boltMesh(sp,.016,glowMat);group.add(st);streamers.push(st);
- });
- const cloudSprites=[];
- for(let i=0;i<14;i++){
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(38,42,66,.95)','rgba(20,22,40,0)'),
-   color:0x8a93b8,transparent:true,opacity:0,depthWrite:false}));
-  const a=seededRand(seed+i*2.9)*Math.PI*2,r=Math.pow(seededRand(seed+i*4.1),.6)*2.3;
-  sp.userData={x:Math.cos(a)*r*1.25,z:Math.sin(a)*r*.72,y:H+.15+seededRand(seed+i*6.7)*.75,
-   s:1.7+seededRand(seed+i*8.3)*1.9,ph:seededRand(seed+i*9.7)*6.28};
-  sp.renderOrder=23;group.add(sp);cloudSprites.push(sp);
+ // Streamer dal suolo: salgono verso il leader, convergono sopra il bersaglio.
+ const streamerPaths=[];
+ for(let i=0;i<7;i++){
+  const a=i/7*Math.PI*2+seed,r=.35+seededRand(seed+i*4.7)*.85;
+  const from=new THREE.Vector3(Math.cos(a)*r,.02,Math.sin(a)*r*.8);
+  const to=new THREE.Vector3((seededRand(seed+i*6.1)-.5)*.3,.85+seededRand(seed+i*7.9)*.5,(seededRand(seed+i*8.3)-.5)*.3);
+  streamerPaths.push({pts:fractalBolt(seed+140+i*11,from,to,.3,3),r0:.012,r1:.003});
  }
- const ringMat=new THREE.MeshBasicMaterial({color:0x7ce8ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
- const ring=new THREE.Mesh(new THREE.RingGeometry(.8,1,48),ringMat);
+ // Archi residui a terra: radiali, strisciano dopo il colpo.
+ const groundPaths=[];
+ for(let i=0;i<7;i++){
+  const a=i/7*Math.PI*2+seed*.7+seededRand(seed+i*3.3)*.5;
+  const from=new THREE.Vector3(0,.05,0);
+  const to=new THREE.Vector3(Math.cos(a)*(1.4+seededRand(seed+i*5.7)*1.3),.05,Math.sin(a)*(1.1+seededRand(seed+i*6.9)));
+  groundPaths.push({pts:fractalBolt(seed+220+i*9,from,to,.28,3),r0:.014,r1:.003});
+ }
+ const coreMat=boltMaterial(0xffffff),midMat=boltMaterial(0x7fdcff),
+  haloMat=boltMaterial(0x5a7cff),branchMat=boltMaterial(0xbfefff),
+  branchHaloMat=boltMaterial(0x4a6cff),leaderMat=boltMaterial(0xa8c8ff),
+  streamerMat=boltMaterial(0x9fe8ff),groundMat=boltMaterial(0x8fe4ff);
+ const halo=boltMesh([mainPath],5.2,haloMat);group.add(halo);
+ const mid=boltMesh([mainPath],2.4,midMat);group.add(mid);
+ const core=boltMesh([mainPath],1,coreMat);group.add(core);
+ const branchHalo=boltMesh(branchPaths,3.4,branchHaloMat);group.add(branchHalo);
+ const branches=boltMesh(branchPaths,1,branchMat);group.add(branches);
+ const leader=boltMesh([mainPath],.55,leaderMat);group.add(leader);
+ const leaderBranches=boltMesh(branchPaths,.5,leaderMat);group.add(leaderBranches);
+ const streamers=boltMesh(streamerPaths,1,streamerMat);group.add(streamers);
+ const groundArcs=boltMesh(groundPaths,1,groundMat);group.add(groundArcs);
+ // Nube temporalesca: strati scuri sotto, rim piu' chiaro sopra, lenta rotazione.
+ const cloudSprites=[];
+ for(let i=0;i<26;i++){
+  const layer=i<15?0:(i<22?1:2);
+  const col=layer===0?0x2c3049:(layer===1?0x4a5170:0x8a8fa8);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+   map:glowTex('rgba(52,56,84,.98)','rgba(24,26,46,0)'),color:col,
+   transparent:true,opacity:0,depthWrite:false}));
+  const a=seededRand(seed+i*2.9)*Math.PI*2,r=Math.pow(seededRand(seed+i*4.1),.55)*(layer===2?1.7:2.35);
+  sp.userData={a,r,layer,y:H+.05+layer*.42+seededRand(seed+i*6.7)*.55,
+   s:(layer===2?1.5:2.1)+seededRand(seed+i*8.3)*2.0,ph:seededRand(seed+i*9.7)*6.28};
+  sp.renderOrder=22;group.add(sp);cloudSprites.push(sp);
+ }
+ // Bagliori interni alla nube (scariche intra-nube prima del colpo).
+ const cloudGlows=[];
+ for(let i=0;i<3;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+   map:glowTex('rgba(190,235,255,1)','rgba(80,140,255,0)'),color:0xa8dcff,
+   transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  sp.position.set((seededRand(seed+i*11.3)-.5)*2.6,H+.35+i*.22,(seededRand(seed+i*12.7)-.5)*1.4);
+  sp.scale.set(3.4,1.7,1);sp.renderOrder=23;group.add(sp);cloudGlows.push(sp);
+ }
+ // Pioggia sotto la nube.
+ const rainN=150,rainPos=new Float32Array(rainN*6),rainSeed=[];
+ for(let i=0;i<rainN;i++)rainSeed.push({a:seededRand(seed+i*1.9)*6.28,r:Math.pow(seededRand(seed+i*2.3),.6)*2.5,
+  y:seededRand(seed+i*3.1)*H,v:5.5+seededRand(seed+i*4.3)*3});
+ const rainGeo=new THREE.BufferGeometry();
+ rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+ const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0xa8d4ff,
+  transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ rain.frustumCulled=false;rain.renderOrder=21;group.add(rain);
+ // Ombra della nube al suolo + alone di corona prima del contatto.
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,40),
+  new THREE.MeshBasicMaterial({map:glowTex('rgba(10,10,26,.9)','rgba(10,10,26,0)'),
+   transparent:true,opacity:0,depthWrite:false}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.03;shadow.renderOrder=8;group.add(shadow);
+ const corona=new THREE.Sprite(new THREE.SpriteMaterial({
+  map:glowTex('rgba(210,245,255,1)','rgba(90,200,255,0)'),color:0xbfefff,
+  transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ corona.position.y=.35;corona.scale.set(1.2,1.2,1);corona.renderOrder=25;group.add(corona);
+ // Flash d'impatto + anelli d'urto + alone al suolo.
+ const flash=new THREE.Sprite(new THREE.SpriteMaterial({
+  map:glowTex('rgba(255,255,255,1)','rgba(110,210,255,0)'),color:0xeaf8ff,
+  transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ flash.position.y=.8;flash.renderOrder=26;group.add(flash);
+ const ringMat=new THREE.MeshBasicMaterial({color:0x7ce8ff,transparent:true,opacity:0,
+  side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.86,1,56),ringMat);
  ring.rotation.x=-Math.PI/2;ring.position.y=.05;ring.renderOrder=23;group.add(ring);
- const light=new THREE.PointLight(0x66d9ff,0,11);light.position.y=2.2;group.add(light);
- const sparkN=56,sparkPos=new Float32Array(sparkN*3);
- const sparkGeo=new THREE.BufferGeometry();sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
- const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({map:glowTex('rgba(220,250,255,1)','rgba(70,198,255,0)'),
-  color:0x94ecff,size:.11,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ const ring2=new THREE.Mesh(new THREE.RingGeometry(.94,1,56),ringMat.clone());
+ ring2.rotation.x=-Math.PI/2;ring2.position.y=.06;ring2.renderOrder=23;group.add(ring2);
+ const groundGlow=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),
+  new THREE.MeshBasicMaterial({map:glowTex('rgba(150,230,255,.95)','rgba(60,160,255,0)'),
+   transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ groundGlow.rotation.x=-Math.PI/2;groundGlow.position.y=.045;groundGlow.renderOrder=22;group.add(groundGlow);
+ // Fumo/vapore d'impatto (niente suolo bruciato: solo aria riscaldata).
+ const smokeSprites=[];
+ for(let i=0;i<10;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({
+   map:glowTex('rgba(168,178,200,.85)','rgba(90,96,120,0)'),color:0x9aa4bc,
+   transparent:true,opacity:0,depthWrite:false}));
+  sp.userData={a:seededRand(seed+i*13.7)*6.28,r:.25+seededRand(seed+i*14.9)*.8,
+   v:.5+seededRand(seed+i*15.3)*.7,s:.7+seededRand(seed+i*16.1)*.9};
+  sp.renderOrder=20;group.add(sp);smokeSprites.push(sp);
+ }
+ const light=new THREE.PointLight(0x8fdcff,0,14);light.position.y=1.1;group.add(light);
+ const cloudLight=new THREE.PointLight(0x7fb8ff,0,16);cloudLight.position.y=H;group.add(cloudLight);
+ // Scintille con gravita': due raffiche (colpo + prima riaccensione).
+ const sparkN=120,sparkPos=new Float32Array(sparkN*3),sparkCol=new Float32Array(sparkN*3);
+ const sparkGeo=new THREE.BufferGeometry();
+ sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
+ sparkGeo.setAttribute('color',new THREE.BufferAttribute(sparkCol,3));
+ const cWhite=new THREE.Color(0xffffff),cCyan=new THREE.Color(0x6fd8ff),cViolet=new THREE.Color(0xa88cff);
+ for(let i=0;i<sparkN;i++){
+  const c=i%5===0?cViolet:(i%2?cCyan:cWhite);
+  sparkCol[i*3]=c.r;sparkCol[i*3+1]=c.g;sparkCol[i*3+2]=c.b;
+ }
+ const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({
+  map:glowTex('rgba(230,250,255,1)','rgba(80,200,255,0)'),size:.085,vertexColors:true,
+  transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
  sparks.frustumCulled=false;sparks.renderOrder=25;group.add(sparks);
- return {group,coreMat,glowMat,leaderMat,leader,core,halo,branches,streamers,cloudSprites,ring,ringMat,light,sparks,sparkPos,sparkN,seed};
+ return {group,coreMat,midMat,haloMat,branchMat,branchHaloMat,leaderMat,streamerMat,groundMat,
+  core,mid,halo,branches,branchHalo,leader,leaderBranches,streamers,groundArcs,
+  cloudSprites,cloudGlows,rain,rainPos,rainSeed,rainN,shadow,corona,flash,
+  ring,ringMat,ring2,groundGlow,smokeSprites,light,cloudLight,sparks,sparkPos,sparkN,seed,H};
 }
 const lightningFx={player:makeLightning(31),bot:makeLightning(77)};
 function updateLightning(t){
@@ -1103,43 +1254,141 @@ function updateLightning(t){
   fx.group.visible=!!plan&&t>2.35&&t<17.65;
   if(!plan)continue;
   fx.group.position.copy(plan.position);
-  const form=smooth((t-2.6)/3.4);            // nube si addensa
-  const leaderU=smooth((t-7.6)/2.55);        // leader scende a gradini
-  const strike=smooth((t-10.25)/.14);        // return stroke
+  const form=smooth((t-2.6)/3.2);              // nube si addensa
   const fade=smooth((t-15.1)/2.2);
-  // tremolio dart leader: riaccensioni sullo stesso canale
-  const flicker=t<10.25?0:(t<11.1?1:
-   Math.max(0,Math.sin(t*23+fx.seed))*.75*(1-smooth((t-11.1)/3.6))+.18*(1-fade));
-  const boltA=strike*flicker*(1-fade);
+  const strikeAge=t-10.25;                      // return stroke a 10.25
+  const struck=strikeAge>=0;
+  // Leader a gradini: avanza a salti con pause, debole, ramificato.
+  const leaderRaw=clamp((t-7.55)/2.6);
+  const steps=15,stepPos=leaderRaw*steps;
+  const leaderU=clamp((Math.floor(stepPos)+smooth(clamp((stepPos%1)*3.2)))/steps);
+  const leaderOn=leaderRaw>0&&!struck;
+  fx.leader.visible=leaderOn;fx.leaderBranches.visible=leaderOn;
+  if(leaderOn){
+   const idx=fx.leader.geometry.userData.indexCount;
+   fx.leader.geometry.setDrawRange(0,Math.floor(idx*leaderU/3)*3);
+   const bIdx=fx.leaderBranches.geometry.userData.indexCount;
+   fx.leaderBranches.geometry.setDrawRange(0,Math.floor(bIdx*Math.max(0,leaderU-.25)/.75/3)*3);
+   fx.leaderMat.uniforms.uOpacity.value=.34+.3*leaderU;
+   fx.leaderMat.uniforms.uWave.value=1-leaderU;      // punta luminosa del leader
+   fx.leaderMat.uniforms.uWaveAmp.value=1.6;
+  }
+  // Streamer + corona: crescono mentre il leader si avvicina al suolo.
+  const streamerA=form*(struck?Math.max(0,1-strikeAge*6):(.25+.75*leaderU))*
+   (.55+.45*Math.abs(Math.sin(t*19+fx.seed)));
+  fx.streamers.visible=streamerA>.02;
+  fx.streamerMat.uniforms.uOpacity.value=.8*streamerA;
+  fx.streamerMat.uniforms.uWave.value=(t*.9+fx.seed)%1;
+  fx.streamerMat.uniforms.uWaveAmp.value=.9;
+  fx.corona.material.opacity=.55*streamerA*leaderU;
+  const coronaS=.7+1.1*leaderU*streamerA;fx.corona.scale.set(coronaS,coronaS,1);
+  // Inviluppo luminoso: picco istantaneo, riaccensioni dart, corrente continua.
+  let boltA=0,wavePos=-1,waveAmp=0;
+  if(struck){
+   const peak=Math.exp(-strikeAge*7.5);
+   let dart=0;
+   [0.55,1.25,2.1,3.1].forEach((rt,i)=>{
+    const d=(strikeAge-rt)/.09;
+    dart+=Math.exp(-d*d)*(.85-i*.16);
+   });
+   const continuing=.16*Math.exp(-Math.max(0,strikeAge-1.2)*.55);
+   boltA=Math.min(1.25,peak+dart+continuing)*(1-fade);
+   // Onda del return stroke: risale dal suolo alla nube in ~0.12 s;
+   // ogni dart leader la ripercorre piu' debole.
+   const waveT=strikeAge<.3?strikeAge/.12:
+    [0.55,1.25,2.1,3.1].map(rt=>(strikeAge-rt)/.16).find(w=>w>=0&&w<=1);
+   if(waveT!==undefined&&waveT>=0&&waveT<=1){wavePos=waveT;waveAmp=strikeAge<.3?2.4:1.1}
+  }
+  const setBolt=(mat,op,base)=>{
+   mat.uniforms.uOpacity.value=op*boltA;
+   mat.uniforms.uBase.value=base;
+   mat.uniforms.uWave.value=wavePos;
+   mat.uniforms.uWaveAmp.value=waveAmp;
+  };
+  fx.core.visible=fx.mid.visible=fx.halo.visible=boltA>.012;
+  fx.branches.visible=fx.branchHalo.visible=boltA>.05;
+  setBolt(fx.coreMat,1,.92);
+  setBolt(fx.midMat,.5,.8);
+  setBolt(fx.haloMat,.20,.65);
+  // I rami si spengono prima del tronco (carica drenata nel canale principale).
+  const branchFade=struck?Math.exp(-strikeAge*2.6):0;
+  fx.branchMat.uniforms.uOpacity.value=.9*boltA*branchFade;
+  fx.branchMat.uniforms.uWave.value=wavePos;fx.branchMat.uniforms.uWaveAmp.value=waveAmp*.7;
+  fx.branchHaloMat.uniforms.uOpacity.value=.16*boltA*branchFade;
+  fx.branchHaloMat.uniforms.uWave.value=wavePos;fx.branchHaloMat.uniforms.uWaveAmp.value=waveAmp*.7;
+  // Nube: si addensa, ruota piano, bagliori interni prima del colpo e al colpo.
+  const intra=Math.max(
+   Math.exp(-Math.pow((t-4.3)/.16,2)),Math.exp(-Math.pow((t-6.2)/.2,2))*.8,
+   Math.exp(-Math.pow((t-8.9)/.14,2))*.9);
   fx.cloudSprites.forEach(sp=>{
-   const u=sp.userData,spread=1.7-.75*form+fade*.5;
-   sp.position.set(u.x*spread,u.y+.55*(1-form)+fade*.4+Math.sin(t*.8+u.ph)*.05,u.z*spread);
-   const sc=u.s*(.65+.5*form);sp.scale.set(sc,sc*.52,1);
-   sp.material.opacity=.62*form*(1-fade);
+   const u=sp.userData,spread=1.75-.8*form+fade*.55;
+   const a=u.a+t*.045*(u.layer===0?1:-.6);
+   sp.position.set(Math.cos(a)*u.r*spread,u.y+.6*(1-form)+fade*.45+Math.sin(t*.7+u.ph)*.06,
+    Math.sin(a)*u.r*.72*spread);
+   const sc=u.s*(.6+.55*form);sp.scale.set(sc,sc*.5,1);
+   sp.material.opacity=(u.layer===0?.78:(u.layer===1?.62:.45))*form*(1-fade);
   });
-  fx.leader.visible=leaderU>0&&strike<1;
-  fx.leaderMat.opacity=.5*leaderU*(1-strike);
-  fx.leader.scale.y=Math.max(.02,leaderU);
-  fx.leader.position.y=6.4*(1-leaderU);
-  const streamerA=form*(1-strike)*(.45+.55*Math.abs(Math.sin(t*17+fx.seed)));
-  fx.streamers.forEach((st,i)=>{st.visible=streamerA>.03;st.rotation.y=Math.sin(t*9+i*2.1)*.35});
-  fx.glowMat.opacity=Math.max(streamerA*.75,boltA*.72);
-  fx.core.visible=boltA>.01;fx.halo.visible=boltA>.01;
-  fx.coreMat.opacity=Math.min(1,boltA*1.15);
-  fx.branches.forEach((br,i)=>br.visible=boltA>.25+i*.18);
-  const ringU=clamp((t-10.3)/2.6);
-  fx.ring.visible=strike>0&&ringU<1;
-  fx.ring.scale.setScalar(.5+ringU*3.6);
-  fx.ringMat.opacity=.8*(1-ringU)*strike;
-  fx.light.intensity=boltA*3.4+form*(1-strike)*.35;
-  const sparkA=strike*(1-smooth((t-12.6)/2.6));
-  fx.sparks.material.opacity=.95*sparkA;
-  if(sparkA>.01){
+  fx.cloudGlows.forEach((sp,i)=>{
+   sp.material.opacity=form*(1-fade)*Math.min(1,intra*(.5+i*.22)+boltA*.85);
+  });
+  fx.shadow.material.opacity=.34*form*(1-fade);
+  const shS=.7+.5*form;fx.shadow.scale.set(shS,shS*.78,1);
+  // Pioggia: cade sotto la nube durante carica e colpo, poi si dirada.
+  const rainA=form*(1-fade)*(struck?.55:1);
+  fx.rain.visible=rainA>.03;
+  fx.rain.material.opacity=.30*rainA;
+  if(fx.rain.visible){
+   for(let i=0;i<fx.rainN;i++){
+    const d=fx.rainSeed[i],y=fx.H-((d.y+t*d.v)%fx.H);
+    const x=Math.cos(d.a)*d.r*1.25,z=Math.sin(d.a)*d.r*.8;
+    fx.rainPos[i*6]=x;fx.rainPos[i*6+1]=y;fx.rainPos[i*6+2]=z;
+    fx.rainPos[i*6+3]=x+.035;fx.rainPos[i*6+4]=y-.22;fx.rainPos[i*6+5]=z;
+   }
+   fx.rain.geometry.attributes.position.needsUpdate=true;
+  }
+  // Flash, anelli, alone al suolo, archi residui, fumo.
+  const flashA=struck?Math.exp(-strikeAge*9):0;
+  fx.flash.material.opacity=.95*flashA;
+  const fs=2.2+3.2*(1-flashA);fx.flash.scale.set(fs,fs,1);
+  const ringU=clamp(strikeAge/2.4);
+  fx.ring.visible=struck&&ringU<1;
+  fx.ring.scale.setScalar(.5+ringU*4.2);
+  fx.ringMat.opacity=.85*(1-ringU);
+  const ring2U=clamp((strikeAge-.35)/2.6);
+  fx.ring2.visible=struck&&ring2U>0&&ring2U<1;
+  fx.ring2.scale.setScalar(.5+ring2U*5.4);
+  fx.ring2.material.opacity=.5*(1-ring2U);
+  fx.groundGlow.material.opacity=.8*boltA;
+  const gg=1+boltA*.8;fx.groundGlow.scale.set(gg,gg*.8,1);
+  const groundA=struck?Math.exp(-Math.max(0,strikeAge-.15)*1.15)*(1-fade):0;
+  fx.groundArcs.visible=groundA>.02;
+  fx.groundMat.uniforms.uOpacity.value=.85*groundA*(.6+.4*Math.sin(t*26+fx.seed));
+  fx.groundMat.uniforms.uWave.value=clamp(strikeAge*1.4);
+  fx.groundMat.uniforms.uWaveAmp.value=.8;
+  fx.smokeSprites.forEach(sp=>{
+   const u=sp.userData,age=strikeAge-.1;
+   const on=struck&&age>0&&age<4.2;
+   sp.visible=on;if(!on)return;
+   const k=clamp(age/4.2);
+   sp.position.set(Math.cos(u.a)*u.r*(0.5+k*1.6),.25+age*u.v,Math.sin(u.a)*u.r*(0.5+k*1.3));
+   const sc=u.s*(.6+k*2.2);sp.scale.set(sc,sc*.72,1);
+   sp.material.opacity=.30*smooth(age/.4)*(1-smooth((age-2.4)/1.6));
+  });
+  fx.light.intensity=boltA*6.5+streamerA*.5;
+  fx.cloudLight.intensity=form*(1-fade)*(intra*2.2+boltA*3.2+.25);
+  // Scintille: balistiche con gravita', rimbalzo debole al suolo.
+  const sparkA=struck?Math.exp(-Math.max(0,strikeAge-.4)*1.1):0;
+  fx.sparks.material.opacity=.95*Math.min(1,sparkA+.001)*(struck?1:0);
+  if(struck&&strikeAge<4.5){
    for(let i=0;i<fx.sparkN;i++){
-    const a=i*2.399+fx.seed,age=((t-10.3)+ (i%7)*.13)%1.4;
-    fx.sparkPos[i*3]=Math.cos(a)*(.25+age*2.5);
-    fx.sparkPos[i*3+1]=.15+Math.sin(Math.min(1,age/1.4)*Math.PI)*(1.5+((i*37)%10)/6);
-    fx.sparkPos[i*3+2]=Math.sin(a)*(.25+age*2.5);
+    const burst=i<80?0:.55,age=strikeAge-burst;
+    if(age<0){fx.sparkPos[i*3+1]=-5;continue}
+    const a=i*2.399+fx.seed,sp=.9+((i*37)%10)/4.2,vy=2.1+((i*53)%10)/3.4;
+    let y=.12+vy*age-2.6*age*age;
+    if(y<.04)y=.04+Math.abs(y)*.25; // rimbalzo
+    fx.sparkPos[i*3]=Math.cos(a)*sp*age;
+    fx.sparkPos[i*3+1]=y;
+    fx.sparkPos[i*3+2]=Math.sin(a)*sp*age*.85;
    }
    fx.sparks.geometry.attributes.position.needsUpdate=true;
   }
@@ -1147,53 +1396,104 @@ function updateLightning(t){
  window.__lightning={plans:duelPlan.lightningPlans.map(p=>({caster:p.caster,target:p.target,
   x:+p.position.x.toFixed(2),z:+p.position.z.toFixed(2)}))};
 }
-// Audio procedurale Fulmine (adattato da ambientAudio.ts AI Studio Giuseppe):
-// crepitio in carica, tuono allo scontro. Solo dopo gesto utente.
+// Audio procedurale Fulmine WOW: crepitio elettrico + ronzio in carica,
+// schiocco (crack) + tuono lungo con sub in scontro, tick alle riaccensioni.
+// Solo dopo gesto utente. Nessun file esterno.
 let audioCtx=null,audioMaster=null;
 function ensureAudio(){
  if(audioCtx){if(audioCtx.state==='suspended')audioCtx.resume();return true}
  try{
   audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-  audioMaster=audioCtx.createGain();audioMaster.gain.value=.5;audioMaster.connect(audioCtx.destination);
+  const comp=audioCtx.createDynamicsCompressor();
+  comp.threshold.value=-18;comp.ratio.value=6;
+  audioMaster=audioCtx.createGain();audioMaster.gain.value=.55;
+  audioMaster.connect(comp);comp.connect(audioCtx.destination);
   return true;
  }catch(e){return false}
+}
+function noiseBuffer(seconds,brown){
+ const len=Math.floor(audioCtx.sampleRate*seconds);
+ const buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+ let last=0;
+ for(let i=0;i<len;i++){
+  const w=Math.random()*2-1;
+  if(brown){last=(last+.02*w)/1.02;d[i]=last*3.2}else d[i]=w;
+ }
+ return buf;
 }
 function playLightningCharge(){
  if(!audioCtx||!audioMaster)return;
  const now=audioCtx.currentTime;
- for(let i=0;i<7;i++){
-  const osc=audioCtx.createOscillator(),env=audioCtx.createGain(),at=now+i*.34+Math.random()*.12;
-  osc.type='sawtooth';
-  osc.frequency.setValueAtTime(900+Math.random()*700,at);
-  osc.frequency.exponentialRampToValueAtTime(180,at+.07);
+ // Crepitii: raffiche di rumore passa-banda, sempre piu' fitte.
+ for(let i=0;i<14;i++){
+  const at=now+i*.22+Math.random()*.14;
+  const src=audioCtx.createBufferSource();src.buffer=noiseBuffer(.09,false);
+  const bp=audioCtx.createBiquadFilter();bp.type='bandpass';
+  bp.frequency.value=1800+Math.random()*3200;bp.Q.value=2.2;
+  const env=audioCtx.createGain();
   env.gain.setValueAtTime(.0001,at);
-  env.gain.exponentialRampToValueAtTime(.07,at+.012);
-  env.gain.exponentialRampToValueAtTime(.0001,at+.09);
-  osc.connect(env);env.connect(audioMaster);osc.start(at);osc.stop(at+.11);
+  env.gain.exponentialRampToValueAtTime(.05+i*.006,at+.008);
+  env.gain.exponentialRampToValueAtTime(.0001,at+.075);
+  src.connect(bp);bp.connect(env);env.connect(audioMaster);src.start(at);
  }
+ // Ronzio elettrico che sale + brontolio lontano sotto la nube.
+ const osc=audioCtx.createOscillator(),oEnv=audioCtx.createGain();
+ osc.type='sawtooth';
+ osc.frequency.setValueAtTime(70,now);
+ osc.frequency.exponentialRampToValueAtTime(150,now+2.9);
+ oEnv.gain.setValueAtTime(.0001,now);
+ oEnv.gain.exponentialRampToValueAtTime(.035,now+2.4);
+ oEnv.gain.exponentialRampToValueAtTime(.0001,now+3.1);
+ const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+ osc.connect(lp);lp.connect(oEnv);oEnv.connect(audioMaster);
+ osc.start(now);osc.stop(now+3.2);
+ const rumble=audioCtx.createBufferSource();rumble.buffer=noiseBuffer(3.1,true);
+ const rLp=audioCtx.createBiquadFilter();rLp.type='lowpass';rLp.frequency.value=160;
+ const rEnv=audioCtx.createGain();
+ rEnv.gain.setValueAtTime(.0001,now);
+ rEnv.gain.exponentialRampToValueAtTime(.16,now+2.6);
+ rEnv.gain.exponentialRampToValueAtTime(.0001,now+3.1);
+ rumble.connect(rLp);rLp.connect(rEnv);rEnv.connect(audioMaster);rumble.start(now);
+}
+function thunderBurst(at,peak,seconds){
+ // Schiocco iniziale: rumore passa-alto brevissimo.
+ const crack=audioCtx.createBufferSource();crack.buffer=noiseBuffer(.16,false);
+ const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1400;
+ const cEnv=audioCtx.createGain();
+ cEnv.gain.setValueAtTime(peak,at);
+ cEnv.gain.exponentialRampToValueAtTime(.0001,at+.14);
+ crack.connect(hp);hp.connect(cEnv);cEnv.connect(audioMaster);crack.start(at);
+ // Tuono: rumore marrone, passa-basso che si chiude, coda lunga.
+ const body=audioCtx.createBufferSource();body.buffer=noiseBuffer(seconds,true);
+ const lp=audioCtx.createBiquadFilter();lp.type='lowpass';
+ lp.frequency.setValueAtTime(900,at);
+ lp.frequency.exponentialRampToValueAtTime(55,at+seconds*.92);
+ const bEnv=audioCtx.createGain();
+ bEnv.gain.setValueAtTime(.0001,at);
+ bEnv.gain.exponentialRampToValueAtTime(peak*.95,at+.035);
+ bEnv.gain.exponentialRampToValueAtTime(peak*.38,at+seconds*.38);
+ bEnv.gain.exponentialRampToValueAtTime(.0001,at+seconds);
+ body.connect(lp);lp.connect(bEnv);bEnv.connect(audioMaster);body.start(at);
+ // Sub: l'aria riscaldata di colpo si sente nel petto.
+ const sub=audioCtx.createOscillator(),sEnv=audioCtx.createGain();
+ sub.type='sine';
+ sub.frequency.setValueAtTime(58,at);
+ sub.frequency.exponentialRampToValueAtTime(31,at+1.1);
+ sEnv.gain.setValueAtTime(.0001,at);
+ sEnv.gain.exponentialRampToValueAtTime(peak*.55,at+.05);
+ sEnv.gain.exponentialRampToValueAtTime(.0001,at+1.5);
+ sub.connect(sEnv);sEnv.connect(audioMaster);sub.start(at);sub.stop(at+1.6);
 }
 function playLightningStrike(){
  if(!audioCtx||!audioMaster)return;
  const now=audioCtx.currentTime;
- const osc=audioCtx.createOscillator(),env=audioCtx.createGain();
- osc.type='sawtooth';
- osc.frequency.setValueAtTime(740,now);
- osc.frequency.exponentialRampToValueAtTime(95,now+.28);
- env.gain.setValueAtTime(.001,now);
- env.gain.exponentialRampToValueAtTime(.34,now+.02);
- env.gain.exponentialRampToValueAtTime(.0001,now+.4);
- osc.connect(env);env.connect(audioMaster);osc.start(now);osc.stop(now+.45);
- const len=audioCtx.sampleRate*.9,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
- for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
- const noise=audioCtx.createBufferSource();noise.buffer=buf;
- const lp=audioCtx.createBiquadFilter();lp.type='lowpass';
- lp.frequency.setValueAtTime(900,now);lp.frequency.exponentialRampToValueAtTime(90,now+.85);
- const nEnv=audioCtx.createGain();
- nEnv.gain.setValueAtTime(.001,now);
- nEnv.gain.exponentialRampToValueAtTime(.5,now+.03);
- nEnv.gain.exponentialRampToValueAtTime(.0001,now+.9);
- noise.connect(lp);lp.connect(nEnv);nEnv.connect(audioMaster);noise.start(now);
+ thunderBurst(now,.62,2.6);
+ // Riaccensioni dart leader: schiocchi piu' deboli, sincronizzati col VFX.
+ thunderBurst(now+.55,.30,1.3);
+ thunderBurst(now+1.25,.22,1.1);
+ thunderBurst(now+2.1,.15,.9);
 }
+
 
 // ===== ARENA CIRCOLARE ORVATHIA — primo prototipo sul riferimento Giuseppe =====
 // Sostituisce integralmente la vecchia piazza con case/bancarelle/fontana.
