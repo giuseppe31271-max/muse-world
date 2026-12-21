@@ -1,6 +1,6 @@
 const canvas=document.querySelector('#c'),ctx=canvas.getContext('2d');
-const W=1280,H=720,IMPACT=1.25,DURATION=3.4,caster={x:330,y:560},target={x:900,y:560};
-let spell='fulmine',mode='B',start=performance.now(),audioOn=false,actx=null,master=null,buffers={},active=[];
+const W=1280,H=720,IMPACT=1.25,DURATION=4.2,caster={x:330,y:560},target={x:900,y:560};
+let spell='fulmine',mode='C',start=performance.now(),audioOn=false,actx=null,master=null,buffers={},active=[];
 function rand(seed){let x=seed;return()=>((x=(x*1664525+1013904223)>>>0)/4294967296)}
 const particles=(()=>{const r=rand(42);return Array.from({length:90},()=>({a:r()*Math.PI*2,d:20+r()*230,s:.35+r()*1.4,z:r()}))})();
 function mage(x,flip,color){ctx.save();ctx.translate(x,560);ctx.scale(flip,1);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-34,0);ctx.lineTo(-20,-118);ctx.lineTo(8,-150);ctx.lineTo(38,-105);ctx.lineTo(48,0);ctx.closePath();ctx.fill();ctx.fillStyle='#f2c49b';ctx.beginPath();ctx.arc(8,-168,24,0,7);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=17;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(18,-118);ctx.lineTo(82,-142);ctx.stroke();ctx.restore()}
@@ -27,7 +27,7 @@ function scene(t){
  if(t>=IMPACT){particles.forEach((p,i)=>{const age=Math.min(1,impactAge*p.s),x=target.x+Math.cos(p.a)*p.d*age,y=560+Math.sin(p.a)*p.d*.34*age-age*age*95;ctx.globalAlpha=residual*(1-age*.55);ctx.fillStyle=spell==='fuoco'?(i%4?'#ffb347':'#ff6a2a'):spell==='taglio'?(i%4?'#d9f4ff':'#ffd28a'):(i%4?'#8ee9ff':'#d9b6ff');ctx.beginPath();ctx.arc(x,y,2+p.z*5,0,7);ctx.fill()});ctx.globalAlpha=1;ctx.strokeStyle=`rgba(255,225,180,${residual*.8})`;ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(target.x,590,70+impactAge*260,18+impactAge*58,0,0,7);ctx.stroke()}
  ctx.restore();
  const names={fulmine:'Fulmine',fuoco:'Palla di Fuoco',taglio:'Taglio'};
- ctx.fillStyle='#fff7e8';ctx.font='700 30px system-ui';ctx.fillText(`${names[spell]} · ${mode==='A'?'A procedurale attuale':'B anime cinematografico'}`,34,48);
+ ctx.fillStyle='#fff7e8';ctx.font='700 30px system-ui';ctx.fillText(`${names[spell]} · ${mode==='A'?'A procedurale attuale':mode==='B'?'B sintesi cinematografica':'C scena anime Pixabay'}`,34,48);
  ctx.font='22px system-ui';ctx.fillText(t<IMPACT-.09?'Carica / viaggio':t<IMPACT?'Vuoto brevissimo':t<IMPACT+.55?'IMPATTO':'Detriti / coda',34,82);
 }
 function frame(now){scene(Math.min(DURATION,(now-start)/1000));requestAnimationFrame(frame)}requestAnimationFrame(frame);
@@ -35,7 +35,7 @@ async function ensureAudio(){
  if(actx)return;actx=new(window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=.92;
  const comp=actx.createDynamicsCompressor();comp.threshold.value=-12;comp.knee.value=12;comp.ratio.value=12;comp.attack.value=.002;comp.release.value=.18;
  master.connect(comp).connect(actx.destination);
- for(const name of['fulmine','fuoco','taglio']){try{buffers[name]=await actx.decodeAudioData(await(await fetch(`assets/${name}-anime.ogg`)).arrayBuffer())}catch(e){console.warn(name,e)}}
+ for(const name of['fulmine','fuoco','taglio']){for(const [mode,suffix] of [['B','anime'],['C','scena']]){try{buffers[mode+name]=await actx.decodeAudioData(await(await fetch(`assets/${name}-${suffix}.ogg`)).arrayBuffer())}catch(e){console.warn(mode,name,e)}}}
 }
 function stopAudio(){active.forEach(s=>{try{s.stop()}catch{}});active=[]}
 function track(s){active.push(s);s.onended=()=>{active=active.filter(x=>x!==s)}}
@@ -47,11 +47,11 @@ function playA(){
  else if(spell==='fuoco'){noise(.85,.13,0,-.45,'bandpass',520,1450);tone(196,392,.85,.035,'triangle',0,-.45);noise(.62,.18,.55,0,'bandpass',520,1450);noise(.18,.24,IMPACT,.58,'highpass',1700,620);noise(.78,.20,IMPACT,.58,'bandpass',520,1450);tone(118,44,.62,.16,'sine',IMPACT,.58)}
  else{noise(.76,.055,.1,-.45,'highpass',3200,5600);tone(880,1320,.76,.045,'triangle',.1,-.45);noise(.43,.20,.82,0,'bandpass',620,3400);tone(740,1480,.43,.045,'sawtooth',.82,0);noise(.16,.26,IMPACT,.58,'highpass',2800,900);tone(1560,420,.78,.11,'triangle',IMPACT,.58);tone(96,46,.42,.08,'sine',IMPACT,.58);noise(.72,.14,IMPACT+.025,.58,'bandpass',900,300)}
 }
-function playB(){if(!buffers[spell])return;const s=actx.createBufferSource(),g=actx.createGain();s.buffer=buffers[spell];g.gain.value=1;s.connect(g).connect(master);s.start();track(s)}
-function play(){stopAudio();start=performance.now();if(!audioOn||!actx)return;actx.resume();if(mode==='B')playB();else playA()}
-function setMode(m){mode=m;document.querySelector('#a').classList.toggle('active',m==='A');document.querySelector('#b').classList.toggle('active',m==='B');play()}
+function playFile(){const buf=buffers[mode+spell];if(!buf)return;const s=actx.createBufferSource(),g=actx.createGain();s.buffer=buf;g.gain.value=1;s.connect(g).connect(master);s.start();track(s)}
+function play(){stopAudio();start=performance.now();if(!audioOn||!actx)return;actx.resume();if(mode==='A')playA();else playFile()}
+function setMode(m){mode=m;document.querySelector('#a').classList.toggle('active',m==='A');document.querySelector('#b').classList.toggle('active',m==='B');document.querySelector('#cbtn').classList.toggle('active',m==='C');play()}
 function setSpell(s){spell=s;document.querySelectorAll('.spell').forEach(b=>b.classList.toggle('active',b.dataset.spell===s));play()}
 document.querySelectorAll('.spell').forEach(b=>b.onclick=()=>setSpell(b.dataset.spell));
-document.querySelector('#a').onclick=()=>setMode('A');document.querySelector('#b').onclick=()=>setMode('B');document.querySelector('#play').onclick=play;
+document.querySelector('#a').onclick=()=>setMode('A');document.querySelector('#b').onclick=()=>setMode('B');document.querySelector('#cbtn').onclick=()=>setMode('C');document.querySelector('#play').onclick=play;
 document.querySelector('#audio').onclick=async e=>{await ensureAudio();audioOn=!audioOn;e.target.textContent=`Audio: ${audioOn?'on':'off'}`;if(audioOn)play();else stopAudio()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudio()});
