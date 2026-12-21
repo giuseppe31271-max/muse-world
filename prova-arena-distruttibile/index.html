@@ -669,12 +669,14 @@ for(let i=0;i<16;i++){
 }
 const residualLight=new THREE.PointLight(0xff5a08,0,5.5);residualLight.position.set(TOR_X,.45,TOR_Z);scene.add(residualLight);
 function updateBurnedGround(t){
- const burn=Math.max(burnPersist,smooth((t-13.55)/1.65));
+ // Solo il Tornado infuocato (Palla catturata) brucia l'arena: la Palla da sola no.
+ const fireTornado=duelPlan.tornadoActive&&(duelPlan.firePlans.some(p=>p.mode==='capture')||(!duelPlan.firePlans.length&&duelPlan.fireActive&&duelPlan.fireMode==='capture'));
+ const burn=Math.max(burnPersist,fireTornado?smooth((t-13.55)/1.65):0);
  burnGround.position.set(burnCenter.x,.032,burnCenter.z);residualLight.position.set(burnCenter.x,.45,burnCenter.z);
  residualFlames.forEach(f=>f.sp.position.set(burnCenter.x+f.dx,.035,burnCenter.z+f.dz));
- const residual=smooth((t-14.35)/1.15)*(1-smooth((t-17.15)/2.25));
+ const residual=fireTornado?smooth((t-14.35)/1.15)*(1-smooth((t-17.15)/2.25)):0;
  burnUniforms.uBurn.value=burn;burnUniforms.uTime.value=t;
- burnUniforms.uEmber.value=smooth((t-13.9)/1.1)*(1-smooth((t-17.4)/2.0));
+ burnUniforms.uEmber.value=fireTornado?smooth((t-13.9)/1.1)*(1-smooth((t-17.4)/2.0)):0;
  burnGround.visible=burn>.01;
  residualFlames.forEach((f,i)=>{
   const alive=clamp(residual*1.55-f.seed*.72);
@@ -688,7 +690,7 @@ function updateBurnedGround(t){
  residualSmoke.forEach((f,i)=>{
   const life=fract=>fract-Math.floor(fract);
   const k=life(f.seed+Math.max(0,t-14.3)*.10);
-  const a=smooth((t-14.3)/1.2)*(1-smooth((t-17.8)/1.8))*Math.sin(k*Math.PI);
+  const a=fireTornado?smooth((t-14.3)/1.2)*(1-smooth((t-17.8)/1.8))*Math.sin(k*Math.PI):0;
   f.sp.visible=a>.01;
   f.sp.position.set(burnCenter.x+f.dx+Math.sin(t*.7+f.seed*20)*.08+k*.22,.20+k*.85,burnCenter.z+f.dz);
   const sc=.42+k*.85;f.sp.scale.set(sc,sc*.72,1);
