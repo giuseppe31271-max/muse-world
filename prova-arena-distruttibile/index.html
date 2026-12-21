@@ -9,7 +9,6 @@ button{font:inherit}
 #fullscreen{position:fixed;left:var(--ui-left);bottom:var(--ui-bottom);min-height:48px;border:1px solid #fff9;border-radius:999px;padding:11px 15px;background:#0009;color:#fff;font-weight:800;z-index:40;cursor:pointer;backdrop-filter:blur(3px)}
 body.is-fullscreen #fullscreen,body.no-fullscreen #fullscreen,html:fullscreen #fullscreen,html:-webkit-full-screen #fullscreen{display:none}
 body:has(#book.open) #fullscreen,body:has(#split.open) #fullscreen{display:none}
-body:has(#book.open) #phase{opacity:0}
 #rotate{display:none;position:fixed;left:calc(var(--sal) + 12px);right:calc(var(--sar) + 12px);bottom:calc(var(--sab) + 76px);pointer-events:none;text-align:center;background:#000a;padding:12px;border-radius:14px;z-index:50;font-weight:800}@media(orientation:portrait){#rotate{display:block}}
 .hud{position:fixed;top:var(--ui-top);width:min(27dvw,270px);z-index:30;text-shadow:0 2px 6px #000;pointer-events:none}
 #hudL{left:var(--ui-left)}#hudR{right:var(--ui-right);text-align:right}
@@ -21,7 +20,6 @@ body:has(#book.open) #phase{opacity:0}
 .fill{height:100%;border-radius:99px;transition:width .35s}
 #hudR .fill{margin-left:auto}
 .vita{background:linear-gradient(90deg,#ff5a3c,#ffb03c)}.guardia{background:linear-gradient(90deg,#3cc8ff,#9be7ff)}.energia{background:linear-gradient(90deg,#8b3dff,#ff7ad9)}
-#phase{position:fixed;top:var(--ui-top);opacity:.92;left:calc(50% + var(--safe-center-x));transform:translateX(-50%);max-width:calc(100dvw - var(--sal) - var(--sar) - 24px);overflow:hidden;text-overflow:ellipsis;z-index:30;background:#0008;padding:6px 14px;border-radius:999px;font-weight:800;font-size:clamp(11px,3dvh,13px);line-height:1.2;letter-spacing:.08em;white-space:nowrap;pointer-events:none}
 #outcome{display:none;position:fixed;left:calc(50% + var(--safe-center-x));bottom:calc(var(--sab) + 72px);transform:translateX(-50%);width:max-content;max-width:calc(100dvw - var(--sal) - var(--sar) - 24px);box-sizing:border-box;z-index:34;background:#160f2bd9;border:1px solid #ffd27a88;border-radius:14px;padding:9px 16px;font-size:clamp(13px,3.4dvh,16px);line-height:1.25;font-weight:800;text-align:center;box-shadow:0 8px 28px #0009}
 #choose{position:fixed;left:calc(50% + var(--safe-center-x));bottom:calc(var(--sab) + 14px);transform:translateX(-50%);min-height:52px;z-index:35;border:2px solid #ffd27a;border-radius:999px;padding:13px 26px;background:linear-gradient(180deg,#263b7a,#16224d);color:#ffe9bd;font-weight:900;font-size:clamp(15px,4dvh,18px);line-height:1.15;box-shadow:0 6px 24px #000a;cursor:pointer;white-space:nowrap}
 #skip{position:fixed;right:var(--ui-right);bottom:calc(var(--sab) + 66px);min-height:48px;z-index:35;border:1px solid #fff9;border-radius:999px;padding:10px 16px;background:#000a;color:#fff;font-weight:800;display:none;cursor:pointer}
@@ -80,14 +78,12 @@ body.cine #cineTop,body.cine #cineBot{height:7dvh}
 .splitSub{font-weight:800;letter-spacing:.2em;font-size:clamp(11px,3dvh,13px);white-space:nowrap}
 @media (orientation:landscape) and (max-width:760px){
  .hud{width:25dvw}.bar{gap:4px}.bar .lab{width:54px}.bar .num{width:26px}
- #phase{padding-inline:10px;letter-spacing:.04em}
- #book{width:calc(100dvw - var(--sal) - var(--sar) - 36px)}
+  #book{width:calc(100dvw - var(--sal) - var(--sar) - 36px)}
  .sign{font-size:13px}.target{padding-inline:9px}
 }
 @media (orientation:portrait){
  .hud{width:min(42dvw,220px)}
- #phase{top:calc(var(--sat) + 92px)}
- #book{width:calc(100dvw - var(--sal) - var(--sar) - 36px);height:min(62dvh,520px)}
+  #book{width:calc(100dvw - var(--sal) - var(--sar) - 36px);height:min(62dvh,520px)}
  .sign{white-space:normal;font-size:13px}
  .target{padding-inline:8px;font-size:12px}
  #fullscreen{bottom:calc(var(--sab) + 76px)}
@@ -104,7 +100,7 @@ body.cine #cineTop,body.cine #cineBot{height:7dvh}
 <div class="bar"><span class="lab">VITA</span><div class="track"><div class="fill vita" id="oVita" style="width:100%"></div></div><span class="num" id="oVitaNum">100</span></div>
 <div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="oGuardia" style="width:100%"></div></div><span class="num" id="oGuardiaNum">100</span></div>
 <div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="oEnergia" style="width:100%"></div></div><span class="num" id="oEnergiaNum">100</span></div></div>
-<div id="phase">CAMERA FISSA · INIZIO ROUND</div><div id="outcome"></div>
+<div id="outcome"></div>
 <div id="cineTop"></div><div id="cineBot"></div><div id="flash"></div>
 <div id="book"><div class="cover"></div>
 <div id="targets"><button class="target sel" data-target="nemico">NEMICO</button><button class="target" data-target="centro">CENTRO</button><button class="target" data-target="se">SÉ STESSO</button></div>
@@ -1284,7 +1280,6 @@ const CINE=[ // nome, durata, spellDa, spellA
  ['carica',1.0,2.4,4.3],['formazione',0.8,4.3,7.5],['lancio',0.7,7.5,8.7],
  ['inseguimento',0.8,8.7,10.3],['scontro',1.2,10.3,13.9],['reazione',0.7,13.9,15.0],
  ['conseguenze',1.0,15.0,17.6]];
-const PHASE_LABEL={camA:'CAMERA FISSA · INIZIO ROUND',toB:'GRIMORIO',input:'SCEGLI I SEGNI',wait:'ATTESA AVVERSARIO',reveal:'RIVELAZIONE',carica:'CARICA',formazione:'FORMAZIONE',lancio:'LANCIO',inseguimento:'PALLA CATTURATA',scontro:'SCONTRO',reazione:'REAZIONE',conseguenze:'CONSEGUENZE',done:'FINE TURNO'};
 let regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};
 function setBar(id,v){v=Math.round(v);$(id).style.width=v+'%';const n=$(id+'Num');if(n)n.textContent=v}
 function setBars(mE,oE,oG,oV){setBar('mEnergia',mE);setBar('oEnergia',oE);setBar('oGuardia',oG);setBar('oVita',oV)}
@@ -1295,8 +1290,7 @@ function resetRegia(){regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false
  $('book').className='';$('split').className='';document.body.classList.remove('cine');
  $('choose').style.display='block';$('choose').textContent='✦ Scegli i segni';$('skip').style.display='none';
  setBars(100,100,100,100);setBar('mVita',100);setBar('mGuardia',100);$('outcome').style.display='none';$('hint').textContent='Segno 1 di 2 · Tornado: ↑ Freccia su → ◎ Vortice'}
-function setState(st){regia.state=st;regia.t=0;$('phase').textContent=PHASE_LABEL[st]||st;
- $('book').className=(st==='input'||st==='toB')?'open':(st==='wait'?'open waiting':'');
+function setState(st){regia.state=st;regia.t=0; $('book').className=(st==='input'||st==='toB')?'open':(st==='wait'?'open waiting':'');
  $('split').className=st==='reveal'?'open':'';
  document.body.classList.remove('cine'); // niente letterbox: arena e HUD restano interi
  $('choose').style.display=(st==='camA'||st==='done')?'block':'none';
