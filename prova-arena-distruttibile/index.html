@@ -175,12 +175,12 @@ const haloMotes=new THREE.Points(haloGeo,new THREE.PointsMaterial({map:glowTex()
 // Polvere distruzione: 36 sprite morbidi riusabili, normal blending.
 const dustSprites=[];
 for(let i=0;i<36;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,235,210,.72)','rgba(160,120,90,0)'),transparent:true,opacity:0,depthWrite:false}));sp.visible=false;sp.renderOrder=8;scene.add(sp);dustSprites.push({sp,vel:new THREE.Vector3(),seed:i*1.618})}
-const impactRing2=impactRing.clone();impactRing2.material=impactRing.material.clone();impactRing2.renderOrder=9;scene.add(impactRing2);
-const impactGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));impactGlow.scale.set(2.6,2.6,1);impactGlow.renderOrder=10;scene.add(impactGlow);
-let bloomBase=.35;
 // Feedback impatto riusabile: anello + luce + scintille, nessuna camera shake.
 const impactRing=new THREE.Mesh(new THREE.RingGeometry(.82,1,64),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));impactRing.rotation.x=-Math.PI/2;impactRing.position.y=.04;impactRing.renderOrder=9;scene.add(impactRing);
 const impactLight=new THREE.PointLight(0xffa040,0,9);impactLight.position.set(0,1.4,0);scene.add(impactLight);
+const impactRing2=impactRing.clone();impactRing2.material=impactRing.material.clone();impactRing2.renderOrder=9;scene.add(impactRing2);
+const impactGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));impactGlow.scale.set(2.6,2.6,1);impactGlow.renderOrder=10;scene.add(impactGlow);
+let bloomBase=.35;
 const burstN=90,burstPos=new Float32Array(burstN*3),burstVel=new Float32Array(burstN*3);const burstGeo=new THREE.BufferGeometry();burstGeo.setAttribute('position',new THREE.BufferAttribute(burstPos,3));const burst=new THREE.Points(burstGeo,new THREE.PointsMaterial({map:glowTex(),color:0xffc37a,size:.09,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));burst.frustumCulled=false;burst.renderOrder=10;scene.add(burst);
 let impactFxAge=99,impactFxPower=1;
 
