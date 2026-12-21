@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ORVATHIA — Anteprima layout grimorio</title>
+<title>ORVATHIA — Anteprima layout grimorio v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
 <style>
 :root{
   --ink:#171126; --indigo:#263b7a; --indigo2:#101a3d; --gold:#d9a441; --gold2:#f3d38a;
@@ -149,6 +152,73 @@ h1{margin:0;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:var(--g
 .guide ul{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:14px;line-height:1.45;color:var(--parch)}
 .guide li b{color:var(--gold2);font-weight:600}
 .guide .glyph{color:var(--ember);margin-right:8px}
+/* ===== V2: tipografia incisa + barre reliquia ===== */
+body{font-family:'Cormorant Garamond',Georgia,serif;font-size:18px}
+h1,.page h2,.libera-head h2,.pause-card h2,.fighter .name,.seal-btn b,.magic-card b,.cast-btn,.turn-seal b{
+  font-family:'Cinzel Decorative','Cinzel',serif;font-weight:700}
+.subtitle,.fighter .title,.guide h3,.sign .n,.magic-card .rank,.switcher button,.badge,.hud-note,.libera-head .sub,.target,.spell .nm{
+  font-family:'Cinzel',serif;font-weight:600}
+.page p,.seal-btn small,.magic-card small,.guide ul,.spell .cost,.sign .d{font-family:'Cormorant Garamond',Georgia,serif}
+.menu-title p,.guide li{font-family:'IM Fell English','Cormorant Garamond',serif}
+h1{background:linear-gradient(180deg,#fff3cf 0%,#f3d38a 34%,#b9822e 58%,#f7e3ac 78%,#8a5a16 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 2px rgba(0,0,0,.75)) drop-shadow(0 0 18px rgba(230,122,36,.35))}
+.page h2,.libera-head h2,.pause-card h2{color:#f3d38a;text-shadow:0 2px 0 #4a2f08,0 4px 14px rgba(0,0,0,.8);letter-spacing:.1em}
+.seal-btn b{letter-spacing:.04em;text-shadow:0 2px 8px #000}
+.cast-btn{font-size:16px;text-shadow:0 1px 0 rgba(255,243,207,.7)}
+.dropcap::first-letter{font-family:'Cinzel Decorative',serif;font-size:1.9em;line-height:.85;color:var(--gold2);float:left;padding:2px 8px 0 0;text-shadow:0 2px 10px rgba(230,122,36,.5)}
+.rune-line{font-family:'Cinzel',serif;letter-spacing:.5em;color:rgba(243,211,138,.75);font-size:12px;text-align:center}
+/* --- barre reliquia --- */
+.vitals{display:grid;gap:7px;margin-top:8px}
+.vital{position:relative;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;min-height:26px}
+.fighter.right .vital{grid-template-columns:auto 1fr 34px}
+.fighter.right .vital .v-icon{order:3}.fighter.right .vital .v-num{order:1;text-align:left}.fighter.right .vital .v-track{order:2}
+.v-icon{width:34px;height:34px;display:grid;place-items:center;position:relative;z-index:3;
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(230,122,36,.35))}
+.v-icon svg{width:34px;height:34px;overflow:visible}
+.v-num{font-family:'Cinzel',serif;font-weight:700;font-size:15px;letter-spacing:.06em;color:#fff3cf;min-width:58px;text-align:right;
+  text-shadow:0 1px 0 #4a2f08,0 2px 8px #000}
+.v-num small{font-size:10px;color:var(--parch2);letter-spacing:.14em}
+.v-track{display:block;position:relative;height:22px;box-shadow:0 5px 12px rgba(0,0,0,.5)}
+.v-frame{display:block;position:absolute;inset:0;padding:3px;
+  background:linear-gradient(180deg,#f7e3ac 0%,#b9822e 28%,#5c3d10 52%,#d9a441 76%,#3d2708 100%)}
+.v-bed{display:block;position:relative;width:100%;height:100%;overflow:hidden;
+  background:linear-gradient(180deg,rgba(5,3,14,.96),rgba(24,14,34,.92) 55%,rgba(5,3,14,.96));
+  box-shadow:inset 0 3px 7px #000,inset 0 -2px 5px rgba(243,211,138,.14)}
+.v-ghost,.v-fill{position:absolute;top:0;bottom:0;left:0}
+.fighter.right .v-ghost,.fighter.right .v-fill{left:auto;right:0}
+.v-ghost{background:linear-gradient(180deg,rgba(255,240,200,.75),rgba(230,122,36,.45));opacity:.55}
+.v-fill{box-shadow:inset 0 2px 3px rgba(255,255,255,.55),inset 0 -5px 8px rgba(0,0,0,.45),0 0 14px rgba(230,122,36,.35)}
+.v-fill:after{content:"";position:absolute;inset:0;
+  background:linear-gradient(105deg,transparent 18%,rgba(255,255,255,.5) 38%,transparent 58%);
+  transform:translateX(-120%);animation:glint 4.6s ease-in-out infinite}
+@keyframes glint{0%,62%{transform:translateX(-120%)}88%,100%{transform:translateX(120%)}}
+.v-segs{position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(10,6,20,.9) calc(10% - 2px) 10%)}
+.v-runes{position:absolute;inset:0;z-index:2;display:flex;justify-content:space-around;align-items:center;pointer-events:none;
+  font-family:'Cinzel',serif;font-size:9px;letter-spacing:.2em;color:rgba(255,243,207,.5);text-shadow:0 1px 3px #000}
+.v-gem{position:absolute;top:50%;width:15px;height:15px;z-index:4;transform:translateY(-50%) rotate(45deg);
+  border:1.5px solid #f7e3ac;box-shadow:0 0 12px rgba(230,122,36,.65),inset 0 0 6px rgba(255,255,255,.7)}
+.v-gem.l{left:-5px}.v-gem.r{right:-5px}
+/* Vita: lama/foglia lunga */
+.vital.hp .v-track{height:26px}
+.vital.hp .v-frame,.vital.hp .v-bed{clip-path:polygon(0 50%,3.5% 0,96.5% 0,100% 50%,96.5% 100%,3.5% 100%)}
+.vital.hp .v-fill{background:linear-gradient(180deg,#ffb199 0%,#d94f4f 30%,#8e2434 62%,#5c1220 100%)}
+.vital.hp .v-gem{background:radial-gradient(circle at 35% 30%,#ffd9c9,#c84a4a 45%,#5c1220)}
+/* Guardia: piastre scudo */
+.vital.guard .v-track{height:19px}
+.vital.guard .v-frame,.vital.guard .v-bed{clip-path:polygon(0 0,97% 0,100% 50%,97% 100%,0 100%,2.5% 50%)}
+.fighter.right .vital.guard .v-frame,.fighter.right .vital.guard .v-bed{clip-path:polygon(3% 0,100% 0,97.5% 50%,100% 100%,3% 100%,0 50%)}
+.vital.guard .v-fill{background:linear-gradient(180deg,#d9ecff 0%,#7fa6d9 34%,#31579e 66%,#16295c 100%)}
+.vital.guard .v-segs{background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 3px),rgba(7,10,28,.95) calc(12.5% - 3px) 12.5%)}
+.vital.guard .v-gem{background:radial-gradient(circle at 35% 30%,#eaf6ff,#7fa6d9 45%,#16295c);border-radius:3px}
+/* Energia: cristalli/vial */
+.vital.energy .v-track{height:17px}
+.vital.energy .v-frame,.vital.energy .v-bed{clip-path:polygon(1.5% 0,98.5% 0,100% 100%,0 100%)}
+.vital.energy .v-fill{background:linear-gradient(180deg,#fff6cf 0%,#f3d38a 32%,#d98a1f 66%,#7a4a08 100%)}
+.vital.energy .v-segs{background:repeating-linear-gradient(90deg,transparent 0 calc(16.66% - 4px),rgba(26,16,4,.95) calc(16.66% - 4px) 16.66%)}
+.vital.energy .v-gem{background:radial-gradient(circle at 35% 30%,#fffbe8,#f3d38a 45%,#8a5a16);width:12px;height:12px}
+.fighter .name{font-size:17px;letter-spacing:.14em;text-shadow:0 2px 0 #2a1806,0 4px 14px #000}
 @media (max-width:900px){
   .menu-wrap,.signs-wrap{grid-template-columns:1fr;gap:14px;align-content:center}
   .menu-title h1{font-size:46px}.rune-ring{width:74px;height:74px}
@@ -198,7 +268,7 @@ h1{margin:0;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:var(--g
     <path d="M482 300 Q720 210 958 300" fill="none" stroke="#f3d38a" stroke-width="2" stroke-dasharray="3 9" opacity=".55"/>
   </svg>
   <div class="vignette"></div>
-  <div class="badge">ANTEPRIMA LAYOUT · NON FINALE</div>
+  <div class="badge">ANTEPRIMA LAYOUT V2 · NON FINALE</div>
 
   <!-- MENU -->
   <section class="screen active" id="s-menu" aria-label="Menu principale">
@@ -213,7 +283,7 @@ h1{margin:0;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:var(--g
         </svg>
         <div class="subtitle">Arena del Tramonto</div>
         <h1>ORVATHIA</h1>
-        <div class="rule" aria-hidden="true">✦</div>
+        <div class="rule" aria-hidden="true">✦</div><div class="rune-line" aria-hidden="true">ᚨ ᚱ ᚦ ᚨ ᛗ ᛟ ᚾ</div>
         <p style="margin:10px auto 0;max-width:420px;color:var(--parch2);font-size:15px;line-height:1.55">Due maghi. Segni segreti. Un’arena che ricorda ogni colpo.</p>
       </div>
       <nav class="menu-actions" aria-label="Azioni principali">
@@ -230,16 +300,20 @@ h1{margin:0;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:var(--g
     <div class="hud-top">
       <div class="fighter">
         <div class="name">APPRENDISTA</div><div class="title">Del Tramonto · Tu</div>
-        <div class="bar hp"><i style="width:82%"></i></div>
-        <div class="bar guard"><i style="width:64%"></i></div>
-        <div class="bar energy"><i style="width:70%"></i></div>
+        <div class="vitals">
+          <div class="vital hp"><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M20 34C8 25 5 17 8.5 11.5 11.5 7 18 7.5 20 13c2-5.5 8.5-6 11.5-1.5C35 17 32 25 20 34Z" fill="#a52f3f" stroke="#f3d38a" stroke-width="2"/><path d="M13 13c-1.5 2-1 5 1 7" fill="none" stroke="#ffd9c9" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-ghost" style="width:90%"></span><span class="v-fill" style="width:82%"></span><span class="v-segs"></span><span class="v-runes"><span>✦</span><span>ᚱ</span><span>✧</span><span>ᚨ</span><span>✦</span></span></span></span><span class="v-gem l"></span><span class="v-gem r"></span></span><span class="v-num">82<small>/100</small></span></div>
+          <div class="vital guard"><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M20 4 33 8v11c0 8-5.5 13.5-13 17C12.5 32.5 7 27 7 19V8Z" fill="#263b7a" stroke="#f3d38a" stroke-width="2"/><path d="M20 8v24M11 12h18" stroke="#a9c6ee" stroke-width="2"/></svg></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-ghost" style="width:72%"></span><span class="v-fill" style="width:64%"></span><span class="v-segs"></span></span></span><span class="v-gem l"></span></span><span class="v-num">64<small>/100</small></span></div>
+          <div class="vital energy"><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M23 3 10 22h8l-3 15L29 16h-9Z" fill="#f3d38a" stroke="#8a5a16" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-fill" style="width:70%"></span><span class="v-segs"></span></span></span><span class="v-gem r"></span></span><span class="v-num">70<small>/100</small></span></div>
+        </div>
       </div>
       <div class="turn-seal"><div><b>3</b><br><small>TURNO</small></div></div>
       <div class="fighter right">
         <div class="name">NERION</div><div class="title">Mantello di Mezzanotte</div>
-        <div class="bar hp"><i style="width:67%"></i></div>
-        <div class="bar guard"><i style="width:38%"></i></div>
-        <div class="bar energy"><i style="width:54%"></i></div>
+        <div class="vitals">
+          <div class="vital hp"><span class="v-num">67<small>/100</small></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-ghost" style="width:78%"></span><span class="v-fill" style="width:67%"></span><span class="v-segs"></span><span class="v-runes"><span>✦</span><span>ᚾ</span><span>✧</span><span>ᛟ</span><span>✦</span></span></span></span><span class="v-gem l"></span><span class="v-gem r"></span></span><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M20 34C8 25 5 17 8.5 11.5 11.5 7 18 7.5 20 13c2-5.5 8.5-6 11.5-1.5C35 17 32 25 20 34Z" fill="#6d1f34" stroke="#f3d38a" stroke-width="2"/></svg></span></div>
+          <div class="vital guard"><span class="v-num">38<small>/100</small></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-ghost" style="width:50%"></span><span class="v-fill" style="width:38%"></span><span class="v-segs"></span></span></span><span class="v-gem r"></span></span><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M20 4 33 8v11c0 8-5.5 13.5-13 17C12.5 32.5 7 27 7 19V8Z" fill="#1b2a5e" stroke="#f3d38a" stroke-width="2"/><path d="M20 8v24" stroke="#7fa6d9" stroke-width="2"/></svg></span></div>
+          <div class="vital energy"><span class="v-num">54<small>/100</small></span><span class="v-track"><span class="v-frame"><span class="v-bed"><span class="v-fill" style="width:54%"></span><span class="v-segs"></span></span></span><span class="v-gem l"></span></span><span class="v-icon"><svg viewBox="0 0 40 40"><path d="M23 3 10 22h8l-3 15L29 16h-9Z" fill="#d9a441" stroke="#8a5a16" stroke-width="2" stroke-linejoin="round"/></svg></span></div>
+        </div>
       </div>
     </div>
     <div class="hud-note">SCEGLI IN SEGRETO · POI RIVELA</div>
@@ -264,7 +338,7 @@ h1{margin:0;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:var(--g
         <span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span>
         <div class="subtitle" style="text-indent:0">Pagina del Grimorio</div>
         <h2>Palla di Fuoco</h2>
-        <p>Traccia i segni in ordine. La ricetta resta segreta fino alla rivelazione simultanea.</p>
+        <p class="dropcap">Traccia i segni in ordine. La ricetta resta segreta fino alla rivelazione simultanea.</p>
         <div class="seq" id="seq" aria-label="Sequenza segni">
           <span class="slot full">→</span><span class="slot full">→</span><span class="slot">♨</span>
         </div>
