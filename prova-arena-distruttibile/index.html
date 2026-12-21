@@ -1029,7 +1029,10 @@ function updateDefenses(t){
  });
 }
 
-// ===== FULMINE WOW (grafica reale, 21 dic 2026) =====
+// ===== FULMINE WOW + principi astratti originali (21 dic 2026) =====
+// Ispirazione solo nei principi richiesti da Giuseppe (carica geometrica,
+// filamento, concentrazione, colonna, onda, frammenti): geometrie, palette,
+// timing e codice originali ORVATHIA, nessuna copia dal video di riferimento.
 // Fisica vera (NOAA/NWS): leader a gradini debole e ramificato scende dalla nube,
 // streamer positivi salgono dal suolo, al contatto il return stroke risale il
 // canale (>99% della luminosita'), poi dart leader ripercorrono lo stesso canale
@@ -1242,10 +1245,64 @@ function makeLightning(seed){
   map:glowTex('rgba(230,250,255,1)','rgba(80,200,255,0)'),size:.085,vertexColors:true,
   transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
  sparks.frustumCulled=false;sparks.renderOrder=25;group.add(sparks);
+
+ // --- Strato astratto originale: carica geometrica -> scarica -> onda ---
+ // Cerchi inclinati e sfera raccolgono energia sopra il bersaglio; un
+ // filamento elicoidale la collega al canale; l'anello al suolo si stringe
+ // prima del colpo. Al return stroke compaiono colonna di luce, onda
+ // semisferica e frammenti cristallini, mentre archi residui restano a terra.
+ const chargeGroup=new THREE.Group();chargeGroup.position.y=2.65;group.add(chargeGroup);
+ const chargeCore=new THREE.Mesh(new THREE.SphereGeometry(.34,28,20),
+  new THREE.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ chargeCore.renderOrder=27;chargeGroup.add(chargeCore);
+ const chargeGlow=new THREE.Sprite(new THREE.SpriteMaterial({
+  map:glowTex('rgba(220,250,255,1)','rgba(70,170,255,0)'),color:0x9fe8ff,
+  transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ chargeGlow.renderOrder=26;chargeGroup.add(chargeGlow);
+ const chargeRings=[];
+ [[.58,.022,0xbdf3ff],[.82,.015,0x62cfff],[1.08,.010,0x8f7cff]].forEach(([r,tube,col],i)=>{
+  const m=new THREE.Mesh(new THREE.TorusGeometry(r,tube,8,96),
+   new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  m.rotation.set(.65+i*.55,.35*i,1.05-i*.42);m.renderOrder=27;m.userData.i=i;
+  chargeGroup.add(m);chargeRings.push(m);
+ });
+ const filamentLines=[];
+ for(let k=0;k<2;k++){
+  const pts=[];
+  for(let i=0;i<=110;i++){
+   const u=i/110,a=u*Math.PI*10+k*Math.PI+seed,rad=.30*(1-u*.55)*Math.sin(Math.PI*Math.min(1,u*1.08));
+   pts.push(new THREE.Vector3(Math.cos(a)*rad,.08+u*(H-.16),Math.sin(a)*rad*.82));
+  }
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+   new THREE.LineBasicMaterial({color:k?0x8f7cff:0xbdf3ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  line.frustumCulled=false;line.renderOrder=24;group.add(line);filamentLines.push(line);
+ }
+ const concentration=new THREE.Mesh(new THREE.RingGeometry(.90,1,96),
+  new THREE.MeshBasicMaterial({color:0xbdf3ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ concentration.rotation.x=-Math.PI/2;concentration.position.y=.075;concentration.renderOrder=24;group.add(concentration);
+ const concentration2=new THREE.Mesh(new THREE.RingGeometry(.96,1,96),
+  new THREE.MeshBasicMaterial({color:0x8f7cff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ concentration2.rotation.x=-Math.PI/2;concentration2.position.y=.085;concentration2.renderOrder=24;group.add(concentration2);
+ const lightColumn=new THREE.Mesh(new THREE.CylinderGeometry(.46,.62,H,36,1,true),
+  new THREE.MeshBasicMaterial({color:0x62cfff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ lightColumn.position.y=H/2;lightColumn.renderOrder=23;group.add(lightColumn);
+ const lightColumnCore=new THREE.Mesh(new THREE.CylinderGeometry(.17,.25,H,28,1,true),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ lightColumnCore.position.y=H/2;lightColumnCore.renderOrder=24;group.add(lightColumnCore);
+ const hemiWave=new THREE.Mesh(new THREE.SphereGeometry(1,48,24,0,Math.PI*2,0,Math.PI/2),
+  new THREE.MeshBasicMaterial({color:0x7ce8ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+ hemiWave.position.y=.04;hemiWave.renderOrder=22;group.add(hemiWave);
+ const fragmentN=42;
+ const fragments=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.10),
+  new THREE.MeshBasicMaterial({color:0xaeefff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}),fragmentN);
+ fragments.frustumCulled=false;fragments.renderOrder=25;group.add(fragments);
+ const fragmentDummy=new THREE.Object3D();
  return {group,coreMat,midMat,haloMat,branchMat,branchHaloMat,leaderMat,streamerMat,groundMat,
   core,mid,halo,branches,branchHalo,leader,leaderBranches,streamers,groundArcs,
   cloudSprites,cloudGlows,rain,rainPos,rainSeed,rainN,shadow,corona,flash,
-  ring,ringMat,ring2,groundGlow,smokeSprites,light,cloudLight,sparks,sparkPos,sparkN,seed,H};
+  ring,ringMat,ring2,groundGlow,smokeSprites,light,cloudLight,sparks,sparkPos,sparkN,seed,H,
+  chargeGroup,chargeCore,chargeGlow,chargeRings,filamentLines,concentration,concentration2,
+  lightColumn,lightColumnCore,hemiWave,fragments,fragmentN,fragmentDummy};
 }
 const lightningFx={player:makeLightning(31),bot:makeLightning(77)};
 function updateLightning(t){
@@ -1391,6 +1448,64 @@ function updateLightning(t){
     fx.sparkPos[i*3+2]=Math.sin(a)*sp*age*.85;
    }
    fx.sparks.geometry.attributes.position.needsUpdate=true;
+  }
+
+  // Carica astratta originale: cerchi/sfera crescono e pulsano, filamento
+  // ruota attorno al canale, anello al suolo si concentra verso il bersaglio.
+  const charge=smooth((t-2.7)/2.3)*(struck?Math.exp(-strikeAge*4.5):1)*(1-fade);
+  const chargePulse=1+Math.sin(t*9+fx.seed)*.07+Math.sin(t*23)*.025;
+  fx.chargeGroup.visible=charge>.015;
+  fx.chargeGroup.rotation.y=t*.85+fx.seed;
+  fx.chargeGroup.position.y=2.65+Math.sin(t*2.2+fx.seed)*.07;
+  const coreS=(.28+.78*charge)*chargePulse;
+  fx.chargeCore.scale.setScalar(coreS);
+  fx.chargeCore.material.opacity=.82*charge;
+  const glowS=1.1+2.5*charge*chargePulse;
+  fx.chargeGlow.scale.set(glowS,glowS,1);
+  fx.chargeGlow.material.opacity=.58*charge;
+  fx.chargeRings.forEach((m,i)=>{
+   m.rotation.x+=.012+i*.006;m.rotation.y+=.018-i*.004;m.rotation.z+=.009+i*.005;
+   const rs=(.45+.62*charge)*(1+Math.sin(t*(5+i*2)+i)*.035);
+   m.scale.setScalar(rs);m.material.opacity=(.88-i*.18)*charge;
+  });
+  fx.filamentLines.forEach((line,i)=>{
+   line.visible=charge>.02||boltA>.03;
+   line.rotation.y=t*(1.7+i*.55)*(i?-1:1)+fx.seed;
+   line.material.opacity=Math.min(.92,.18*charge+.72*charge*(.35+.65*leaderU)+.38*boltA);
+  });
+  const concentrate=smooth((t-4.7)/5.15);
+  fx.concentration.visible=!struck&&form>.03;
+  fx.concentration.scale.setScalar(lerp(3.55,.62,concentrate));
+  fx.concentration.material.opacity=.72*form*(.35+.65*concentrate);
+  fx.concentration2.visible=fx.concentration.visible;
+  fx.concentration2.scale.setScalar(lerp(2.75,.48,concentrate)*(1+Math.sin(t*7)*.025));
+  fx.concentration2.material.opacity=.55*form*concentrate;
+  // Colonna di luce e onda semisferica al return stroke / riaccensioni.
+  fx.lightColumn.visible=boltA>.015;
+  fx.lightColumn.material.opacity=.30*boltA;
+  fx.lightColumn.scale.set(1+boltA*.55,1,1+boltA*.55);
+  fx.lightColumnCore.visible=boltA>.015;
+  fx.lightColumnCore.material.opacity=.48*boltA;
+  fx.lightColumnCore.scale.set(1+boltA*.35,1,1+boltA*.35);
+  const hemiU=struck?clamp(strikeAge/1.55):1;
+  fx.hemiWave.visible=struck&&hemiU<1;
+  fx.hemiWave.scale.set(.45+hemiU*4.9,.28+hemiU*2.15,.45+hemiU*4.9);
+  fx.hemiWave.material.opacity=.34*(1-hemiU)*Math.min(1,boltA+.35);
+  // Frammenti cristallini balistici, distinti dalle scintille puntiformi.
+  const fragAge=strikeAge-.03;
+  fx.fragments.visible=struck&&fragAge>=0&&fragAge<3.1;
+  fx.fragments.material.opacity=fx.fragments.visible?.88*(1-smooth((fragAge-2.1)/.9)):0;
+  if(fx.fragments.visible){
+   for(let i=0;i<fx.fragmentN;i++){
+    const a=i*2.399+fx.seed*1.7,sp=.75+((i*29)%11)/5.2,vy=2.4+((i*43)%10)/3.1;
+    let y=.16+vy*fragAge-2.75*fragAge*fragAge;
+    if(y<.07)y=.07+Math.abs(y)*.22;
+    fx.fragmentDummy.position.set(Math.cos(a)*sp*fragAge,y,Math.sin(a)*sp*fragAge*.86);
+    fx.fragmentDummy.rotation.set(fragAge*(2+i%5),fragAge*(3+i%7),fragAge*(1.5+i%3));
+    const fs=.55+((i*17)%7)/7;fx.fragmentDummy.scale.set(fs,fs*1.7,fs);
+    fx.fragmentDummy.updateMatrix();fx.fragments.setMatrixAt(i,fx.fragmentDummy.matrix);
+   }
+   fx.fragments.instanceMatrix.needsUpdate=true;
   }
  }
  window.__lightning={plans:duelPlan.lightningPlans.map(p=>({caster:p.caster,target:p.target,
