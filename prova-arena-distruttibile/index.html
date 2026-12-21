@@ -165,6 +165,19 @@ const pGeo=new THREE.BufferGeometry(),pn=260,pPos=new Float32Array(pn*3);
 for(let i=0;i<pn;i++){pPos[i*3]=(Math.random()-.5)*7;pPos[i*3+1]=Math.random()*3;pPos[i*3+2]=(Math.random()-.5)*5}
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
 const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({map:glowTex(),color:0xffc37a,size:.052,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
+// ===== RICCHEZZA AI STUDIO (principi, codice originale) =====
+// Secondo strato atmosferico rado e ai bordi: profondita senza coprire
+// personaggi/centro duello su smartphone. 150 punti, 1 draw call.
+const haloN=150,haloPos=new Float32Array(haloN*3);
+for(let i=0;i<haloN;i++){const side=i%2?1:-1;haloPos[i*3]=side*(2.1+Math.random()*4.6);haloPos[i*3+1]=.25+Math.random()*3.4;haloPos[i*3+2]=-2.8+Math.random()*6.2}
+const haloGeo=new THREE.BufferGeometry();haloGeo.setAttribute('position',new THREE.BufferAttribute(haloPos,3));
+const haloMotes=new THREE.Points(haloGeo,new THREE.PointsMaterial({map:glowTex(),color:0xffd9a0,size:.11,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending}));haloMotes.frustumCulled=false;scene.add(haloMotes);
+// Polvere distruzione: 36 sprite morbidi riusabili, normal blending.
+const dustSprites=[];
+for(let i=0;i<36;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,235,210,.72)','rgba(160,120,90,0)'),transparent:true,opacity:0,depthWrite:false}));sp.visible=false;sp.renderOrder=8;scene.add(sp);dustSprites.push({sp,vel:new THREE.Vector3(),seed:i*1.618})}
+const impactRing2=impactRing.clone();impactRing2.material=impactRing.material.clone();impactRing2.renderOrder=9;scene.add(impactRing2);
+const impactGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));impactGlow.scale.set(2.6,2.6,1);impactGlow.renderOrder=10;scene.add(impactGlow);
+let bloomBase=.35;
 // Feedback impatto riusabile: anello + luce + scintille, nessuna camera shake.
 const impactRing=new THREE.Mesh(new THREE.RingGeometry(.82,1,64),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));impactRing.rotation.x=-Math.PI/2;impactRing.position.y=.04;impactRing.renderOrder=9;scene.add(impactRing);
 const impactLight=new THREE.PointLight(0xffa040,0,9);impactLight.position.set(0,1.4,0);scene.add(impactLight);
@@ -3155,12 +3168,13 @@ function applyLightPreset(name,explicit=false){
  scene.fog.near=fog[1];scene.fog.far=fog[2];
  motes.material.color.setHex(p.particles[0]);
  motes.material.opacity=p.particles[1];motes.material.size=p.particles[2];
- document.getElementById('bloom').style.opacity=p.bloom;
+ bloomBase=p.bloom;document.getElementById('bloom').style.opacity=p.bloom;
+ haloMotes.material.color.setHex(p.particles[0]);haloMotes.material.opacity=Math.min(.42,p.particles[1]*.38);
  document.getElementById('flash').style.background=p.flash;
  document.querySelectorAll('#lightSelect button').forEach(b=>
   b.classList.toggle('sel',b.dataset.light===name));
  window.__lightPreset=name;
- window.__fx={preset:name,bloom:p.bloom,particles:260,impactAge:+impactFxAge.toFixed(2)};
+ window.__fx={preset:name,bloom:p.bloom,particles:410,dust:36,impactAge:+impactFxAge.toFixed(2)};
 }
 function triggerImpactFx(){
  if(!duel.playerChoice||!duel.botChoice)return;
@@ -3183,15 +3197,26 @@ function triggerImpactFx(){
   burstVel[i*3]=Math.cos(a)*r;burstVel[i*3+1]=1.1+((i*41)%10)/10*1.8;burstVel[i*3+2]=Math.sin(a)*r;
  }
  burstGeo.attributes.position.needsUpdate=true;
+ impactRing2.position.copy(impactRing.position);impactRing2.material.color.setHex(color);
+ impactGlow.position.set(point.x,1.05,point.z);impactGlow.material.color.setHex(color);
+ dustSprites.forEach((d,i)=>{const a=i/dustSprites.length*Math.PI*2+d.seed,r=.45+((i*37)%10)/10*1.15;
+  d.sp.position.set(point.x+Math.cos(a)*r*.35,.22+((i*29)%10)/28,point.z+Math.sin(a)*r*.35);
+  d.vel.set(Math.cos(a)*r,.55+((i*41)%10)/18,Math.sin(a)*r);
+  const sc=.55+((i*53)%10)/12;d.sp.scale.set(sc,sc*.72,1);d.sp.visible=true;d.sp.material.opacity=.34*impactFxPower});
  impactFxAge=0;
  if(window.__fx)window.__fx.impactAge=0;
 }
 function updateImpactFx(dt){
- if(impactFxAge>1.2){impactRing.material.opacity=0;impactLight.intensity=0;burst.material.opacity=0;return}
+ if(impactFxAge>1.35){impactRing.material.opacity=0;impactRing2.material.opacity=0;impactGlow.material.opacity=0;impactLight.intensity=0;burst.material.opacity=0;dustSprites.forEach(d=>{d.sp.visible=false;d.sp.material.opacity=0});document.getElementById('bloom').style.opacity=bloomBase;return}
  impactFxAge+=dt;const u=Math.min(1,impactFxAge/1.05);
  const scale=(.35+u*3.4)*impactFxPower;
  impactRing.scale.set(scale,scale,1);
  impactRing.material.opacity=.72*(1-u);
+ const u2=Math.max(0,Math.min(1,(impactFxAge-.16)/1.05)),scale2=(.3+u2*4.6)*impactFxPower;
+ impactRing2.scale.set(scale2,scale2,1);impactRing2.material.opacity=.42*(1-u2);
+ impactGlow.material.opacity=.58*(1-u)*(1-u);const gs=(2.1+u*2.4)*impactFxPower;impactGlow.scale.set(gs,gs,1);
+ document.getElementById('bloom').style.opacity=Math.min(.82,bloomBase+.34*impactFxPower*(1-u)*(1-u));
+ dustSprites.forEach(d=>{d.vel.y-=.55*dt;d.vel.multiplyScalar(Math.max(0,1-1.5*dt));d.sp.position.addScaledVector(d.vel,dt);d.sp.position.y=Math.max(.16,d.sp.position.y);const sc=d.sp.scale.x+dt*1.15;d.sp.scale.set(sc,sc*.72,1);d.sp.material.opacity=.34*impactFxPower*Math.max(0,1-impactFxAge/1.35)});
  impactLight.intensity=2.6*impactFxPower*(1-u)*(1-u);
  burst.material.opacity=.95*(1-u);
  for(let i=0;i<burstN;i++){
@@ -3732,7 +3757,7 @@ function frame(){
    $('choose').style.display='none';}
  else{updateRegia(regiaParam?0:dt);t=regia.spell}
  applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateDefenses(t);updateLightning(t);updateArena(t);
- motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
+ motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;haloMotes.rotation.y=-now*.011;haloMotes.position.y=Math.cos(now*.53)*.055;
  updateImpactFx(regiaParam?Math.max(0,.18+regia.t*.22-impactFxAge):dt);
  const view=q.get('view');
  if(view==='front'){camera.position.set(0,1.22,-2.55);camera.lookAt(0,1.08,0)}
