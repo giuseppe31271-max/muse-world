@@ -1385,3 +1385,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 @media (max-width:900px){.forest-trees{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:640px){.forest-trees{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:430px){.forest-trees{grid-template-columns:1fr}}
+
+/* v5.66 catena intrattenimento: sfide aperte + racconto al rientro */
+.return-story{margin:12px auto;max-width:880px;padding:14px 18px;border:2px solid #ffd93b;border-radius:16px;background:rgba(255,217,59,.10)}
+.return-story h3{margin:0 0 8px}
+.return-story ul{margin:0;padding-left:20px}
+.open-challenges{margin:10px 0}
+.challenge-list{margin:8px 0;padding-left:20px}
+.challenge-list li{margin:6px 0}
+.challenge-streak{font-weight:600}
+.challenge-none{opacity:.85}

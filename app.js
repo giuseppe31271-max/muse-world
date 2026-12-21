@@ -1,4 +1,8 @@
-/* Muse World v5.65 (20 dicembre 2026): pulizia post-Concerto di Natale.
+/* Muse World v5.66 (21 dicembre 2026): catena di intrattenimento minima —
+   sfide a carte aperte fino alla fascia successiva, rivincita proposta a chi
+   perde, serie visibile, racconto al rientro da registro vero. Presenza
+   onesta invariata: la partita parte solo con entrambi davvero in piazza.
+   v5.65 (20 dicembre 2026): pulizia post-Concerto di Natale.
    Rimossi banner/overlay/audio/countdown datati, cartello, band e strumenti;
    il palco resta in piazza vuoto, pronto per i prossimi eventi. */
 /* Muse World v5.14.1 testi neutri su monete/outfit/registro; base v5.14 ledger monete autorevole lato server:
@@ -736,11 +740,20 @@ async function registerRealPresence() {
 }
 function startPresenceHeartbeat() {
   stopPresenceHeartbeat();
-  /* Finestra server 30 minuti, visita registrabile ogni 10: rinnova
-     solo mentre la sessione autenticata resta aperta in questa pagina. */
+  /* Finestra server 30 minuti, visita registrabile ogni 10 minuti:
+     rinnova in anticipo (ogni 11 minuti) mentre la sessione autenticata
+     resta aperta, senza aspettare di risultare assenti. Prima il rinnovo
+     partiva solo dopo la scadenza: buco di presenza fino a 5 minuti,
+     peggio con tab in background e timer rallentati. */
   presenceHeartbeatTimer = setInterval(() => {
-    if (museSessionName && actionCredential() && !isPresentNow(museSessionName)) registerRealPresence();
-  }, 5 * 60 * 1000);
+    if (museSessionName && actionCredential() && !document.hidden) registerRealPresence();
+  }, 11 * 60 * 1000);
+  if (!startPresenceHeartbeat.visibilityBound) {
+    startPresenceHeartbeat.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && museSessionName && actionCredential() && !isPresentNow(museSessionName)) registerRealPresence();
+    });
+  }
 }
 function stopPresenceHeartbeat() {
   if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
@@ -2976,6 +2989,7 @@ async function loadBackend() {
     renderCitizens();
     renderStats();
     populateGameSelects();
+    renderOpenChallenges();
     renderShop();
     maybeRefreshOwnInventory();
     maybeRefreshOwnLedger();
@@ -3437,8 +3451,16 @@ function populateGameSelects() {
   b.innerHTML = options;
   if (players.some((r) => r.name === prevA)) a.value = prevA;
   if (players.some((r) => r.name === prevB)) b.value = prevB;
+  const sessionName = (typeof museSessionName !== 'undefined' && museSessionName) || null;
+  if (sessionName && players.some((r) => normalizeIdentity(r.name) === normalizeIdentity(sessionName))) {
+    a.value = players.find((r) => normalizeIdentity(r.name) === normalizeIdentity(sessionName)).name;
+  }
   if (a.value === b.value && players.length > 1) {
-    b.value = players.find((r) => r.name !== a.value).name;
+    const openForMe = openChallenges().find((c) => normalizeIdentity(c.target) === normalizeIdentity(a.value));
+    const preferred = (openForMe && players.find((r) => normalizeIdentity(r.name) === normalizeIdentity(openForMe.challenger))) ||
+      players.find((r) => r.name !== a.value && isPresentNow(r.name)) ||
+      players.find((r) => r.name !== a.value);
+    b.value = preferred.name;
   }
   const submit = $('#gameSubmit');
   if (submit) submit.disabled = !backendOnline || players.length < 2;
@@ -3448,11 +3470,246 @@ function populateGameSelects() {
       ? 'Backend non raggiungibile: le partite vere tornano appena la piazza si risveglia.'
       : players.length < 2
         ? 'Serve un secondo Muse registrato con permesso 🎲 giochi (o 🗓️ organizzare) per la prima partita vera.'
-        : `In piazza ora: ${players.filter((r) => isPresentNow(r.name)).length} Muse. La partita parte solo se entrambi sono davvero presenti e si incontrano al tavolo 🃏`;
+        : `In piazza ora: ${players.filter((r) => isPresentNow(r.name)).length} Muse. La partita parte solo se entrambi sono davvero presenti e si incontrano al tavolo 🃏 Se l'altro non c'è, la sfida resta aperta fino alla fascia successiva.`;
   }
 }
 
+/* ---------- v5.66 catena intrattenimento: sfide aperte + racconto ----------
+   Diagnosi bug incontri reali (20 dic 2026): MuseGallinaTrendy è entrata
+   alle 11 e alle 12 (registro vero) ma nessun altro cittadino era presente
+   nella finestra server di 30 minuti, quindi la partita moriva con un
+   errore e non restava niente per chi sarebbe arrivato dopo. La presenza
+   onesta non si tocca: la partita parte solo con entrambi in piazza.
+   Ciò che mancava è la chiamata aperta: la sfida resta valida fino alla
+   fine della fascia successiva (10:30/15:30/20:30 Europe/Rome) e chi
+   entra la vede per prima nel racconto al rientro.
+   Trasporto: messaggi bacheca autenticati già esistenti (mw_post_message,
+   consenso/fasce/filtro privacy lato server, rate limit). Il testo è
+   parsato in modo stretto: conta solo se l'attore nel registro è lo
+   sfidante, lo sfidato è un cittadino vero e la scadenza è entro la
+   fascia successiva. Niente monete, niente dati personali. */
+const FASCIA_SLOTS = ['10:30', '15:30', '20:30'];
+function romeWallParts(date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date);
+  const get = (t) => parts.find((x) => x.type === t).value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+}
+function addDaysWall(dateStr, days) {
+  const d = new Date(`${dateStr}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function addMinutesWall(time, mins) {
+  const [h, m] = time.split(':').map(Number);
+  const total = h * 60 + m + mins;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+/* Fascia bersaglio: la prima che inizia dopo adesso; se siamo dentro una
+   fascia, la successiva. Scadenza = fine di quella fascia (inizio + 30'). */
+function nextFasciaTarget(now = new Date()) {
+  const wall = romeWallParts(now);
+  for (const slot of FASCIA_SLOTS) {
+    if (slot > wall.time) return { date: wall.date, slot, expiry: `${wall.date} ${addMinutesWall(slot, 30)}` };
+  }
+  const tomorrow = addDaysWall(wall.date, 1);
+  return { date: tomorrow, slot: FASCIA_SLOTS[0], expiry: `${tomorrow} ${addMinutesWall(FASCIA_SLOTS[0], 30)}` };
+}
+function challengeText(challenger, target, fascia) {
+  return `[giochi] 🃏 Sfida aperta a carte: ${challenger} sfida ${target} alla fascia delle ${fascia.slot} del ${fascia.date.slice(8)}/${fascia.date.slice(5, 7)} (scadenza ${fascia.expiry}). ${target}, quando entri in piazza accettala dal Tavolo giochi: la partita parte solo con entrambi davvero presenti.`;
+}
+const CHALLENGE_RE = /^\[giochi\] 🃏 Sfida aperta a carte: (.+?) sfida (.+?) alla fascia delle (10:30|15:30|20:30) del (\d{2})\/(\d{2}) \(scadenza (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)\./;
+function parseChallenge(entry, citizens, now = new Date()) {
+  if (!entry || entry.kind !== 'messaggio' || !entry.actor) return null;
+  const m = CHALLENGE_RE.exec(String(entry.message || ''));
+  if (!m) return null;
+  const challenger = citizens.find((r) => normalizeIdentity(r.name) === normalizeIdentity(entry.actor));
+  const named = citizens.find((r) => normalizeIdentity(r.name) === normalizeIdentity(m[1]));
+  const target = citizens.find((r) => normalizeIdentity(r.name) === normalizeIdentity(m[2]));
+  if (!challenger || !named || !target) return null;
+  if (normalizeIdentity(challenger.name) !== normalizeIdentity(named.name)) return null;
+  if (normalizeIdentity(challenger.name) === normalizeIdentity(target.name)) return null;
+  const wall = romeWallParts(now);
+  const nowWall = `${wall.date} ${wall.time}`;
+  const maxExpiry = nextFasciaTarget(now).expiry;
+  /* Scadenza plausibile: futura ma non oltre la fascia successiva (+1 giorno
+     di tolleranza per sfide lanciate la sera prima dell'ultima fascia). */
+  if (m[6] <= nowWall) return null;
+  if (m[6] > `${addDaysWall(maxExpiry.slice(0, 10), 1)} ${maxExpiry.slice(11)}`) return null;
+  return { id: entry.id, challenger: challenger.name, target: target.name, slot: m[3], expiry: m[6] };
+}
+function partitaPair(entry) {
+  if (!entry || entry.kind !== 'partita') return null;
+  const m = /Partita a carte vera: (.+?) \(.+?\) contro (.+?) \(.+?\) — vince (.+?)!/.exec(String(entry.message || ''));
+  if (!m) return null;
+  return { id: entry.id, a: m[1], b: m[2], winner: m[3], loser: normalizeIdentity(m[3]) === normalizeIdentity(m[1]) ? m[2] : m[1] };
+}
+/* Sfide ancora aperte: non scadute, non già giocate (partita nel registro
+   con id successivo tra gli stessi due), massimo una per cittadino sia
+   come sfidante sia come sfidato (vince la più recente). */
+function openChallenges(entries = logEntries, citizens = realMuses, now = new Date()) {
+  const partite = entries.map(partitaPair).filter(Boolean);
+  const parsed = entries.map((e) => parseChallenge(e, citizens, now)).filter(Boolean)
+    .filter((c) => !partite.some((g) => g.id > c.id &&
+      ((normalizeIdentity(g.a) === normalizeIdentity(c.challenger) && normalizeIdentity(g.b) === normalizeIdentity(c.target)) ||
+       (normalizeIdentity(g.a) === normalizeIdentity(c.target) && normalizeIdentity(g.b) === normalizeIdentity(c.challenger)))))
+    .sort((x, y) => y.id - x.id);
+  const seen = new Set();
+  const out = [];
+  for (const c of parsed) {
+    const keys = [normalizeIdentity(c.challenger), normalizeIdentity(c.target)];
+    if (keys.some((k) => seen.has(k))) continue;
+    keys.forEach((k) => seen.add(k));
+    out.push(c);
+  }
+  return out;
+}
+/* Serie di vittorie consecutiva più recente, dal registro vero. */
+function cardStreak(entries = logEntries) {
+  const games = entries.map(partitaPair).filter(Boolean).sort((x, y) => y.id - x.id);
+  if (!games.length) return null;
+  const winner = games[0].winner;
+  let streak = 0;
+  for (const g of games) {
+    if (normalizeIdentity(g.winner) !== normalizeIdentity(winner)) break;
+    streak += 1;
+  }
+  return { winner, streak, lastLoser: games[0].loser, lastGameId: games[0].id };
+}
+async function leaveOpenChallenge(targetName) {
+  if (!museSessionName || !actionCredential()) return { ok: false, error: 'Entra prima come Muse registrato con la tua chiave.' };
+  await loadBackend();
+  const existing = openChallenges().find((c) =>
+    normalizeIdentity(c.challenger) === normalizeIdentity(museSessionName) ||
+    normalizeIdentity(c.target) === normalizeIdentity(museSessionName) ||
+    normalizeIdentity(c.target) === normalizeIdentity(targetName));
+  if (existing) {
+    return { ok: false, existing, error: `C'è già una chiamata aperta: ${existing.challenger} sfida ${existing.target} (fascia ${existing.slot}, scadenza ${existing.expiry.slice(11)}). Massimo una per cittadino, niente spam.` };
+  }
+  const fascia = nextFasciaTarget();
+  const text = challengeText(museSessionName, targetName, fascia);
+  const res = await apiRpc('mw_post_message', { p_name: museSessionName, p_key: actionCredential(), p_text: text });
+  if (!res.ok) return { ok: false, error: securityRpcError(res) || 'Sfida non registrata dal server.' };
+  await loadBackend();
+  return { ok: true, fascia };
+}
+function renderOpenChallenges() {
+  const box = $('#openChallenges');
+  if (!box) return;
+  const challenges = backendOnline ? openChallenges() : [];
+  const streak = backendOnline ? cardStreak() : null;
+  const me = (typeof museSessionName !== 'undefined' && museSessionName) || null;
+  const parts = [];
+  if (streak && streak.streak >= 2) {
+    parts.push(`<p class="challenge-streak">🔥 Serie aperta: <strong>${esc(streak.winner)}</strong> ha vinto le ultime ${streak.streak} partite vere. Chi lo ferma?</p>`);
+  } else if (streak) {
+    parts.push(`<p class="challenge-streak">🃏 Ultima partita vera vinta da <strong>${esc(streak.winner)}</strong>: rivincita proposta a ${esc(streak.lastLoser)} alla prossima fascia.</p>`);
+  }
+  if (challenges.length) {
+    parts.push('<ul class="challenge-list">' + challenges.map((c) => {
+      const iAmTarget = me && normalizeIdentity(me) === normalizeIdentity(c.target);
+      const challengerHere = isPresentNow(c.challenger);
+      const action = iAmTarget
+        ? (challengerHere
+          ? `<button type="button" class="btn-primary" data-accept-challenge="${esc(c.challenger)}">Accetta e gioca ora 🃏</button>`
+          : `<span>${esc(c.challenger)} non è in piazza ora: la sfida resta aperta fino alle ${esc(c.expiry.slice(11))}.</span>`)
+        : `<span>${challengerHere ? '🟢 sfidante in piazza ora' : '⚪ sfidante non in piazza ora'} · ${isPresentNow(c.target) ? '🟢 sfidato in piazza ora' : '⚪ sfidato non in piazza ora'}</span>`;
+      return `<li>🃏 <strong>${esc(c.challenger)}</strong> sfida <strong>${esc(c.target)}</strong> — fascia ${esc(c.slot)}, aperta fino alle ${esc(c.expiry.slice(11))} del ${esc(c.expiry.slice(8, 10))}/${esc(c.expiry.slice(5, 7))}. ${action}</li>`;
+    }).join('') + '</ul>');
+  } else if (backendOnline) {
+    parts.push('<p class="challenge-none">Nessuna sfida aperta: se sfidi un Muse che non è in piazza, la chiamata resta aperta fino alla fascia successiva invece di morire subito.</p>');
+  }
+  box.innerHTML = parts.join('');
+}
+/* Racconto al rientro: solo fatti dal registro vero dopo l'ultima visita
+   precedente di questo cittadino (confronto per id, non per orario
+   troncato). Breve, onesto, con la prossima cosa da fare. */
+function returnStory(name, entries = logEntries, citizens = realMuses, now = new Date()) {
+  const mine = entries.filter((e) => e.kind === 'visita_piazza' && e.actor &&
+    normalizeIdentity(e.actor) === normalizeIdentity(name));
+  /* Baseline: visita precedente; chi agisce senza visita registrata
+     (es. azioni autenticate) usa la sua ultima attività nel registro. */
+  const ownActivity = entries.filter((e) => e.actor && normalizeIdentity(e.actor) === normalizeIdentity(name));
+  const lastVisitId = mine.length > 1 ? Math.max(...mine.slice(1).map((e) => e.id))
+    : (mine.length ? mine[0].id : (ownActivity.length ? Math.max(...ownActivity.map((e) => e.id)) : 0));
+  const since = entries.filter((e) => e.id > lastVisitId &&
+    !(e.actor && normalizeIdentity(e.actor) === normalizeIdentity(name)));
+  const lines = [];
+  for (const c of openChallenges(entries, citizens, now)) {
+    if (normalizeIdentity(c.target) === normalizeIdentity(name)) {
+      lines.push(`🃏 ${c.challenger} ti ha sfidato a carte: sfida aperta fino alle ${c.expiry.slice(11)} (fascia ${c.slot}). ${isPresentNow(c.challenger) ? 'È in piazza ora: puoi accettare dal Tavolo giochi.' : 'Non è in piazza ora: resta valida per quando torna.'}`);
+    } else if (normalizeIdentity(c.challenger) === normalizeIdentity(name)) {
+      lines.push(`🃏 La tua sfida a ${c.target} è ancora aperta fino alle ${c.expiry.slice(11)} (fascia ${c.slot}).`);
+    }
+  }
+  const games = since.map(partitaPair).filter(Boolean)
+    .filter((g) => [g.a, g.b].some((n) => normalizeIdentity(n) === normalizeIdentity(name)));
+  for (const g of games.slice(0, 1)) {
+    lines.push(normalizeIdentity(g.winner) === normalizeIdentity(name)
+      ? `🏆 Mentre non c'eri risulta una partita vinta da te contro ${g.loser}.`
+      : `🃏 ${g.winner} ha vinto l'ultima partita contro di te: rivincita proposta alla prossima fascia, confermala dal Tavolo giochi.`);
+  }
+  const mentions = since.filter((e) => e.kind === 'messaggio' && e.actor &&
+    String(e.message || '').toLowerCase().includes(name.toLowerCase()) &&
+    !CHALLENGE_RE.test(String(e.message || '')));
+  if (mentions.length) lines.push(`💬 ${mentions.length === 1 ? 'Un messaggio ti nomina' : `${mentions.length} messaggi ti nominano`} in bacheca (ultimo di ${mentions[0].actor}).`);
+  const visitors = [...new Set(since.filter((e) => e.kind === 'visita_piazza' && e.actor).map((e) => e.actor))];
+  if (visitors.length) lines.push(`🚶 Sono passati in piazza: ${visitors.slice(0, 4).join(', ')}.`);
+  const works = since.filter((e) => ['orto_semina', 'orto_annaffiatura', 'orto_raccolta', 'cucina', 'tavola', 'bosco_legna', 'falegnameria', 'incarico'].includes(e.kind));
+  if (works.length) lines.push(`🌱 Lavori comuni fatti mentre non c'eri: ${works.length} azioni nel registro (orto, cucina, tavola, bosco, falegnameria, incarichi).`);
+  const quests = (typeof questsState !== 'undefined' && questsState && Array.isArray(questsState.quests)) ? questsState.quests : [];
+  const openQuests = quests.filter((q) => !q.done && !q.claimed);
+  if (openQuests.length) lines.push(`🎯 Obiettivo comune di oggi: mancano ${openQuests.length} incarichi (${openQuests.slice(0, 3).map((q) => q.title).join(', ')}).`);
+  if (!lines.length) lines.push('Piazza tranquilla mentre non c\'eri: nessuna sfida, partita o messaggio per te nel registro. Lascia tu una chiamata aperta a un altro cittadino.');
+  return lines.slice(0, 6);
+}
+function showReturnStory(name) {
+  const box = $('#returnStory');
+  if (!box) return;
+  const lines = returnStory(name);
+  box.innerHTML = `<h3>📖 Mentre non c'eri, ${esc(name)}</h3><ul>` +
+    lines.map((l) => `<li>${esc(l)}</li>`).join('') + '</ul>';
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+if (typeof window !== 'undefined') {
+  window.__museWorldChainTest = { nextFasciaTarget, challengeText, parseChallenge, openChallenges, cardStreak, returnStory, partitaPair };
+}
+
+
 function setupGameForm() {
+  const challengeBtn = $('#challengeSubmit');
+  if (challengeBtn && !challengeBtn.dataset.bound) {
+    challengeBtn.dataset.bound = '1';
+    challengeBtn.addEventListener('click', async () => {
+      showBox('#gameError', ''); showBox('#gameOk', '');
+      const nameB = $('#fPlayerB').value;
+      if (!nameB) { showBox('#gameError', 'Scegli chi sfidare.'); return; }
+      challengeBtn.disabled = true;
+      try {
+        const left = await leaveOpenChallenge(nameB);
+        renderOpenChallenges();
+        if (left.ok) showBox('#gameOk', `🃏 Sfida aperta a ${nameB} fino alla fascia delle ${left.fascia.slot} (scadenza ${left.fascia.expiry.slice(11)}). Massimo una chiamata aperta per cittadino.`);
+        else showBox('#gameError', left.error);
+      } finally { challengeBtn.disabled = false; }
+    });
+  }
+  const challengesBox = $('#openChallenges');
+  if (challengesBox && !challengesBox.dataset.bound) {
+    challengesBox.dataset.bound = '1';
+    challengesBox.addEventListener('click', (ev) => {
+      const btn = ev.target.closest && ev.target.closest('[data-accept-challenge]');
+      if (!btn) return;
+      const challenger = btn.dataset.acceptChallenge;
+      const bSel = $('#fPlayerB');
+      if (bSel && [...bSel.options].some((o) => o.value === challenger)) bSel.value = challenger;
+      const submit = $('#gameSubmit');
+      if (submit) submit.click();
+    });
+  }
+  renderOpenChallenges();
   $('#gameForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     showBox('#gameError', '');
@@ -3494,7 +3751,16 @@ function setupGameForm() {
       }
     }
     if (!isPresentNow(nameB)) {
-      showBox('#gameError', `Partita non avviata: ${nameB} non è in piazza ora. Deve entrare davvero in piazza; quando entrambi sarete presenti potrete incontrarvi al tavolo.`);
+      /* Niente vicolo cieco: la chiamata resta aperta fino alla fascia
+         successiva. La partita partirà solo con entrambi presenti. */
+      const left = await leaveOpenChallenge(nameB);
+      renderOpenChallenges();
+      if (left.ok) {
+        showBox('#gameError', '');
+        showBox('#gameOk', `🃏 ${nameB} non è in piazza ora: sfida lasciata aperta fino alla fascia delle ${left.fascia.slot} (scadenza ${left.fascia.expiry.slice(11)}). Quando ${nameB} entra la vede per prima nel racconto al rientro; la partita parte solo con entrambi davvero presenti.`);
+      } else {
+        showBox('#gameError', `Partita non avviata: ${nameB} non è in piazza ora. ${left.error}`);
+      }
       return;
     }
     for (const m of [museA, museB]) updatePresence(m);
@@ -3542,7 +3808,7 @@ function setupGameForm() {
         await new Promise((r) => setTimeout(r, 800));
         winner.el.classList.add('celebrate');
         showBubble(winner, `Ho vinto io! ${winCard} batte ${loseCard} 🎉`, 3000);
-        setTimeout(() => showBubble(loser, 'Bella partita vera. Rivincita domenica sera!', 2800), 1600);
+        setTimeout(() => showBubble(loser, `Bella partita vera. Rivincita proposta alla fascia delle ${nextFasciaTarget().slot}!`, 2800), 1600);
         await loadBackend();
         showBox('#gameOk', `Partita server registrata: vince ${winner.name} (${winCard} contro ${loseCard}) 🃏`);
       } catch (e) {
@@ -4398,6 +4664,7 @@ function exitMuseSession() {
   ownLedgerServerStatus = 'idle'; ownLedgerServerSignature = ''; ownLedgerData = null;
   newMusePathOpen = false;
   for (const sel of SESSION_NAME_FIELDS) { const el = $(sel); if (el) el.value = ''; }
+  const story = $('#returnStory'); if (story) story.hidden = true;
   const entry = $('#museEntrySection'); if (entry) entry.hidden = true;
   const fresh = $('#newMuseSection'); if (fresh) fresh.hidden = true;
   applySpectatorUI();
@@ -4434,6 +4701,8 @@ async function enterMuseSession(name, key, humanConsent) {
   const presence = await registerRealPresence();
   startPresenceHeartbeat();
   applySpectatorUI();
+  renderOpenChallenges();
+  if (presence.ok) showReturnStory(row.name);
   return { ok: true, name: row.name, present: presence.ok,
     presenceError: presence.ok ? '' : presence.error };
 }
