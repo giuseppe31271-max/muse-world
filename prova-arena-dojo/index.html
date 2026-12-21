@@ -34,7 +34,7 @@ const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xcfeaf7,38,86);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,160);
 const views={
- ref:{pos:new THREE.Vector3(2.0,7.7,21.3),tgt:new THREE.Vector3(-.3,1.18,-2.2),label:'Vista duello'},
+ ref:{pos:new THREE.Vector3(1.4,7.1,20.2),tgt:new THREE.Vector3(-.1,1.35,-2.6),label:'Vista duello'},
  duel:{pos:new THREE.Vector3(-8.8,3.1,7.8),tgt:new THREE.Vector3(1.2,1,-.6),label:'Vista riferimento'}
 };
 let viewName=qs.get('cam')==='duel'?'duel':'ref';
@@ -74,12 +74,13 @@ const tatamiTex=canvasTex(1024,1024,(g,w,h)=>{
  g.fillStyle='#e4cf9e';g.fillRect(0,0,w,h);
  for(let i=0;i<16000;i++){g.strokeStyle=`rgba(165,135,75,${.12+rnd()*.2})`;const x=rnd()*w,y=rnd()*h;
   g.beginPath();g.moveTo(x,y);g.lineTo(x+8,y);g.stroke()}
- g.strokeStyle='#5f7040';g.lineWidth=13;
- [.08,.5,.92].forEach(p=>{g.beginPath();g.moveTo(w*p,0);g.lineTo(w*p,h);g.stroke();
-  g.beginPath();g.moveTo(0,h*p);g.lineTo(w,h*p);g.stroke()});
- g.strokeStyle='rgba(95,112,64,.72)';g.lineWidth=9;
- [[0,0,w,h],[w,0,0,h],[w/2,0,w,h/2],[w,h/2,w/2,h],[w/2,h,0,h/2],[0,h/2,w/2,0]]
- .forEach(([x1,y1,x2,y2])=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()});
+ g.strokeStyle='#5f7040';g.lineWidth=11;
+ g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke();
+ g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
+ g.strokeStyle='rgba(95,112,64,.85)';g.lineWidth=12;
+ g.beginPath();g.moveTo(w/2,h*.04);g.lineTo(w*.96,h/2);g.lineTo(w/2,h*.96);g.lineTo(w*.04,h/2);g.closePath();g.stroke();
+ g.strokeStyle='rgba(95,112,64,.45)';g.lineWidth=7;
+ g.beginPath();g.moveTo(w/2,h*.16);g.lineTo(w*.84,h/2);g.lineTo(w/2,h*.84);g.lineTo(w*.16,h/2);g.closePath();g.stroke();
  g.strokeStyle='#fff8e8';g.lineWidth=9;
  [58,96].forEach(r=>{g.beginPath();g.arc(w/2,h/2,r,0,7);g.stroke()});
  g.strokeStyle='rgba(91,66,35,.55)';g.lineWidth=5;g.strokeRect(18,18,w-36,h-36);
@@ -400,8 +401,8 @@ function groupAt(x,y,z,ry=0,parent=world){const g=new THREE.Group();g.position.s
 const sky=new THREE.Mesh(new THREE.SphereGeometry(75,24,14),
  new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false}));
 sky.castShadow=sky.receiveShadow=false;scene.add(sky);
-const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(96,20),M.backdrop);
-backdrop.position.set(0,7.6,-33);backdrop.castShadow=backdrop.receiveShadow=false;scene.add(backdrop);
+const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(104,24),M.backdrop);
+backdrop.position.set(0,9.2,-35);backdrop.castShadow=backdrop.receiveShadow=false;scene.add(backdrop);
 [[-30,-40,26,9,M.mountain],[30,-40,26,8.5,M.mountain]]
  .forEach(([x,z,w,h,m])=>{const c=cone(m,x,h/2-1.6,z,w,h,w*.5);c.castShadow=false;c.receiveShadow=false});
 function distantPagoda(x,z,s){
@@ -410,7 +411,7 @@ function distantPagoda(x,z,s){
  [3.2,5,6.6].forEach((y,i)=>{const r=cone(M.blueRoof,0,y*s,0,(4.4-i*.8)*s,1.1*s,(3.6-i*.6)*s,g);r.rotation.y=Math.PI/4});
  return g;
 }
-distantPagoda(-16.5,-26,.82);distantPagoda(11.5,-28,.52);
+distantPagoda(-13.2,-24,1.05);distantPagoda(6.5,-27,.55);
 
 /* terreno, erba, sentieri */
 const ground=mesh(new THREE.CircleGeometry(34,48),M.ground,0,0,0,1,1,1);
@@ -563,7 +564,7 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
 
 /* casa destra a due piani */
 {
- const g=groupAt(10.6,0,-6.4,-.12);contactShadow(10.6,-5.7,10.5,8.2);
+ const g=groupAt(10.05,0,-6.4,-.12);contactShadow(10.05,-5.7,10.5,8.2);
  outline(box(M.stone,0,.22,0,5.9,.44,4.65,g),.03);
  outline(box(M.cream,0,1.35,0,5.4,2.7,4.2,g),.035);beams(g,5.4,2.7,4.2);
  box(M.wood,0,.28,2.45,5.8,.28,1.05,g); /* veranda */
@@ -575,14 +576,26 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
  shoji(g,-1.55,1.45,2.14,1.55,1.75);shoji(g,.55,1.45,2.14,1.8,1.75);
  shoji(g,2.25,1.45,2.14,.95,1.45);
  const lower=hipRoof(M.blueRoof,6.5,1.25,5.2);lower.position.y=2.72;g.add(lower);outline(lower,.045);roofTrim(g,2.78,2.78,6.9);
- const ridge1=cyl(M.black,0,4.02,0,3.1,.22,.34,g);ridge1.rotation.z=Math.PI/2;
+ const ridge1=cyl(M.black,0,4.02,0,.34,3.1,.34,g);ridge1.rotation.z=Math.PI/2;ridge1.name='colmo-casa-basso';
+ [-1.58,1.58].forEach(x=>{const cap=box(M.black,x,4.1,0,.3,.42,.42,g);outline(cap,.016)});
  [-2.68,-1.34,0,1.34,2.68].forEach(x=>box(M.woodDark,x,1.42,2.17,.15,2.45,.1,g));
  [.32,2.52].forEach(y=>box(M.woodDark,0,y,2.17,5.45,.16,.1,g));
  outline(box(M.cream,0,4.05,-.25,4.5,1.75,3.4,g),.032);beams(g,4.5,1.75,3.4,3.2);
  shoji(g,-1.15,4.1,1.48,1.7,1.05);shoji(g,1.15,4.1,1.48,1.7,1.05);
  const upper=hipRoof(M.blueRoof,5.9,1.65,4.7);upper.position.set(0,4.92,-.25);g.add(upper);outline(upper,.045);roofTrim(g,4.98,2.18,6.25);
- const ridge2=cyl(M.black,0,6.62,-.25,2.85,.24,.36,g);ridge2.rotation.z=Math.PI/2;
+ const ridge2=cyl(M.black,0,6.62,-.25,.36,2.85,.36,g);ridge2.rotation.z=Math.PI/2;ridge2.name='colmo-casa-alto';
+ [-1.46,1.46].forEach(x=>{const cap=box(M.black,x,6.72,-.25,.32,.46,.44,g);outline(cap,.016)});
  [-2.2,-1.1,0,1.1,2.2].forEach(x=>box(M.woodDark,x,4.08,1.5,.14,1.7,.1,g));
+ const gableShape=new THREE.Shape();gableShape.moveTo(-1.72,0);gableShape.lineTo(1.72,0);gableShape.lineTo(0,1.52);gableShape.closePath();
+ [[2.27,Math.PI/2],[-2.27,-Math.PI/2]].forEach(([x,ry])=>{
+  const tri=mesh(new THREE.ShapeGeometry(gableShape),M.cream,x,4.9,-.25,1,1,1,g);tri.rotation.y=ry;tri.castShadow=false;
+  const trim=box(M.woodDark,x+(x>0?.04:-.04),4.92,-.25,.07,.16,3.5,g);trim.castShadow=false});
+ box(M.wood,2.72,3.62,-.25,.95,.14,2.15,g);
+ [-1.25,-.25,.75].forEach(z=>box(M.woodDark,3.14,4.02,z,.1,.82,.1,g));
+ box(M.woodDark,3.14,4.4,-.25,.1,.12,2.15,g);
+ const sideWin=box(M.woodDark,2.73,1.5,-.7,.08,1.05,1.15,g);sideWin.castShadow=false;
+ [-1.08,-.82,-.56,-.3].forEach(z=>box(M.cream,2.78,1.5,z,.05,.95,.09,g));
+ box(M.woodDark,0,2.66,2.62,6.55,.14,.3,g);box(M.woodDark,0,4.86,2.12,5.95,.14,.3,g);
  /* tegole distruttibili sul bordo tetto basso */
  for(let i=0;i<11;i++){const t=box(M.blueRoof,-2.85+(i%7)*.95,3.02+Math.floor(i/7)*.28,2.72-Math.floor(i/7)*.34,.78,.1,.58,g);
   t.rotation.x=.48;markDestructible(t,.82,'tile')}
@@ -614,8 +627,12 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
  outline(box(M.cream,0,1.85,-2.12,6,2.7,.18,g),.032);
  shoji(g,-1.7,1.95,-1.98,2,1.8);shoji(g,1.55,1.95,-1.98,2.2,1.8);
  const roof=gableRoof(M.brownRoof,7.3,1.85,5.5);roof.position.y=3.22;g.add(roof);outline(roof,.045);roofTrim(g,3.28,2.82,7.55);
- const ridge3=cyl(M.woodDark,0,5.12,0,7.45,.22,.34,g);ridge3.rotation.z=Math.PI/2;
+ const ridge3=cyl(M.woodDark,0,5.12,0,.34,7.45,.34,g);ridge3.rotation.z=Math.PI/2;ridge3.name='colmo-dojo';
+ [-3.76,3.76].forEach(x=>{const cap=box(M.woodDark,x,5.18,0,.3,.4,.42,g);outline(cap,.016)});
  box(M.woodDark,0,3.02,2.08,6.15,.2,.18,g);
+ box(M.woodDark,0,3.16,2.78,7.35,.15,.32,g);
+ const innerShade=box(new THREE.MeshBasicMaterial({color:0x4a3420,transparent:true,opacity:.2,depthWrite:false}),0,.71,-.4,5.6,.03,3.1,g);
+ innerShade.castShadow=innerShade.receiveShadow=false;innerShade.renderOrder=2;
  [-2.85,-1.42,0,1.42,2.85].forEach(x=>box(M.woodDark,x,.92,2.02,.13,.62,.1,g));
  box(M.woodMid,0,1.18,2.02,6.0,.13,.1,g);
  for(let i=0;i<8;i++){const t=box(M.brownRoof,-2.85+(i%4)*1.9,3.38+Math.floor(i/4)*.34,2.62-Math.floor(i/4)*.42,1.65,.1,.62,g);
@@ -635,7 +652,7 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
  [-1.5,.2].forEach((x,i)=>{
   const d=groupAt(x,.65,3.15,i?.3:-.25,g);
   cyl(M.woodMid,0,.75,0,.34,1.5,.34,d);
-  const arm=cyl(M.woodMid,0,1.12,0,1.25,.17,.17,d);arm.rotation.z=Math.PI/2;
+  const arm=cyl(M.woodMid,0,1.12,0,.17,1.25,.17,d);arm.rotation.z=Math.PI/2;arm.name='braccio-manichino';
   sph(M.woodMid,0,1.72,0,.42,.48,.42,d);
   box(M.woodDark,0,.08,0,.85,.16,.5,d);markDestructible(d,1.05);d.userData.radius=-.02;
  });
@@ -648,7 +665,7 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
 
 /* torii */
 {
- const g=groupAt(-5.7,0,-8.6,.05);contactShadow(-5.7,-8.4,7.5,3.2);
+ const g=groupAt(-6.05,0,-8.6,.05);contactShadow(-6.05,-8.4,7.5,3.2);
  [-1.65,1.65].forEach(x=>{
   const pillar=groupAt(x,0,0,0,g);
   outline(cyl(M.vermilion,0,2.05,0,.48,4.1,.48,pillar),.025);
@@ -658,7 +675,8 @@ function roofTrim(g,y,z,w,mat=M.woodDark){
  const top=groupAt(0,4.35,0,0,g);
  const center=box(M.vermilion,0,0,0,3.4,.42,.55,top);outline(center,.028);markDestructible(top,.78);
  [-1,1].forEach(s=>{const e=box(M.vermilion,s*2.25,.22,0,1.7,.38,.52,top);e.rotation.z=s*.16});
- box(M.black,0,.34,0,5.9,.22,.66,top);
+ for(let i=0;i<7;i++){const t=(i-3)/3,seg=box(M.black,t*2.75,.3+Math.abs(t)**2*.42,0,1.02,.2,.68,top);
+  seg.rotation.z=t*.34;outline(seg,.014)}
  markDestructible(outline(box(M.vermilion,0,3.35,0,4.15,.34,.42,g),.026),.75);
  markDestructible(outline(box(M.woodDark,0,3.82,.02,.48,.72,.12,g),.018),.62);
  const curve=new THREE.CatmullRomCurve3([
@@ -695,22 +713,22 @@ function tree(x,z,s=1,pink=true){
  for(let i=0;i<14;i++){
   const a=rnd()*Math.PI*2,r=(.25+rnd()*1.72)*s;
   const cx=Math.cos(a)*r,cy=(rnd()-.38)*1.08*s,cz=Math.sin(a)*r*.74;
-  const clump=sph(mats[i%3],cx,cy,cz,
-   (1.02+rnd()*1.18)*s,(.72+rnd()*.68)*s,(.95+rnd()*.95)*s,canopy);
+  const clump=sph(mats[i%3],cx,cy*.72,cz,
+   (1.0+rnd()*1.1)*s,(.46+rnd()*.38)*s,(.9+rnd()*.8)*s,canopy);
   if(i%7===0)outline(clump,.026);clump.castShadow=false;
   if(pink&&i%3===0)markDestructible(clump,.48); /* ciuffi di fiori cadono e restano */
   const pts=pink?blossomPts:leafPts;
   for(let k=0;k<24;k++)pts.push(x+cx+(rnd()-.5)*1.55*s,3.55*s+cy+(rnd()-.5)*.95*s,z+cz+(rnd()-.5)*1.25*s);
  }
  const billMat=pink?M.sakuraBillboard:M.leafBillboard;
- [[0,.25,.55,4.5,3.25,.08],[-1.55,-.28,.3,3.3,2.45,-.32],[1.55,-.22,.32,3.4,2.5,.3],
-  [-.8,.72,-.25,3.1,2.3,.75],[.85,.78,-.3,3.2,2.35,-.72],[0,-.62,.78,3.7,2.55,.02]].forEach(([bx,by,bz,bw,bh,ry])=>{
+ [[0,.18,.55,4.35,2.95,.08],[-1.35,-.32,.3,3.1,2.15,-.32],[1.35,-.26,.32,3.2,2.2,.3],
+  [-.75,.58,-.25,2.95,2.05,.75],[.8,.64,-.3,3.05,2.1,-.72],[0,-.58,.78,3.55,2.3,.02]].forEach(([bx,by,bz,bw,bh,ry])=>{
   const bp=new THREE.Mesh(new THREE.PlaneGeometry(bw*s,bh*s),billMat);
   bp.position.set(bx*s,by*s,bz*s);bp.rotation.y=ry;bp.castShadow=false;bp.receiveShadow=false;canopy.add(bp);
  });
  return g;
 }
-tree(-1.8,-10.3,1.34,true);tree(7.0,-10,1.2,true);tree(-13.5,-9.5,1.05,true);
+tree(-1.2,-10.3,1.15,true);tree(7.0,-10,1.05,true);tree(-13.5,-9.5,.95,true);
 tree(-15,-4,1.25,false);tree(15.2,-5,1.2,false);tree(14.5,2.5,.95,false);tree(-15,3,.9,false);
 /* petali */
 let petals;
@@ -733,7 +751,7 @@ let bambooLeaves=null;
  const leafInst=new THREE.InstancedMesh(new THREE.ConeGeometry(.28,.85,6),M.leaf2,56);
  const ld=new THREE.Object3D();let li=0;
  for(let i=0;i<14;i++){
-  const x=(rnd()-.5)*1.85,z=(rnd()-.5)*1.15,h=3.4+rnd()*2.1;
+  const x=(rnd()-.5)*1.85,z=(rnd()-.5)*1.15,h=4.1+rnd()*2.3;
   const stalk=cyl(M.bamboo,x,h/2,z,.12,h,.12,g);stalk.castShadow=false;markDestructible(stalk,.62);
   for(let j=0;j<4;j++){
    ld.position.set(5.15+x+(rnd()-.5)*.85,h-.35-j*.55,-9.7+z+(rnd()-.5)*.4);
@@ -760,23 +778,24 @@ function stoneLantern(x,z,s=1){
   markDestructible(g,.88,'stone');g.userData.radius=.03;
  return g;
 }
-stoneLantern(-8.6,4.9,1);stoneLantern(8.7,4.7,1);stoneLantern(-3.9,-6.7,.9);stoneLantern(5.9,-6.5,.9);
+stoneLantern(-8.4,5.1,1.18);stoneLantern(8.5,4.9,1.18);stoneLantern(-3.9,-6.7,.9);stoneLantern(5.9,-6.5,.9);
 
 /* recinzioni legno, segmenti distruttibili */
-function fenceRun(x1,z1,x2,z2){
+function fenceRun(x1,z1,x2,z2,nSeg=0){
  const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz);
- const n=Math.max(1,Math.round(len/1.55));
+ const n=nSeg||Math.max(1,Math.round(len/1.55));
  for(let i=0;i<n;i++){
   const t=(i+.5)/n,g=groupAt(x1+dx*t,0,z1+dz*t,ang+Math.PI/2);
   const segLen=len/n;
-  [-segLen/2,segLen/2].forEach(x=>box(M.woodDark,x,.72,0,.22,1.46,.22,g));
-  [.46,1.04].forEach(y=>box(M.wood,0,y,0,segLen,.2,.15,g));
-  [-.3,0,.3].forEach(k=>box(M.woodMid,k*segLen,.72,0,.13,1.28,.13,g));
+  [-segLen/2,segLen/2].forEach(x=>{box(M.woodDark,x,.82,0,.26,1.66,.26,g);
+   box(M.woodDark,x,1.7,0,.36,.12,.36,g)});
+  [.5,1.18].forEach(y=>box(M.wood,0,y,0,segLen,.24,.18,g));
+  [-.38,-.19,0,.19,.38].forEach(k=>box(M.woodMid,k*segLen,.82,0,.15,1.5,.15,g));
   g.traverse(o=>{if(o.isMesh)o.castShadow=false});markDestructible(g,.95);g.userData.radius=.03;
  }
 }
-fenceRun(-11.2,9.2,-6.1,5.1);fenceRun(6.1,5.1,11.2,9.2);
-fenceRun(-11.2,9.2,-13.8,-1.5);fenceRun(11.2,9.2,13.8,-1.5);
+fenceRun(-12.6,10.6,-6.2,5.3,4);fenceRun(6.2,5.3,12.6,10.6,4);
+fenceRun(-12.6,10.6,-14.2,-1.5,7);fenceRun(12.6,10.6,14.2,-1.5,7);
 /* muri pietra posteriori/laterali */
 function stoneWall(x,z,len,ry){
  const g=groupAt(x,0,z,ry);
@@ -801,7 +820,7 @@ stoneWall(1,-11.6,17,0);stoneWall(13.8,-4.5,8,Math.PI/2);stoneWall(-13.9,-7,6,Ma
  markDestructible(sph(M.leaf2,x+.65,.85,z+.25,1.35,.9,1.05),.52);
  sph(M.leaf,x-.62,.78,z-.18,1.2,.82,.95);
 });
-[[-11.6,8.1,5],[11.9,8.1,5.2],[-13.2,.2,4.2],[13.4,-.6,4.2]].forEach(([x,z,w])=>{
+[[-11.8,8.3,3.7],[12.1,8.3,3.9],[-13.4,.2,3.4],[13.6,-.6,3.4]].forEach(([x,z,w])=>{
  const bp=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.52),M.leafBillboard);
  bp.position.set(x,w*.24,z);bp.rotation.y=x<0?.28:-.28;bp.castShadow=false;world.add(bp);
 });
@@ -821,8 +840,8 @@ stoneWall(1,-11.6,17,0);stoneWall(13.8,-4.5,8,Math.PI/2);stoneWall(-13.9,-7,6,Ma
 let destroyed=false,destroyElapsed=0,impactCount=0,shake=0;
 const groundHeightAt=(x,z)=>Math.hypot(x,z-.4)<5.45?.88:0;
 const colliders=[
- {x:10.6,z:-6.4,hx:3.1,hz:2.5,h:6.4},{x:-10.7,z:-5.7,hx:3.5,hz:2.6,h:5.1},
- {x:-5.7,z:-8.6,hx:2.5,hz:.7,h:4.8},{x:1.7,z:-9.3,hx:3,hz:1.1,h:2.4}
+ {x:10.05,z:-6.4,hx:3.1,hz:2.5,h:6.4},{x:-10.7,z:-5.7,hx:3.5,hz:2.6,h:5.1},
+ {x:-6.05,z:-8.6,hx:2.5,hz:.7,h:4.8},{x:1.7,z:-9.3,hx:3,hz:1.1,h:2.4}
 ];
 function collideBoxes(p,r){
  colliders.forEach(c=>{
