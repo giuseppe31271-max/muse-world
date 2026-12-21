@@ -44,6 +44,7 @@ body.cine #cineTop,body.cine #cineBot{height:7dvh}
 .sign{border:2px solid #b98d4f;background:#fff8e6;border-radius:14px;padding:8px 4px;font-weight:900;font-size:clamp(14px,3.8dvh,17px);line-height:1.15;color:#4a3418;cursor:pointer;min-height:clamp(48px,12.5dvh,58px);white-space:nowrap}
 .sign{position:relative}.sign:active{transform:scale(.96)}.sign .step{position:absolute;right:7px;top:5px;width:22px;height:22px;border-radius:50%;background:#263b7a;color:#fff;display:none;align-items:center;justify-content:center;font-size:12px}.sign.ok .step{display:flex}.sign.ok{outline:3px solid #fff3}
 .sign.ok{background:#ffd27a;border-color:#ff8a1e;box-shadow:0 0 16px #ffb03c}
+#signs .sign:last-child{grid-column:span 2}
 .sign.bad{animation:shake .35s;background:#f3b8a0}
 @keyframes shake{25%{transform:translateX(-4px) rotate(-1deg)}75%{transform:translateX(4px) rotate(1deg)}}
 #hint{margin-top:clamp(6px,2dvh,10px);font-size:clamp(12px,3.2dvh,14px);line-height:1.25;font-weight:700;color:#6b4a1e}
@@ -113,8 +114,8 @@ body.cine #cineTop,body.cine #cineBot{height:7dvh}
 <div class="pages"><div class="page left"><h3>SEGNI</h3><div id="signs">
 <button class="sign" data-sign="cerchio">○ Cerchio</button><button class="sign" data-sign="su">↑ Freccia su</button>
 <button class="sign" data-sign="avanti">→ Freccia avanti</button><button class="sign" data-sign="acqua">≈ Acqua</button>
-<button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button></div>
-<div id="hint">Segno 1 di 2 · Bolla ○≈ · Muro ↑≈ · Palla →♨ · Tornado ↑◎ · Ricarica ○○</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
+<button class="sign" data-sign="fuoco">♨ Fuoco</button><button class="sign" data-sign="vortice">◎ Vortice</button><button class="sign" data-sign="lampo">⚡ Lampo</button></div>
+<div id="hint">Segno 1 di 2 · Bolla ○≈ · Muro ↑≈ · Palla →♨ · Tornado ↑◎ · Fulmine →⚡ · Ricarica ○○</div><div id="waitMsg">Segni nascosti · in attesa dell'avversario…</div></div>
 <div class="page right"><h3>GRIMORIO</h3><div id="sacredSymbol" data-step="0" aria-label="Simbolo del grimorio"><svg viewBox="0 0 200 200" role="img" aria-hidden="true"><circle class="ink symbolCircle" cx="100" cy="100" r="88"/><circle class="core symbolCircleCore" cx="100" cy="100" r="88"/><g class="symbolStage symbol4"><rect class="ink" x="37.8" y="37.8" width="124.4" height="124.4"/><rect class="core" x="37.8" y="37.8" width="124.4" height="124.4"/></g><g class="symbolStage symbol5"><polygon class="ink" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="ink" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/><polygon class="core" points="100,12 183.7,72.8 151.7,171.2 48.3,171.2 16.3,72.8"/><polygon class="core" points="100,12 151.7,171.2 16.3,72.8 183.7,72.8 48.3,171.2"/></g></svg></div><div id="inkLine"></div><div id="spellName"></div></div></div></div>
 <div id="split"><div class="half l"><div class="splitSub">APPRENDISTA</div><div class="eye"></div><div class="splitName" id="splitPlayer">TORNADO</div></div>
 <div class="half r"><div class="splitSub">RIVALE DEL VESPRO</div><div class="eye"></div><div class="splitName" id="splitBot">PALLA DI FUOCO</div></div></div>
@@ -317,7 +318,7 @@ function updateSigns(t,now){
 // Fasi: nubi si accumulano -> filo quasi trasparente scende -> dust whirl a terra
 // -> touchdown -> crescita a wedge grosso -> detriti/inflow -> dissipazione.
 const TOR_X=-0.68, TOR_Z=1.35, CLOUD_Y=4.65; // offset staging: avversaria resta visibile dietro/al lato del funnel in camera fissa
-const duelPlan={tornadoActive:true,tornadoCenters:[new THREE.Vector3(TOR_X,0,TOR_Z)],fireActive:true,fireMode:'capture',fireCaster:'bot',fireTarget:new THREE.Vector3(TOR_X,1.7,TOR_Z),firePlans:[],defenses:[],impactPoint:new THREE.Vector3(TOR_X,1.8,TOR_Z),impactT:9.0,steam:false,clash:false};
+const duelPlan={tornadoActive:true,tornadoCenters:[new THREE.Vector3(TOR_X,0,TOR_Z)],fireActive:true,fireMode:'capture',fireCaster:'bot',fireTarget:new THREE.Vector3(TOR_X,1.7,TOR_Z),firePlans:[],defenses:[],lightningPlans:[],impactPoint:new THREE.Vector3(TOR_X,1.8,TOR_Z),impactT:9.0,steam:false,clash:false};
 let burnPersist=0,burnCenter=new THREE.Vector3(TOR_X,0,TOR_Z);
 const torGroup=new THREE.Group();torGroup.position.set(TOR_X,0,TOR_Z);scene.add(torGroup);
 const torUniforms={uTime:{value:0},uForm:{value:0},uDescend:{value:0},uGrow:{value:0},uFade:{value:0},uTouch:{value:0},uFire:{value:0},uFirePhase:{value:0}};
@@ -1026,6 +1027,172 @@ function updateDefenses(t){
   sp.material.opacity=.34*smooth(age/.35)*(1-smooth((age-2.2)/1.4));
   sp.material.rotation=(seed-.5)*.7+age*.12;
  });
+}
+
+// ===== FULMINE (prima magia integrata da AI Studio Giuseppe, 21 dic 2026) =====
+// Fasi reali: nube scura si addensa -> streamer dal suolo -> leader debole a
+// gradini -> return stroke (il lampo) -> dart leader tremolanti -> archi residui.
+// Geometria spezzata originale nucleo+alone, niente camera shake, niente suolo
+// bruciato (solo Tornado infuocato, regola Giuseppe). Due istanze riusabili.
+function boltPoints(seed,height,spread){
+ const pts=[],n=9;
+ for(let i=0;i<=n;i++){
+  const u=i/n,y=height*(1-u);
+  const off=(i===0||i===n)?0:(seededRand(seed+i*3.7)-.5)*spread*Math.sin(u*Math.PI);
+  const offZ=(i===0||i===n)?0:(seededRand(seed+i*5.3+40)-.5)*spread*.55*Math.sin(u*Math.PI);
+  pts.push(new THREE.Vector3(off,y,offZ));
+ }
+ return pts;
+}
+function boltMesh(pts,radius,mat){
+ const group=new THREE.Group();
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],len=a.distanceTo(b);
+  const seg=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,len,5,1,true),mat);
+  seg.position.copy(a).lerp(b,.5);
+  seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.clone().sub(a).normalize());
+  seg.renderOrder=24;group.add(seg);
+ }
+ return group;
+}
+function makeLightning(seed){
+ const group=new THREE.Group();group.visible=false;scene.add(group);
+ const coreMat=new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+ const glowMat=new THREE.MeshBasicMaterial({color:0x46c6ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+ const leaderMat=new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+ const H=6.4,pts=boltPoints(seed,H,.85);
+ const leader=boltMesh(pts,.018,leaderMat);group.add(leader);
+ const core=boltMesh(pts,.045,coreMat);group.add(core);
+ const halo=boltMesh(pts,.13,glowMat);group.add(halo);
+ const branches=[];
+ [[2,1],[4,-1],[6,1]].forEach(([idx,dir],bi)=>{
+  const start=pts[idx],end=start.clone().add(new THREE.Vector3(dir*(.9+bi*.25),-1.5-bi*.3,(seededRand(seed+bi*7)-.5)*.7));
+  const bp=[];for(let i=0;i<=4;i++){const u=i/4;
+   bp.push(start.clone().lerp(end,u).add(new THREE.Vector3(i&&i<4?(seededRand(seed+bi*13+i*3)-.5)*.3:0,0,0)));}
+  const br=boltMesh(bp,.022,coreMat);group.add(br);branches.push(br);
+ });
+ const streamers=[];
+ [[.55,.3],[-.5,-.25],[.15,-.6]].forEach(([dx,dz],si)=>{
+  const sp=boltPoints(seed+90+si*17,1.15,.34).map(p=>new THREE.Vector3(p.x+dx,1.15-p.y,p.z+dz));
+  const st=boltMesh(sp,.016,glowMat);group.add(st);streamers.push(st);
+ });
+ const cloudSprites=[];
+ for(let i=0;i<14;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(38,42,66,.95)','rgba(20,22,40,0)'),
+   color:0x8a93b8,transparent:true,opacity:0,depthWrite:false}));
+  const a=seededRand(seed+i*2.9)*Math.PI*2,r=Math.pow(seededRand(seed+i*4.1),.6)*2.3;
+  sp.userData={x:Math.cos(a)*r*1.25,z:Math.sin(a)*r*.72,y:H+.15+seededRand(seed+i*6.7)*.75,
+   s:1.7+seededRand(seed+i*8.3)*1.9,ph:seededRand(seed+i*9.7)*6.28};
+  sp.renderOrder=23;group.add(sp);cloudSprites.push(sp);
+ }
+ const ringMat=new THREE.MeshBasicMaterial({color:0x7ce8ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.8,1,48),ringMat);
+ ring.rotation.x=-Math.PI/2;ring.position.y=.05;ring.renderOrder=23;group.add(ring);
+ const light=new THREE.PointLight(0x66d9ff,0,11);light.position.y=2.2;group.add(light);
+ const sparkN=56,sparkPos=new Float32Array(sparkN*3);
+ const sparkGeo=new THREE.BufferGeometry();sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
+ const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({map:glowTex('rgba(220,250,255,1)','rgba(70,198,255,0)'),
+  color:0x94ecff,size:.11,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+ sparks.frustumCulled=false;sparks.renderOrder=25;group.add(sparks);
+ return {group,coreMat,glowMat,leaderMat,leader,core,halo,branches,streamers,cloudSprites,ring,ringMat,light,sparks,sparkPos,sparkN,seed};
+}
+const lightningFx={player:makeLightning(31),bot:makeLightning(77)};
+function updateLightning(t){
+ for(const side of ['player','bot']){
+  const fx=lightningFx[side],plan=duelPlan.lightningPlans.find(p=>p.caster===side);
+  fx.group.visible=!!plan&&t>2.35&&t<17.65;
+  if(!plan)continue;
+  fx.group.position.copy(plan.position);
+  const form=smooth((t-2.6)/3.4);            // nube si addensa
+  const leaderU=smooth((t-7.6)/2.55);        // leader scende a gradini
+  const strike=smooth((t-10.25)/.14);        // return stroke
+  const fade=smooth((t-15.1)/2.2);
+  // tremolio dart leader: riaccensioni sullo stesso canale
+  const flicker=t<10.25?0:(t<11.1?1:
+   Math.max(0,Math.sin(t*23+fx.seed))*.75*(1-smooth((t-11.1)/3.6))+.18*(1-fade));
+  const boltA=strike*flicker*(1-fade);
+  fx.cloudSprites.forEach(sp=>{
+   const u=sp.userData,spread=1.7-.75*form+fade*.5;
+   sp.position.set(u.x*spread,u.y+.55*(1-form)+fade*.4+Math.sin(t*.8+u.ph)*.05,u.z*spread);
+   const sc=u.s*(.65+.5*form);sp.scale.set(sc,sc*.52,1);
+   sp.material.opacity=.62*form*(1-fade);
+  });
+  fx.leader.visible=leaderU>0&&strike<1;
+  fx.leaderMat.opacity=.5*leaderU*(1-strike);
+  fx.leader.scale.y=Math.max(.02,leaderU);
+  fx.leader.position.y=6.4*(1-leaderU);
+  const streamerA=form*(1-strike)*(.45+.55*Math.abs(Math.sin(t*17+fx.seed)));
+  fx.streamers.forEach((st,i)=>{st.visible=streamerA>.03;st.rotation.y=Math.sin(t*9+i*2.1)*.35});
+  fx.glowMat.opacity=Math.max(streamerA*.75,boltA*.72);
+  fx.core.visible=boltA>.01;fx.halo.visible=boltA>.01;
+  fx.coreMat.opacity=Math.min(1,boltA*1.15);
+  fx.branches.forEach((br,i)=>br.visible=boltA>.25+i*.18);
+  const ringU=clamp((t-10.3)/2.6);
+  fx.ring.visible=strike>0&&ringU<1;
+  fx.ring.scale.setScalar(.5+ringU*3.6);
+  fx.ringMat.opacity=.8*(1-ringU)*strike;
+  fx.light.intensity=boltA*3.4+form*(1-strike)*.35;
+  const sparkA=strike*(1-smooth((t-12.6)/2.6));
+  fx.sparks.material.opacity=.95*sparkA;
+  if(sparkA>.01){
+   for(let i=0;i<fx.sparkN;i++){
+    const a=i*2.399+fx.seed,age=((t-10.3)+ (i%7)*.13)%1.4;
+    fx.sparkPos[i*3]=Math.cos(a)*(.25+age*2.5);
+    fx.sparkPos[i*3+1]=.15+Math.sin(Math.min(1,age/1.4)*Math.PI)*(1.5+((i*37)%10)/6);
+    fx.sparkPos[i*3+2]=Math.sin(a)*(.25+age*2.5);
+   }
+   fx.sparks.geometry.attributes.position.needsUpdate=true;
+  }
+ }
+ window.__lightning={plans:duelPlan.lightningPlans.map(p=>({caster:p.caster,target:p.target,
+  x:+p.position.x.toFixed(2),z:+p.position.z.toFixed(2)}))};
+}
+// Audio procedurale Fulmine (adattato da ambientAudio.ts AI Studio Giuseppe):
+// crepitio in carica, tuono allo scontro. Solo dopo gesto utente.
+let audioCtx=null,audioMaster=null;
+function ensureAudio(){
+ if(audioCtx){if(audioCtx.state==='suspended')audioCtx.resume();return true}
+ try{
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  audioMaster=audioCtx.createGain();audioMaster.gain.value=.5;audioMaster.connect(audioCtx.destination);
+  return true;
+ }catch(e){return false}
+}
+function playLightningCharge(){
+ if(!audioCtx||!audioMaster)return;
+ const now=audioCtx.currentTime;
+ for(let i=0;i<7;i++){
+  const osc=audioCtx.createOscillator(),env=audioCtx.createGain(),at=now+i*.34+Math.random()*.12;
+  osc.type='sawtooth';
+  osc.frequency.setValueAtTime(900+Math.random()*700,at);
+  osc.frequency.exponentialRampToValueAtTime(180,at+.07);
+  env.gain.setValueAtTime(.0001,at);
+  env.gain.exponentialRampToValueAtTime(.07,at+.012);
+  env.gain.exponentialRampToValueAtTime(.0001,at+.09);
+  osc.connect(env);env.connect(audioMaster);osc.start(at);osc.stop(at+.11);
+ }
+}
+function playLightningStrike(){
+ if(!audioCtx||!audioMaster)return;
+ const now=audioCtx.currentTime;
+ const osc=audioCtx.createOscillator(),env=audioCtx.createGain();
+ osc.type='sawtooth';
+ osc.frequency.setValueAtTime(740,now);
+ osc.frequency.exponentialRampToValueAtTime(95,now+.28);
+ env.gain.setValueAtTime(.001,now);
+ env.gain.exponentialRampToValueAtTime(.34,now+.02);
+ env.gain.exponentialRampToValueAtTime(.0001,now+.4);
+ osc.connect(env);env.connect(audioMaster);osc.start(now);osc.stop(now+.45);
+ const len=audioCtx.sampleRate*.9,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
+ const noise=audioCtx.createBufferSource();noise.buffer=buf;
+ const lp=audioCtx.createBiquadFilter();lp.type='lowpass';
+ lp.frequency.setValueAtTime(900,now);lp.frequency.exponentialRampToValueAtTime(90,now+.85);
+ const nEnv=audioCtx.createGain();
+ nEnv.gain.setValueAtTime(.001,now);
+ nEnv.gain.exponentialRampToValueAtTime(.5,now+.03);
+ nEnv.gain.exponentialRampToValueAtTime(.0001,now+.9);
+ noise.connect(lp);lp.connect(nEnv);nEnv.connect(audioMaster);noise.start(now);
 }
 
 // ===== ARENA CIRCOLARE ORVATHIA — primo prototipo sul riferimento Giuseppe =====
@@ -2585,6 +2752,7 @@ function triggerImpactFx(){
  const spells=[duel.playerChoice.spell,duel.botChoice.spell];
  let color=0xffc37a;impactFxPower=1;
  if(duel.resolution&&duel.resolution.captureSide){color=0xff7a2a;impactFxPower=1.45}
+ else if(spells.includes('fulmine')){color=0x66d9ff;impactFxPower=1.35}
  else if(spells.includes('tornado')){color=0x9fc2ff;impactFxPower=1.25}
  else if(spells.includes('palla')){color=0xff8a3c;impactFxPower=1.1}
  else if(spells.includes('muro')||spells.includes('bolla')){color=0x7ad9ff;impactFxPower=.85}
@@ -2663,6 +2831,8 @@ function triggerDojoImpact(){
   radius=8.5;power=9;point=duelPlan.tornadoCenters[0];
  }else if(spells[0]==='palla'&&spells[1]==='palla'){
   radius=6;power=7.5;point=duelPlan.impactPoint;
+ }else if(spells.includes('fulmine')){
+  radius=7;power=8;point=duelPlan.lightningPlans[0]?.position||duelPlan.impactPoint;
  }else if(spells.includes('palla')){
   radius=5.5;power=6.5;point=duelPlan.impactPoint;
  }else return; // difese/ricarica: nessun impatto distruttivo
@@ -2685,9 +2855,10 @@ const SPELLS={
  muro:{name:'MURO D’ACQUA',signs:['su','acqua'],cost:30,type:'defense'},
  palla:{name:'PALLA DI FUOCO',signs:['avanti','fuoco'],cost:20,type:'attack'},
  tornado:{name:'TORNADO',signs:['su','vortice'],cost:45,type:'attack'},
+ fulmine:{name:'FULMINE',signs:['avanti','lampo'],cost:35,type:'attack'},
  ricarica:{name:'RICARICA',signs:['cerchio','cerchio'],cost:0,type:'support'}
 };
-const SIGN_LABEL={cerchio:'○ Cerchio',su:'↑ Freccia su',avanti:'→ Freccia avanti',acqua:'≈ Acqua',fuoco:'♨ Fuoco',vortice:'◎ Vortice'};
+const SIGN_LABEL={cerchio:'○ Cerchio',su:'↑ Freccia su',avanti:'→ Freccia avanti',acqua:'≈ Acqua',fuoco:'♨ Fuoco',vortice:'◎ Vortice',lampo:'⚡ Lampo'};
 const TARGET_LABEL={nemico:'NEMICO',centro:'CENTRO',se:'SÉ STESSO'};
 const COMBOS={};Object.entries(SPELLS).forEach(([id,sp])=>COMBOS[sp.signs.join('+')]=id);
 let signStep=0,signSeq=[],targetSel='nemico';
@@ -2708,7 +2879,10 @@ function applyDamage(stats,amount,guardOnly=false){
 function resolveTurn(before,playerChoice,botChoice){
  const stats=cloneStats(before),choices={player:playerChoice,bot:botChoice};
  const events=[],damage={player:{guardLoss:0,vitaLoss:0},bot:{guardLoss:0,vitaLoss:0}};
- const addDamage=(side,amount,guardOnly=false)=>{if(!side||amount<=0)return;const d=applyDamage(stats[side],amount,guardOnly);damage[side].guardLoss+=d.guardLoss;damage[side].vitaLoss+=d.vitaLoss;return d};
+ const addDamage=(side,amount,guardOnly=false,pierce=0)=>{if(!side||amount<=0)return;
+  let pierceLoss=0;
+  if(pierce>0&&!guardOnly){pierceLoss=Math.min(stats[side].vita,Math.round(amount*pierce));stats[side].vita-=pierceLoss;amount-=pierceLoss}
+  const d=applyDamage(stats[side],amount,guardOnly);damage[side].guardLoss+=d.guardLoss;damage[side].vitaLoss+=d.vitaLoss+pierceLoss;return d};
  for(const side of ['player','bot']){
   const sp=SPELLS[choices[side].spell];
   stats[side].energia=Math.max(0,stats[side].energia-sp.cost);
@@ -2763,6 +2937,23 @@ function resolveTurn(before,playerChoice,botChoice){
      const splash=centerDefense?.spell==='bolla'?7:14;addDamage('player',splash);addDamage('bot',splash);
     }
    }
+   if(c.spell==='fulmine'){
+    const foeSpell=choices[foe].spell;
+    if(foeSpell==='fulmine'){
+     if(side==='player'){interaction='Fulmini si incrociano al centro';addDamage('player',15);addDamage('bot',15)}
+    }else if(hit){
+     const prot=protection[hit];
+     if(prot?.spell==='bolla'){interaction='Bolla isola dal Fulmine';addDamage(hit,10,true)}
+     else if(prot?.spell==='muro'||(centerDefense?.spell==='muro'&&hit===foe)){
+      interaction='Fulmine conduttivo: l’acqua amplifica la scarica';addDamage(hit,44,false,.35)}
+     else if(foeSpell==='tornado'){interaction='Tornado disperde il Fulmine';addDamage(hit,15,false,.35)}
+     else{interaction='Fulmine colpisce dal cielo';addDamage(hit,30,false,.35)}
+    }else{
+     const splash=centerDefense?.spell==='muro'?22:(centerDefense?.spell==='bolla'?8:16);
+     interaction=centerDefense?.spell==='muro'?'Fulmine al centro: il Muro conduce la scarica':'Fulmine devasta il centro dell’arena';
+     addDamage('player',splash,false,.35);addDamage('bot',splash,false,.35);
+    }
+   }
   }
   if(SPELLS[p].type==='defense'&&SPELLS[b].type==='defense')interaction='Difese d’acqua si fronteggiano';
   if(p==='ricarica'&&b==='ricarica')interaction='Entrambi ricaricano Energia';
@@ -2776,12 +2967,14 @@ function chooseBot(){
  const seed=parseFloat(q.get('seed')||'7');
  let r=seededRand(seed*13.7+duel.turn*7.91+duel.history.length*3.17);
  const options=[];
- const add=(spell,w,target='nemico')=>{if(s.energia>=SPELLS[spell].cost&&!(spell==='tornado'&&duel.cooldown.bot>0))options.push({spell,target,w})};
+ const add=(spell,w,target='nemico')=>{if(s.energia>=SPELLS[spell].cost&&!((spell==='tornado'||spell==='fulmine')&&duel.cooldown.bot>0))options.push({spell,target,w})};
  if(s.energia<30)add('ricarica',7,'se');
  add('palla',4.2);add('palla',.7,'centro');
  add('bolla',s.guardia<55||s.vita<50?4.4:1.5,'se');
  add('muro',s.guardia<65?3.2:1.7,'se');add('muro',.35,'centro');
  add('tornado',duel.lastPlayerSpell==='palla'?5.2:2.4);
+ add('fulmine',duel.lastPlayerSpell==='muro'?5.6:2.2);
+ if(s.energia>=35&&foe.vita<=30)add('fulmine',3.4);
  if(s.energia>=45&&foe.vita<=34)add('tornado',3);
  if(!options.length)return {spell:'ricarica',target:'se'};
  const total=options.reduce((a,o)=>a+o.w,0);let x=r*total;
@@ -2850,18 +3043,33 @@ function setupVisualPlan(){
   }
   duelPlan.firePlans.push({caster:side,mode,target,center});
  }
+ duelPlan.lightningPlans=[];
+ for(const [side,choice] of [['player',pc],['bot',bc]]){
+  if(choice.spell!=='fulmine')continue;
+  const hit=targetSide(side,choice.target);
+  let position;
+  if(!hit)position=new THREE.Vector3(-.15,0,.38);
+  else{
+   const prot=res.protection[hit];
+   const def=duelPlan.defenses.find(d=>d.protectedSide===hit)||
+    (res.centerDefense?.spell==='muro'?duelPlan.defenses.find(d=>d.spell==='muro'&&!d.protectedSide):null);
+   position=(prot||def)&&def?def.position.clone():charPos(hit);
+  }
+  duelPlan.lightningPlans.push({caster:side,target:choice.target,position});
+ }
  duelPlan.fireActive=duelPlan.firePlans.length>0;
  duelPlan.fireMode=duelPlan.firePlans[0]?.mode||'direct';
  duelPlan.fireCaster=duelPlan.firePlans[0]?.caster||'bot';
  duelPlan.fireTarget=duelPlan.firePlans[0]?.target||new THREE.Vector3(TOR_X,1.7,TOR_Z);
  duelPlan.impactPoint=duelPlan.clash?new THREE.Vector3(-.15,1.55,.38):
-  (duelPlan.firePlans.find(p=>p.mode==='block')?.target||duelPlan.tornadoCenters[0]?.clone().add(new THREE.Vector3(0,1.7,0))||new THREE.Vector3(-.15,1.2,.38));
+  (duelPlan.lightningPlans[0]?.position.clone().add(new THREE.Vector3(0,1.2,0))||
+   duelPlan.firePlans.find(p=>p.mode==='block')?.target||duelPlan.tornadoCenters[0]?.clone().add(new THREE.Vector3(0,1.7,0))||new THREE.Vector3(-.15,1.2,.38));
  duelPlan.impactT=duelPlan.clash?9.75:9.65;
  if(res.captureSide&&duelPlan.tornadoCenters[0])burnCenter.copy(duelPlan.tornadoCenters[0]);
 }
 function clearVisualPlan(){
  duelPlan.tornadoActive=false;duelPlan.tornadoCenters=[];duelPlan.fireActive=false;duelPlan.firePlans=[];
- duelPlan.defenses=[];duelPlan.steam=false;duelPlan.clash=false;
+ duelPlan.defenses=[];duelPlan.lightningPlans=[];duelPlan.steam=false;duelPlan.clash=false;
 }
 function prepareResolution(){
  duel.before=cloneStats(duel.stats);
@@ -2879,8 +3087,8 @@ function finishTurn(){
  duel.history.push({turn:duel.turn,player:{...duel.playerChoice},bot:{...duel.botChoice},interaction:duel.resolution.interaction});
  duel.lastPlayerSpell=duel.playerChoice.spell;
  if(duel.resolution.captureSide)burnPersist=1;
- duel.cooldown.player=duel.playerChoice.spell==='tornado'?1:Math.max(0,duel.cooldown.player-1);
- duel.cooldown.bot=duel.botChoice.spell==='tornado'?1:Math.max(0,duel.cooldown.bot-1);
+ duel.cooldown.player=['tornado','fulmine'].includes(duel.playerChoice.spell)?1:Math.max(0,duel.cooldown.player-1);
+ duel.cooldown.bot=['tornado','fulmine'].includes(duel.botChoice.spell)?1:Math.max(0,duel.cooldown.bot-1);
  syncBars(duel.stats);
  const d=duel.resolution.damage;
  const fmt=(name,x)=>`${name}: Guardia −${x.guardLoss} · Vita −${x.vitaLoss}`;
@@ -2901,7 +3109,7 @@ function resetInput(){
  document.querySelectorAll('.sign').forEach(b=>b.classList.remove('ok','bad'));
  setSacredSymbol(0);sacredSymbol.classList.remove('pulse');
  $('spellName').textContent='';$('inkLine').style.opacity=0;
- $('hint').textContent='Segno 1 di 2 · Bolla ○≈ · Muro ↑≈ · Palla →♨ · Tornado ↑◎ · Ricarica ○○';
+ $('hint').textContent='Segno 1 di 2 · Bolla ○≈ · Muro ↑≈ · Palla →♨ · Tornado ↑◎ · Fulmine →⚡ · Ricarica ○○';
 }
 function resetRegia(full=false){
  regia={state:'camA',t:0,spell:1.25,speed:1,flashDone:false};
@@ -2927,7 +3135,9 @@ function setState(st){
   $('splitBot').textContent=SPELLS[duel.botChoice.spell].name;
   setupVisualPlan();
  }
- if(st==='scontro'){regia.flashDone=false;triggerDojoImpact();triggerImpactFx()}
+ if(st==='carica'&&[duel.playerChoice?.spell,duel.botChoice?.spell].includes('fulmine'))playLightningCharge();
+ if(st==='scontro'){regia.flashDone=false;triggerDojoImpact();triggerImpactFx();
+  if([duel.playerChoice?.spell,duel.botChoice?.spell].includes('fulmine'))playLightningStrike()}
  if(st==='done'){triggerDojoImpact();if(q.get('regia'))triggerImpactFx();finishTurn()}
 }
 $('choose').onclick=()=>{
@@ -2970,9 +3180,13 @@ document.querySelectorAll('.sign').forEach(b=>{
    setTimeout(resetInput,650);return;
   }
   const spell=SPELLS[spellId];
-  if(spellId==='tornado'&&duel.cooldown.player>0){
-   $('hint').textContent='Tornado in ricarica per questo turno · scegli un’altra magia';
+  if((spellId==='tornado'||spellId==='fulmine')&&duel.cooldown.player>0){
+   $('hint').textContent=`${spell.name} in ricarica per questo turno · scegli un’altra magia`;
    setTimeout(resetInput,900);return;
+  }
+  if(spellId==='fulmine'&&targetSel==='se'){
+   $('hint').textContent='Fulmine: bersaglio Nemico o Centro, non Sé stesso';
+   setTimeout(resetInput,1100);return;
   }
   if(duel.stats.player.energia<spell.cost){
    $('hint').textContent=`Energia insufficiente: ${spell.name} costa ${spell.cost}, hai ${duel.stats.player.energia} · usa Ricarica ○○`;
@@ -3022,6 +3236,7 @@ function syncFullscreen(){
 }
 fullscreenBtn.addEventListener('click',enterFullscreen);
 $('choose').addEventListener('pointerdown',enterFullscreen);
+$('choose').addEventListener('pointerdown',ensureAudio);
 $('replay').addEventListener('pointerdown',enterFullscreen);
 document.addEventListener('fullscreenchange',syncFullscreen);
 document.addEventListener('webkitfullscreenchange',syncFullscreen);
@@ -3101,7 +3316,7 @@ function frame(){
    camera.lookAt(-0.15,0.92,0.32);camera.fov=43;camera.updateProjectionMatrix();
    $('choose').style.display='none';}
  else{updateRegia(regiaParam?0:dt);t=regia.spell}
- applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateDefenses(t);updateArena(t);
+ applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateDefenses(t);updateLightning(t);updateArena(t);
  motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
  updateImpactFx(regiaParam?Math.max(0,.18+regia.t*.22-impactFxAge):dt);
  const view=q.get('view');
