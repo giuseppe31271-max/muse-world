@@ -31,7 +31,7 @@ body:has(#book.open) #fullscreen,body:has(#split.open) #fullscreen{display:none}
 #cineTop,#cineBot{position:fixed;left:0;right:0;height:0;background:#000;z-index:25;transition:height .45s}
 #cineTop{top:0}#cineBot{bottom:0}
 body.cine #cineTop,body.cine #cineBot{height:7dvh}
-#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:26}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:26}#bloom{position:fixed;inset:0;pointer-events:none;z-index:24;mix-blend-mode:screen;opacity:.35;background:radial-gradient(ellipse 72% 58% at 50% 42%,rgba(255,190,110,.34),rgba(255,140,80,.12) 46%,transparent 72%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 58%,rgba(20,10,40,.28) 100%)}#lightSelect{position:fixed;left:calc(50% + var(--safe-center-x));top:calc(var(--ui-top) + 56px);transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:4px;background:#160f2bcc;border:1px solid #ffd27a66;border-radius:999px;padding:4px 6px 4px 14px;box-shadow:0 6px 24px #000a}#lightSelect .lab{font-weight:900;letter-spacing:.14em;font-size:clamp(11px,3dvh,13px);color:#ffe9bd}#lightSelect button{min-height:48px;border:2px solid transparent;border-radius:999px;padding:8px 12px;background:transparent;color:#fff;font-weight:900;font-size:clamp(12px,3.4dvh,15px);cursor:pointer;white-space:nowrap}#lightSelect button.sel{background:linear-gradient(180deg,#7a4fd0,#55339e);border-color:#c9a8ff;color:#fff}@media (orientation:portrait){#lightSelect{top:calc(var(--ui-top) + 148px)}}
 #book{position:fixed;left:calc(50% + var(--safe-center-x));top:calc(50% + ((var(--sat) - var(--sab)) / 2) + 29px);transform:translate(-50%,-50%) perspective(900px) rotateX(4deg);width:min(880px,calc(100dvw - var(--sal) - var(--sar) - 52px));height:min(440px,calc(100dvh - var(--sat) - var(--sab) - 110px));z-index:32;display:none;filter:drop-shadow(0 18px 34px #000c)}
 #book.open{display:block}
 #book .cover{position:absolute;inset:-14px -18px;background:linear-gradient(135deg,#2a3f7d,#101c42);border:3px solid #d9a441;border-radius:18px}
@@ -106,8 +106,8 @@ body.cine #cineTop,body.cine #cineBot{height:7dvh}
 <div class="bar"><span class="lab">GUARDIA</span><div class="track"><div class="fill guardia" id="oGuardia" style="width:100%"></div></div><span class="num" id="oGuardiaNum">100</span></div>
 <div class="bar"><span class="lab">ENERGIA</span><div class="track"><div class="fill energia" id="oEnergia" style="width:100%"></div></div><span class="num" id="oEnergiaNum">100</span></div></div>
 <div id="outcome"></div>
-<div id="arenaSelect" role="group" aria-label="Scegli arena"><span class="lab">ARENA</span><button type="button" data-arena="tramonto">🌇 Tramonto</button><button type="button" data-arena="dojo">🌸 Dojo</button></div>
-<div id="cineTop"></div><div id="cineBot"></div><div id="flash"></div>
+<div id="arenaSelect" role="group" aria-label="Scegli arena"><span class="lab">ARENA</span><button type="button" data-arena="tramonto">🌇 Tramonto</button><button type="button" data-arena="dojo">🌸 Dojo</button></div><div id="lightSelect" role="group" aria-label="Scegli luce"><span class="lab">LUCE</span><button type="button" data-light="tramonto">🌇 Tramonto</button><button type="button" data-light="giorno">☀️ Giorno</button><button type="button" data-light="alba">🌅 Alba</button><button type="button" data-light="notte">🌙 Notte</button></div>
+<div id="bloom"></div><div id="cineTop"></div><div id="cineBot"></div><div id="flash"></div>
 <div id="book"><div class="cover"></div>
 <div id="targets"><button class="target sel" data-target="nemico">NEMICO</button><button class="target" data-target="centro">CENTRO</button><button class="target" data-target="se">SÉ STESSO</button></div>
 <div class="pages"><div class="page left"><h3>SEGNI</h3><div id="signs">
@@ -163,7 +163,12 @@ blob.rotation.x=-Math.PI/2;blob.position.y=.01;blob.scale.set(1.25,.72,1);scene.
 const pGeo=new THREE.BufferGeometry(),pn=260,pPos=new Float32Array(pn*3);
 for(let i=0;i<pn;i++){pPos[i*3]=(Math.random()-.5)*7;pPos[i*3+1]=Math.random()*3;pPos[i*3+2]=(Math.random()-.5)*5}
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
-const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffc37a,size:.018,transparent:true,opacity:.75,depthWrite:false}));scene.add(motes);
+const motes=new THREE.Points(pGeo,new THREE.PointsMaterial({map:glowTex(),color:0xffc37a,size:.052,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
+// Feedback impatto riusabile: anello + luce + scintille, nessuna camera shake.
+const impactRing=new THREE.Mesh(new THREE.RingGeometry(.82,1,64),new THREE.MeshBasicMaterial({color:0xffc37a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));impactRing.rotation.x=-Math.PI/2;impactRing.position.y=.04;impactRing.renderOrder=9;scene.add(impactRing);
+const impactLight=new THREE.PointLight(0xffa040,0,9);impactLight.position.set(0,1.4,0);scene.add(impactLight);
+const burstN=90,burstPos=new Float32Array(burstN*3),burstVel=new Float32Array(burstN*3);const burstGeo=new THREE.BufferGeometry();burstGeo.setAttribute('position',new THREE.BufferAttribute(burstPos,3));const burst=new THREE.Points(burstGeo,new THREE.PointsMaterial({map:glowTex(),color:0xffc37a,size:.09,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));burst.frustumCulled=false;burst.renderOrder=10;scene.add(burst);
+let impactFxAge=99,impactFxPower=1;
 
 let model,bones={},poseData,grim,bookmark,pageMats=[],faceMeshes=[],hairBones=[],scarfBones=[];
 const signGroup=new THREE.Group();scene.add(signGroup);const signs=[];
@@ -558,7 +563,8 @@ const scour=new THREE.Mesh(new THREE.CircleGeometry(1,64),
  new THREE.MeshBasicMaterial({color:0x3d3230,transparent:true,opacity:0,depthWrite:false}));
 scour.rotation.x=-Math.PI/2;scour.position.y=0.014;scour.renderOrder=2;torGroup.add(scour);
 const torLight=new THREE.PointLight(0x8fa3c8,0,11);torLight.position.set(TOR_X,3.4,TOR_Z-1.6);scene.add(torLight);
-const skyBaseColor=sky.material.color.clone();
+let skyBaseColor=sky.material.color.clone();
+let sunBaseOpacity=.34,fogBaseColor=new THREE.Color(0xa96a7d);
 
 // ===== PALLA DI FUOCO ANIME APPROVATA -> CATTURA -> TORNADO DI FUOCO =====
 // Shader palla identico alla prova muro approvata; cambia solo traiettoria.
@@ -883,8 +889,8 @@ function updateTornado(t){
  const storm=form*(1-fade);
  const dark=1-storm*0.42;
  sky.material.color.copy(skyBaseColor).multiplyScalar(dark);
- sun.material.opacity=0.32*(1-storm*0.75);
- scene.fog.color.setHex(0xa96a7d).lerp(new THREE.Color(0x4a4a5e),storm*0.75);
+ sun.material.opacity=sunBaseOpacity*(1-storm*0.75);
+ scene.fog.color.copy(fogBaseColor).lerp(new THREE.Color(0x4a4a5e),storm*0.75);
 }
 
 // ===== BOLLA + MURO D'ACQUA modulari (tecnica prova approvata, istanze per lato) =====
@@ -2504,7 +2510,7 @@ function update(dt,now){
  canopies.forEach((c,i)=>{c.rotation.z=Math.sin(now*.0007+i*1.7)*.018;
   c.rotation.x=Math.cos(now*.00055+i)*.012});
 }
-return {group:dojoGroup,world,lights:dojoLights,update,reset,applyImpact,
+return {group:dojoGroup,world,lights:dojoLights,sky,update,reset,applyImpact,
  stepDestruction,destructibles,
  stats:()=>({destructibles:destructibles.length,
   broken:destructibles.filter(o=>o.userData.broken).length,
@@ -2515,31 +2521,134 @@ window.__dojoArena=dojoArena;
 let arenaMode=(q.get('arena')==='dojo'||q.get('arena')==='tramonto')?q.get('arena')
  :(localStorage.getItem('orvathia-arena')==='dojo'?'dojo':'tramonto');
 let dojoImpactTurn=-1;
+
+// ===== LUCI/EFFETTI da app AI Studio Giuseppe: Tramonto/Giorno/Alba/Notte =====
+// Valori adattati al gioco approvato; default = look attuale per arena.
+// Bloom leggero via overlay+sprite additivi (niente post-processing: FPS).
+const LIGHT_PRESETS={
+ tramonto:{label:'Tramonto',bg:0x2b2340,skyTint:0xffffff,dojoSkyTint:0xffe3c4,sun:.34,bloom:.35,
+  hemi:[0xffd9b0,0x4a3a68,.46],key:[0xffa866,1.28],fill:[0xffe2c4,.42],rim:[0xff9a7a,.55],
+  dojoHemi:[0xffe0bd,0x6b4a58,.62],dojoSun:[0xffb36b,1.15],dojoFill:[0xffd0a0,.28],
+  fogTramonto:[0xa96a7d,15,52],fogDojo:[0xe8b48f,34,82],
+  particles:[0xffc37a,.75,.052],flash:'#fff2df'},
+ giorno:{label:'Giorno',bg:0x87b7d9,skyTint:0xbfe6ff,dojoSkyTint:0xffffff,sun:.18,bloom:.18,
+  hemi:[0xe2f5ff,0x8a6a45,.72],key:[0xfff0d2,1.38],fill:[0xbfe3ff,.30],rim:[0xffffff,.35],
+  dojoHemi:[0xe2f5ff,0x8a6a45,.88],dojoSun:[0xfff0d2,1.38],dojoFill:[0xbfe3ff,.24],
+  fogTramonto:[0xcfeaf7,22,70],fogDojo:[0xcfeaf7,38,86],
+  particles:[0xffffff,.45,.044],flash:'#ffffff'},
+ alba:{label:'Alba',bg:0x4a3a5e,skyTint:0xffd2c2,dojoSkyTint:0xffe0d2,sun:.28,bloom:.30,
+  hemi:[0xffd7c2,0x5d5a7a,.58],key:[0xffb08a,1.12],fill:[0xc9d8ff,.48],rim:[0xff8fb0,.62],
+  dojoHemi:[0xffe3d0,0x7a6258,.72],dojoSun:[0xffc09a,1.22],dojoFill:[0xc9d8ff,.32],
+  fogTramonto:[0xd9a7b8,18,62],fogDojo:[0xecc7bd,36,84],
+  particles:[0xffd9c9,.65,.05],flash:'#ffe6dc'},
+ notte:{label:'Notte',bg:0x10152e,skyTint:0x5966a8,dojoSkyTint:0x5a6cae,sun:.06,bloom:.55,
+  hemi:[0x8fb7ff,0x1d2340,.34],key:[0x9fc2ff,.72],fill:[0x6f7dff,.30],rim:[0xb48cff,.78],
+  dojoHemi:[0x9fc7ff,0x2a3048,.46],dojoSun:[0xa9c8ff,.82],dojoFill:[0x7d8cff,.34],
+  fogTramonto:[0x252c4d,12,46],fogDojo:[0x2c3558,30,76],
+  particles:[0xbcd6ff,.95,.06],flash:'#dbe8ff'}
+};
+const lightParam=q.get('luce')||q.get('light');
+let lightExplicit=!!(lightParam&&LIGHT_PRESETS[lightParam])||!!localStorage.getItem('orvathia-luce');
+let lightPreset=(lightParam&&LIGHT_PRESETS[lightParam])?lightParam
+ :(LIGHT_PRESETS[localStorage.getItem('orvathia-luce')]?localStorage.getItem('orvathia-luce')
+ :(arenaMode==='dojo'?'giorno':'tramonto'));
+function applyLightPreset(name,explicit=false){
+ if(!LIGHT_PRESETS[name])name='tramonto';
+ lightPreset=name;const p=LIGHT_PRESETS[name];
+ if(explicit){lightExplicit=true;localStorage.setItem('orvathia-luce',name)}
+ document.body.style.background='#'+p.bg.toString(16).padStart(6,'0');
+ skyBaseColor.setHex(p.skyTint);sky.material.color.copy(skyBaseColor);
+ if(dojoArena.sky)dojoArena.sky.material.color.setHex(p.dojoSkyTint);
+ sunBaseOpacity=p.sun;sun.material.opacity=p.sun;
+ hemiLight.color.setHex(p.hemi[0]);hemiLight.groundColor.setHex(p.hemi[1]);hemiLight.intensity=p.hemi[2];
+ key.color.setHex(p.key[0]);key.intensity=p.key[1];
+ fill.color.setHex(p.fill[0]);fill.intensity=p.fill[1];
+ rim.color.setHex(p.rim[0]);rim.intensity=p.rim[1];
+ const dh=dojoArena.lights[0],ds=dojoArena.lights[1],df=dojoArena.lights[3];
+ dh.color.setHex(p.dojoHemi[0]);dh.groundColor.setHex(p.dojoHemi[1]);dh.intensity=p.dojoHemi[2];
+ ds.color.setHex(p.dojoSun[0]);ds.intensity=p.dojoSun[1];
+ df.color.setHex(p.dojoFill[0]);df.intensity=p.dojoFill[1];
+ const fog=arenaMode==='dojo'?p.fogDojo:p.fogTramonto;
+ fogBaseColor.setHex(fog[0]);scene.fog.color.copy(fogBaseColor);
+ scene.fog.near=fog[1];scene.fog.far=fog[2];
+ motes.material.color.setHex(p.particles[0]);
+ motes.material.opacity=p.particles[1];motes.material.size=p.particles[2];
+ document.getElementById('bloom').style.opacity=p.bloom;
+ document.getElementById('flash').style.background=p.flash;
+ document.querySelectorAll('#lightSelect button').forEach(b=>
+  b.classList.toggle('sel',b.dataset.light===name));
+ window.__lightPreset=name;
+ window.__fx={preset:name,bloom:p.bloom,particles:260,impactAge:+impactFxAge.toFixed(2)};
+}
+function triggerImpactFx(){
+ if(!duel.playerChoice||!duel.botChoice)return;
+ const spells=[duel.playerChoice.spell,duel.botChoice.spell];
+ let color=0xffc37a;impactFxPower=1;
+ if(duel.resolution&&duel.resolution.captureSide){color=0xff7a2a;impactFxPower=1.45}
+ else if(spells.includes('tornado')){color=0x9fc2ff;impactFxPower=1.25}
+ else if(spells.includes('palla')){color=0xff8a3c;impactFxPower=1.1}
+ else if(spells.includes('muro')||spells.includes('bolla')){color=0x7ad9ff;impactFxPower=.85}
+ const point=duelPlan.impactPoint||new THREE.Vector3(-.15,1.2,.38);
+ impactRing.position.set(point.x,.045,point.z);
+ impactRing.material.color.setHex(color);
+ impactLight.position.set(point.x,1.5,point.z);
+ impactLight.color.setHex(color);
+ burst.material.color.setHex(color);
+ for(let i=0;i<burstN;i++){
+  const a=i/burstN*Math.PI*2+((i*37)%10)*.11,r=.7+((i*53)%10)/10*1.7;
+  burstPos[i*3]=point.x;burstPos[i*3+1]=.25+((i*29)%10)/22;burstPos[i*3+2]=point.z;
+  burstVel[i*3]=Math.cos(a)*r;burstVel[i*3+1]=1.1+((i*41)%10)/10*1.8;burstVel[i*3+2]=Math.sin(a)*r;
+ }
+ burstGeo.attributes.position.needsUpdate=true;
+ impactFxAge=0;
+ if(window.__fx)window.__fx.impactAge=0;
+}
+function updateImpactFx(dt){
+ if(impactFxAge>1.2){impactRing.material.opacity=0;impactLight.intensity=0;burst.material.opacity=0;return}
+ impactFxAge+=dt;const u=Math.min(1,impactFxAge/1.05);
+ const scale=(.35+u*3.4)*impactFxPower;
+ impactRing.scale.set(scale,scale,1);
+ impactRing.material.opacity=.72*(1-u);
+ impactLight.intensity=2.6*impactFxPower*(1-u)*(1-u);
+ burst.material.opacity=.95*(1-u);
+ for(let i=0;i<burstN;i++){
+  burstVel[i*3+1]-=3.4*dt;
+  burstPos[i*3]+=burstVel[i*3]*dt;
+  burstPos[i*3+1]=Math.max(.04,burstPos[i*3+1]+burstVel[i*3+1]*dt);
+  burstPos[i*3+2]+=burstVel[i*3+2]*dt;
+ }
+ burstGeo.attributes.position.needsUpdate=true;
+ if(window.__fx)window.__fx.impactAge=+impactFxAge.toFixed(2);
+}
 function applyArenaVisibility(){
  const dojo=arenaMode==='dojo';
  arenaGroup.visible=!dojo;sky.visible=!dojo;sun.visible=!dojo;
- floor.visible=!dojo;motes.visible=!dojo;
+ floor.visible=!dojo;motes.visible=true;
  hemiLight.visible=!dojo;key.visible=!dojo;fill.visible=!dojo;rim.visible=!dojo;
  dojoArena.group.visible=dojo;
  dojoArena.lights.forEach(l=>l.visible=dojo);
- scene.fog.color.setHex(dojo?0xcfeaf7:0xa96a7d);
- scene.fog.near=dojo?38:15;scene.fog.far=dojo?86:52;
  document.querySelectorAll('#arenaSelect button').forEach(b=>
   b.classList.toggle('sel',b.dataset.arena===arenaMode));
  window.__arenaMode=arenaMode;
+ applyLightPreset(lightPreset,false);
 }
 function updateArenaSelector(){
  const el=document.getElementById('arenaSelect');if(!el)return;
  const show=(regia.state==='camA'&&duel.turn===1)||regia.state==='done';
  el.style.display=show?'flex':'none';
+ const lel=document.getElementById('lightSelect');
+ if(lel)lel.style.display=show?'flex':'none';
 }
 function setArenaMode(mode){
  if(mode===arenaMode)return;
  arenaMode=mode;localStorage.setItem('orvathia-arena',mode);
+ if(!lightExplicit)lightPreset=mode==='dojo'?'giorno':'tramonto';
  applyArenaVisibility();resetArena();resetRegia(true);setState('camA');
 }
 document.querySelectorAll('#arenaSelect button').forEach(b=>
  b.addEventListener('click',()=>setArenaMode(b.dataset.arena)));
+document.querySelectorAll('#lightSelect button').forEach(b=>
+ b.addEventListener('click',()=>applyLightPreset(b.dataset.light,true)));
 applyArenaVisibility();
 // Impatto distruzione Dojo allo scontro: raggio/potenza dalla magia,
 // epicentro sul punto d'impatto gia calcolato dal sistema turni.
@@ -2818,8 +2927,8 @@ function setState(st){
   $('splitBot').textContent=SPELLS[duel.botChoice.spell].name;
   setupVisualPlan();
  }
- if(st==='scontro'){regia.flashDone=false;triggerDojoImpact()}
- if(st==='done'){triggerDojoImpact();finishTurn()}
+ if(st==='scontro'){regia.flashDone=false;triggerDojoImpact();triggerImpactFx()}
+ if(st==='done'){triggerDojoImpact();if(q.get('regia'))triggerImpactFx();finishTurn()}
 }
 $('choose').onclick=()=>{
  if(regia.state==='done'){
@@ -2994,6 +3103,7 @@ function frame(){
  else{updateRegia(regiaParam?0:dt);t=regia.spell}
  applyPose(t,now);model&&model.updateMatrixWorld(true);updateSigns(t,now);applyOppPose(t,now);oppModel&&oppModel.updateMatrixWorld(true);updateFire(t);updateTornado(t);updateDefenses(t);updateArena(t);
  motes.rotation.y=now*.018;motes.position.y=Math.sin(now*.7)*.035;
+ updateImpactFx(regiaParam?Math.max(0,.18+regia.t*.22-impactFxAge):dt);
  const view=q.get('view');
  if(view==='front'){camera.position.set(0,1.22,-2.55);camera.lookAt(0,1.08,0)}
  else if(view==='side'){camera.position.set(-2.65,1.18,-.15);camera.lookAt(0,1.02,-.12)}
