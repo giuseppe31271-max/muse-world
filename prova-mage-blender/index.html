@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ORVATHIA — Prova Mage Blender</title>
+<style>
+ html,body{margin:0;height:100%;overflow:hidden;background:#e9e7e2;font-family:system-ui,sans-serif}
+ #app{position:fixed;inset:0} canvas{display:block}
+ .hud{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+ .card{background:rgba(20,24,44,.88);color:#f3e6cf;border:1px solid #c9a45c;border-radius:14px;padding:10px 14px}
+ h1{font-size:17px;margin:0;letter-spacing:.06em} .sub{font-size:12px;opacity:.85;margin-top:3px}
+ #stats{font-size:12px;text-align:right;line-height:1.5;white-space:pre-line}
+ .bar{position:fixed;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+ button{pointer-events:auto;background:#263b7a;color:#fff;border:1px solid #c9a45c;border-radius:999px;
+  padding:11px 18px;font-size:15px;font-weight:650;cursor:pointer}
+ button:active{transform:scale(.96)}
+ #loading{position:fixed;inset:0;display:grid;place-items:center;color:#263b7a;font-weight:700}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./addons/"}}</script>
+</head><body>
+<div id="app"></div><div id="loading">Carico il mage Blender…</div>
+<div class="hud"><div class="card"><h1>MAGE BLENDER — CHECKPOINT</h1>
+<div class="sub">Trascina per ruotare · pizzica per zoom</div></div>
+<div class="card" id="stats">—</div></div>
+<div class="bar">
+ <button data-view="fronte">Fronte</button><button data-view="trequarti">Tre quarti</button>
+ <button data-view="lato">Lato</button><button data-view="retro">Retro</button>
+ <button id="idle">Idle: ON</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const app=document.getElementById('app');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xe9e7e2);
+scene.fog=new THREE.Fog(0xe9e7e2,9,18);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,50);
+let target=new THREE.Vector3(0,1.12,0), az=0, pol=1.42, dist=(innerWidth<innerHeight?5.4:3.85), goal=null;
+function place(){camera.position.set(target.x+dist*Math.sin(pol)*Math.sin(az),
+ target.y+dist*Math.cos(pol), target.z+dist*Math.sin(pol)*Math.cos(az));camera.lookAt(target);}
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,1.15));
+const key=new THREE.DirectionalLight(0xfff2dd,2.6);key.position.set(-2.5,4,3.5);
+key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
+const rim=new THREE.DirectionalLight(0xbcd2ff,1.5);rim.position.set(2,3,-3.5);scene.add(rim);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(2.4,48),
+ new THREE.ShadowMaterial({opacity:.22}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+let mixer=null,idleOn=true;
+new GLTFLoader().load('./mage-blocky.glb',g=>{
+ document.getElementById('loading').remove();
+ g.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ scene.add(g.scene);
+ if(g.animations.length){mixer=new THREE.AnimationMixer(g.scene);
+   mixer.clipAction(g.animations[0]).play();}
+},undefined,e=>{document.getElementById('loading').textContent='Errore caricamento GLB: '+e.message;});
+const views={fronte:0,trequarti:-.75,lato:1.57,retro:Math.PI};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goal=views[b.dataset.view]);
+document.getElementById('idle').onclick=e=>{idleOn=!idleOn;
+ e.target.textContent='Idle: '+(idleOn?'ON':'OFF');};
+let drag=null,pinch=0;
+renderer.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY});
+addEventListener('pointerup',()=>drag=null);
+addEventListener('pointermove',e=>{if(!drag)return;
+ az-=(e.clientX-drag.x)*.008;pol=Math.max(.55,Math.min(1.75,pol-(e.clientY-drag.y)*.006));
+ drag={x:e.clientX,y:e.clientY};goal=null;});
+renderer.domElement.addEventListener('touchmove',e=>{
+ if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+  e.touches[0].clientY-e.touches[1].clientY);
+  if(pinch)dist=Math.max(2.2,Math.min(8,dist*pinch/d));pinch=d;}
+},{passive:true});
+addEventListener('touchend',()=>pinch=0);
+addEventListener('wheel',e=>dist=Math.max(2.2,Math.min(8,dist+e.deltaY*.004)));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+const clock=new THREE.Clock();let frames=0,fpsT=0,fps=0;
+const stats=document.getElementById('stats');
+function loop(){requestAnimationFrame(loop);const dt=clock.getDelta();
+ if(goal!==null){let d=((goal-az+Math.PI*3)%(Math.PI*2))-Math.PI;az+=d*Math.min(1,dt*7);
+  if(Math.abs(d)<.005)goal=null;}
+ if(mixer&&idleOn)mixer.update(dt);
+ place();renderer.render(scene,camera);
+ frames++;fpsT+=dt;
+ if(fpsT>=.5){fps=Math.round(frames/fpsT);frames=0;fpsT=0;
+  const i=renderer.info.render;
+  stats.textContent=`${i.triangles.toLocaleString('it-IT')} triangoli\n${i.calls} draw call · ${fps} FPS (questo device)`;}
+}
+loop();
+</script></body></html>
