@@ -1,0 +1,176 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ORVATHIA — Prova personaggio chibi originale</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#2b1d4d,#7a3b5e 55%,#e8843c);font-family:Georgia,serif}canvas{display:block;touch-action:none}
+#ui{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:2}
+button{background:#1d2d63ee;color:#f7e8c8;border:1px solid #d9a441;border-radius:999px;padding:10px 16px;font:700 14px Georgia;cursor:pointer}
+#titolo{position:fixed;top:12px;left:0;right:0;text-align:center;color:#f7e8c8;text-shadow:0 2px 8px #0009;z-index:2;pointer-events:none}
+#titolo b{font-size:20px;letter-spacing:.12em}#titolo span{display:block;font-size:12px;opacity:.9}</style></head><body>
+<div id="titolo"><b>APPRENDISTA DEL TRAMONTO</b><span>prova originale ORVATHIA · trascina per ruotare</span></div>
+<div id="ui"><button data-v="fronte">Fronte</button><button data-v="lato">Lato</button><button data-v="dettaglio">Dettaglio</button><button id="posa">Posa magia</button></div>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const q=new URLSearchParams(location.search);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x7a3b5e,14,30);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);
+scene.add(new THREE.HemisphereLight(0xffe0b3,0x2b1d4d,1.15));
+const sun=new THREE.DirectionalLight(0xffc37a,2.4);sun.position.set(4,7,5);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const rim=new THREE.DirectionalLight(0x7ab8ff,1.1);rim.position.set(-5,3,-4);scene.add(rim);
+// gradiente toon
+const grad=(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const x=c.getContext('2d');
+[90,150,205,255].forEach((v,i)=>{x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i,0,1,1)});const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;return t})();
+const M=(col,extra={})=>new THREE.MeshToonMaterial({color:col,gradientMap:grad,...extra});
+const pelle=M(0xf2c49b),capelli=M(0x17464a),capelliScuri=M(0x102a2e),argento=M(0xd8dee6),
+indaco=M(0x263b7a),arancio=M(0xe67a24),crema=M(0xf3e6cf),marrone=M(0x6b4423),scuro=M(0x232733),
+oro=M(0xd9a441),pietra=M(0x3a3f4a),pietraChiara=M(0x565e6e);
+function box(w,h,d,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=m.receiveShadow=true;return m}
+function cone(r,h,mat,x,y,z,rx=0,ry=0,rz=0,seg=7){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),mat);
+m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;return m}
+// suolo arena tramonto
+const suolo=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.7,.28,48),M(0x8a5a44));
+suolo.position.y=-.14;suolo.receiveShadow=true;scene.add(suolo);
+const anello=new THREE.Mesh(new THREE.RingGeometry(2.55,2.72,64),new THREE.MeshBasicMaterial({color:0xffb45e,side:THREE.DoubleSide}));
+anello.rotation.x=-Math.PI/2;anello.position.y=.012;scene.add(anello);
+const hero=new THREE.Group();scene.add(hero);
+// gambe/stivali blocky
+for(const s of[-1,1]){hero.add(box(.52,.78,.56,scuro,s*.34,.72,0));
+hero.add(box(.56,.3,.62,marrone,s*.34,.28,.02));hero.add(box(.58,.2,.86,scuro,s*.34,.1,.12));
+hero.add(box(.54,.14,.58,crema,s*.34,.44,0));}
+// tunica crema + giacca indaco aperta
+hero.add(box(1.25,1.05,.78,crema,0,1.62,0));
+for(const s of[-1,1]){hero.add(box(.42,1.0,.84,indaco,s*.48,1.68,0,0,0,s*.06));
+hero.add(box(.44,.16,.86,arancio,s*.48,1.22,0));}
+// cintura + borsello
+hero.add(box(1.32,.24,.86,marrone,0,1.14,0));hero.add(box(.3,.2,.06,oro,0,1.14,.45));
+hero.add(box(.42,.5,.24,marrone,.78,.92,.18));hero.add(box(.44,.16,.26,scuro,.78,1.14,.18));
+// braccia: destra alzata impugna spadone, sinistra avanti
+const braccioD=new THREE.Group();braccioD.position.set(-.72,1.98,0);hero.add(braccioD);
+braccioD.add(box(.42,.85,.46,indaco,-.18,.28,0,0,0,.5));braccioD.add(box(.46,.22,.5,crema,-.38,.62,0,0,0,.5));
+braccioD.add(box(.5,.52,.52,pelle,-.52,.88,0)); // mano cubo
+const braccioS=new THREE.Group();braccioS.position.set(.72,1.98,0);hero.add(braccioS);
+braccioS.add(box(.42,.85,.46,indaco,.22,-.3,.08,0,0,-.35));braccioS.add(box(.46,.22,.5,crema,.36,-.66,.12,0,0,-.35));
+braccioS.add(box(.52,.54,.52,pelle,.48,-.95,.16));
+// testa grande chibi
+const testa=new THREE.Group();testa.position.y=2.78;hero.add(testa);
+testa.add(box(1.28,1.12,1.08,pelle,0,0,0));
+testa.add(box(.34,.42,.1,pelle,-.8,-.05,0));testa.add(box(.34,.42,.1,pelle,.8,-.05,0)); // orecchie
+// faccia canvas: occhi ambra determinati, sopracciglia, ghigno, guance
+const fc=document.createElement('canvas');fc.width=512;fc.height=448;const f=fc.getContext('2d');
+f.clearRect(0,0,512,448);f.lineCap='round';
+for(const s of[-1,1]){const cx=256+s*105;
+ f.strokeStyle='#26303a';f.lineWidth=17;f.beginPath();f.moveTo(cx-s*64,150);f.lineTo(cx+s*56,182);f.stroke(); // sopracciglio arrabbiato
+ f.fillStyle='#fff';f.beginPath();f.ellipse(cx,205,52,62,0,0,7);f.fill();
+ f.fillStyle='#d98a1f';f.beginPath();f.ellipse(cx,212,30,42,0,0,7);f.fill();
+ f.fillStyle='#1a1a22';f.beginPath();f.ellipse(cx,216,15,26,0,0,7);f.fill();
+ f.fillStyle='#fff';f.beginPath();f.arc(cx-10,192,9,0,7);f.fill();
+ f.strokeStyle='#26303a';f.lineWidth=11;f.beginPath();f.ellipse(cx,205,52,62,0,Math.PI*1.05,Math.PI*1.95);f.stroke();
+ f.fillStyle='rgba(232,120,80,.35)';f.beginPath();f.ellipse(256+s*165,300,42,20,0,0,7);f.fill();}
+f.strokeStyle='#8a4b2a';f.lineWidth=8;f.beginPath();f.moveTo(256,250);f.lineTo(248,282);f.stroke(); // naso
+f.fillStyle='#fff';f.strokeStyle='#5e3220';f.lineWidth=10;f.beginPath();
+f.moveTo(178,330);f.quadraticCurveTo(256,398,340,324);f.quadraticCurveTo(256,356,178,330);f.fill();f.stroke(); // ghigno denti
+f.strokeStyle='#b9c4cc';f.lineWidth=4;for(let i=0;i<4;i++){f.beginPath();f.moveTo(212+i*32,344-i*3);f.lineTo(212+i*32,362-i*3);f.stroke()}
+const faccia=new THREE.Mesh(new THREE.PlaneGeometry(1.24,1.08),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(fc),transparent:true}));
+faccia.position.set(0,-.02,.545);testa.add(faccia);
+// capelli a punte teal + ciocca argento (nostri, non biondi)
+const hair=new THREE.Group();testa.add(hair);
+hair.add(box(1.38,.42,1.16,capelliScuri,0,.58,-.04));
+const punte=[[-.55,.95,0,-.7],[-.3,1.12,.1,-.35],[0,1.2,.05,.05],[.32,1.1,.1,.4],[.58,.92,0,.75],
+[-.62,.62,.42,-.9],[-.3,.78,.5,-.45],[.05,.84,.52,.1],[.42,.74,.48,.55],[.66,.55,.38,.95],
+[-.5,.9,-.45,-.6],[.5,.9,-.45,.6],[0,1.05,-.5,0]];
+punte.forEach((p,i)=>hair.add(cone(.24,.85,i===7?argento:capelli,p[0],p[1],p[2],p[2]>.3?.55:-.25,0,p[3])));
+hair.add(cone(.16,1.0,argento,.18,1.25,-.1,-.35,0,.28)); // ciocca ribelle
+for(const s of[-1,1])hair.add(box(.24,.78,.9,capelli,s*.68,.18,-.05,0,0,s*.12)); // lati
+// fascia tramonto nostra con gemma (niente simboli altrui)
+testa.add(box(1.36,.3,1.16,indaco,0,.56,0));testa.add(box(1.38,.07,1.18,oro,0,.42,0));
+const gemma=new THREE.Mesh(new THREE.OctahedronGeometry(.13),M(0xe67a24,{emissive:0x903c00}));
+gemma.position.set(0,.56,.62);testa.add(gemma);
+// mantellina asimmetrica indaco, interno arancio, emblema sole nostro
+const forma=new THREE.Shape();forma.moveTo(-.85,0);forma.lineTo(.85,0);forma.lineTo(1.45,-1.15);
+forma.lineTo(.55,-.82);forma.lineTo(.18,-1.25);forma.lineTo(-.25,-.8);forma.lineTo(-.85,-1.05);forma.closePath();
+const mantello=new THREE.Mesh(new THREE.ExtrudeGeometry(forma,{depth:.07,bevelEnabled:false}),
+ new THREE.MeshToonMaterial({color:0x263b7a,gradientMap:grad,side:THREE.DoubleSide}));
+mantello.position.set(.08,2.28,-.48);mantello.rotation.x=.18;mantello.castShadow=true;hero.add(mantello);
+const interno=mantello.clone();interno.material=M(0xe67a24);interno.position.z=-.55;interno.scale.set(.97,.97,1);hero.add(interno);
+// colletto + spilla sole
+hero.add(box(1.5,.34,.95,indaco,0,2.22,-.05));hero.add(box(1.52,.08,.97,oro,0,2.06,-.05));
+const spilla=new THREE.Group();spilla.position.set(-.42,2.12,.48);hero.add(spilla);
+spilla.add(new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.06,24),oro));
+spilla.children[0].rotation.x=Math.PI/2;
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const r=cone(.045,.16,oro,Math.cos(a)*.24,Math.sin(a)*.24,0,0,0,a-Math.PI/2,4);spilla.add(r)}
+// sciarpa crema due code
+hero.add(box(1.05,.3,.85,crema,0,2.34,.08));
+const coda1=box(.3,1.05,.1,crema,-.62,1.78,.42,.15,0,.18),coda2=box(.28,.85,.1,crema,-.38,1.86,.46,.1,0,-.1);
+hero.add(coda1,coda2);
+// SPADONE enorme di pietra runica sulla spalla (nostro: lama spezzata, rune arancio)
+const spada=new THREE.Group();spada.position.set(-1.75,2.45,-.55);spada.rotation.z=-1.02;spada.scale.set(1.18,1.18,1.18);spada.rotation.y=.12;hero.add(spada);
+const lamaForma=new THREE.Shape();lamaForma.moveTo(-.34,0);lamaForma.lineTo(.34,0);lamaForma.lineTo(.3,2.9);
+lamaForma.lineTo(.05,3.55);lamaForma.lineTo(-.3,3.1);lamaForma.closePath();
+const lama=new THREE.Mesh(new THREE.ExtrudeGeometry(lamaForma,{depth:.16,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:1}),pietra);
+lama.castShadow=true;spada.add(lama);
+spada.add(box(.09,3.0,.05,pietraChiara,0,1.55,.2)); // nervatura
+for(let i=0;i<5;i++){const r=box(.2,.07,.04,M(0xff8a2a,{emissive:0xa34a00}),i%2?.13:-.13,.55+i*.55,.21,0,0,i%2?.5:-.5);spada.add(r)}
+spada.add(box(1.15,.18,.24,scuro,0,-.08,.08)); // guardia
+spada.add(box(.17,.85,.2,marrone,0,-.58,.08)); // impugnatura
+for(let i=0;i<4;i++)spada.add(box(.2,.07,.23,scuro,0,-.32-i*.18,.08));
+const pomolo=new THREE.Mesh(new THREE.OctahedronGeometry(.16),M(0xe67a24,{emissive:0x903c00}));
+pomolo.position.set(0,-1.08,.08);spada.add(pomolo);
+// fumo/energia scura leggera dalla lama
+const fumo=[];for(let i=0;i<14;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.09+Math.random()*.1,8,6),
+ new THREE.MeshBasicMaterial({color:0x2a2438,transparent:true,opacity:.35}));
+s.position.set((Math.random()-.5)*.7,.6+Math.random()*2.7,.25);s.userData.o=Math.random()*7;spada.add(s);fumo.push(s)}
+// GRIMORIO fluttuante blu/oro, pagine crema, sigillo sole nostro
+const grim=new THREE.Group();grim.position.set(-1.55,1.15,.75);grim.rotation.set(-.35,.5,.15);hero.add(grim);
+grim.add(box(.78,1.02,.14,indaco,0,0,0));grim.add(box(.7,.94,.05,M(0xe3c491),.03,0,.09));
+grim.add(box(.82,.08,.16,oro,0,.5,0));grim.add(box(.82,.08,.16,oro,0,-.5,0));
+const sigillo=new THREE.Group();sigillo.position.set(0,0,.13);grim.add(sigillo);
+const cerchio=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,8,32),M(0xffb45e,{emissive:0x8a4a00}));sigillo.add(cerchio);
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;sigillo.add(cone(.035,.13,oro,Math.cos(a)*.3,Math.sin(a)*.3,0,0,0,a-Math.PI/2,4))}
+const pagine=[];for(let i=0;i<3;i++){const p=box(.62,.88,.02,crema,.3,0,.12+i*.015);
+p.geometry.translate(-.31,0,0);p.position.x=.32;p.userData.i=i;grim.add(p);pagine.push(p)}
+const glow=new THREE.PointLight(0xff9a3c,2.2,3.2);glow.position.copy(grim.position);hero.add(glow);
+// scintille mana
+const N=90,pos=new Float32Array(N*3);for(let i=0;i<N;i++){const a=Math.random()*7,r=1.2+Math.random()*1.8;
+pos.set([Math.cos(a)*r,Math.random()*3.6,Math.sin(a)*r],i*3)}
+const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+const scintille=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffc37a,size:.055,transparent:true,opacity:.85}));
+scene.add(scintille);
+// viste / interazione
+let az=0,pol=1.32,dist=10.4,azT=0,polT=1.32,distT=10.4,posa=false;
+const viste={fronte:[0,1.32,10.4],lato:[1.35,1.28,10.4],dettaglio:[-.55,1.15,5.2]};
+function vai(v){[azT,polT,distT]=viste[v]}
+if(q.get('v')&&viste[q.get('v')]){vai(q.get('v'));az=azT;pol=polT;dist=distT}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>vai(b.dataset.v));
+document.getElementById('posa').onclick=e=>{posa=!posa;e.target.textContent=posa?'Posa base':'Posa magia'};
+let drag=false,lx=0,ly=0;
+addEventListener('pointerdown',e=>{if(e.target.tagName!=='BUTTON'){drag=true;lx=e.clientX;ly=e.clientY}});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;azT-=(e.clientX-lx)*.008;polT=THREE.MathUtils.clamp(polT-(e.clientY-ly)*.005,.55,1.45);lx=e.clientX;ly=e.clientY});
+addEventListener('wheel',e=>distT=THREE.MathUtils.clamp(distT+e.deltaY*.01,4.2,11));
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock();
+function anima(){requestAnimationFrame(anima);const t=clock.getElapsedTime();
+ hero.position.y=Math.sin(t*2)*.045;hero.rotation.y=Math.sin(t*.6)*.04;
+ testa.rotation.z=Math.sin(t*1.3)*.03;testa.rotation.y=Math.sin(t*.8)*.06;
+ grim.position.y=1.15+Math.sin(t*1.8)*.12;grim.rotation.y=.5+Math.sin(t*.9)*.18;
+ glow.position.y=grim.position.y;glow.intensity=2+Math.sin(t*3)*.6;
+ pagine.forEach(p=>{const ph=((t*.45+p.userData.i/3)%1);p.rotation.y=-Math.sin(ph*Math.PI)*2.4;p.visible=ph<.92});
+ coda1.rotation.x=.15+Math.sin(t*2.2)*.12;coda2.rotation.x=.1+Math.sin(t*2.2+1)*.12;
+ mantello.rotation.x=.18+Math.sin(t*1.7)*.05;interno.rotation.x=mantello.rotation.x;
+ fumo.forEach(s=>{s.position.y+=.0035;s.material.opacity=.22+.16*Math.sin(t*2+s.userData.o);
+  if(s.position.y>3.5)s.position.y=.6});
+ scintille.rotation.y=t*.12;scintille.position.y=Math.sin(t)*.08;
+ const k=posa?1:0;braccioS.rotation.z=THREE.MathUtils.lerp(braccioS.rotation.z,k*-1.9,.08);
+ braccioS.rotation.x=THREE.MathUtils.lerp(braccioS.rotation.x,k*-.5,.08);
+ spada.rotation.z=THREE.MathUtils.lerp(spada.rotation.z,-1.02+k*.35,.08);
+ az+=(azT-az)*.07;pol+=(polT-pol)*.07;dist+=(distT-dist)*.07;
+ camera.position.set(Math.sin(az)*Math.sin(pol)*dist,1.9+Math.cos(pol)*dist,Math.cos(az)*Math.sin(pol)*dist);
+ camera.lookAt(0,1.85,0);renderer.render(scene,camera)}
+anima();
+window.__pronto=true;
+</script></body></html>
