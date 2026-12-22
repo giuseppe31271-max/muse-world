@@ -1,0 +1,94 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORVATHIA Mage v3 — modulare semplice</title>
+<style>
+body{margin:0;font-family:system-ui;background:#f3ead9;color:#2a2438;overflow:hidden}
+#ui{position:fixed;left:10px;top:10px;background:rgba(255,252,245,.92);border-radius:14px;
+padding:12px 14px;max-width:270px;box-shadow:0 6px 24px rgba(60,40,10,.18);font-size:14px}
+h1{font-size:16px;margin:0 0 8px} .row{margin:8px 0} .row b{display:block;margin-bottom:4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#7a6a50}
+button{border:1px solid #d8c9a8;background:#fff;border-radius:999px;padding:5px 11px;margin:2px;cursor:pointer;font-size:13px}
+button.on{background:#33408f;color:#fff;border-color:#33408f}
+#hint{position:fixed;right:12px;bottom:10px;font-size:12px;color:#8a7a5c}
+canvas{display:block}
+</style></head><body>
+<div id="ui"><h1>🤖 ORVATHIA Mage v3 modulare</h1>
+<div class="row"><b>Mantello</b>
+<button data-coat="coat_indigo" class="on">Indaco</button><button data-coat="coat_teal">Ottanio</button><button data-coat="coat_burgundy">Bordeaux</button></div>
+<div class="row"><b>Capelli</b>
+<button data-hair="hair_navy" class="on">Blu notte</button><button data-hair="hair_black">Neri</button><button data-hair="hair_brown">Castani</button></div>
+<div class="row"><b>Tunica</b>
+<button data-tunic="tunic_cream" class="on">Crema</button><button data-tunic="tunic_sage">Salvia</button></div>
+<div class="row"><b>Faccia</b>
+<button data-face="face" class="on">Sorriso</button><button data-face="face_determined">Deciso</button><button data-face="face_wink">Occhiolino</button></div>
+<div class="row"><b>Accessori</b>
+<button data-acc="Accessory_Hat">Cappello</button><button data-acc="Accessory_Scarf">Sciarpa</button>
+<button data-acc="Accessory_Pouch" class="on">Borsello</button><button data-acc="Grimoire" class="on">Grimorio</button>
+<button data-acc="Capelet" class="on">Mantellina</button></div>
+</div><div id="hint">Trascina per ruotare · rotella per zoom</div>
+<script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xf3ead9);
+scene.fog=new THREE.Fog(0xf3ead9,9,18);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,50);
+let yaw=.45,pitch=.12,dist=4.6;const target=new THREE.Vector3(0,.95,0);
+function cam(){camera.position.set(target.x+dist*Math.sin(yaw)*Math.cos(pitch),
+ target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(yaw)*Math.cos(pitch));camera.lookAt(target);}
+cam();
+const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(2.5,4,3);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
+const fill=new THREE.DirectionalLight(0xbcd0ff,1.0);fill.position.set(-3,2,2.5);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffb36b,1.8);rim.position.set(-1,3,-3.5);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xfff2dd,0x8a7a66,.75));
+const ground=new THREE.Mesh(new THREE.CircleGeometry(6,48),
+ new THREE.MeshStandardMaterial({color:0xe9dcc2,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const texLoader=new THREE.TextureLoader();
+const texCache={};
+function tex(name){if(!texCache[name]){const t=texLoader.load('../textures/'+name+'.jpg');
+ t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;texCache[name]=t;}return texCache[name];}
+function faceTex(name){if(!texCache[name]){const t=texLoader.load('../textures/'+name+'.png');
+ t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;texCache[name]=t;}return texCache[name];}
+let model=null,mixer=null;const mats={};
+new GLTFLoader().load('mage-v3.glb',g=>{
+ model=g.scene;scene.add(model);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   const ms=Array.isArray(o.material)?o.material:[o.material];
+   ms.forEach(m=>{mats[m.name]=m;});}});
+ // default accessory visibility
+ setAcc('Accessory_Hat',false);setAcc('Accessory_Scarf',false);
+ if(g.animations.length){mixer=new THREE.AnimationMixer(model);
+   mixer.clipAction(g.animations[0]).play();}
+},undefined,e=>{document.querySelector('h1').textContent='Errore caricamento GLB';console.error(e);});
+function setMap(matName,texture){const m=mats[matName];if(m){m.map=texture;m.needsUpdate=true;}}
+function setAcc(prefix,on){if(!model)return;
+ model.traverse(o=>{if(o.name.startsWith(prefix))o.visible=on;});
+ if(prefix==='Capelet')model.traverse(o=>{if(o.name.startsWith('CapeletLining'))o.visible=on;});}
+function group(attr,fn){document.querySelectorAll('['+attr+']').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('['+attr+']').forEach(x=>x.classList.remove('on'));
+ b.classList.add('on');fn(b.getAttribute(attr));});}
+group('data-coat',v=>setMap('Coat',tex(v)));
+group('data-hair',v=>setMap('Hair',tex(v)));
+group('data-tunic',v=>{setMap('Tunic',tex(v));});
+group('data-face',v=>setMap('Face',faceTex(v)));
+document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{
+ b.classList.toggle('on');setAcc(b.dataset.acc,b.classList.contains('on'));});
+let drag=false,lx=0,ly=0;
+addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS'){drag=true;lx=e.clientX;ly=e.clientY;}});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;
+ yaw-=(e.clientX-lx)*.008;pitch=Math.max(-.2,Math.min(.9,pitch+(e.clientY-ly)*.005));
+ lx=e.clientX;ly=e.clientY;cam();});
+addEventListener('wheel',e=>{dist=Math.max(2.2,Math.min(8,dist+e.deltaY*.003));cam();});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{const dt=clock.getDelta();
+ if(mixer)mixer.update(dt);renderer.render(scene,camera);});
+</script></body></html>
