@@ -58,7 +58,7 @@
 
 <div class="card">
   <h2>🕰️ Tempo Fermato</h2>
-  <p>Campana grave rallentata, ingranaggi giganti, pulsazione sub come battito. Sub ~40 Hz, coda 3 s, ducking totale.</p>
+  <p>Audio originale di Giuseppe, riprodotto intero e senza alterazioni: attacco a ~0,35 s, massa grave che ferma il tempo, poi ingranaggi/ticchettio e coda sono già nel file e guidano i tempi degli eventi.</p>
   <button class="cast tempo" data-spell="tempo">LANCIA</button>
   <div class="phase" id="phase-tempo">pronta</div>
 </div>
@@ -189,6 +189,21 @@ function loadRift(){
   }
   return riftLoading;
 }
+/* Tempo Fermato: audio originale di Giuseppe (5,82 s), file copiato tale e quale.
+   Nessun pitch, EQ, riverbero o strato aggiunto: gli eventi seguono la sua struttura
+   (intro 0-0,35 s, attacco e massa grave 0,35-2,4 s, ingranaggi/ticchettio, coda grave). */
+let tempoBuf=null, tempoLoading=null, tempoStarting=false, tempoSrc=null;
+function loadTempo(){
+  ensureCtx();
+  if(tempoBuf) return Promise.resolve(tempoBuf);
+  if(!tempoLoading){
+    tempoLoading=fetch('tempo-fermato.mp3')
+      .then(r=>{ if(!r.ok) throw new Error('tempo-fermato.mp3'); return r.arrayBuffer(); })
+      .then(b=>ctx.decodeAudioData(b))
+      .then(buf=>{ tempoBuf=buf; return buf; });
+  }
+  return tempoLoading;
+}
 function rampParam(p,to,durSec){ const now=ctx.currentTime;
   p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
   p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
@@ -292,6 +307,20 @@ function onChargeStart(spell, dur, v){
       finish(){ /* il file continua: vuoto e gonfiore sono il lancio/viaggio */ }
     };
   }
+  if(spell==='tempo'){ // parte il file originale intero: attacco, massa grave e coda sono già dentro
+    const src=ctx.createBufferSource(); src.buffer=tempoBuf; // playbackRate 1: nessuna alterazione
+    const g=ctx.createGain(); g.gain.value=0.95; // solo livello, niente EQ/riverbero/strati
+    src.connect(g); g.connect(master);
+    src.start(t); tempoSrc={src,g};
+    src.onended=()=>{ if(tempoSrc && tempoSrc.src===src) tempoSrc=null; };
+    return {
+      interrupt(){ const now=ctx.currentTime; // unico intervento: fade out se la carica viene interrotta
+        g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0.0001,now+0.28);
+        try{src.stop(now+0.32);}catch(e){} tempoSrc=null; },
+      finish(){ /* il file continua: l'attacco a ~0,35 s è lancio e impatto insieme */ }
+    };
+  }
   if(spell==='water'){ // loop di fiume che si gonfia e si apre, tensione grave sotto
     const src=ctx.createBufferSource(); src.buffer=waterBufs.loop; src.loop=true;
     src.playbackRate.value=0.97+Math.random()*0.05;
@@ -322,15 +351,6 @@ function onChargeStart(spell, dur, v){
   // Tensione grave che sale: tono 50->90 Hz, filtro rumore che si apre 180->850 Hz
   graveTone(t,50*v,dur,0.30*v,0.25,90*v,bus);
   noiseLayer(t,'lowpass',180,850,dur,0.20*v,0.3,dur*0.8,bus);
-  if(spell==='tempo'){ // ingranaggi giganti + battito, compressi nella durata visiva
-    for(let i=0;i<5;i++){
-      const tt=t+dur*(i/5);
-      noiseLayer(tt,'lowpass',700,300,Math.min(0.14,dur*0.18),0.20*v,0.6,0.004,bus);
-      graveTone(tt,92*v,Math.min(0.35,dur*0.4),0.18*v,0.7,null,bus);
-      graveTone(tt,138*v,Math.min(0.25,dur*0.3),0.09*v,0.7,null,bus);
-    }
-    [0,0.34,0.62,0.84].forEach(f=>graveTone(t+dur*f,46,Math.min(0.3,dur*0.35),0.45*v,0.35,40,bus));
-  }
   if(spell==='fire') // crepitio basso che si addensa durante la carica
     for(let i=0;i<6;i++) noiseLayer(t+dur*(0.25+0.7*i/6),'lowpass',800,450,0.05,0.05*v,0.4,0.004,bus);
   if(spell==='bolt'){ // piccoli crepitii statici irregolari intorno al mago, niente buzz continuo
@@ -367,7 +387,7 @@ function onRelease(spell, v){
     if(waterLoop){ rampParam(waterLoop.g.gain,0.52*v,0.18); rampParam(waterLoop.f.frequency,3800,0.25); }
     return;
   }
-  if(spell==='rift') return; // vuoto e gonfiore del file originale: nessuno strato aggiunto
+  if(spell==='rift'||spell==='tempo') return; // file originale: nessuno strato aggiunto
   noiseLayer(t,'bandpass',850,160,0.45,0.45*v,0.5,0.008);
   graveTone(t,92*v,0.42,0.35*v,0.4,48*v);
   if(spell==='fire') noiseLayer(t,'lowpass',600,180,0.5,0.30*v,0.5,0.01);
@@ -496,15 +516,7 @@ function onImpact(spell, v){
     }
   }
   if(spell==='rift') return; // impatto, rimbombo e secondo evento sono già nel file originale
-  if(spell==='tempo'){ // campana grave rallentata, sub ~40 Hz, coda 3 s
-    subLayer(tI,90*v,35,2.6,1.0*v);
-    impactLayer(tI,460,0.9,0.8*v);
-    [[65,0.55,3.0],[98,0.34,2.6],[130,0.22,2.2],[196,0.10,1.6]].forEach(p=>
-      graveTone(tI,p[0]*v,p[2],p[1]*v,1.0,p[0]*v*0.94));
-    for(let i=0;i<6;i++) noiseLayer(tI+0.35+i*0.42,'lowpass',800,500,0.03,0.045,1.0,0.002);
-    [0.55,1.35,2.25].forEach(d=>graveTone(tI+d,44,0.34,0.42*v,0.5,38));
-    noiseLayer(tI+0.3,'lowpass',240,90,2.7,0.18*v,0.95,0.4);
-  }
+  if(spell==='tempo') return; // attacco, massa grave e coda sono già nel file originale
 }
 
 /* Sequenza di prova: simula l'animazione (durate visive) e chiama gli eventi in ordine.
@@ -513,7 +525,7 @@ function onImpact(spell, v){
 const SPELL_CFG={
   fire:{charge:0.85,travel:0.65,duck:0.4,hold:0.12,tail:1600,label:'Palla di Fuoco'},
   bolt:{charge:0.95,travel:0,duck:0.55,hold:0.25,tail:2600,label:'Fulmine'},
-  tempo:{charge:1.25,travel:0,duck:1.0,hold:1.4,tail:3400,label:'Tempo Fermato'},
+  tempo:{charge:0.35,travel:0,duck:1.0,hold:2.0,tail:5470,label:'Tempo Fermato'}, // tempi del file originale: attacco ~0,35 s, fine ~5,82 s
   water:{charge:1.1,travel:0.6,duck:0.4,hold:0.3,tail:4000,label:'Muro d\u2019Acqua'},
   clash:{charge:0.7,travel:0.55,duck:0.45,hold:0.3,tail:3800,label:'Scontro col Muro'},
   rift:{charge:1.75,travel:0.75,duck:1.0,hold:0.55,tail:3550,label:'Squarcio del Cielo'} // tempi del file originale: impatto ~2,5 s, fine ~6,02 s
@@ -539,7 +551,15 @@ function castSpell(spell){
         log.textContent='Squarcio del Cielo: audio originale non caricato.'; });
     return;
   }
-  if(spell!=='rift' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
+  if(spell==='tempo' && !tempoBuf){ // prima volta: carica l'audio originale, poi parte la sequenza
+    if(tempoStarting) return;
+    tempoStarting=true; setPhase(spell,'caricamento audio Tempo…');
+    loadTempo().then(()=>{ tempoStarting=false; castSpell('tempo'); })
+      .catch(()=>{ tempoStarting=false; setPhase(spell,'audio non caricato');
+        log.textContent='Tempo Fermato: audio originale non caricato.'; });
+    return;
+  }
+  if(spell!=='rift' && spell!=='tempo' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
     if(chargeStarting) return;
     chargeStarting=true; setPhase(spell,'caricamento campione carica…');
     loadCharge().then(()=>{ chargeStarting=false; castSpell(spell); })
@@ -568,7 +588,7 @@ function castSpell(spell){
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
   duck(tImpact,cfg.duck,cfg.hold); // micro-silenzio subito prima dell'impatto
   st.charge=onChargeStart(spell,cfg.charge,v);
-  setPhase(spell,spell==='rift'?'onChargeStart — audio originale intero':'onChargeStart — campione carica + grave 50→90 Hz');
+  setPhase(spell,(spell==='rift'||spell==='tempo')?'onChargeStart — audio originale intero':'onChargeStart — campione carica + grave 50→90 Hz');
   log.textContent=cfg.label+': onChargeStart ('+cfg.charge+'s, come l\u2019animazione). Premi di nuovo per interrompere.';
   timers.push(setTimeout(()=>{
     st.charge.finish(); onRelease(spell,v);
@@ -608,7 +628,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
-document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); },{once:true}); // precarica i compositi
+document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); loadTempo().catch(()=>{}); },{once:true}); // precarica i compositi
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
