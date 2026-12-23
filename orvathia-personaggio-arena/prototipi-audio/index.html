@@ -23,6 +23,7 @@
   .water{background:linear-gradient(180deg,#9fd8e8,#2e6f9e)}
   .clash{background:linear-gradient(180deg,#bfe3f2,#7a4a8f)}
   .rift{background:linear-gradient(180deg,#d8c8ff,#4b2a72)}
+  .explosion{background:linear-gradient(180deg,#ffd27a,#b33a1f)}
   .row{display:flex;gap:10px;align-items:center;max-width:520px;margin:0 auto 16px}
   .row button{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(232,200,122,.4);
         background:transparent;color:#efe6d5;font-family:inherit;font-size:15px;cursor:pointer}
@@ -82,6 +83,13 @@
   <p>Audio originale di Giuseppe, riprodotto intero e senza alterazioni: carica, vuoto, gonfiore, impatto, rimbombo, lacerazione e secondo evento sono già nel file e guidano i tempi degli eventi.</p>
   <button class="cast rift" data-spell="rift">LANCIA</button>
   <div class="phase" id="phase-rift">pronta</div>
+</div>
+
+<div class="card">
+  <h2>💥 Esplosione</h2>
+  <p>Audio originale di Giuseppe, riprodotto intero e senza alterazioni: detonazione immediata con picco a ~0,19 s, calo, secondo rimbombo a ~1,1 s e coda grave sono già nel file e guidano i tempi degli eventi.</p>
+  <button class="cast explosion" data-spell="explosion">LANCIA</button>
+  <div class="phase" id="phase-explosion">pronta</div>
 </div>
 
 <div id="log"></div>
@@ -204,6 +212,21 @@ function loadTempo(){
   }
   return tempoLoading;
 }
+/* Esplosione: audio originale di Giuseppe (3,27 s), file copiato tale e quale.
+   Nessun pitch, EQ, riverbero o strato aggiunto: gli eventi seguono la sua struttura
+   (detonazione 0-0,19 s, picco ~0,19 s, calo, secondo rimbombo ~1,1 s, coda grave). */
+let explosionBuf=null, explosionLoading=null, explosionStarting=false, explosionSrc=null;
+function loadExplosion(){
+  ensureCtx();
+  if(explosionBuf) return Promise.resolve(explosionBuf);
+  if(!explosionLoading){
+    explosionLoading=fetch('esplosione.mp3')
+      .then(r=>{ if(!r.ok) throw new Error('esplosione.mp3'); return r.arrayBuffer(); })
+      .then(b=>ctx.decodeAudioData(b))
+      .then(buf=>{ explosionBuf=buf; return buf; });
+  }
+  return explosionLoading;
+}
 function rampParam(p,to,durSec){ const now=ctx.currentTime;
   p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
   p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
@@ -321,6 +344,20 @@ function onChargeStart(spell, dur, v){
       finish(){ /* il file continua: l'attacco a ~0,35 s è lancio e impatto insieme */ }
     };
   }
+  if(spell==='explosion'){ // parte il file originale intero: detonazione, secondo rimbombo e coda sono già dentro
+    const src=ctx.createBufferSource(); src.buffer=explosionBuf; // playbackRate 1: nessuna alterazione
+    const g=ctx.createGain(); g.gain.value=0.95; // solo livello, niente EQ/riverbero/strati
+    src.connect(g); g.connect(master);
+    src.start(t); explosionSrc={src,g};
+    src.onended=()=>{ if(explosionSrc && explosionSrc.src===src) explosionSrc=null; };
+    return {
+      interrupt(){ const now=ctx.currentTime; // unico intervento: fade out se la carica viene interrotta
+        g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0.0001,now+0.28);
+        try{src.stop(now+0.32);}catch(e){} explosionSrc=null; },
+      finish(){ /* il file continua: il picco a ~0,19 s è lancio e impatto insieme */ }
+    };
+  }
   if(spell==='water'){ // loop di fiume che si gonfia e si apre, tensione grave sotto
     const src=ctx.createBufferSource(); src.buffer=waterBufs.loop; src.loop=true;
     src.playbackRate.value=0.97+Math.random()*0.05;
@@ -387,7 +424,7 @@ function onRelease(spell, v){
     if(waterLoop){ rampParam(waterLoop.g.gain,0.52*v,0.18); rampParam(waterLoop.f.frequency,3800,0.25); }
     return;
   }
-  if(spell==='rift'||spell==='tempo') return; // file originale: nessuno strato aggiunto
+  if(spell==='rift'||spell==='tempo'||spell==='explosion') return; // file originale: nessuno strato aggiunto
   noiseLayer(t,'bandpass',850,160,0.45,0.45*v,0.5,0.008);
   graveTone(t,92*v,0.42,0.35*v,0.4,48*v);
   if(spell==='fire') noiseLayer(t,'lowpass',600,180,0.5,0.30*v,0.5,0.01);
@@ -517,6 +554,7 @@ function onImpact(spell, v){
   }
   if(spell==='rift') return; // impatto, rimbombo e secondo evento sono già nel file originale
   if(spell==='tempo') return; // attacco, massa grave e coda sono già nel file originale
+  if(spell==='explosion') return; // detonazione, secondo rimbombo e coda sono già nel file originale
 }
 
 /* Sequenza di prova: simula l'animazione (durate visive) e chiama gli eventi in ordine.
@@ -528,7 +566,8 @@ const SPELL_CFG={
   tempo:{charge:0.35,travel:0,duck:1.0,hold:2.0,tail:5470,label:'Tempo Fermato'}, // tempi del file originale: attacco ~0,35 s, fine ~5,82 s
   water:{charge:1.1,travel:0.6,duck:0.4,hold:0.3,tail:4000,label:'Muro d\u2019Acqua'},
   clash:{charge:0.7,travel:0.55,duck:0.45,hold:0.3,tail:3800,label:'Scontro col Muro'},
-  rift:{charge:1.75,travel:0.75,duck:1.0,hold:0.55,tail:3550,label:'Squarcio del Cielo'} // tempi del file originale: impatto ~2,5 s, fine ~6,02 s
+  rift:{charge:1.75,travel:0.75,duck:1.0,hold:0.55,tail:3550,label:'Squarcio del Cielo'}, // tempi del file originale: impatto ~2,5 s, fine ~6,02 s
+  explosion:{charge:0.19,travel:0,duck:0.85,hold:0.9,tail:3100,label:'Esplosione'} // tempi del file originale: picco ~0,19 s, fine ~3,27 s
 };
 const active={};
 function setPhase(spell,txt){ document.getElementById('phase-'+spell).textContent=txt; }
@@ -559,7 +598,15 @@ function castSpell(spell){
         log.textContent='Tempo Fermato: audio originale non caricato.'; });
     return;
   }
-  if(spell!=='rift' && spell!=='tempo' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
+  if(spell==='explosion' && !explosionBuf){ // prima volta: carica l'audio originale, poi parte la sequenza
+    if(explosionStarting) return;
+    explosionStarting=true; setPhase(spell,'caricamento audio Esplosione…');
+    loadExplosion().then(()=>{ explosionStarting=false; castSpell('explosion'); })
+      .catch(()=>{ explosionStarting=false; setPhase(spell,'audio non caricato');
+        log.textContent='Esplosione: audio originale non caricato.'; });
+    return;
+  }
+  if(spell!=='rift' && spell!=='tempo' && spell!=='explosion' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
     if(chargeStarting) return;
     chargeStarting=true; setPhase(spell,'caricamento campione carica…');
     loadCharge().then(()=>{ chargeStarting=false; castSpell(spell); })
@@ -588,7 +635,7 @@ function castSpell(spell){
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
   duck(tImpact,cfg.duck,cfg.hold); // micro-silenzio subito prima dell'impatto
   st.charge=onChargeStart(spell,cfg.charge,v);
-  setPhase(spell,(spell==='rift'||spell==='tempo')?'onChargeStart — audio originale intero':'onChargeStart — campione carica + grave 50→90 Hz');
+  setPhase(spell,(spell==='rift'||spell==='tempo'||spell==='explosion')?'onChargeStart — audio originale intero':'onChargeStart — campione carica + grave 50→90 Hz');
   log.textContent=cfg.label+': onChargeStart ('+cfg.charge+'s, come l\u2019animazione). Premi di nuovo per interrompere.';
   timers.push(setTimeout(()=>{
     st.charge.finish(); onRelease(spell,v);
@@ -628,7 +675,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
-document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); loadTempo().catch(()=>{}); },{once:true}); // precarica i compositi
+document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); loadTempo().catch(()=>{}); loadExplosion().catch(()=>{}); },{once:true}); // precarica i compositi
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
