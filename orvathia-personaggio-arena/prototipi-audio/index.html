@@ -77,7 +77,7 @@
 </div>
 
 <div id="log"></div>
-<p class="note">Eventi sincronizzati: onChargeStart (carica grave 50→90 Hz) → onRelease (strappo che scende) → startTravel/stopTravel (solo proiettili) → onImpact (4 strati + coda).<br>Premi di nuovo durante la carica per interromperla: fade out grave.
+<p class="note">Eventi sincronizzati: onChargeStart (campione di caricamento trasformato + carica grave 50→90 Hz) → onRelease (strappo che scende) → startTravel/stopTravel (solo proiettili) → onImpact (4 strati + coda).<br>Premi di nuovo durante la carica per interromperla: fade out grave.
 Potenza = più basso, più forte, coda più lunga. Niente laser, niente 8-bit.
 Consiglio: volume alto, ambiente ON per sentire il micro-silenzio.</p>
 
@@ -152,6 +152,20 @@ function loadClash(){
   }
   return clashLoading;
 }
+/* Caricamento magie: campione trasformato in composito (pitch/EQ/stereo/letto grave/eco).
+   Mai il file grezzo pubblico; usato in onChargeStart per tutte le magie. */
+let chargeBuf=null, chargeLoading=null, chargeStarting=false;
+function loadCharge(){
+  ensureCtx();
+  if(chargeBuf) return Promise.resolve(chargeBuf);
+  if(!chargeLoading){
+    chargeLoading=fetch('caricamento-magie.mp3')
+      .then(r=>{ if(!r.ok) throw new Error('caricamento-magie.mp3'); return r.arrayBuffer(); })
+      .then(b=>ctx.decodeAudioData(b))
+      .then(buf=>{ chargeBuf=buf; return buf; });
+  }
+  return chargeLoading;
+}
 function rampParam(p,to,durSec){ const now=ctx.currentTime;
   p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
   p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
@@ -211,6 +225,32 @@ function graveTone(t, freq, dur, peak, verbSend, glideTo, dest){
    Regola: la carica sale restando bassa (50->90 Hz, filtro che si apre);
    lancio e impatto scendono. Mai un unico suono al click. */
 
+/* Campione di caricamento comune: parte dal punto giusto perché il suo apice/fine
+   coincida col lancio, qualunque sia la durata visiva. Filtro che si apre e volume
+   che cresce restando sotto la tensione grave; mai code oltre onRelease. */
+function startChargeSample(spell, dur, v, t, dest){
+  if(!chargeBuf) return null;
+  const src=ctx.createBufferSource(); src.buffer=chargeBuf;
+  const rate=0.97+Math.random()*0.05;
+  src.playbackRate.value=rate;
+  const f=ctx.createBiquadFilter(); f.type='lowpass'; f.Q.value=0.55;
+  f.frequency.setValueAtTime(750,t);
+  f.frequency.exponentialRampToValueAtTime(spell==='tempo'?2600:3400,t+dur);
+  const peak=(spell==='tempo'?0.62:spell==='water'?0.72:0.82)*v;
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(peak*0.38,t+Math.min(0.18,dur*0.3));
+  g.gain.exponentialRampToValueAtTime(peak,t+dur*0.92);
+  g.gain.linearRampToValueAtTime(0.0001,t+dur+0.015);
+  src.connect(f); f.connect(g); out(g,0.38,dest);
+  const offset=Math.max(0,chargeBuf.duration-dur*rate-0.03);
+  src.start(t,offset,dur+0.05);
+  return {src,g,f,
+    stop(fadeSec){ const now=ctx.currentTime;
+      g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+      g.gain.linearRampToValueAtTime(0.0001,now+fadeSec);
+      try{src.stop(now+fadeSec+0.04);}catch(e){} }};
+}
 /* 1. CARICAMENTO: dura esattamente quanto il caricamento visivo.
    Se è breve, tutto si comprime dentro la durata: niente code oltre il lancio. */
 function onChargeStart(spell, dur, v){
@@ -228,16 +268,20 @@ function onChargeStart(spell, dur, v){
     src.start(t,Math.random()*6); // offset casuale: mai lo stesso punto del loop
     waterLoop={src,g,f};
     graveTone(t,50*v,dur,0.10*v,0.25,90*v);
+    const chargeSample=startChargeSample(spell,dur,v,t);
     return {
       interrupt(){ const now=ctx.currentTime;
+        if(chargeSample) chargeSample.stop(0.28);
         g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
         g.gain.linearRampToValueAtTime(0.0001,now+0.28);
         try{src.stop(now+0.32);}catch(e){}
         waterLoop=null; graveTone(now,64,0.3,0.12*v,0.3,38); },
-      finish(){ /* il loop continua nel viaggio: non si ferma al lancio */ }
+      finish(){ if(chargeSample) chargeSample.stop(0.06);
+        /* il loop di fiume continua nel viaggio: non si ferma al lancio */ }
     };
   }
   const bus=ctx.createGain(); bus.gain.value=1; out(bus,0.35);
+  const chargeSample=startChargeSample(spell,dur,v,t,bus);
   // Tensione grave che sale: tono 50->90 Hz, filtro rumore che si apre 180->850 Hz
   graveTone(t,50*v,dur,0.30*v,0.25,90*v,bus);
   noiseLayer(t,'lowpass',180,850,dur,0.20*v,0.3,dur*0.8,bus);
@@ -265,12 +309,15 @@ function onChargeStart(spell, dur, v){
     // Interruzione: fade out grave, tutto si spegne insieme
     interrupt(){
       const now=ctx.currentTime;
+      if(chargeSample) chargeSample.stop(0.28);
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(bus.gain.value,now);
       bus.gain.linearRampToValueAtTime(0.0001,now+0.28);
       graveTone(now,64,0.3,0.12*v,0.3,38); // tonfo grave di spegnimento
     },
-    finish(){ const now=ctx.currentTime; bus.gain.cancelScheduledValues(now);
+    finish(){ const now=ctx.currentTime;
+      if(chargeSample) chargeSample.stop(0.06);
+      bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(bus.gain.value,now);
       bus.gain.linearRampToValueAtTime(0.0001,now+0.06); }
   };
@@ -442,6 +489,14 @@ function castSpell(spell){
     delete active[spell]; return;
   }
   if(active[spell]) return;
+  if(!chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
+    if(chargeStarting) return;
+    chargeStarting=true; setPhase(spell,'caricamento campione carica…');
+    loadCharge().then(()=>{ chargeStarting=false; castSpell(spell); })
+      .catch(()=>{ chargeStarting=false; setPhase(spell,'campione carica non caricato');
+        log.textContent=cfg.label+': campione di caricamento non caricato.'; });
+    return;
+  }
   if(spell==='water' && !waterBufs){ // prima volta: carica i compositi, poi parte la sequenza
     if(waterStarting) return;
     waterStarting=true; setPhase(spell,'caricamento campioni acqua…');
@@ -463,7 +518,7 @@ function castSpell(spell){
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
   duck(tImpact,cfg.duck,cfg.hold); // micro-silenzio subito prima dell'impatto
   st.charge=onChargeStart(spell,cfg.charge,v);
-  setPhase(spell,'onChargeStart — carica grave 50→90 Hz');
+  setPhase(spell,'onChargeStart — campione carica + grave 50→90 Hz');
   log.textContent=cfg.label+': onChargeStart ('+cfg.charge+'s, come l\u2019animazione). Premi di nuovo per interrompere.';
   timers.push(setTimeout(()=>{
     st.charge.finish(); onRelease(spell,v);
@@ -503,7 +558,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
-document.addEventListener('pointerdown',()=>{ loadWater().catch(()=>{}); loadClash().catch(()=>{}); },{once:true}); // precarica i compositi acqua
+document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); },{once:true}); // precarica i compositi
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
