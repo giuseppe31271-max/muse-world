@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ORVATHIA — Prototipi Audio Cinematic</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100dvh;background:radial-gradient(120% 90% at 50% 0%,#2a1e3f 0%,#120d1f 55%,#070510 100%);
+       color:#efe6d5;font-family:Georgia,'Times New Roman',serif;padding:24px 18px 40px}
+  h1{font-size:26px;letter-spacing:.14em;text-align:center;margin:6px 0 2px;color:#e8c87a}
+  .sub{text-align:center;color:#b9a888;font-size:14px;margin:0 0 22px;font-style:italic}
+  .card{background:rgba(255,255,255,.045);border:1px solid rgba(232,200,122,.28);border-radius:16px;
+        padding:16px;margin:0 auto 16px;max-width:520px}
+  .card h2{margin:0 0 4px;font-size:20px;letter-spacing:.06em}
+  .card p{margin:0 0 14px;color:#cbbd9d;font-size:14px;line-height:1.45}
+  button.cast{width:100%;padding:18px;border:0;border-radius:12px;font-family:inherit;font-size:19px;
+        letter-spacing:.1em;color:#1a1206;cursor:pointer;font-weight:bold}
+  button.cast:active{transform:scale(.985)}
+  .fire{background:linear-gradient(180deg,#ffb35c,#e05e1f)}
+  .bolt{background:linear-gradient(180deg,#cfe4ff,#5f7fd6)}
+  .tempo{background:linear-gradient(180deg,#e8d9a8,#8f7a3a)}
+  .row{display:flex;gap:10px;align-items:center;max-width:520px;margin:0 auto 16px}
+  .row button{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(232,200,122,.4);
+        background:transparent;color:#efe6d5;font-family:inherit;font-size:15px;cursor:pointer}
+  .row button.on{background:rgba(232,200,122,.18)}
+  input[type=range]{flex:1.4;accent-color:#e8c87a}
+  #log{text-align:center;color:#9d8f6e;font-size:13px;min-height:18px;font-style:italic}
+  .note{max-width:520px;margin:18px auto 0;color:#8d7f61;font-size:12.5px;line-height:1.55;text-align:center}
+</style>
+</head>
+<body>
+<h1>ORVATHIA</h1>
+<p class="sub">Prototipi audio cinematic — ascolta e giudica</p>
+
+<div class="row">
+  <button id="ambBtn">Ambiente: OFF</button>
+  <input id="vol" type="range" min="0" max="100" value="90" aria-label="Volume">
+</div>
+
+<div class="card">
+  <h2>🔥 Palla di Fuoco</h2>
+  <p>Whoomph grave di gas che esplode, crepitio basso. Punch ~120 Hz, coda corta.</p>
+  <button class="cast fire" data-spell="fire">LANCIA</button>
+</div>
+
+<div class="card">
+  <h2>⚡ Fulmine</h2>
+  <p>Crack brevissimo, poi tuono profondo che rotola 2 secondi. Punch ~80 Hz.</p>
+  <button class="cast bolt" data-spell="bolt">LANCIA</button>
+</div>
+
+<div class="card">
+  <h2>🕰️ Tempo Fermato</h2>
+  <p>Campana grave rallentata, ingranaggi giganti, pulsazione sub come battito. Sub ~40 Hz, coda 3 s, ducking totale.</p>
+  <button class="cast tempo" data-spell="tempo">LANCIA</button>
+</div>
+
+<div id="log"></div>
+<p class="note">Ogni magia: carica grave → micro-silenzio → impatto (4 strati: sub, impatto, carattere, coda riverbero) → residuo.
+Potenza = più basso, più forte, coda più lunga. Niente laser, niente 8-bit.
+Consiglio: volume alto, ambiente ON per sentire il micro-silenzio.</p>
+
+<script>
+'use strict';
+/* ORVATHIA — prototipi audio cinematic trailer fantasy.
+   Regola: potenza = frequenza più bassa, impatto più forte, coda più lunga.
+   Vietati: sweep acuti, square/triangle acute, campanellini dominanti, suoni secchi senza coda.
+   Ogni magia: SUB + IMPATTO + CARATTERE + CODA (ConvolverNode, impulso generato).
+   Fasi: carica (risucchio grave) -> micro-silenzio (ducking) -> impatto -> residuo. */
+
+let ctx=null, master=null, comp=null, verb=null, verbGain=null, ambGain=null, ambOn=false, noiseBuf=null;
+
+function ensureCtx(){
+  if(ctx) { if(ctx.state==='suspended') ctx.resume(); return; }
+  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  comp = ctx.createDynamicsCompressor();
+  comp.threshold.value=-14; comp.knee.value=18; comp.ratio.value=8;
+  comp.attack.value=0.002; comp.release.value=0.24;
+  master = ctx.createGain(); master.gain.value = document.getElementById('vol').value/100;
+  master.connect(comp); comp.connect(ctx.destination);
+  // Coda: riverbero lungo, impulso generato nel codice (rumore con decadimento esponenziale, scuro)
+  verb = ctx.createConvolver(); verb.buffer = makeImpulse(3.0, 2.6);
+  const verbLP = ctx.createBiquadFilter(); verbLP.type='lowpass'; verbLP.frequency.value=1400;
+  verbGain = ctx.createGain(); verbGain.gain.value=0.9;
+  verb.connect(verbLP); verbLP.connect(verbGain); verbGain.connect(master);
+  ambGain = ctx.createGain(); ambGain.gain.value=0; ambGain.connect(master);
+  noiseBuf = makeNoise(4);
+}
+function makeNoise(sec){
+  const b=ctx.createBuffer(1, ctx.sampleRate*sec, ctx.sampleRate), d=b.getChannelData(0);
+  let last=0;
+  for(let i=0;i<d.length;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=(w*0.55+last*2.2)*0.7; }
+  return b;
+}
+function makeImpulse(sec, decay){
+  const len=ctx.sampleRate*sec, b=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); let last=0;
+    for(let i=0;i<len;i++){ const t=i/len, w=Math.random()*2-1;
+      last=(last+0.03*w)/1.03; d[i]=(w*0.35+last*2.6)*Math.pow(1-t,decay); } }
+  return b;
+}
+function satCurve(k){ const n=512,c=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=i/(n-1)*2-1; c[i]=Math.tanh(k*x)/Math.tanh(k); } return c; }
+function out(node, verbSend){ node.connect(master); if(verbSend>0){ const g=ctx.createGain(); g.gain.value=verbSend; node.connect(g); g.connect(verb);} }
+
+/* --- Strato 1: SUB, sinusoide che scende + armonica 70-140 Hz saturata (udibile su altoparlanti piccoli) --- */
+function subLayer(t, f0, f1, dur, peak){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20,f1), t+dur*0.75);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(peak,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); out(g,0.25); o.start(t); o.stop(t+dur+0.05);
+  const h=ctx.createOscillator(), hg=ctx.createGain(), sh=ctx.createWaveShaper();
+  h.type='sine'; h.frequency.setValueAtTime(Math.min(140,f0*1.6),t);
+  h.frequency.exponentialRampToValueAtTime(Math.max(70,f1*2), t+dur*0.75);
+  sh.curve=satCurve(2.2);
+  hg.gain.setValueAtTime(0,t); hg.gain.linearRampToValueAtTime(peak*0.55,t+0.012);
+  hg.gain.exponentialRampToValueAtTime(0.0001,t+dur*0.9);
+  h.connect(sh); sh.connect(hg); out(hg,0.3); h.start(t); h.stop(t+dur+0.05);
+}
+/* --- Strato 2: IMPATTO, rumore lowpass 400-800 Hz, attacco istantaneo, distorsione leggera --- */
+function impactLayer(t, lpHz, dur, peak){
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  s.playbackRate.value=0.7+Math.random()*0.2;
+  const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lpHz; f.Q.value=0.6;
+  const sh=ctx.createWaveShaper(); sh.curve=satCurve(1.8);
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(peak,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(sh); sh.connect(g); out(g,0.7);
+  s.start(t, Math.random()*2); s.stop(t+dur+0.05);
+}
+/* Rumore filtrato generico (carattere / carica / residuo), sempre scuro */
+function noiseLayer(t, type, f0, f1, dur, peak, verbSend, attack){
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  s.playbackRate.value=0.6+Math.random()*0.3;
+  const f=ctx.createBiquadFilter(); f.type=type; f.Q.value=0.8;
+  f.frequency.setValueAtTime(f0,t);
+  if(f1 && f1!==f0) f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+  const g=ctx.createGain(); const a=attack||0.01;
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(g); out(g,verbSend||0);
+  s.start(t, Math.random()*2); s.stop(t+dur+0.05);
+  return g;
+}
+/* Tono grave a pitch (quasi) fisso: campana, ingranaggi, battito. Mai sweep acuti. */
+function graveTone(t, freq, dur, peak, verbSend, glideTo){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(freq,t);
+  if(glideTo) o.frequency.exponentialRampToValueAtTime(glideTo,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); out(g,verbSend||0); o.start(t); o.stop(t+dur+0.05);
+}
+/* Carica: risucchio grave verso il basso, aria aspirata in una caverna */
+function chargeLayer(t, dur, peak){
+  noiseLayer(t,'lowpass',850,170,dur,peak,0.35,dur*0.85);
+  graveTone(t,58,dur,peak*0.7,0.3,46);
+}
+/* Micro-silenzio: ducking ambiente/musica subito prima dell'impatto */
+function duck(tImpact, amount, holdSec){
+  if(!ambOn) return;
+  const g=ambGain.gain, base=0.16;
+  g.cancelScheduledValues(tImpact-0.13);
+  g.setValueAtTime(base,tImpact-0.13);
+  g.linearRampToValueAtTime(base*(1-amount),tImpact-0.02);
+  g.setValueAtTime(base*(1-amount),tImpact+holdSec);
+  g.linearRampToValueAtTime(base,tImpact+holdSec+0.9);
+}
+const vary=()=>0.94+Math.random()*0.12; // variazione leggera a ogni lancio
+
+/* ============ 1. PALLA DI FUOCO — whoomph di gas, crepitio basso, punch ~120 Hz, coda corta ============ */
+function castFire(){
+  const v=vary(), t0=ctx.currentTime+0.03, tI=t0+0.85;
+  chargeLayer(t0,0.85,0.20*v);
+  duck(tI,0.4,0.12);
+  subLayer(tI,120*v,55,0.9,0.85*v);                 // SUB
+  impactLayer(tI,650,0.55,0.75*v);                  // IMPATTO
+  noiseLayer(tI,'bandpass',750,140,0.8,0.5*v,0.6,0.02); // CARATTERE: whoomph gas che si espande e scende
+  for(let i=0;i<14;i++){                              // crepitio basso in sottofondo
+    const tt=tI+0.08+Math.random()*1.1;
+    noiseLayer(tt,'lowpass',900,500,0.05+Math.random()*0.06,0.05+Math.random()*0.06,0.5,0.004);
+  }
+  noiseLayer(tI+0.25,'lowpass',320,120,1.1,0.16*v,0.8,0.15); // CODA/residuo
+}
+/* ============ 2. FULMINE — crack brevissimo + tuono che rotola 2 s, punch ~80 Hz, niente "zzz" ============ */
+function castBolt(){
+  const v=vary(), t0=ctx.currentTime+0.03, tI=t0+0.95;
+  chargeLayer(t0,0.95,0.22*v);
+  duck(tI,0.55,0.25);
+  noiseLayer(tI,'bandpass',1600,700,0.045,0.5*v,0.35,0.002); // crack iniziale brevissimo
+  subLayer(tI,88*v,38,1.7,0.95*v);                   // SUB
+  impactLayer(tI,520,0.8,0.85*v);                    // IMPATTO
+  // CARATTERE+CODA: tuono profondo che rotola, ampiezza che ondeggia lentamente
+  const g=noiseLayer(tI+0.03,'lowpass',300,110,2.3,0.55*v,0.85,0.05);
+  const lfo=ctx.createOscillator(), lg=ctx.createGain();
+  lfo.frequency.value=2.3; lg.gain.value=0.16*v; lfo.connect(lg); lg.connect(g.gain);
+  lfo.start(tI); lfo.stop(tI+2.3);
+  noiseLayer(tI+0.5,'lowpass',190,80,1.9,0.30*v,0.9,0.3); // rimbombo lontano
+}
+/* ============ 3. TEMPO FERMATO — campana grave rallentata, ingranaggi giganti, battito sub, coda 3 s ============ */
+function castTempo(){
+  const v=vary(), t0=ctx.currentTime+0.03, tI=t0+1.25;
+  // Carica: ingranaggi giganti metallici (scatti gravi, risonanze scure fisse) + battito che accelera
+  for(let i=0;i<5;i++){
+    const tt=t0+i*0.24;
+    noiseLayer(tt,'lowpass',700,300,0.14,0.22*v,0.7,0.004);
+    graveTone(tt,92*v,0.35,0.20*v,0.8); graveTone(tt,138*v,0.25,0.10*v,0.8);
+  }
+  [0,0.42,0.76,1.02].forEach(d=>graveTone(t0+d,46,0.30,0.5*v,0.4,40)); // battito sub
+  noiseLayer(t0,'lowpass',600,150,1.25,0.16*v,0.4,1.05);                 // risucchio
+  duck(tI,1.0,1.4);                                                       // ducking totale
+  subLayer(tI,90*v,35,2.6,1.0*v);                                         // SUB ~40 Hz
+  impactLayer(tI,460,0.9,0.8*v);                                          // IMPATTO
+  // CARATTERE: campana grave rallentata, parziali scure che scendono appena
+  [[65,0.55,3.0],[98,0.34,2.6],[130,0.22,2.2],[196,0.10,1.6]].forEach(p=>
+    graveTone(tI,p[0]*v,p[2],p[1]*v,1.0,p[0]*v*0.94));
+  // ticchettio: solo dettaglio basso e riverberato
+  for(let i=0;i<6;i++) noiseLayer(tI+0.35+i*0.42,'lowpass',800,500,0.03,0.045,1.0,0.002);
+  [0.55,1.35,2.25].forEach(d=>graveTone(tI+d,44,0.34,0.42*v,0.5,38));    // battito nel residuo
+  noiseLayer(tI+0.3,'lowpass',240,90,2.7,0.18*v,0.95,0.4);                // CODA
+}
+
+/* Ambiente di prova: pad grave + vento, per sentire carica e micro-silenzio */
+function startAmb(){
+  [73.4,110,146.8].forEach((f,i)=>{
+    const o=ctx.createOscillator(), g=ctx.createGain(), fl=ctx.createBiquadFilter();
+    o.type='sine'; o.frequency.value=f; fl.type='lowpass'; fl.frequency.value=420;
+    g.gain.value=[0.5,0.32,0.2][i];
+    const lfo=ctx.createOscillator(), lg=ctx.createGain();
+    lfo.frequency.value=0.07+i*0.05; lg.gain.value=0.12;
+    lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    o.connect(fl); fl.connect(g); g.connect(ambGain); o.start();
+  });
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380;
+  const g=ctx.createGain(); g.gain.value=0.16;
+  s.connect(f); f.connect(g); g.connect(ambGain); s.start();
+}
+const log=document.getElementById('log');
+document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
+  ensureCtx();
+  ({fire:castFire,bolt:castBolt,tempo:castTempo})[b.dataset.spell]();
+  log.textContent='Lanciata: '+b.parentElement.querySelector('h2').textContent+' — carica, micro-silenzio, impatto, coda.';
+}));
+document.getElementById('ambBtn').addEventListener('click',e=>{
+  ensureCtx();
+  if(!ambOn){ startAmb(); ambOn=true; }
+  const on=ambGain.gain.value<0.01;
+  ambGain.gain.cancelScheduledValues(ctx.currentTime);
+  ambGain.gain.linearRampToValueAtTime(on?0.16:0,ctx.currentTime+0.6);
+  if(!on) ambOn=false; else ambOn=true;
+  e.target.textContent='Ambiente: '+(on?'ON':'OFF');
+  e.target.classList.toggle('on',on);
+});
+document.getElementById('vol').addEventListener('input',e=>{
+  if(master) master.gain.value=e.target.value/100;
+});
+</script>
+</body>
+</html>
