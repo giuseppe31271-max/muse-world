@@ -1,0 +1,77 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORVATHIA — Voci Giapponesi v1.0 PROVA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e1a;color:#eee;font-family:system-ui;padding:16px;max-width:900px;margin:auto}
+h1{margin:0;color:#f5c86b}.ver{display:inline-block;background:#f5c86b;color:#111;font-weight:900;padding:6px 12px;border-radius:8px;font-size:20px;margin:10px 0}
+h2{color:#f5c86b;margin:26px 0 8px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.card{background:#141b33;border:1px solid #f5c86b44;border-radius:14px;padding:14px}
+.card.sel{border:2px solid #f5c86b;background:#1d2748}
+.card b{font-size:19px}.desc{opacity:.85;margin:4px 0 10px}
+button{background:#1b2340;color:#fff;border:1px solid #f5c86b66;border-radius:12px;padding:14px 10px;font-size:16px;cursor:pointer;min-height:56px;width:100%}
+button:active{background:#334}.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.row button{padding:10px 4px;font-size:14px;min-height:48px}
+.spells{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.jp{font-size:26px;display:block}.romaji{opacity:.8;font-size:14px}
+#log{position:sticky;bottom:0;background:#111827;border:1px solid #f5c86b;padding:12px;border-radius:10px;margin-top:20px}
+.note{opacity:.85;line-height:1.45}label{display:block;margin:12px 0;font-size:17px}
+</style></head><body>
+<h1>ORVATHIA — Voci Giapponesi</h1>
+<div class="ver">VERSIONE v1.0 — PROVA 3 MAGIE</div>
+<p class="note">Scegli una delle 6 voci (3 femminili, 3 maschili): nel gioco la scelta si fa a inizio partita e si cambia dalle impostazioni, e la voce si adatta a ogni personaggio. Qui la scelta resta salvata su questo telefono. Poi tocca una magia: la voce dice il nome in giapponese prima del lancio.</p>
+<label><input type="checkbox" id="fx" checked> Dopo la voce, fai sentire anche l'effetto della magia</label>
+<h2>1. Scegli la voce</h2>
+<div class="grid" id="voices"></div>
+<h2>2. Lancia la magia</h2>
+<div class="spells" id="spells"></div>
+<div id="log">PRONTA — scegli voce e magia</div>
+<script>
+'use strict';
+const VERSION='v1.0 PROVA';
+const VOICES=[
+ {id:'f1',name:'🌸 Sakura',desc:'Femminile — acuta, allegra, giovane'},
+ {id:'f2',name:'❄️ Yuki',desc:'Femminile — gentile, chiara'},
+ {id:'f3',name:'🍁 Kaede',desc:'Femminile — bassa, calda, matura'},
+ {id:'m1',name:'🌑 Ren',desc:'Maschile — bassa, fredda'},
+ {id:'m2',name:'☀️ Sora',desc:'Maschile — brillante, giovane'},
+ {id:'m3',name:'🪨 Daichi',desc:'Maschile — profonda, risonante'},
+];
+const SPELLS=[
+ {id:'fuoco',it:'Palla di Fuoco',jp:'火球！',romaji:'Kakyū!',fx:'../palla-fuoco.mp3'},
+ {id:'fulmine',it:'Fulmine',jp:'雷撃！',romaji:'Raigeki!',fx:'../fulmine.mp3'},
+ {id:'squarcio',it:'Squarcio del Cielo',jp:'天空裂断！',romaji:'Tenkū Retsudan!',fx:'../squarcio-cielo.mp3'},
+];
+let sel=localStorage.getItem('orvathia-voce')||'m1';
+if(!VOICES.some(v=>v.id===sel))sel='m1';
+const log=document.getElementById('log');
+let current=null,timer=null;
+function stop(){if(current){current.pause();current=null;}if(timer){clearTimeout(timer);timer=null;}}
+function play(src){stop();current=new Audio(src);current.play().catch(()=>{log.textContent='Audio non partito: tocca di nuovo';});return current;}
+function cast(spell,voiceId){
+ const v=VOICES.find(x=>x.id===voiceId);
+ const a=play(voiceId+'-'+spell.id+'.mp3');
+ log.textContent='▶ '+v.name+' — '+spell.jp+' '+spell.romaji+' ('+spell.it+') — '+VERSION;
+ if(document.getElementById('fx').checked){
+  a.addEventListener('ended',()=>{timer=setTimeout(()=>{play(spell.fx);log.textContent='💥 '+spell.it+' — effetto dopo la voce di '+v.name;},120);},{once:true});
+ }
+}
+function render(){
+ const box=document.getElementById('voices');box.innerHTML='';
+ VOICES.forEach(v=>{
+  const d=document.createElement('div');d.className='card'+(v.id===sel?' sel':'');
+  d.innerHTML='<b>'+v.name+'</b><div class="desc">'+v.desc+'</div>';
+  const b=document.createElement('button');b.textContent=v.id===sel?'✓ VOCE SCELTA':'SCEGLI QUESTA VOCE';
+  b.onclick=()=>{sel=v.id;localStorage.setItem('orvathia-voce',sel);render();log.textContent='Voce scelta: '+v.name+' (salvata, come nelle impostazioni)';};
+  d.appendChild(b);
+  const row=document.createElement('div');row.className='row';
+  SPELLS.forEach(s=>{const mb=document.createElement('button');mb.textContent=s.jp;mb.title=s.it;mb.onclick=()=>cast(s,v.id);row.appendChild(mb);});
+  d.appendChild(row);box.appendChild(d);
+ });
+ const sb=document.getElementById('spells');sb.innerHTML='';
+ SPELLS.forEach(s=>{
+  const b=document.createElement('button');
+  b.innerHTML='<span class="jp">'+s.jp+'</span>'+s.it+'<br><span class="romaji">'+s.romaji+'</span>';
+  b.onclick=()=>cast(s,sel);sb.appendChild(b);
+ });
+}
+render();
+</script></body></html>
