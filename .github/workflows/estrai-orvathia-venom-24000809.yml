@@ -1,0 +1,41 @@
+name: estrai-orvathia-venom-24000809
+on:
+  push:
+    paths: ['.github/workflows/estrai-orvathia-venom-24000809.yml']
+permissions:
+  contents: write
+jobs:
+  estrai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai ZIP preservando i prototipi
+        run: |
+          set -e
+          mkdir -p /tmp/prototipi-backup
+          for p in orvathia-personaggio-arena/prototipi*; do
+            [ -e "$p" ] && cp -a "$p" /tmp/prototipi-backup/
+          done
+          rm -rf /tmp/estratto && mkdir -p /tmp/estratto
+          unzip -q orvathia-personaggio-arena/orvathia-venom.zip -d /tmp/estratto
+          ls -la /tmp/estratto
+          src=/tmp/estratto
+          if [ -d /tmp/estratto/orvathia-personaggio-arena ]; then
+            src=/tmp/estratto/orvathia-personaggio-arena
+          elif [ ! -f /tmp/estratto/index.html ]; then
+            count=$(find /tmp/estratto -mindepth 1 -maxdepth 1 | wc -l)
+            only=$(find /tmp/estratto -mindepth 1 -maxdepth 1 -type d)
+            if [ "$count" = "1" ] && [ -n "$only" ]; then src="$only"; fi
+          fi
+          cp -a "$src"/. orvathia-personaggio-arena/
+          rm -rf orvathia-personaggio-arena/prototipi*
+          cp -a /tmp/prototipi-backup/. orvathia-personaggio-arena/
+          rm -f orvathia-personaggio-arena/orvathia-venom.zip
+          rm -f .github/workflows/estrai-orvathia-venom-24000809.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git diff --cached --quiet -- orvathia-personaggio-arena/prototipi-audio || { echo "prototipi-audio modificato"; exit 1; }
+          git commit -m "Estrai orvathia-venom.zip in orvathia-personaggio-arena (prototipi invariati)"
+          git push
