@@ -79,7 +79,7 @@
 
 <div class="card">
   <h2>🌌 Squarcio del Cielo</h2>
-  <p>Carica grave e micro-fratture, strappo d'aria pesante, impatto sub enorme, lacerazione irregolare e secondo rimbombo mentre il varco si apre. Sintesi originale, nessun campione dal riferimento.</p>
+  <p>Audio originale di Giuseppe, riprodotto intero e senza alterazioni: carica, vuoto, gonfiore, impatto, rimbombo, lacerazione e secondo evento sono già nel file e guidano i tempi degli eventi.</p>
   <button class="cast rift" data-spell="rift">LANCIA</button>
   <div class="phase" id="phase-rift">pronta</div>
 </div>
@@ -174,6 +174,21 @@ function loadCharge(){
   }
   return chargeLoading;
 }
+/* Squarcio del Cielo: audio originale di Giuseppe (6,02 s), file copiato tale e quale.
+   Nessun pitch, EQ, riverbero o strato aggiunto: gli eventi seguono la sua struttura
+   (carica 0-1,75 s, vuoto, gonfiore, impatto ~2,5 s, rimbombo/lacerazione, secondo evento ~4,75 s). */
+let riftBuf=null, riftLoading=null, riftStarting=false, riftSrc=null;
+function loadRift(){
+  ensureCtx();
+  if(riftBuf) return Promise.resolve(riftBuf);
+  if(!riftLoading){
+    riftLoading=fetch('squarcio-cielo.mp3')
+      .then(r=>{ if(!r.ok) throw new Error('squarcio-cielo.mp3'); return r.arrayBuffer(); })
+      .then(b=>ctx.decodeAudioData(b))
+      .then(buf=>{ riftBuf=buf; return buf; });
+  }
+  return riftLoading;
+}
 function rampParam(p,to,durSec){ const now=ctx.currentTime;
   p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
   p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
@@ -263,6 +278,20 @@ function startChargeSample(spell, dur, v, t, dest){
    Se è breve, tutto si comprime dentro la durata: niente code oltre il lancio. */
 function onChargeStart(spell, dur, v){
   const t=ctx.currentTime+0.02;
+  if(spell==='rift'){ // parte il file originale intero: carica, lancio, viaggio e impatto sono già dentro
+    const src=ctx.createBufferSource(); src.buffer=riftBuf; // playbackRate 1: nessuna alterazione
+    const g=ctx.createGain(); g.gain.value=0.95; // solo livello, niente EQ/riverbero/strati
+    src.connect(g); g.connect(master);
+    src.start(t); riftSrc={src,g};
+    src.onended=()=>{ if(riftSrc && riftSrc.src===src) riftSrc=null; };
+    return {
+      interrupt(){ const now=ctx.currentTime; // unico intervento: fade out se la carica viene interrotta
+        g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0.0001,now+0.28);
+        try{src.stop(now+0.32);}catch(e){} riftSrc=null; },
+      finish(){ /* il file continua: vuoto e gonfiore sono il lancio/viaggio */ }
+    };
+  }
   if(spell==='water'){ // loop di fiume che si gonfia e si apre, tensione grave sotto
     const src=ctx.createBufferSource(); src.buffer=waterBufs.loop; src.loop=true;
     src.playbackRate.value=0.97+Math.random()*0.05;
@@ -302,17 +331,6 @@ function onChargeStart(spell, dur, v){
     }
     [0,0.34,0.62,0.84].forEach(f=>graveTone(t+dur*f,46,Math.min(0.3,dur*0.35),0.45*v,0.35,40,bus));
   }
-  if(spell==='rift'){ // realtà sotto tensione: risucchio grave + micro-fratture irregolari, niente toni laser
-    noiseLayer(t,'lowpass',140,620,dur,0.34*v,0.55,dur*0.82,bus);
-    const n=18+Math.floor(Math.random()*10);
-    for(let i=0;i<n;i++){
-      const tt=t+dur*(0.18+0.78*Math.pow(Math.random(),0.72));
-      const f=2400+Math.random()*5200;
-      noiseLayer(tt,'bandpass',f,f*(0.45+Math.random()*0.45),0.012+Math.random()*0.035,
-        (0.025+Math.random()*0.075)*v,0.65,0.001,bus);
-    }
-    [0.08,0.38,0.68,0.88].forEach((f,i)=>graveTone(t+dur*f,44+i*5,Math.min(0.42,dur*0.36),(0.22+i*0.07)*v,0.45,38,bus));
-  }
   if(spell==='fire') // crepitio basso che si addensa durante la carica
     for(let i=0;i<6;i++) noiseLayer(t+dur*(0.25+0.7*i/6),'lowpass',800,450,0.05,0.05*v,0.4,0.004,bus);
   if(spell==='bolt'){ // piccoli crepitii statici irregolari intorno al mago, niente buzz continuo
@@ -349,12 +367,7 @@ function onRelease(spell, v){
     if(waterLoop){ rampParam(waterLoop.g.gain,0.52*v,0.18); rampParam(waterLoop.f.frequency,3800,0.25); }
     return;
   }
-  if(spell==='rift'){ // strappo pesante: solo rumore irregolare che precipita, nessun pitch da laser
-    noiseLayer(t,'bandpass',1500,170,0.62,0.58*v,0.65,0.006);
-    noiseLayer(t+0.025,'bandpass',5200,900,0.34,0.20*v,0.7,0.003);
-    graveTone(t,96*v,0.55,0.42*v,0.5,42*v);
-    return;
-  }
+  if(spell==='rift') return; // vuoto e gonfiore del file originale: nessuno strato aggiunto
   noiseLayer(t,'bandpass',850,160,0.45,0.45*v,0.5,0.008);
   graveTone(t,92*v,0.42,0.35*v,0.4,48*v);
   if(spell==='fire') noiseLayer(t,'lowpass',600,180,0.5,0.30*v,0.5,0.01);
@@ -363,6 +376,7 @@ function onRelease(spell, v){
    stopTravel lo interrompe di colpo all'impatto. Le istantanee saltano la fase. */
 function startTravel(spell, v, cameraDistance){
   const t=ctx.currentTime+0.01;
+  if(spell==='rift') return { stopTravel(){ /* il file originale arriva da solo all'impatto */ } };
   if(spell==='water'){ // il loop di fiume segue il muro che sale, poi cede allo splash
     if(waterLoop){ rampParam(waterLoop.g.gain,0.58*v,0.2); rampParam(waterLoop.f.frequency,4400,0.3); }
     return { stopTravel(){ if(!waterLoop) return;
@@ -371,12 +385,11 @@ function startTravel(spell, v, cameraDistance){
       wl.g.gain.linearRampToValueAtTime(0.0001,now+0.14); // taglio rapido sotto lo splash
       try{wl.src.stop(now+0.2);}catch(e){} } };
   }
-  const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true; s.playbackRate.value=spell==='rift'?0.5:0.65;
-  const f=ctx.createBiquadFilter(); f.type=spell==='rift'?'bandpass':'lowpass';
-  f.frequency.value=spell==='rift'?1250:520; f.Q.value=spell==='rift'?0.55:0.7;
-  if(spell==='rift') f.frequency.exponentialRampToValueAtTime(260,t+0.58);
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true; s.playbackRate.value=0.65;
+  const f=ctx.createBiquadFilter(); f.type='lowpass';
+  f.frequency.value=520; f.Q.value=0.7;
   const g=ctx.createGain();
-  const vol=(spell==='rift'?0.34:0.20)*v*Math.min(1,9/Math.max(3,cameraDistance||9)); // più lontano = più basso
+  const vol=0.20*v*Math.min(1,9/Math.max(3,cameraDistance||9)); // più lontano = più basso
   g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.08);
   const lfo=ctx.createOscillator(), lg=ctx.createGain(); // fiamme/aria che respirano, sempre gravi
   lfo.frequency.value=7; lg.gain.value=vol*0.35; lfo.connect(lg); lg.connect(g.gain); lfo.start(t);
@@ -482,57 +495,7 @@ function onImpact(spell, v){
       s.start(tI,Math.random()*2); s.stop(tI+dur+0.05);
     }
   }
-  if(spell==='rift'){ // Ultimate: vuoto -> sub enorme -> lacerazione -> varco che si apre con secondo rimbombo
-    // Crack secco senza pitch, poi strappo sporco e irregolare.
-    if(!window._whiteBuf){
-      const wb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate), wd=wb.getChannelData(0);
-      for(let i=0;i<wd.length;i++) wd[i]=Math.random()*2-1;
-      window._whiteBuf=wb;
-    }
-    {
-      const s=ctx.createBufferSource(); s.buffer=window._whiteBuf; s.loop=true;
-      const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1100;
-      const g=ctx.createGain();
-      g.gain.setValueAtTime(0.92*v,tI);
-      g.gain.exponentialRampToValueAtTime(0.0001,tI+0.028);
-      s.connect(hp); hp.connect(g); out(g,0.35);
-      s.start(tI,Math.random()*0.5); s.stop(tI+0.045);
-    }
-    subLayer(tI,92*v,35,2.8,1.05*v);
-    impactLayer(tI,520,1.05,0.92*v);
-    noiseLayer(tI,'bandpass',2600,240,0.85,0.46*v,0.8,0.008);
-    const shards=22+Math.floor(Math.random()*12);
-    for(let i=0;i<shards;i++){
-      const tt=tI+0.02+Math.pow(Math.random(),1.35)*0.72;
-      const f=2600+Math.random()*5600;
-      noiseLayer(tt,'bandpass',f,f*(0.38+Math.random()*0.45),0.014+Math.random()*0.05,
-        (0.05+Math.random()*0.16)*v,0.8,0.001);
-    }
-    // Rimbombo irregolare, non un colpo regolare da tamburo.
-    {
-      const dur=2.7+Math.random()*0.5;
-      const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
-      s.playbackRate.value=0.48+Math.random()*0.16;
-      const f=ctx.createBiquadFilter(); f.type='lowpass'; f.Q.value=0.55;
-      f.frequency.setValueAtTime(300,tI);
-      f.frequency.exponentialRampToValueAtTime(105,tI+dur);
-      const g=ctx.createGain(), gp=g.gain, j=()=>0.82+Math.random()*0.36;
-      gp.setValueAtTime(0.0001,tI);
-      gp.exponentialRampToValueAtTime(0.78*v*j(),tI+0.04);
-      gp.exponentialRampToValueAtTime(0.34*v*j(),tI+0.24);
-      gp.exponentialRampToValueAtTime(0.58*v*j(),tI+0.52); // il varco si spalanca
-      gp.exponentialRampToValueAtTime(0.27*v*j(),tI+0.95);
-      gp.exponentialRampToValueAtTime(0.38*v*j(),tI+1.35);
-      gp.exponentialRampToValueAtTime(0.16*v*j(),tI+1.9);
-      gp.exponentialRampToValueAtTime(0.0001,tI+dur);
-      s.connect(f); f.connect(g); out(g,1.0);
-      s.start(tI,Math.random()*2); s.stop(tI+dur+0.05);
-    }
-    // Secondo strappo più lontano mentre la frattura resta aperta.
-    noiseLayer(tI+0.48,'bandpass',1900,320,0.72,0.28*v,0.95,0.025);
-    graveTone(tI+0.5,52*v,1.7,0.34*v,0.9,39*v);
-    graveTone(tI+0.5,78*v,1.25,0.16*v,0.9,58*v);
-  }
+  if(spell==='rift') return; // impatto, rimbombo e secondo evento sono già nel file originale
   if(spell==='tempo'){ // campana grave rallentata, sub ~40 Hz, coda 3 s
     subLayer(tI,90*v,35,2.6,1.0*v);
     impactLayer(tI,460,0.9,0.8*v);
@@ -553,7 +516,7 @@ const SPELL_CFG={
   tempo:{charge:1.25,travel:0,duck:1.0,hold:1.4,tail:3400,label:'Tempo Fermato'},
   water:{charge:1.1,travel:0.6,duck:0.4,hold:0.3,tail:4000,label:'Muro d\u2019Acqua'},
   clash:{charge:0.7,travel:0.55,duck:0.45,hold:0.3,tail:3800,label:'Scontro col Muro'},
-  rift:{charge:1.35,travel:0.58,duck:1.0,hold:0.55,tail:4400,label:'Squarcio del Cielo'}
+  rift:{charge:1.75,travel:0.75,duck:1.0,hold:0.55,tail:3550,label:'Squarcio del Cielo'} // tempi del file originale: impatto ~2,5 s, fine ~6,02 s
 };
 const active={};
 function setPhase(spell,txt){ document.getElementById('phase-'+spell).textContent=txt; }
@@ -568,7 +531,15 @@ function castSpell(spell){
     delete active[spell]; return;
   }
   if(active[spell]) return;
-  if(!chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
+  if(spell==='rift' && !riftBuf){ // prima volta: carica l'audio originale, poi parte la sequenza
+    if(riftStarting) return;
+    riftStarting=true; setPhase(spell,'caricamento audio Squarcio…');
+    loadRift().then(()=>{ riftStarting=false; castSpell('rift'); })
+      .catch(()=>{ riftStarting=false; setPhase(spell,'audio non caricato');
+        log.textContent='Squarcio del Cielo: audio originale non caricato.'; });
+    return;
+  }
+  if(spell!=='rift' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
     if(chargeStarting) return;
     chargeStarting=true; setPhase(spell,'caricamento campione carica…');
     loadCharge().then(()=>{ chargeStarting=false; castSpell(spell); })
@@ -597,7 +568,7 @@ function castSpell(spell){
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
   duck(tImpact,cfg.duck,cfg.hold); // micro-silenzio subito prima dell'impatto
   st.charge=onChargeStart(spell,cfg.charge,v);
-  setPhase(spell,'onChargeStart — campione carica + grave 50→90 Hz');
+  setPhase(spell,spell==='rift'?'onChargeStart — audio originale intero':'onChargeStart — campione carica + grave 50→90 Hz');
   log.textContent=cfg.label+': onChargeStart ('+cfg.charge+'s, come l\u2019animazione). Premi di nuovo per interrompere.';
   timers.push(setTimeout(()=>{
     st.charge.finish(); onRelease(spell,v);
@@ -637,7 +608,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
-document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); },{once:true}); // precarica i compositi
+document.addEventListener('pointerdown',()=>{ loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); },{once:true}); // precarica i compositi
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
