@@ -20,6 +20,7 @@
   .fire{background:linear-gradient(180deg,#ffb35c,#e05e1f)}
   .bolt{background:linear-gradient(180deg,#cfe4ff,#5f7fd6)}
   .tempo{background:linear-gradient(180deg,#e8d9a8,#8f7a3a)}
+  .water{background:linear-gradient(180deg,#9fd8e8,#2e6f9e)}
   .row{display:flex;gap:10px;align-items:center;max-width:520px;margin:0 auto 16px}
   .row button{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(232,200,122,.4);
         background:transparent;color:#efe6d5;font-family:inherit;font-size:15px;cursor:pointer}
@@ -58,6 +59,13 @@
   <p>Campana grave rallentata, ingranaggi giganti, pulsazione sub come battito. Sub ~40 Hz, coda 3 s, ducking totale.</p>
   <button class="cast tempo" data-spell="tempo">LANCIA</button>
   <div class="phase" id="phase-tempo">pronta</div>
+</div>
+
+<div class="card">
+  <h2>🌊 Muro d'Acqua</h2>
+  <p>Loop di fiume in carica e viaggio, splash composito all'impatto con sub e coda. Campioni trasformati, niente file grezzi.</p>
+  <button class="cast water" data-spell="water">LANCIA</button>
+  <div class="phase" id="phase-water">pronta</div>
 </div>
 
 <div id="log"></div>
@@ -107,6 +115,24 @@ function makeImpulse(sec, decay){
 function satCurve(k){ const n=512,c=new Float32Array(n);
   for(let i=0;i<n;i++){ const x=i/(n-1)*2-1; c[i]=Math.tanh(k*x)/Math.tanh(k); } return c; }
 function out(node, verbSend, dest){ node.connect(dest||master); if(verbSend>0){ const g=ctx.createGain(); g.gain.value=verbSend; node.connect(g); g.connect(verb);} }
+
+/* Muro d'Acqua: campioni compositi trasformati (fiume+letto grave in loop, splash+sub+eco all'impatto).
+   Mai file grezzi pubblici: i due mp3 sono render compositi, non le registrazioni originali. */
+let waterBufs=null, waterLoading=null, waterLoop=null, waterStarting=false;
+function loadWater(){
+  ensureCtx();
+  if(waterBufs) return Promise.resolve(waterBufs);
+  if(!waterLoading){
+    waterLoading=Promise.all(['muro-acqua-loop.mp3','muro-acqua-impatto.mp3'].map(u=>
+      fetch(u).then(r=>{ if(!r.ok) throw new Error(u); return r.arrayBuffer(); })
+              .then(b=>ctx.decodeAudioData(b))
+    )).then(([loop,impact])=>{ waterBufs={loop,impact}; return waterBufs; });
+  }
+  return waterLoading;
+}
+function rampParam(p,to,durSec){ const now=ctx.currentTime;
+  p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
+  p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
 
 /* --- Strato 1: SUB, sinusoide che scende + armonica 70-140 Hz saturata (udibile su altoparlanti piccoli) --- */
 function subLayer(t, f0, f1, dur, peak){
@@ -167,6 +193,28 @@ function graveTone(t, freq, dur, peak, verbSend, glideTo, dest){
    Se è breve, tutto si comprime dentro la durata: niente code oltre il lancio. */
 function onChargeStart(spell, dur, v){
   const t=ctx.currentTime+0.02;
+  if(spell==='water'){ // loop di fiume che si gonfia e si apre, tensione grave sotto
+    const src=ctx.createBufferSource(); src.buffer=waterBufs.loop; src.loop=true;
+    src.playbackRate.value=0.97+Math.random()*0.05;
+    const f=ctx.createBiquadFilter(); f.type='lowpass'; f.Q.value=0.6;
+    f.frequency.setValueAtTime(650,t);
+    f.frequency.exponentialRampToValueAtTime(2600,t+dur);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.40*v,t+dur*0.85);
+    src.connect(f); f.connect(g); out(g,0.3);
+    src.start(t,Math.random()*6); // offset casuale: mai lo stesso punto del loop
+    waterLoop={src,g,f};
+    graveTone(t,50*v,dur,0.10*v,0.25,90*v);
+    return {
+      interrupt(){ const now=ctx.currentTime;
+        g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0.0001,now+0.28);
+        try{src.stop(now+0.32);}catch(e){}
+        waterLoop=null; graveTone(now,64,0.3,0.12*v,0.3,38); },
+      finish(){ /* il loop continua nel viaggio: non si ferma al lancio */ }
+    };
+  }
   const bus=ctx.createGain(); bus.gain.value=1; out(bus,0.35);
   // Tensione grave che sale: tono 50->90 Hz, filtro rumore che si apre 180->850 Hz
   graveTone(t,50*v,dur,0.30*v,0.25,90*v,bus);
@@ -208,6 +256,11 @@ function onChargeStart(spell, dur, v){
 /* 2. LANCIO: strappo d'aria grave dal mago, pitch che scende */
 function onRelease(spell, v){
   const t=ctx.currentTime+0.01;
+  if(spell==='water'){ // strappo grave + il fiume si apre di colpo verso il muro
+    noiseLayer(t,'bandpass',850,180,0.45,0.22*v,0.5,0.008);
+    if(waterLoop){ rampParam(waterLoop.g.gain,0.52*v,0.18); rampParam(waterLoop.f.frequency,3800,0.25); }
+    return;
+  }
   noiseLayer(t,'bandpass',850,160,0.45,0.45*v,0.5,0.008);
   graveTone(t,92*v,0.42,0.35*v,0.4,48*v);
   if(spell==='fire') noiseLayer(t,'lowpass',600,180,0.5,0.30*v,0.5,0.01);
@@ -216,6 +269,14 @@ function onRelease(spell, v){
    stopTravel lo interrompe di colpo all'impatto. Le istantanee saltano la fase. */
 function startTravel(spell, v, cameraDistance){
   const t=ctx.currentTime+0.01;
+  if(spell==='water'){ // il loop di fiume segue il muro che sale, poi cede allo splash
+    if(waterLoop){ rampParam(waterLoop.g.gain,0.58*v,0.2); rampParam(waterLoop.f.frequency,4400,0.3); }
+    return { stopTravel(){ if(!waterLoop) return;
+      const now=ctx.currentTime, wl=waterLoop; waterLoop=null;
+      wl.g.gain.cancelScheduledValues(now); wl.g.gain.setValueAtTime(wl.g.gain.value,now);
+      wl.g.gain.linearRampToValueAtTime(0.0001,now+0.14); // taglio rapido sotto lo splash
+      try{wl.src.stop(now+0.2);}catch(e){} } };
+  }
   const s=ctx.createBufferSource(); s.buffer=noiseBuf; s.loop=true; s.playbackRate.value=0.65;
   const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=520; f.Q.value=0.7;
   const g=ctx.createGain();
@@ -247,6 +308,12 @@ const vary=()=>0.94+Math.random()*0.12; // variazione leggera a ogni lancio
 /* 4. IMPATTO: sub drop + colpo pesante + carattere + coda lunga. Pitch sempre in discesa. */
 function onImpact(spell, v){
   const tI=ctx.currentTime+0.01;
+  if(spell==='water'){ // splash composito: splash trasformato + corpo fiume + sub drop + eco, già renderizzati
+    const s=ctx.createBufferSource(); s.buffer=waterBufs.impact;
+    s.playbackRate.value=0.96+Math.random()*0.07;
+    const g=ctx.createGain(); g.gain.value=0.95*v;
+    s.connect(g); out(g,0.35); s.start(tI);
+  }
   if(spell==='fire'){ // whoomph gas, punch ~120 Hz, coda corta
     subLayer(tI,120*v,55,0.9,0.85*v);
     impactLayer(tI,650,0.55,0.75*v);
@@ -326,7 +393,8 @@ function onImpact(spell, v){
 const SPELL_CFG={
   fire:{charge:0.85,travel:0.65,duck:0.4,hold:0.12,tail:1600,label:'Palla di Fuoco'},
   bolt:{charge:0.95,travel:0,duck:0.55,hold:0.25,tail:2600,label:'Fulmine'},
-  tempo:{charge:1.25,travel:0,duck:1.0,hold:1.4,tail:3400,label:'Tempo Fermato'}
+  tempo:{charge:1.25,travel:0,duck:1.0,hold:1.4,tail:3400,label:'Tempo Fermato'},
+  water:{charge:1.1,travel:0.6,duck:0.4,hold:0.3,tail:4000,label:'Muro d\u2019Acqua'}
 };
 const active={};
 function setPhase(spell,txt){ document.getElementById('phase-'+spell).textContent=txt; }
@@ -341,6 +409,14 @@ function castSpell(spell){
     delete active[spell]; return;
   }
   if(active[spell]) return;
+  if(spell==='water' && !waterBufs){ // prima volta: carica i compositi, poi parte la sequenza
+    if(waterStarting) return;
+    waterStarting=true; setPhase(spell,'caricamento campioni acqua…');
+    loadWater().then(()=>{ waterStarting=false; castSpell('water'); })
+      .catch(()=>{ waterStarting=false; setPhase(spell,'campioni non caricati');
+        log.textContent='Muro d\u2019Acqua: campioni compositi non caricati.'; });
+    return;
+  }
   const v=vary(), timers=[];
   const st={phase:'charge',timers,charge:null,travel:null}; active[spell]=st;
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
@@ -386,6 +462,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
+document.addEventListener('pointerdown',()=>{ loadWater().catch(()=>{}); },{once:true}); // precarica i compositi acqua
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
