@@ -1,0 +1,58 @@
+name: Estrai orvathia-audio2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/estrai-orvathia.yml'
+permissions:
+  contents: write
+jobs:
+  estrai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai ZIP preservando i prototipi
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib
+          dest = pathlib.Path('orvathia-personaggio-arena')
+          zpath = dest / 'orvathia-audio2.zip'
+          with zipfile.ZipFile(zpath) as z:
+              names = [n for n in z.namelist() if n and not n.startswith('__MACOSX/')]
+              print('\n'.join(names))
+              tops = {n.split('/')[0] for n in names}
+              strip = ''
+              if len(tops) == 1 and all('/' in n for n in names):
+                  strip = next(iter(tops)) + '/'
+              print('STRIP:', strip)
+              for info in z.infolist():
+                  name = info.filename
+                  if name.startswith('__MACOSX/') or name.endswith('.DS_Store'):
+                      continue
+                  rel = name[len(strip):] if strip and name.startswith(strip) else name
+                  if not rel:
+                      continue
+                  parts = pathlib.PurePosixPath(rel).parts
+                  if any(p.startswith('prototipi') for p in parts):
+                      print('SALTO prototipo:', rel)
+                      continue
+                  if '..' in parts:
+                      continue
+                  target = dest.joinpath(*parts)
+                  if name.endswith('/'):
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(z.read(info))
+                      print('ESTRATTO:', rel)
+          zpath.unlink()
+          pathlib.Path('.github/workflows/estrai-orvathia.yml').unlink(missing_ok=True)
+          PY
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A orvathia-personaggio-arena .github/workflows/estrai-orvathia.yml
+          git status --short
+          git diff --cached --stat
+          if git diff --cached --quiet; then echo 'Nessuna modifica'; else git commit -m 'Estrai orvathia-audio2.zip in orvathia-personaggio-arena (prototipi invariati)'; git push; fi
