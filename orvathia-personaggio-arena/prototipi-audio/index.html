@@ -30,6 +30,7 @@
   .tornado{background:linear-gradient(180deg,#d6d3c8,#57534e);color:#f5f0e6}
   .breath{background:linear-gradient(180deg,#d9f99d,#4d7c0f);color:#1a2e05}
   .moon{background:linear-gradient(180deg,#e2e8f0,#334155);color:#f1f5f9}
+  .gravity{background:linear-gradient(180deg,#c4b5fd,#312e81);color:#ede9fe}
   .row{display:flex;gap:10px;align-items:center;max-width:520px;margin:0 auto 16px}
   .row button{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(232,200,122,.4);
         background:transparent;color:#efe6d5;font-family:inherit;font-size:15px;cursor:pointer}
@@ -166,6 +167,13 @@
   <p>Composito trasformato (mai il file grezzo): flare rallentato e abbassato, strato rovesciato grave, letto marrone che si gonfia, sub a ~1,8 s all'eclissi, eco lunga.</p>
   <button class="cast blacksun" data-spell="blacksun">LANCIA</button>
   <div class="phase" id="phase-blacksun">pronta</div>
+</div>
+
+<div class="card">
+  <h2>🪨 Gravità Rovesciata</h2>
+  <p>Audio originale di Giuseppe, riprodotto intero e senza alterazioni: intro quieta fino a ~0,2 s, massa enorme che solleva arena e avversario, secondo picco a ~1,0 s, residuo fino a ~1,6 s e poi silenzio fino a fine file guidano i tempi degli eventi.</p>
+  <button class="cast gravity" data-spell="gravity">LANCIA</button>
+  <div class="phase" id="phase-gravity">pronta</div>
 </div>
 
 <div id="log"></div>
@@ -481,6 +489,21 @@ function loadBlacksun(){
   }
   return blacksunLoading;
 }
+/* Gravità Rovesciata: audio originale di Giuseppe (2,97 s), file copiato tale e quale.
+   Nessun pitch, EQ, riverbero o strato aggiunto: gli eventi seguono la sua struttura
+   (intro quieta 0-0,2 s, massa 0,2-0,9 s, secondo picco ~1,0 s, residuo fino a ~1,6 s, silenzio dopo). */
+let gravityBuf=null, gravityLoading=null, gravityStarting=false, gravitySrc=null;
+function loadGravity(){
+  ensureCtx();
+  if(gravityBuf) return Promise.resolve(gravityBuf);
+  if(!gravityLoading){
+    gravityLoading=fetch('gravita-rovesciata.mp3')
+      .then(r=>{ if(!r.ok) throw new Error('gravita-rovesciata.mp3'); return r.arrayBuffer(); })
+      .then(b=>ctx.decodeAudioData(b))
+      .then(buf=>{ gravityBuf=buf; return buf; });
+  }
+  return gravityLoading;
+}
 function rampParam(p,to,durSec){ const now=ctx.currentTime;
   p.cancelScheduledValues(now); p.setValueAtTime(p.value,now);
   p.exponentialRampToValueAtTime(Math.max(0.0001,to),now+durSec); }
@@ -780,6 +803,20 @@ function onChargeStart(spell, dur, v){
       finish(){ /* il composito continua: il sole nero si chiude, impatto ~1,8 s */ }
     };
   }
+  if(spell==='gravity'){ // parte il file originale intero: sollevamento, picco e residuo sono già dentro
+    const src=ctx.createBufferSource(); src.buffer=gravityBuf; // playbackRate 1: nessuna alterazione
+    const g=ctx.createGain(); g.gain.value=0.95; // solo livello, niente EQ/riverbero/strati
+    src.connect(g); g.connect(master);
+    src.start(t); gravitySrc={src,g};
+    src.onended=()=>{ if(gravitySrc && gravitySrc.src===src) gravitySrc=null; };
+    return {
+      interrupt(){ const now=ctx.currentTime; // unico intervento: fade out se la carica viene interrotta
+        g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now);
+        g.gain.linearRampToValueAtTime(0.0001,now+0.28);
+        try{src.stop(now+0.32);}catch(e){} gravitySrc=null; },
+      finish(){ /* il file continua: la massa solleva, il secondo picco ~1,0 s è l'impatto */ }
+    };
+  }
   if(spell==='water'){ // loop di fiume che si gonfia e si apre, tensione grave sotto
     const src=ctx.createBufferSource(); src.buffer=waterBufs.loop; src.loop=true;
     src.playbackRate.value=0.97+Math.random()*0.05;
@@ -835,7 +872,7 @@ function onRelease(spell, v){
     if(waterLoop){ rampParam(waterLoop.g.gain,0.52*v,0.18); rampParam(waterLoop.f.frequency,3800,0.25); }
     return;
   }
-  if(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='tempo'||spell==='explosion'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='breath'||spell==='moon'||spell==='forest'||spell==='blacksun') return; // file/composito: nessuno strato aggiunto
+  if(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='tempo'||spell==='explosion'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='breath'||spell==='moon'||spell==='forest'||spell==='blacksun'||spell==='gravity') return; // file/composito: nessuno strato aggiunto
   noiseLayer(t,'bandpass',850,160,0.45,0.45*v,0.5,0.008);
   graveTone(t,92*v,0.42,0.35*v,0.4,48*v);
 }
@@ -843,7 +880,7 @@ function onRelease(spell, v){
    stopTravel lo interrompe di colpo all'impatto. Le istantanee saltano la fase. */
 function startTravel(spell, v, cameraDistance){
   const t=ctx.currentTime+0.01;
-  if(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='moon'||spell==='forest'||spell==='blacksun') return { stopTravel(){ /* il file originale arriva da solo all'impatto */ } };
+  if(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='moon'||spell==='forest'||spell==='blacksun'||spell==='gravity') return { stopTravel(){ /* il file originale arriva da solo all'impatto */ } };
   if(spell==='water'){ // il loop di fiume segue il muro che sale, poi cede allo splash
     if(waterLoop){ rampParam(waterLoop.g.gain,0.58*v,0.2); rampParam(waterLoop.f.frequency,4400,0.3); }
     return { stopTravel(){ if(!waterLoop) return;
@@ -915,6 +952,7 @@ function onImpact(spell, v){
   if(spell==='moon') return; // impatto e massa grave sostenuta sono già nel file originale
   if(spell==='forest') return; // chiusura radici, sub ed eco sono già nel composito
   if(spell==='blacksun') return; // eclissi, sub ed eco sono già nel composito
+  if(spell==='gravity') return; // picco e residuo sono già nel file originale
 }
 
 /* Sequenza di prova: simula l'animazione (durate visive) e chiama gli eventi in ordine.
@@ -937,7 +975,8 @@ const SPELL_CFG={
   breath:{charge:0.54,travel:0,duck:0.3,hold:0.3,tail:1570,label:'Respiro'}, // tempi del file originale: picco ~0,54 s, fine ~2,11 s; su di sé, niente viaggio
   moon:{charge:0.3,travel:0.5,duck:0.95,hold:1.5,tail:3510,label:'Caduta Luna'}, // tempi del file originale: lancio ~0,3 s, vuoto/caduta, impatto ~0,8 s, fine ~4,31 s
   forest:{charge:1.2,travel:1.0,duck:0.8,hold:1.0,tail:3000,label:'Foresta Primordiale'}, // composito: lancio ~1,2 s, radici avanzano, chiusura/impatto ~2,2 s, fine ~5,2 s
-  blacksun:{charge:1.0,travel:0.8,duck:0.9,hold:1.2,tail:3600,label:'Sole Nero'} // composito: lancio ~1,0 s, eclissi avanza, impatto/sub ~1,8 s, fine ~5,4 s
+  blacksun:{charge:1.0,travel:0.8,duck:0.9,hold:1.2,tail:3600,label:'Sole Nero'}, // composito: lancio ~1,0 s, eclissi avanza, impatto/sub ~1,8 s, fine ~5,4 s
+  gravity:{charge:0.2,travel:0.8,duck:0.9,hold:0.6,tail:700,label:'Gravità Rovesciata'} // tempi del file originale: lancio ~0,2 s, massa solleva, impatto/secondo picco ~1,0 s, residuo fino a ~1,6 s, silenzio fino a ~2,97 s
 };
 const active={};
 function setPhase(spell,txt){ document.getElementById('phase-'+spell).textContent=txt; }
@@ -1072,7 +1111,15 @@ function castSpell(spell){
         log.textContent='Sole Nero: composito non caricato.'; });
     return;
   }
-  if(spell!=='fire' && spell!=='bolt' && spell!=='rift' && spell!=='tempo' && spell!=='explosion' && spell!=='singularity' && spell!=='sea' && spell!=='dragon' && spell!=='slash' && spell!=='ice' && spell!=='tornado' && spell!=='breath' && spell!=='moon' && spell!=='forest' && spell!=='blacksun' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
+  if(spell==='gravity' && !gravityBuf){ // prima volta: carica l'audio originale, poi parte la sequenza
+    if(gravityStarting) return;
+    gravityStarting=true; setPhase(spell,'caricamento audio Gravità Rovesciata…');
+    loadGravity().then(()=>{ gravityStarting=false; castSpell('gravity'); })
+      .catch(()=>{ gravityStarting=false; setPhase(spell,'audio non caricato');
+        log.textContent='Gravità Rovesciata: audio originale non caricato.'; });
+    return;
+  }
+  if(spell!=='fire' && spell!=='bolt' && spell!=='rift' && spell!=='tempo' && spell!=='explosion' && spell!=='singularity' && spell!=='sea' && spell!=='dragon' && spell!=='slash' && spell!=='ice' && spell!=='tornado' && spell!=='breath' && spell!=='moon' && spell!=='forest' && spell!=='blacksun' && spell!=='gravity' && !chargeBuf){ // prima volta: carica il composito di caricamento, poi parte la sequenza
     if(chargeStarting) return;
     chargeStarting=true; setPhase(spell,'caricamento campione carica…');
     loadCharge().then(()=>{ chargeStarting=false; castSpell(spell); })
@@ -1101,7 +1148,7 @@ function castSpell(spell){
   const tImpact=ctx.currentTime+cfg.charge+cfg.travel;
   duck(tImpact,cfg.duck,cfg.hold); // micro-silenzio subito prima dell'impatto
   st.charge=onChargeStart(spell,cfg.charge,v);
-  setPhase(spell,(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='tempo'||spell==='explosion'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='breath'||spell==='moon'||spell==='forest'||spell==='blacksun')?'onChargeStart — audio/composito intero':'onChargeStart — campione carica + grave 50→90 Hz');
+  setPhase(spell,(spell==='fire'||spell==='bolt'||spell==='rift'||spell==='tempo'||spell==='explosion'||spell==='singularity'||spell==='sea'||spell==='dragon'||spell==='slash'||spell==='ice'||spell==='tornado'||spell==='breath'||spell==='moon'||spell==='forest'||spell==='blacksun'||spell==='gravity')?'onChargeStart — audio/composito intero':'onChargeStart — campione carica + grave 50→90 Hz');
   log.textContent=cfg.label+': onChargeStart ('+cfg.charge+'s, come l\u2019animazione). Premi di nuovo per interrompere.';
   timers.push(setTimeout(()=>{
     st.charge.finish(); onRelease(spell,v);
@@ -1141,7 +1188,7 @@ function startAmb(){
   s.connect(f); f.connect(g); g.connect(ambGain); s.start();
 }
 const log=document.getElementById('log');
-document.addEventListener('pointerdown',()=>{ loadFire().catch(()=>{}); loadBolt().catch(()=>{}); loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); loadTempo().catch(()=>{}); loadExplosion().catch(()=>{}); loadSingularity().catch(()=>{}); loadSea().catch(()=>{}); loadDragon().catch(()=>{}); loadSlash().catch(()=>{}); loadIce().catch(()=>{}); loadTornado().catch(()=>{}); loadBreath().catch(()=>{}); loadMoon().catch(()=>{}); loadForest().catch(()=>{}); loadBlacksun().catch(()=>{}); },{once:true}); // precarica i compositi
+document.addEventListener('pointerdown',()=>{ loadFire().catch(()=>{}); loadBolt().catch(()=>{}); loadCharge().catch(()=>{}); loadWater().catch(()=>{}); loadClash().catch(()=>{}); loadRift().catch(()=>{}); loadTempo().catch(()=>{}); loadExplosion().catch(()=>{}); loadSingularity().catch(()=>{}); loadSea().catch(()=>{}); loadDragon().catch(()=>{}); loadSlash().catch(()=>{}); loadIce().catch(()=>{}); loadTornado().catch(()=>{}); loadBreath().catch(()=>{}); loadMoon().catch(()=>{}); loadForest().catch(()=>{}); loadBlacksun().catch(()=>{}); loadGravity().catch(()=>{}); },{once:true}); // precarica i compositi
 document.querySelectorAll('button.cast').forEach(b=>b.addEventListener('click',()=>{
   ensureCtx();
   castSpell(b.dataset.spell);
