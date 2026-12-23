@@ -1,0 +1,50 @@
+name: Estrai eventi-duello 241214
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/estrai-eventi-duello-241214.yml']
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai eventi11.zip in eventi-duello
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          base = Path('orvathia-personaggio-arena/prototipi-audio')
+          zpath = base / 'eventi11.zip'
+          target = base / 'eventi-duello'
+          with zipfile.ZipFile(zpath) as z:
+              names = [n for n in z.namelist() if not n.endswith('/')]
+              print('Contenuto zip:', names)
+              tops = {n.split('/')[0] for n in names}
+              for name in names:
+                  parts = [p for p in name.split('/') if p not in ('', '.')]
+                  if '..' in parts:
+                      raise SystemExit(f'Percorso non sicuro: {name}')
+                  if parts[0] == 'eventi-duello':
+                      rel = Path(*parts[1:])
+                  elif len(tops) == 1 and '/' in name:
+                      rel = Path(*parts[1:])
+                  else:
+                      rel = Path(*parts)
+                  if not str(rel) or str(rel) == '.':
+                      continue
+                  dest = target / rel
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(name))
+                  print('Estratto:', dest)
+          zpath.unlink()
+          Path('.github/workflows/estrai-eventi-duello-241214.yml').unlink()
+          PY
+      - name: Commit e push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Estrai eventi-duello in prototipi-audio'
+          git push
