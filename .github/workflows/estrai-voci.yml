@@ -1,0 +1,39 @@
+name: Estrai voci giapponesi
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  estrai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai voci.zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST="orvathia-personaggio-arena/prototipi-audio"
+          ZIP="$DEST/voci.zip"
+          test -f "$ZIP"
+          TMP="$(mktemp -d)"
+          unzip -o "$ZIP" -d "$TMP"
+          rm -rf "$TMP/__MACOSX"
+          find "$TMP" -name .DS_Store -delete
+          echo "Contenuto ZIP:"
+          find "$TMP" -type f | sort
+          mkdir -p "$DEST/voci-giapponesi"
+          shopt -s dotglob nullglob
+          entries=("$TMP"/*)
+          if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
+            cp -a "${entries[0]}/." "$DEST/voci-giapponesi/"
+          else
+            cp -a "$TMP/." "$DEST/voci-giapponesi/"
+          fi
+          rm "$ZIP"
+          rm -f .github/workflows/estrai-voci.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Estrai voci-giapponesi in prototipi-audio"
+          git push
