@@ -1,5 +1,5 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ORVATHIA — Voci Giapponesi v2.0 PROVA</title>
+<title>ORVATHIA — Voci Giapponesi v3.0 PROVA</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0e1a;color:#eee;font-family:system-ui;padding:16px;max-width:900px;margin:auto}
 h1{margin:0;color:#f5c86b}.ver{display:inline-block;background:#f5c86b;color:#111;font-weight:900;padding:6px 12px;border-radius:8px;font-size:20px;margin:10px 0}
@@ -16,8 +16,8 @@ button:active{background:#334}.row{display:grid;grid-template-columns:1fr 1fr 1f
 .note{opacity:.85;line-height:1.45}label{display:block;margin:12px 0;font-size:17px}
 </style></head><body>
 <h1>ORVATHIA — Voci Giapponesi</h1>
-<div class="ver">VERSIONE v2.0 — YUKI + REN + 8 VOCI NUOVE</div>
-<p class="note">Yuki e Ren ti sono piaciute e restano. Qui sotto 8 voci nuove diverse da provare (4 femminili, 4 maschili), più Yuki e Ren per confronto. Scegli una voce: nel gioco la scelta si fa a inizio partita e si cambia dalle impostazioni, e la voce si adatta a ogni personaggio. Qui la scelta resta salvata su questo telefono. Poi tocca una magia: la voce dice il nome in giapponese prima del lancio.</p>
+<div class="ver">VERSIONE v3.0 — YUKI + REN + HOSHI + PROFONDE/VILLAIN + MOSTRO/SPETTRO</div>
+<p class="note">Yuki, Ren e Hoshi restano (marcate ✓). Nuove: voci profonde e da villain femminili e maschili, più voci mostro e spettro. Scegli una voce: nel gioco la scelta si fa a inizio partita e si cambia dalle impostazioni, e la voce si adatta a ogni personaggio. Poi tocca una magia: la voce dice il nome in giapponese e finisce prima del lancio.</p>
 <label><input type="checkbox" id="fx" checked> Dopo la voce, fai sentire anche l'effetto della magia</label>
 <h2>1. Scegli la voce</h2>
 <div class="grid" id="voices"></div>
@@ -26,18 +26,23 @@ button:active{background:#334}.row{display:grid;grid-template-columns:1fr 1fr 1f
 <div id="log">PRONTA — scegli voce e magia</div>
 <script>
 'use strict';
-const VERSION='v2.0 PROVA';
+const VERSION='v3.0 PROVA';
 const VOICES=[
- {id:'f2',name:'❄️ Yuki ✓',desc:'Femminile — gentile, chiara (approvata)'},
- {id:'m1',name:'🌑 Ren ✓',desc:'Maschile — bassa, fredda (approvata)'},
- {id:'f4',name:'🌙 Tsuki',desc:'Femminile NUOVA — medio-alta, misteriosa'},
- {id:'f5',name:'🔥 Akane',desc:'Femminile NUOVA — brillante, decisa'},
- {id:'f6',name:'🍃 Midori',desc:'Femminile NUOVA — leggera, serena'},
- {id:'f7',name:'⭐ Hoshi',desc:'Femminile NUOVA — acuta, vivace, giocosa'},
- {id:'m4',name:'⚔️ Kaito',desc:'Maschile NUOVA — eroica, da annuncio di battaglia'},
- {id:'m5',name:'🐺 Gin',desc:'Maschile NUOVA — bassa, ruvida, graffiante'},
- {id:'m6',name:'🌊 Kai',desc:'Maschile NUOVA — medio-bassa, seria, determinata'},
- {id:'m7',name:'🎭 Yoru',desc:'Maschile NUOVA — calma, autorevole'},
+ {id:'f2',name:'❄️ Yuki ✓',desc:'Femminile — gentile, chiara (TENUTA)'},
+ {id:'m1',name:'🌑 Ren ✓',desc:'Maschile — bassa, fredda (TENUTA)'},
+ {id:'f7',name:'⭐ Hoshi ✓',desc:'Femminile — acuta, vivace, giocosa (TENUTA)'},
+ {id:'f8',name:'🌑 Kuroha',desc:'Femminile NUOVA — profonda, villain elegante'},
+ {id:'f9',name:'👑 Reika',desc:'Femminile NUOVA — regina oscura, lenta e grave'},
+ {id:'f10',name:'🥀 Shizuka',desc:'Femminile NUOVA — profonda, calma minacciosa'},
+ {id:'f11',name:'🕷️ Yami',desc:'Femminile NUOVA — villain, bassissima e tagliente'},
+ {id:'m8',name:'🐉 Ryujin',desc:'Maschile NUOVA — profonda, drago antico'},
+ {id:'m9',name:'💀 Dokuro',desc:'Maschile NUOVA — villain ruvida, graffiante'},
+ {id:'m10',name:'🌌 Kage',desc:'Maschile NUOVA — profonda, risonante, seria'},
+ {id:'m11',name:'🔥 Enma',desc:'Maschile NUOVA — villain infernale, bassissima'},
+ {id:'f12',name:'👻 Yurei',desc:'Spettro NUOVA — femminile tremante, eco lunga'},
+ {id:'f13',name:'🦇 Onryo',desc:'Mostro NUOVA — femminile deformata, inquietante'},
+ {id:'m12',name:'👹 Oni',desc:'Mostro NUOVA — maschile enorme, gutturale'},
+ {id:'m13',name:'🪦 Shinigami',desc:'Spettro NUOVA — maschile lenta, eco da tomba'},
 ];
 const SPELLS=[
  {id:'fuoco',it:'Palla di Fuoco',jp:'火球！',romaji:'Kakyū!',fx:'../palla-fuoco.mp3'},
