@@ -1,0 +1,30 @@
+name: Estrai voci giapponesi v2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  estrai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai voci2.zip
+        run: |
+          set -e
+          base=orvathia-personaggio-arena/prototipi-audio
+          rm -rf /tmp/voci2-estratte "$base/voci-giapponesi"
+          mkdir -p /tmp/voci2-estratte "$base/voci-giapponesi"
+          unzip -q "$base/voci2.zip" -d /tmp/voci2-estratte
+          if [ -d /tmp/voci2-estratte/voci-giapponesi ]; then
+            cp -a /tmp/voci2-estratte/voci-giapponesi/. "$base/voci-giapponesi/"
+          else
+            cp -a /tmp/voci2-estratte/. "$base/voci-giapponesi/"
+          fi
+          rm "$base/voci2.zip" .github/workflows/estrai-voci2.yml
+          find "$base/voci-giapponesi" -type f | sort
+      - name: Commit
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A
+          git commit -m "Estrai voci-giapponesi v2 in prototipi-audio"
+          git push
