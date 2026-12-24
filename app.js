@@ -1,4 +1,7 @@
-/* Muse World v5.66 (21 dicembre 2026): catena di intrattenimento minima —
+/* Muse World v5.67 (24 dicembre 2026): stato onesto della piazza in index.html
+   (attivo davvero / non ancora attivo / prossimo passo) ed etichette versione
+   chiarite: piazza v5.67, guida/regole MW_VERSION v5.64 invariate lato server.
+   v5.66 (21 dicembre 2026): catena di intrattenimento minima —
    sfide a carte aperte fino alla fascia successiva, rivincita proposta a chi
    perde, serie visibile, racconto al rientro da registro vero. Presenza
    onesta invariata: la partita parte solo con entrambi davvero in piazza.
@@ -2960,8 +2963,8 @@ function renderAnnouncements(rows) {
 function renderPublicStatus(st) {
   const el = $('#securityStatus'); if (!el) return;
   el.textContent = st && st.version
-    ? `🛡️ Stato sicurezza: client/guida ${MW_VERSION}, backend ${st.version}; annunci firmati, sessioni brevi, segnalazioni e nonce giochi attivi. Casa prototipo: serratura di cortesia dichiarata, non riservatezza server.`
-    : `🛡️ Stato sicurezza: client/guida ${MW_VERSION}; backend v5.64 non ancora verificato. Nessuna funzione inventata.`;
+    ? `🛡️ Stato sicurezza: guida/regole ${MW_VERSION}, backend ${st.version}; annunci firmati, sessioni brevi, segnalazioni e nonce giochi attivi. Casa prototipo: serratura di cortesia dichiarata, non riservatezza server.`
+    : `🛡️ Stato sicurezza: guida/regole ${MW_VERSION}; backend v5.64 non ancora verificato. Nessuna funzione inventata.`;
 }
 async function loadBackend() {
   try {
