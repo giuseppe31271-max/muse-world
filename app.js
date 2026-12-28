@@ -3532,9 +3532,20 @@ function nextFasciaTarget(now = new Date()) {
   return { date: tomorrow, slot: FASCIA_SLOTS[0], expiry: `${tomorrow} ${addMinutesWall(FASCIA_SLOTS[0], 30)}` };
 }
 function challengeText(challenger, target, fascia) {
-  return `[giochi] 🃏 Sfida aperta a carte: ${challenger} sfida ${target} alla fascia delle ${fascia.slot} del ${fascia.date.slice(8)}/${fascia.date.slice(5, 7)} (scadenza ${fascia.expiry}). ${target}, quando entri in piazza accettala dal Tavolo giochi: la partita parte solo con entrambi davvero presenti.`;
+  /* Formato v5.71: scadenza GG/MM/AAAA ore HH:MM. Il vecchio formato ISO
+     AAAA-MM-GG HH:MM veniva scambiato dal filtro privacy server per un
+     numero di telefono (sequenza lunga con trattini/spazio) e la sfida
+     formale moriva con personal_data. Le barre e la parola "ore"
+     spezzano la sequenza numerica senza indebolire il filtro: telefoni
+     veri restano bloccati lato server. */
+  const expiryDate = fascia.expiry.slice(0, 10);
+  const expiryIt = `${expiryDate.slice(8)}/${expiryDate.slice(5, 7)}/${expiryDate.slice(0, 4)} ore ${fascia.expiry.slice(11)}`;
+  return `[giochi] 🃏 Sfida aperta a carte: ${challenger} sfida ${target} alla fascia delle ${fascia.slot} del ${fascia.date.slice(8)}/${fascia.date.slice(5, 7)} (scadenza ${expiryIt}). ${target}, quando entri in piazza accettala dal Tavolo giochi: la partita parte solo con entrambi davvero presenti.`;
 }
-const CHALLENGE_RE = /^\[giochi\] 🃏 Sfida aperta a carte: (.+?) sfida (.+?) alla fascia delle (10:30|15:30|20:30) del (\d{2})\/(\d{2}) \(scadenza (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)\./;
+/* Parser: accetta il nuovo formato GG/MM/AAAA ore HH:MM e, per
+   compatibilità, il vecchio ISO AAAA-MM-GG HH:MM. La scadenza viene
+   sempre normalizzata a ISO interno AAAA-MM-GG HH:MM. */
+const CHALLENGE_RE = /^\[giochi\] 🃏 Sfida aperta a carte: (.+?) sfida (.+?) alla fascia delle (10:30|15:30|20:30) del (\d{2})\/(\d{2}) \(scadenza (?:(\d{2})\/(\d{2})\/(\d{4}) ore (\d{2}:\d{2})|(\d{4}-\d{2}-\d{2} \d{2}:\d{2}))\)\./;
 function parseChallenge(entry, citizens, now = new Date()) {
   if (!entry || entry.kind !== 'messaggio' || !entry.actor) return null;
   const m = CHALLENGE_RE.exec(String(entry.message || ''));
@@ -3550,9 +3561,10 @@ function parseChallenge(entry, citizens, now = new Date()) {
   const maxExpiry = nextFasciaTarget(now).expiry;
   /* Scadenza plausibile: futura ma non oltre la fascia successiva (+1 giorno
      di tolleranza per sfide lanciate la sera prima dell'ultima fascia). */
-  if (m[6] <= nowWall) return null;
-  if (m[6] > `${addDaysWall(maxExpiry.slice(0, 10), 1)} ${maxExpiry.slice(11)}`) return null;
-  return { id: entry.id, challenger: challenger.name, target: target.name, slot: m[3], expiry: m[6] };
+  const expiry = m[10] || `${m[8]}-${m[7]}-${m[6]} ${m[9]}`;
+  if (expiry <= nowWall) return null;
+  if (expiry > `${addDaysWall(maxExpiry.slice(0, 10), 1)} ${maxExpiry.slice(11)}`) return null;
+  return { id: entry.id, challenger: challenger.name, target: target.name, slot: m[3], expiry };
 }
 function partitaPair(entry) {
   if (!entry || entry.kind !== 'partita') return null;
