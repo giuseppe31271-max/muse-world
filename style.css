@@ -1395,3 +1395,40 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 .challenge-list li{margin:6px 0}
 .challenge-streak{font-weight:600}
 .challenge-none{opacity:.85}
+
+/* Anteprima grafica: vignetta cinematografica leggera, zero costo GPU 3D */
+#world3dCanvas::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(24,10,40,.28) 100%); }
+
+/* v5 anteprima grafica: top bar mobile non tronca (titolo+Esci riga 1,
+   orologio/meteo riga 2 intera) e vignetta con piu contrasto ai bordi. */
+#world3dCanvas::after {
+  background: radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(18,8,36,.36) 100%);
+}
+@media (max-width: 700px) {
+  .world3d-hud { flex-wrap: wrap; row-gap: .4rem; }
+  .world3d-hud strong { order: 1; max-width: none; }
+  .world3d-hud .btn-secondary { order: 2; margin-left: auto; }
+  .world3d-hud .world3d-clock {
+    order: 3; flex: 1 1 100%; min-width: 0;
+    white-space: normal; justify-content: center; text-align: center;
+    font-size: .74rem !important; line-height: 1.3;
+  }
+}
+
+/* v5.69 Concerto di Capodanno integrato */
+.capodanno-card{margin-top:16px;padding:16px;border:2px solid rgba(255,209,102,.75);border-radius:18px;background:linear-gradient(145deg,rgba(43,24,92,.88),rgba(18,24,74,.88));color:#fff;box-shadow:0 12px 34px rgba(20,10,60,.28)}
+.capodanno-card h3{margin:0 0 8px;font-size:1.25rem}
+.capodanno-card p{line-height:1.5}
+.capodanno-countdown{font-size:1.05rem;font-weight:750;color:#ffe29a}
+.capodanno-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.capodanno-actions button{border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:10px 14px;background:rgba(16,24,68,.9);color:#fff;font-weight:700;cursor:pointer}
+.capodanno-actions button[aria-pressed="true"]{background:rgba(118,72,190,.95)}
+.capodanno-actions button:disabled{opacity:.65;cursor:wait}
+.capodanno-warning{font-size:.9rem;opacity:.92}
+#capodannoCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:80;pointer-events:none;opacity:0;transition:opacity .35s;background:linear-gradient(rgba(3,5,26,.42),rgba(3,5,26,.16) 58%,rgba(3,5,26,0))}
+#capodannoCanvas.is-active{opacity:1}
+#capodannoOverlay{position:fixed;z-index:81;top:9vh;left:16px;right:16px;padding:14px 10px;border:1px solid rgba(255,226,154,.55);border-radius:22px;background:rgba(10,12,48,.72);backdrop-filter:blur(5px);text-align:center;pointer-events:none;color:#fff;text-shadow:0 0 24px rgba(120,160,255,.75),0 3px 18px #000}
+#capodannoOverlay strong{display:block;font-size:clamp(38px,11vw,88px);line-height:1.05;font-weight:850}
+#capodannoOverlay small{display:block;margin-top:.35em;font-size:clamp(14px,4vw,24px);font-weight:650}
+@media (prefers-reduced-motion:reduce){#capodannoCanvas{transition:none}}

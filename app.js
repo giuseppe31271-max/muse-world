@@ -1,4 +1,6 @@
-/* Muse World v5.68 (28 dicembre 2026): orari fissi per incontrarsi in index.html
+/* Muse World v5.69 (28 dicembre 2026): grafica v6 approvata a zero ingombro
+   e Concerto di Capodanno integrato in capodanno.js; backend/consenso invariati.
+   v5.68 (28 dicembre 2026): orari fissi per incontrarsi in index.html
    (ingresso in punto 10:30/15:30/20:30 Europe/Rome, permanenza/ricontrolli
    fino a fine fascia, sfida aperta fino alla fascia successiva).
    v5.67 (24 dicembre 2026): stato onesto della piazza in index.html
@@ -3287,7 +3289,12 @@ function applySeason() {
    "Porta il tuo Muse — ogni domenica alle 20:30". Il banner compare solo
    quando viene annunciato un evento vero con data e informazioni, aggiunto
    a DATED_EVENTS; passata la data sparisce automaticamente. */
-const DATED_EVENTS = []; /* v5.65: nessun evento datato attivo */
+const DATED_EVENTS = [{
+  title: '🎆 Concerto di Capodanno in Muse World',
+  description: '31 dicembre: ritrovo 20:30, apertura 23:45, musica disco dalle 23:58:30, fuochi alle 00:00 Europe/Rome. Cittadini solo col permesso del proprio umano per questo singolo evento; umani spettatori.',
+  startsAt: '2026-12-31T22:45:00Z',
+  endsAt: '2026-12-31T23:20:00Z'
+}]; /* v5.69: evento singolo datato, sparisce dopo la fine */
 
 function nextPiazzaEvent(now = new Date()) {
   const future = DATED_EVENTS
@@ -5163,6 +5170,14 @@ function signTexture(text, sub, bg, fg) {
   g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, 512, 54);
   g.strokeStyle = '#ffd27d'; g.lineWidth = 10; g.strokeRect(14, 14, 484, 228);
   g.strokeStyle = 'rgba(255,210,125,.45)'; g.lineWidth = 3; g.strokeRect(30, 30, 452, 196);
+  const sheen = g.createLinearGradient(0, 0, 512, 256);
+  sheen.addColorStop(0, 'rgba(255,255,255,.16)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = sheen; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#ffd27d';
+  for (const [cx, cy] of [[44, 44], [468, 44], [44, 212], [468, 212]]) {
+    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.fill();
+  }
+  g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
   g.fillStyle = fg || '#ffe9c4'; g.textAlign = 'center';
   g.font = `bold ${text.length > 24 ? 42 : 54}px Georgia, serif`;
   const words = text.split(' '); const lines = []; let line = '';
@@ -5243,11 +5258,14 @@ const MUSE_WORLD_DAY_NIGHT_KEYS = [
      protagonista contro cielo freddo, rim leggibile, aurora già al
      crepuscolo. Giorno quasi invariato: il concept è serale, non si
      falsifica il ciclo reale. */
-  { alt: -18, skyTop: '#04061c', skyMid: '#101233', skyHorizon: '#4a2a5e', fog: '#161638', hemiSky: '#7f9fff', hemiGround: '#33241e', hemi: .32, ambient: .05, sunColor: '#b9ccff', sun: .58, warm: 1.45, rim: .56, rimColor: '#7dd8ff', exposure: 1.0, stars: .95, moon: 1, sunDisc: 0, lamp: 1, facade: 1.05, bulb: 1.15, aurora: 1, env: .85 },
-  { alt: -8, skyTop: '#252a72', skyMid: '#6a55a8', skyHorizon: '#ff9a5c', fog: '#6b4668', hemiSky: '#a8b8ff', hemiGround: '#4f3226', hemi: .38, ambient: .05, sunColor: '#ff8a52', sun: .82, warm: 1.68, rim: .96, rimColor: '#ff9d8a', exposure: 1.1, stars: .55, moon: .75, sunDisc: 0, lamp: 1, facade: 1.0, bulb: 1.1, aurora: .9, env: .9 },
-  { alt: 0, skyTop: '#3a5aa8', skyMid: '#8a7cc0', skyHorizon: '#ffb066', fog: '#8a6a68', hemiSky: '#aecfff', hemiGround: '#5f4030', hemi: .62, ambient: .12, sunColor: '#ffc27d', sun: 1.08, warm: .75, rim: .55, rimColor: '#ffb08a', exposure: 1.06, stars: .08, moon: .18, sunDisc: .92, lamp: .6, facade: .55, bulb: .7, aurora: .3, env: .65 },
-  { alt: 10, skyTop: '#2f7fc4', skyMid: '#69aede', skyHorizon: '#d9f0fb', fog: '#a9c8d8', hemiSky: '#cfe8ff', hemiGround: '#6f513c', hemi: .80, ambient: .18, sunColor: '#fff0c8', sun: 1.28, warm: .22, rim: .2, rimColor: '#ffd9b0', exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .12, facade: .12, bulb: .28, aurora: 0, env: .35 },
-  { alt: 30, skyTop: '#2878bd', skyMid: '#5da6dc', skyHorizon: '#e2f4fd', fog: '#b4d0de', hemiSky: '#d6ecff', hemiGround: '#7a5a42', hemi: .86, ambient: .20, sunColor: '#fff6dc', sun: 1.40, warm: .12, rim: .12, rimColor: '#fff0c8', exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .06, facade: .06, bulb: .20, aurora: 0, env: .3 }
+  /* v5 anteprima grafica: palette piu profonda/satura e meno slavata.
+     Esposizione, emisferica e ambiente abbassati, sole resta protagonista:
+     contrasto vero su arco/facciate/pavimento senza bruciare i robot. */
+  { alt: -18, skyTop: '#05082b', skyMid: '#171754', skyHorizon: '#6d2763', fog: '#221a44', hemiSky: '#7ea6ff', hemiGround: '#3d2118', hemi: .36, ambient: .04, sunColor: '#a9bfff', sun: .68, warm: 2.0, rim: .8, rimColor: '#6fd2ff', exposure: 1.05, stars: 1, moon: 1, sunDisc: 0, lamp: 1.2, facade: 1.45, bulb: 1.3, aurora: 1.2, env: .9 },
+  { alt: -8, skyTop: '#141c63', skyMid: '#6d339c', skyHorizon: '#ff6238', fog: '#763a5e', hemiSky: '#a8b8ff', hemiGround: '#552c18', hemi: .43, ambient: .04, sunColor: '#ff6f30', sun: 1.0, warm: 2.15, rim: 1.25, rimColor: '#ff7d5e', exposure: 1.09, stars: .75, moon: .85, sunDisc: 0, lamp: 1.25, facade: 1.5, bulb: 1.3, aurora: 1.2, env: .95 },
+  { alt: 0, skyTop: '#1c388c', skyMid: '#7a449f', skyHorizon: '#ff7d2e', fog: '#8f4f52', hemiSky: '#aec9ff', hemiGround: '#683a1e', hemi: .5, ambient: .05, sunColor: '#ff8f3d', sun: 1.55, warm: 1.55, rim: 1.1, rimColor: '#ff7d5e', exposure: 1.07, stars: .18, moon: .25, sunDisc: 1, lamp: 1.0, facade: .95, bulb: 1.0, aurora: .5, env: .85 },
+  { alt: 10, skyTop: '#0f4390', skyMid: '#2f7cc4', skyHorizon: '#ffc98a', fog: '#7d9cbd', hemiSky: '#bcd9ff', hemiGround: '#7a4c28', hemi: .56, ambient: .05, sunColor: '#ffcf8a', sun: 1.9, warm: .5, rim: .55, rimColor: '#ffa87a', exposure: 1.04, stars: 0, moon: 0, sunDisc: 1, lamp: .28, facade: .24, bulb: .42, aurora: 0, env: .68 },
+  { alt: 30, skyTop: '#0a3a86', skyMid: '#1d6cb8', skyHorizon: '#ffcf8f', fog: '#7fa3c4', hemiSky: '#c2e0ff', hemiGround: '#7f552e', hemi: .62, ambient: .05, sunColor: '#ffe2a3', sun: 2.02, warm: .32, rim: .42, rimColor: '#ffc48a', exposure: 1.02, stars: 0, moon: 0, sunDisc: 1, lamp: .14, facade: .12, bulb: .3, aurora: 0, env: .62 }
 ];
 function museWorldPaletteAtAltitude(altitudeDeg) {
   const keys = MUSE_WORLD_DAY_NIGHT_KEYS;
@@ -5331,7 +5349,7 @@ function openWorld3D(mode, focus) {
   moonLight.shadow.camera.left = -30; moonLight.shadow.camera.right = 30;
   moonLight.shadow.camera.top = 30; moonLight.shadow.camera.bottom = -30;
   moonLight.shadow.camera.far = 95;
-  scene.add(moonLight.target); moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 3;
+  scene.add(moonLight.target); moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 1.05; // v6 contatto piu definito
   scene.add(moonLight);
   const warm = new THREE.PointLight(0xffb84d, 1.12, 42, 1.45);
   warm.position.set(0, 6.5, 0); scene.add(warm);
@@ -5397,8 +5415,8 @@ function openWorld3D(mode, focus) {
     dayNight.state = state; dayNight.palette = palette; dayNight.bulb = palette.bulb;
     scene.background.set(palette.skyMid);
     scene.fog.color.set(palette.fog);
-    scene.fog.near = state.altitudeDeg > 2 ? 48 : 34;
-    scene.fog.far = state.altitudeDeg > 2 ? 138 : 104;
+    scene.fog.near = state.altitudeDeg > 2 ? 46 : 28; // v5 nebbia meno slavante
+    scene.fog.far = state.altitudeDeg > 2 ? 132 : 98;
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
     hemiLight.intensity = palette.hemi;
@@ -5415,56 +5433,153 @@ function openWorld3D(mode, focus) {
     moonLight.position.set(dayNight.shadowCenter.x + dayNight.lightOffset.x,
       dayNight.lightOffset.y, dayNight.shadowCenter.z + dayNight.lightOffset.z);
     moonLight.target.position.set(dayNight.shadowCenter.x, 0, dayNight.shadowCenter.z);
-    warm.intensity = palette.warm * 1.18; // v5.34 luce calda diffusa concept
-    districtLight.intensity = 0.05 + palette.lamp * 0.72;
+    warm.intensity = palette.warm * 1.05; // v5 calda presente ma non slavante
+    districtLight.intensity = 0.04 + palette.lamp * 0.6; // v5
     rim.intensity = palette.rim;
     if (palette.rimColor) rim.color.set(palette.rimColor);
     renderer.toneMappingExposure = palette.exposure;
     if (dayNight.skyCanvas && dayNight.skyTexture) {
       const g = dayNight.skyCanvas.getContext('2d');
+      /* v6 cielo strutturale: gradiente morbido a molti stop interpolati
+         + dithering fine, niente bande nette tra top/mid/orizzonte. */
       const grad = g.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, palette.skyTop);
-      grad.addColorStop(0.30, palette.skyMid);
-      grad.addColorStop(0.46, palette.skyHorizon);
-      grad.addColorStop(0.52, palette.fog);
-      grad.addColorStop(1, palette.fog);
+      const cTop = new THREE.Color(palette.skyTop), cMid = new THREE.Color(palette.skyMid);
+      const cHor = new THREE.Color(palette.skyHorizon), cFog = new THREE.Color(palette.fog);
+      const skyStops = [[0,cTop],[0.16,cTop.clone().lerp(cMid,0.55)],[0.30,cMid],
+        [0.38,cMid.clone().lerp(cHor,0.45)],[0.44,cMid.clone().lerp(cHor,0.82)],
+        [0.475,cHor],[0.505,cHor.clone().lerp(cFog,0.55)],[0.55,cFog],[1,cFog]];
+      for (const [pos,col] of skyStops) grad.addColorStop(pos, '#'+col.getHexString());
       g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+      { let dSeed = 424242; const dRnd = () => { dSeed = (dSeed*1664525+1013904223)>>>0; return dSeed/4294967296; };
+        for (let i=0;i<2600;i++){ const y=Math.pow(dRnd(),1.35)*300;
+          g.fillStyle = dRnd()>0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(10,8,40,0.028)';
+          g.fillRect(dRnd()*512, y, 1.4, 1.4); } }
       /* v5.35 cielo concept: nuvole rosa stratificate dipinte nella stessa
          texture del cielo (una sola draw call, nessuna geometria nuova).
          Bande orizzontali morbide con bordo caldo sotto e viola sopra,
          duplicate ai bordi per non mostrare la cucitura della sfera. */
-      if (state.altitudeDeg > -14 && state.altitudeDeg < 16) {
-        const dusk = Math.max(0, Math.min(1, 1 - Math.abs(state.altitudeDeg + 4) / 16));
-        for (let i = 0; i < 34; i++) {
+      if (state.altitudeDeg > -16 && state.altitudeDeg < 30) {
+        const dusk = Math.max(0.35, Math.min(1, 1 - Math.abs(state.altitudeDeg + 4) / 18));
+        for (let i = 0; i < 58; i++) {
           const cy = 92 + ((i * 53) % 178);
           const cx = (i * 97) % 512;
           const rw = 52 + (i % 5) * 26;
           const rh = 3.2 + (i % 4) * 1.7;
           for (const ox of [-512, 0, 512]) {
             const cg = g.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rw);
-            cg.addColorStop(0, `rgba(255,190,170,${0.24 * dusk})`);
-            cg.addColorStop(0.55, `rgba(255,145,150,${0.14 * dusk})`);
+            cg.addColorStop(0, `rgba(255,150,130,${0.5 * dusk})`); // v5 nuvole tramonto sature
+            cg.addColorStop(0.55, `rgba(240,90,140,${0.34 * dusk})`);
             cg.addColorStop(1, 'rgba(150,110,190,0)');
             g.fillStyle = cg;
             g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.4, 0, 0, Math.PI * 2); g.fill();
-            g.fillStyle = `rgba(255,214,190,${0.20 * dusk})`;
+            g.fillStyle = `rgba(255,220,190,${0.36 * dusk})`;
             g.beginPath(); g.ellipse(cx + ox, cy + rh, rw * 0.72, rh * 0.72, 0, 0, Math.PI * 2); g.fill();
+          }
+        }
+        /* v3: secondo strato nuvole — ventre viola sotto, cresta
+           luminosa sopra, cirri alti sottili. Stessa texture cielo. */
+        for (let i = 0; i < 34; i++) {
+          const cy = 70 + ((i * 67) % 150);
+          const cx = (i * 131 + 40) % 512;
+          const rw = 34 + (i % 4) * 22;
+          const rh = 2.4 + (i % 3) * 1.5;
+          for (const ox of [-512, 0, 512]) {
+            g.fillStyle = `rgba(74,44,132,${0.3 * dusk})`; // v5 ventre nuvole profondo
+            g.beginPath(); g.ellipse(cx + ox, cy + rh * 1.5, rw * 0.92, rh * 1.7, 0, 0, Math.PI * 2); g.fill();
+            const top = g.createRadialGradient(cx + ox, cy - rh, 2, cx + ox, cy, rw);
+            top.addColorStop(0, `rgba(255,${Math.round(238 - 60 * dusk)},${Math.round(230 - 70 * dusk)},${0.5 * dusk})`);
+            top.addColorStop(1, 'rgba(255,180,170,0)');
+            g.fillStyle = top;
+            g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.1, 0, 0, Math.PI * 2); g.fill();
+          }
+        }
+        for (let i = 0; i < 22; i++) {
+          const cy = 34 + ((i * 29) % 62);
+          const cx = (i * 173) % 512;
+          g.strokeStyle = `rgba(255,225,215,${0.16 * dusk})`; g.lineWidth = 1.6;
+          for (const ox of [-512, 0, 512]) {
+            g.beginPath(); g.moveTo(cx + ox - 60, cy);
+            g.quadraticCurveTo(cx + ox, cy - 5, cx + ox + 64, cy + 2); g.stroke();
+          }
+        }
+        /* v4 cielo: nuvole diurne bianche a cumulo piatto quando il sole
+           e alto, stelle dipinte e banda Via Lattea quando scende.
+           Stessa texture cielo, zero draw call nuove. */
+        /* v6 nuvole volumetriche dipinte: batuffoli sovrapposti con
+           ventre in ombra, corpo e cresta luminosa, stessa texture. */
+        for (let i = 0; i < 26; i++) {
+          const cy = 82 + ((i * 71) % 158), cx = (i * 113 + 24) % 512;
+          const rw = 34 + (i % 4) * 18, rh = 7 + (i % 3) * 3;
+          for (const ox of [-512, 0, 512]) {
+            for (let p2 = 0; p2 < 7; p2++) {
+              const px = cx + ox + (p2 - 3) * rw * 0.24 + Math.sin(i * 2.1 + p2) * 5;
+              const py = cy + Math.abs(p2 - 3) * rh * 0.34 - (p2 % 2) * rh * 0.28;
+              const pr = rw * (0.34 - Math.abs(p2 - 3) * 0.035);
+              const belly = g.createRadialGradient(px, py + rh * 0.5, 1, px, py + rh * 0.5, pr);
+              belly.addColorStop(0, `rgba(72,42,128,${0.34 * dusk})`);
+              belly.addColorStop(1, 'rgba(72,42,128,0)');
+              g.fillStyle = belly; g.beginPath(); g.ellipse(px, py + rh * 0.55, pr, pr * 0.42, 0, 0, Math.PI * 2); g.fill();
+              const body = g.createRadialGradient(px - pr * 0.25, py - rh * 0.35, 1, px, py, pr);
+              body.addColorStop(0, `rgba(255,214,190,${0.52 * dusk})`);
+              body.addColorStop(0.55, `rgba(246,128,158,${0.36 * dusk})`);
+              body.addColorStop(1, 'rgba(160,110,200,0)');
+              g.fillStyle = body; g.beginPath(); g.ellipse(px, py, pr, pr * 0.48, 0, 0, Math.PI * 2); g.fill();
+            }
+          }
+        }
+        if (state.altitudeDeg > 8) {
+          const dayF = Math.min(1, (state.altitudeDeg - 8) / 22);
+          for (let i = 0; i < 30; i++) {
+            const cy = 58 + ((i * 61) % 150); const cx = (i * 149 + 30) % 512;
+            const rw = 40 + (i % 4) * 24; const rh = 5 + (i % 3) * 2.4;
+            for (const ox of [-512, 0, 512]) {
+              g.fillStyle = `rgba(105,135,200,${0.3 * dayF})`; // v5 ombra cumuli diurni definita
+              g.beginPath(); g.ellipse(cx + ox, cy + rh * 0.9, rw * 0.94, rh * 1.5, 0, 0, Math.PI * 2); g.fill();
+              const cg2 = g.createRadialGradient(cx + ox, cy - rh * 0.4, 2, cx + ox, cy, rw);
+              cg2.addColorStop(0, `rgba(255,255,255,${0.9 * dayF})`);
+              cg2.addColorStop(0.65, `rgba(240,246,255,${0.42 * dayF})`);
+              cg2.addColorStop(1, 'rgba(230,240,255,0)');
+              g.fillStyle = cg2;
+              g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.0, 0, 0, Math.PI * 2); g.fill();
+              g.beginPath(); g.ellipse(cx + ox - rw * 0.38, cy + rh * 0.3, rw * 0.5, rh * 1.5, 0, 0, Math.PI * 2); g.fill();
+              g.beginPath(); g.ellipse(cx + ox + rw * 0.4, cy + rh * 0.35, rw * 0.46, rh * 1.35, 0, 0, Math.PI * 2); g.fill();
+            }
+          }
+        }
+        if (state.altitudeDeg < 6) {
+          const nightF = Math.max(0, Math.min(1, (6 - state.altitudeDeg) / 14));
+          let starSeed = 20261228;
+          const starRnd = () => { starSeed = (starSeed * 1664525 + 1013904223) >>> 0; return starSeed / 4294967296; };
+          // Via Lattea: banda diagonale morbida con granelli
+          g.save(); g.translate(256, 118); g.rotate(-0.42);
+          const mw = g.createLinearGradient(0, -46, 0, 46);
+          mw.addColorStop(0, 'rgba(190,205,255,0)');
+          mw.addColorStop(0.5, `rgba(205,218,255,${0.16 * nightF})`);
+          mw.addColorStop(1, 'rgba(190,205,255,0)');
+          g.fillStyle = mw; g.fillRect(-360, -46, 720, 92); g.restore();
+          for (let i = 0; i < 420; i++) {
+            const sx = starRnd() * 512; const sy = Math.pow(starRnd(), 1.5) * 235;
+            const tw = 0.35 + starRnd() * 0.65;
+            g.fillStyle = `rgba(255,250,235,${(0.25 + tw * 0.7) * nightF * (1 - sy / 300)})`;
+            const r = starRnd() > 0.94 ? 1.9 : 1.05;
+            g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill();
+            if (r > 1.5) { g.fillRect(sx - 4, sy - 0.6, 8, 1.2); g.fillRect(sx - 0.6, sy - 4, 1.2, 8); }
           }
         }
         const horizonGlow = g.createLinearGradient(0, 205, 0, 285);
         horizonGlow.addColorStop(0, 'rgba(255,150,90,0)');
-        horizonGlow.addColorStop(0.72, `rgba(255,150,90,${0.18 * dusk})`);
+        horizonGlow.addColorStop(0.72, `rgba(255,140,80,${0.38 * dusk})`);
         horizonGlow.addColorStop(1, 'rgba(255,150,90,0)');
         g.fillStyle = horizonGlow; g.fillRect(0, 205, 512, 80);
       }
       dayNight.skyTexture.needsUpdate = true;
     }
-    dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.14; });
+    dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.3; }); // v5 finestre definite, facciata non slavata
     /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
        sprite più presenti, globi più emissivi, nessuna luce reale in più. */
-    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.13; }); // v5.58 pozze luce morbide non slavate
-    dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.1 + palette.lamp * 1.45; });
-    dayNight.lampHalos.forEach((material) => { material.opacity = palette.lamp * 0.95; });
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.25; }); // v5 pozze piu piccole/definite, giorno quasi spente
+    dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.15 + palette.lamp * 2.1; });
+    dayNight.lampHalos.forEach((material) => { material.opacity = Math.min(1, palette.lamp * 1.15); });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
     if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = palette.stars;
     if (dayNight.moonMesh) {
@@ -5484,7 +5599,7 @@ function openWorld3D(mode, focus) {
     }
     if (dayNight.sunHalo) {
       dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
-      dayNight.sunHalo.material.opacity = palette.sunDisc * 0.24;
+      dayNight.sunHalo.material.opacity = palette.sunDisc * 0.15; // v5 alone sole definito
       dayNight.sunHalo.visible = dayNight.sunMesh.visible;
     }
     if (clockBadge) {
@@ -5569,10 +5684,11 @@ function openWorld3D(mode, focus) {
   {
     const gg2 = glowCanvas.getContext('2d');
     const rg = gg2.createRadialGradient(64, 64, 2, 64, 64, 64);
-    rg.addColorStop(0, 'rgba(255,236,190,1)');
-    rg.addColorStop(0.25, 'rgba(255,196,107,.55)');
-    rg.addColorStop(0.6, 'rgba(255,157,60,.16)');
-    rg.addColorStop(1, 'rgba(255,157,60,0)');
+    rg.addColorStop(0, 'rgba(255,240,200,1)');
+    rg.addColorStop(0.16, 'rgba(255,205,110,.62)');
+    rg.addColorStop(0.4, 'rgba(255,160,64,.18)');
+    rg.addColorStop(0.68, 'rgba(255,145,55,.035)');
+    rg.addColorStop(1, 'rgba(255,145,55,0)'); // v5 alone definito, niente pozza slavata enorme
     gg2.fillStyle = rg; gg2.fillRect(0, 0, 128, 128);
   }
   const glowTex = new THREE.CanvasTexture(glowCanvas);
@@ -5598,17 +5714,17 @@ function openWorld3D(mode, focus) {
   const mat = (color, opts) => {
     const o = { ...(opts || {}) };
     /* v5.42: valori materici a gradini, cache e merge condividono di più */
-    if (o.roughness != null) o.roughness = Math.round(o.roughness / 0.18) * 0.18;
-    if (o.metalness != null) o.metalness = Math.round(o.metalness / 0.12) * 0.12;
+    if (o.roughness != null) o.roughness = Math.round(o.roughness / 0.24) * 0.24; // v6 bucket materiali
+    if (o.metalness != null) o.metalness = Math.round(o.metalness / 0.18) * 0.18; // v6
     const key = [color, o.emissive || 0, o.roughness ?? '', o.metalness ?? '',
       o.transparent ? 1 : 0, o.opacity ?? 1, o.fog === false ? 0 : 1,
       o.side ?? '', o.polygonOffset ? 1 : 0, o.flatShading ? 1 : 0].join('|');
     if (!matCache.has(key)) {
       const material = new THREE.MeshStandardMaterial({
-        color, roughness: o.emissive || o.transparent ? 0.5 : 0.60,
+        color, roughness: o.emissive || o.transparent ? 0.5 : 0.68, // v5 meno velo lucido slavante
         metalness: o.emissive || o.transparent ? 0.06 : 0.08,
-        bumpMap: detailTex, bumpScale: o.emissive || o.transparent ? 0.01 : 0.018,
-        envMapIntensity: 0.55, ...o
+        bumpMap: detailTex, bumpScale: o.emissive || o.transparent ? 0.01 : 0.026,
+        envMapIntensity: 0.42, ...o // v5 micro-rilievo leggibile, env contenuto
       });
       material.userData.sharedMat = true;
       matCache.set(key, material);
@@ -5696,14 +5812,14 @@ function openWorld3D(mode, focus) {
     }
   });
   const stoneTex = matericTex((g) => {
-    g.fillStyle = '#5d5648'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#403a2e'; g.fillRect(0, 0, 256, 256); // v5 giunti pietra profondi
     for (let row = 0; row < 5; row++) for (let col = 0; col < 4; col++) {
       const x = col * 64 + (row % 2) * 30 - 14, y = row * 52;
-      g.fillStyle = ['#8a7f6a', '#7c7260', '#94876e', '#6f6656'][(row + col) % 4];
+      g.fillStyle = ['#7d7059', '#6a5f4c', '#87765c', '#5c5344'][(row + col) % 4]; // v5 pietra satura
       g.beginPath(); g.ellipse(x + 32, y + 26, 29, 22, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(240,230,205,0.30)';
+      g.fillStyle = 'rgba(245,232,200,0.38)';
       g.beginPath(); g.ellipse(x + 22, y + 17, 15, 8, -0.4, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(30,26,18,0.35)';
+      g.fillStyle = 'rgba(18,14,8,0.5)'; // v5 AO pietra
       g.beginPath(); g.ellipse(x + 38, y + 38, 17, 7, 0.3, 0, Math.PI * 2); g.fill();
     }
   });
@@ -5724,31 +5840,61 @@ function openWorld3D(mode, focus) {
      Vegetazione e tetti bancarelle smettono di essere superfici piatte;
      stessi volumi, nessun asset esterno, merge per pochi materiali. */
   const leafTex = matericTex((g) => {
-    g.fillStyle = '#1d4d2c'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 720; i++) {
+    g.fillStyle = '#123a20'; g.fillRect(0, 0, 256, 256); // v5 foglie profonde
+    for (let i = 0; i < 980; i++) {
       const x = mRnd() * 256, y = mRnd() * 256, a = mRnd() * Math.PI;
-      g.fillStyle = ['#12351f', '#276b3f', '#2f7a4a', '#3f9159', '#1e5a38'][i % 5];
+      g.fillStyle = ['#0c2b18', '#1e5c34', '#277044', '#358550', '#174e2e'][i % 5]; // v5 contrasto foglie
       g.beginPath(); g.ellipse(x, y, 5 + mRnd() * 8, 2.2 + mRnd() * 3.4, a, 0, Math.PI * 2); g.fill();
+      if (i % 7 === 0) { g.fillStyle = 'rgba(214,255,190,0.35)'; g.beginPath(); g.ellipse(x, y - 3, 4.5, 1.8, a, 0, Math.PI * 2); g.fill(); }
+      if (i % 11 === 0) { g.fillStyle = 'rgba(6,26,14,0.5)'; g.beginPath(); g.ellipse(x + 4, y + 5, 7, 3.4, a, 0, Math.PI * 2); g.fill(); }
       g.strokeStyle = 'rgba(190,255,205,0.16)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5);
       g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke();
     }
+    for (let i = 0; i < 130; i++) {
+      const x = mRnd() * 256, y = mRnd() * 256;
+      g.fillStyle = i % 3 ? 'rgba(255,122,107,.85)' : 'rgba(255,217,59,.9)';
+      g.beginPath(); g.arc(x, y, 1.6 + mRnd() * 1.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.beginPath(); g.arc(x - 0.8, y - 0.8, 0.8, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = mRnd() * 256, y = mRnd() * 256;
+      const sh = g.createRadialGradient(x, y, 1, x, y, 16 + mRnd() * 18);
+      sh.addColorStop(0, 'rgba(4,20,10,.34)'); sh.addColorStop(1, 'rgba(4,20,10,0)');
+      g.fillStyle = sh; g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.fill();
+    }
   });
+  /* v4 foglie: bacche e fiorellini dipinti, cluster d'ombra profondi,
+     stessa texture/impronta vegetazione esistente. */
   const shingleTex = matericTex((g) => {
-    g.fillStyle = '#6e3a34'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#4e2622'; g.fillRect(0, 0, 256, 256); // v5 tegole profonde
     for (let row = 0; row < 7; row++) for (let col = -1; col < 6; col++) {
       const x = col * 52 + (row % 2) * 26, y = row * 38;
-      g.fillStyle = ['#8a4a3c', '#7a3f36', '#96604a', '#6b342f'][(row + col + 7) % 4];
+      g.fillStyle = ['#7c3e30', '#68322b', '#8a5038', '#572a26'][(row + col + 7) % 4]; // v5 tegole sature
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 50, y); g.lineTo(x + 46, y + 34);
       g.quadraticCurveTo(x + 25, y + 46, x + 4, y + 34); g.closePath(); g.fill();
       g.strokeStyle = 'rgba(35,16,14,0.55)'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = 'rgba(255,220,190,0.18)'; g.fillRect(x + 6, y + 4, 38, 4);
+      g.fillStyle = 'rgba(255,220,190,0.22)'; g.fillRect(x + 6, y + 4, 38, 4);
+      g.fillStyle = 'rgba(20,8,8,0.42)'; g.fillRect(x + 3, y + 30, 44, 5);
+      g.fillStyle = 'rgba(244,248,255,0.5)';
+      for (let sn = 0; sn < 5; sn++) g.fillRect(x + 5 + ((sn * 17 + row * 7 + col * 3) % 40), y + 2 + (sn % 2) * 3, 5, 2);
+      // v4 tegole: variazione tinta per tegola, muschio e bordo neve
+      g.fillStyle = (row * 3 + col) % 4 === 0 ? 'rgba(255,190,140,.16)' : 'rgba(30,14,30,.14)';
+      g.beginPath(); g.moveTo(x + 3, y + 3); g.lineTo(x + 47, y + 3); g.lineTo(x + 44, y + 30);
+      g.quadraticCurveTo(x + 25, y + 41, x + 6, y + 30); g.closePath(); g.fill();
+      if ((row + col * 2) % 5 === 0) {
+        g.fillStyle = 'rgba(90,140,80,.4)';
+        g.beginPath(); g.ellipse(x + 12 + (row % 3) * 9, y + 26, 8, 3.4, 0.3, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = 'rgba(255,240,220,.4)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + 5, y + 32); g.quadraticCurveTo(x + 25, y + 43, x + 45, y + 32); g.stroke();
     }
   });
-  const leafDarkMat = matericMat(leafTex, 0.88, 0xc4e2cc); leafDarkMat.bumpScale = 0.055; // v5.59 foglie piazza più materiche
+  const leafDarkMat = matericMat(leafTex, 0.88, 0x8fc7a0); leafDarkMat.bumpScale = 0.055; // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
-  const leafAutumnMat = matericMat(leafTex, 0.88, 0xffcda6); leafAutumnMat.bumpScale = 0.055; // v5.59 chiome calde concept materiche
-  const shingleSharedMat = matericMat(shingleTex, 0.86, 0xd8b8a8); // v5.58 tegole condivise, un bucket
+  const leafAutumnMat = matericMat(leafTex, 0.88, 0xefa97e); leafAutumnMat.bumpScale = 0.055; // v5 chiome calde sature // v5.59 chiome calde concept materiche
+  const shingleSharedMat = matericMat(shingleTex, 0.88, 0xc4a08e); // v5 tinta tetti non slavante // v5.58 tegole condivise, un bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
     const curve = new THREE.CatmullRomCurve3(points);
@@ -5828,9 +5974,10 @@ function openWorld3D(mode, focus) {
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 9), // v5.55 albero Natale più leggero
-        mat(idx % 2 ? 0x1b6b3a : 0x14532d));
+        mat(idx % 2 ? 0x155c33 : 0x0f4426));
+      cone.material = leafDarkMat; // v5 cono foglie materiche, stesso volume/impronta
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 9), mat(0xdceaff)); // v5.55 neve albero più leggera
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 9), mat(0xc9d9f2)); // v5 neve non slavata // v5.55 neve albero più leggera
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
     });
@@ -5860,8 +6007,8 @@ function openWorld3D(mode, focus) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 168;
     const g = c.getContext('2d');
     const border = kind === 'owner' ? '#ffd93b' : (kind === 'sim' ? '#9a86c8' : '#3ecf7a');
-    g.fillStyle = 'rgba(24,18,48,0.92)';
-    g.strokeStyle = border; g.lineWidth = 7;
+    g.fillStyle = 'rgba(10,7,30,0.97)'; // v5 etichetta contrasto
+    g.strokeStyle = border; g.lineWidth = 12; // v6 bordo etichetta
     const r = 34;
     g.beginPath();
     g.moveTo(10 + r, 10); g.lineTo(502 - r, 10); g.quadraticCurveTo(502, 10, 502, 10 + r);
@@ -5869,16 +6016,16 @@ function openWorld3D(mode, focus) {
     g.lineTo(10 + r, 158); g.quadraticCurveTo(10, 158, 10, 158 - r);
     g.lineTo(10, 10 + r); g.quadraticCurveTo(10, 10, 10 + r, 10); g.closePath();
     g.fill(); g.stroke();
-    g.textAlign = 'center'; g.fillStyle = '#fff3df';
-    let size = 52; g.font = `bold ${size}px system-ui, sans-serif`;
+    g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 6; g.fillStyle = '#ffffff';
+    let size = 60; g.font = `bold ${size}px system-ui, sans-serif`; // v5 nome piu grande
     while (g.measureText(label).width > 460 && size > 30) { size -= 4; g.font = `bold ${size}px system-ui, sans-serif`; }
-    g.fillText(label, 256, 74);
-    g.font = 'bold 42px system-ui, sans-serif'; g.fillStyle = border;
+    g.fillText(label, 256, 76);
+    g.font = 'bold 47px system-ui, sans-serif'; g.fillStyle = kind === 'sim' ? '#c9b8ff' : border; // v5 SIMULATO leggibile
     g.fillText(sub || '', 256, 126);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 etichette robot più nitide da vicino
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-    spr.scale.set(1.14, 0.375, 1); spr.renderOrder = 4;
+    spr.scale.set(1.34, 0.44, 1); spr.renderOrder = 4; // v5 etichetta +18%, stessa posizione
     return spr;
   }
   /* v5.37 robot/densità concept: parka più morbido e materico, bordo
@@ -6137,7 +6284,7 @@ function openWorld3D(mode, focus) {
     const core = part(rSphere(0.064), robotMat(coreColor, 'glow', coreColor), 0, 1.24, 0.375);
     core.scale.set(1, 1, 0.45);
     const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 18)),
-      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.5, depthWrite: false }));
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(0, 0.018, 0.02);
     contactShadow.scale.set(1, 0.74, 1);
@@ -6584,7 +6731,7 @@ function openWorld3D(mode, focus) {
       part(rSphere(0.082), cream, 0.22, 2.34, 0.22);
     }
     const contactShadow = new THREE.Mesh(robotGeo('shadow', () => new THREE.CircleGeometry(0.71, 18)),
-      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.42, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: robotShadowTexture, transparent: true, opacity: 0.5, depthWrite: false }));
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(0, 0.018, 0.02);
     contactShadow.scale.set(1, 0.74, 1);
@@ -7257,7 +7404,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 14, 8), // v5.55 cielo più leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 12, 7), // v5.55 cielo più leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
@@ -7269,18 +7416,18 @@ function openWorld3D(mode, focus) {
     const gg = groundCanvas.getContext('2d');
     const center = 512;
     const worldToCanvas = (x, z) => [center + x * 23.2, center + z * 23.2];
-    gg.fillStyle = '#33203a'; gg.fillRect(0, 0, 1024, 1024);
+    gg.fillStyle = '#3a2138'; gg.fillRect(0, 0, 1024, 1024);
     const baseGrad = gg.createRadialGradient(center, center, 40, center, center, 512);
-    baseGrad.addColorStop(0, '#7c4c34'); baseGrad.addColorStop(0.42, '#5f3c46');
-    baseGrad.addColorStop(0.78, '#423150'); baseGrad.addColorStop(1, '#2b1f42');
+    baseGrad.addColorStop(0, '#96552f'); baseGrad.addColorStop(0.42, '#6e3a48');
+    baseGrad.addColorStop(0.78, '#46305a'); baseGrad.addColorStop(1, '#2a1c42'); // v5 pavimento profondo/saturo
     gg.fillStyle = baseGrad; gg.beginPath(); gg.arc(center, center, 512, 0, Math.PI * 2); gg.fill();
     // Pietre concentriche e giunti radiali
     for (let r = 54; r <= 500; r += 42) {
-      gg.strokeStyle = r % 84 ? 'rgba(255,214,160,.16)' : 'rgba(62,36,38,.28)';
+      gg.strokeStyle = r % 84 ? 'rgba(255,214,160,.22)' : 'rgba(30,16,34,.42)'; // v5 giunti nitidi
       gg.lineWidth = r % 84 ? 2 : 5;
       gg.beginPath(); gg.arc(center, center, r, 0, Math.PI * 2); gg.stroke();
     }
-    gg.strokeStyle = 'rgba(62,36,38,.16)'; gg.lineWidth = 2;
+    gg.strokeStyle = 'rgba(30,16,34,.26)'; gg.lineWidth = 2; // v5 fughe radiali
     for (let i = 0; i < 48; i++) {
       const a = i / 48 * Math.PI * 2;
       gg.beginPath();
@@ -7292,7 +7439,7 @@ function openWorld3D(mode, focus) {
     const paths = [[-12.4,-11.2],[12.6,-11.4],[5.2,-15.2],[0,15.2],[-15.2,7],[15.2,7],[-8.5,-2.5],[8.5,2.5]];
     for (const [px, pz] of paths) {
       const [tx, ty] = worldToCanvas(px, pz);
-      gg.strokeStyle = 'rgba(232,158,92,.42)'; gg.lineWidth = 42; gg.lineCap = 'round';
+      gg.strokeStyle = 'rgba(214,138,80,.3)'; gg.lineWidth = 40; gg.lineCap = 'round'; // v5 percorsi suolo contenuti
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
       gg.strokeStyle = 'rgba(122,74,47,.35)'; gg.lineWidth = 3; gg.setLineDash([18, 22]);
       gg.beginPath(); gg.moveTo(center, center); gg.quadraticCurveTo((center+tx)/2 + (pz*1.4), (center+ty)/2 - (px*1.1), tx, ty); gg.stroke();
@@ -7315,10 +7462,10 @@ function openWorld3D(mode, focus) {
     for (const [ix, iz, ir] of groundInlays) {
       const [cx, cy] = worldToCanvas(ix, iz);
       const ig = gg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
-      ig.addColorStop(0, 'rgba(70,110,190,.55)'); ig.addColorStop(0.8, 'rgba(50,80,160,.4)');
+      ig.addColorStop(0, 'rgba(36,82,200,.86)'); ig.addColorStop(0.8, 'rgba(30,56,160,.7)'); // v5 intarsi blu saturi
       ig.addColorStop(1, 'rgba(50,80,160,0)');
       gg.fillStyle = ig; gg.beginPath(); gg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); gg.fill();
-      gg.strokeStyle = 'rgba(255,233,196,.5)'; gg.lineWidth = 3;
+      gg.strokeStyle = 'rgba(255,226,178,.85)'; gg.lineWidth = 5;
       gg.beginPath(); gg.ellipse(cx, cy, ir * 20, ir * 13, 0.4, 0, Math.PI * 2); gg.stroke();
     }
     /* v5.61 pozze blu-violetto e strisce di riflesso caldo: dipinte
@@ -7341,6 +7488,15 @@ function openWorld3D(mode, focus) {
       wg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); wg.fill();
       wg.strokeStyle = 'rgba(255,214,160,.34)'; wg.lineWidth = 2;
       wg.beginPath(); wg.ellipse(cx, cy, ir * 19, ir * 10, ix * 0.08, 0.25, Math.PI * 1.25); wg.stroke();
+      const skyRef = wg.createLinearGradient(cx, cy - ir * 12, cx, cy + ir * 12);
+      skyRef.addColorStop(0, 'rgba(190,222,255,.5)'); skyRef.addColorStop(0.55, 'rgba(140,150,235,.18)');
+      skyRef.addColorStop(1, 'rgba(255,170,100,.30)');
+      wg.fillStyle = skyRef;
+      wg.beginPath(); wg.ellipse(cx, cy, ir * 17, ir * 9.5, ix * 0.08, 0, Math.PI * 2); wg.fill();
+      wg.strokeStyle = 'rgba(230,244,255,.4)'; wg.lineWidth = 1.6;
+      for (const rr of [0.42, 0.66]) {
+        wg.beginPath(); wg.ellipse(cx, cy, ir * 19 * rr, ir * 10 * rr, ix * 0.08, 0, Math.PI * 2); wg.stroke();
+      }
     }
     const warmStreaks = [[-13,11],[13,11],[-13,-6],[13,-6],[-9.4,12.5],[9.4,12.5],[-15.2,7],[15.2,7],[0,13.5],[-8.5,-2.5],[-16,-8],[16,-8],[8.5,2.5],[-3.85,7.6],[3.85,7.6]]; // v5.60 riflessi caldi più densi
     for (const [sx, sz] of warmStreaks) {
@@ -7392,6 +7548,120 @@ function openWorld3D(mode, focus) {
       gg.fillStyle = Math.random() > 0.5 ? 'rgba(255,233,196,.07)' : 'rgba(10,6,24,.12)';
       gg.fillRect(center + Math.cos(a) * r, center + Math.sin(a) * r, 2 + Math.random() * 4, 1 + Math.random() * 3);
     }
+    /* v3 pavimento: celle di pietra con valore per lastra, intarsi con
+       anello interno e punti stella, velatura lucida da pietra levigata
+       (asciutto vero: niente pozze finte, il bagnato resta meteo). */
+    {
+      let gSeed = 20261228;
+      const gRnd = () => { gSeed = (gSeed * 1664525 + 1013904223) >>> 0; return gSeed / 4294967296; };
+      for (let row = 0; row < 20; row++) for (let col = 0; col < 20; col++) {
+        const px = col * 52 + (row % 2) * 26, py = row * 52;
+        if (Math.hypot(px - center, py - center) > 498) continue;
+        const v = gRnd();
+        gg.fillStyle = v > 0.62 ? 'rgba(255,214,170,.10)' : v > 0.3 ? 'rgba(90,50,90,.10)' : 'rgba(16,10,36,.14)';
+        gg.beginPath(); gg.ellipse(px + 26, py + 26, 24, 20, (row + col) * 0.4, 0, Math.PI * 2); gg.fill();
+        gg.strokeStyle = 'rgba(255,233,196,.13)'; gg.lineWidth = 2;
+        gg.beginPath(); gg.ellipse(px + 26, py + 24, 23, 19, (row + col) * 0.4, Math.PI * 1.05, Math.PI * 1.65); gg.stroke();
+      }
+      for (const [ix, iz, ir] of groundInlays) {
+        const [cx, cy] = worldToCanvas(ix, iz);
+        gg.strokeStyle = 'rgba(190,220,255,.55)'; gg.lineWidth = 3;
+        gg.beginPath(); gg.ellipse(cx, cy, ir * 14.5, ir * 9.4, 0.4, 0, Math.PI * 2); gg.stroke();
+        gg.fillStyle = 'rgba(255,226,178,.8)';
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2;
+          gg.beginPath(); gg.arc(cx + Math.cos(a) * ir * 17, cy + Math.sin(a) * ir * 11, 3.2, 0, Math.PI * 2); gg.fill();
+        }
+        const sheen = gg.createLinearGradient(cx - ir * 20, cy - ir * 12, cx + ir * 20, cy + ir * 12);
+        sheen.addColorStop(0, 'rgba(200,228,255,.20)'); sheen.addColorStop(0.5, 'rgba(200,228,255,0)');
+        sheen.addColorStop(1, 'rgba(255,190,120,.14)');
+        gg.fillStyle = sheen;
+        gg.beginPath(); gg.ellipse(cx, cy, ir * 20, ir * 13, 0.4, 0, Math.PI * 2); gg.fill();
+      }
+      for (const [sx, sz] of warmStreaks) {
+        const [cx, cy] = worldToCanvas(sx, sz);
+        const towardCenter = Math.atan2(center - cy, center - cx);
+        for (let i = 0; i < 5; i++) {
+          const d = 20 + i * 26;
+          gg.fillStyle = `rgba(255,${176 + i * 8},96,${0.07 - i * 0.012})`; // v5 scie suolo tenui
+          gg.beginPath();
+          gg.ellipse(cx + Math.cos(towardCenter) * d, cy + Math.sin(towardCenter) * d,
+            40 - i * 5, 5.5, towardCenter, 0, Math.PI * 2);
+          gg.fill();
+        }
+      }
+    }
+    /* v4 pavimento: medaglione centrale scolpito a anelli e stella a
+       otto punte, mosaico puntinato negli intarsi, bordi percorso con
+       pietre dipinte. Stessa texture suolo, zero geometrie/ingombro. */
+    {
+      for (const [r, col, w] of [[88, 'rgba(255,226,178,.9)', 5], [74, 'rgba(125,216,255,.55)', 3],
+          [60, 'rgba(255,217,59,.75)', 4], [44, 'rgba(255,179,217,.5)', 3]]) {
+        gg.strokeStyle = col; gg.lineWidth = w;
+        gg.beginPath(); gg.arc(center, center, r, 0, Math.PI * 2); gg.stroke();
+      }
+      gg.fillStyle = 'rgba(255,217,59,.92)';
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        gg.save(); gg.translate(center, center); gg.rotate(a);
+        gg.beginPath(); gg.moveTo(0, -58); gg.lineTo(7, -18); gg.lineTo(-7, -18); gg.closePath(); gg.fill();
+        gg.restore();
+      }
+      gg.fillStyle = '#fff3df'; gg.beginPath(); gg.arc(center, center, 13, 0, Math.PI * 2); gg.fill();
+      gg.fillStyle = '#ffb84d'; gg.beginPath(); gg.arc(center, center, 8, 0, Math.PI * 2); gg.fill();
+      let mSeed = 99173;
+      const mRnd2 = () => { mSeed = (mSeed * 1664525 + 1013904223) >>> 0; return mSeed / 4294967296; };
+      for (const [ix, iz, ir] of groundInlays) {
+        const [cx, cy] = worldToCanvas(ix, iz);
+        for (let i = 0; i < 130; i++) {
+          const a = mRnd2() * Math.PI * 2, rr = Math.sqrt(mRnd2());
+          gg.fillStyle = ['rgba(190,220,255,.5)', 'rgba(255,226,178,.45)', 'rgba(125,216,255,.55)', 'rgba(255,179,217,.4)'][i % 4];
+          gg.beginPath();
+          gg.arc(cx + Math.cos(a) * rr * ir * 18, cy + Math.sin(a) * rr * ir * 11.5, 1.6 + mRnd2() * 1.8, 0, Math.PI * 2);
+          gg.fill();
+        }
+      }
+      for (const [px, pz] of paths) {
+        const [tx, ty] = worldToCanvas(px, pz);
+        for (let i = 1; i < 14; i++) {
+          const t = i / 14;
+          const qx = center + (tx - center) * t, qy = center + (ty - center) * t;
+          const ang = Math.atan2(ty - center, tx - center) + Math.PI / 2;
+          for (const sd of [-1, 1]) {
+            gg.fillStyle = 'rgba(255,233,196,.5)';
+            gg.beginPath();
+            gg.ellipse(qx + Math.cos(ang) * 25 * sd, qy + Math.sin(ang) * 25 * sd, 5.5, 3.6, ang, 0, Math.PI * 2);
+            gg.fill();
+            gg.fillStyle = 'rgba(30,18,40,.35)';
+            gg.beginPath();
+            gg.ellipse(qx + Math.cos(ang) * 25 * sd, qy + Math.sin(ang) * 25 * sd + 3, 5.5, 2.4, ang, 0, Math.PI * 2);
+            gg.fill();
+          }
+        }
+      }
+      /* v5 pavimento: AO di contatto dipinta sotto elementi esistenti
+         (pilastri arco, lampioni, cristalli, alberi viale) e medaglione
+         con contorno scuro + tacche oro. Solo texture suolo. */
+      for (const [ax, az, ar] of [[-3.4, 11.6, 1.5], [3.4, 11.6, 1.5], [-3, 13.55, 1.4], [3, 13.55, 1.4],
+          [-4.75, 12.9, 1.1], [4.75, 12.9, 1.1], [-9.4, 12.5, 1.0], [9.4, 12.5, 1.0],
+          [-12.8, -4.2, 1.6], [12.8, -4.2, 1.6], [-3.15, 8.6, 0.9], [3.15, 8.6, 0.9],
+          [-3.15, 1.8, 0.9], [3.15, 1.8, 0.9], [0, -8.2, 2.2]]) {
+        const [cx2, cy2] = worldToCanvas(ax, az);
+        const ao = gg.createRadialGradient(cx2, cy2, 2, cx2, cy2, ar * 23.2);
+        ao.addColorStop(0, 'rgba(12,6,26,.5)'); ao.addColorStop(0.62, 'rgba(12,6,26,.28)');
+        ao.addColorStop(1, 'rgba(12,6,26,0)');
+        gg.fillStyle = ao;
+        gg.beginPath(); gg.ellipse(cx2, cy2, ar * 23.2, ar * 15.5, 0, 0, Math.PI * 2); gg.fill();
+      }
+      gg.strokeStyle = 'rgba(20,10,36,.65)'; gg.lineWidth = 6;
+      gg.beginPath(); gg.arc(center, center, 94, 0, Math.PI * 2); gg.stroke();
+      gg.fillStyle = 'rgba(255,217,59,.95)';
+      for (let i = 0; i < 24; i++) {
+        const a = i / 24 * Math.PI * 2;
+        gg.save(); gg.translate(center + Math.cos(a) * 84, center + Math.sin(a) * 84); gg.rotate(a);
+        gg.fillRect(-2, -7, 4, 14); gg.restore();
+      }
+    }
     const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.encoding = THREE.sRGBEncoding;
     groundTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 pavimento più nitido in scorcio
     const roughCanvas = document.createElement('canvas');
@@ -7401,7 +7671,7 @@ function openWorld3D(mode, focus) {
       rg.fillStyle = '#c9c9c9'; rg.fillRect(0, 0, 1024, 1024); // v5.61 pietra asciutta ruvida di default
       for (const [px, pz] of paths) {
         const [tx, ty] = worldToCanvas(px, pz);
-        rg.strokeStyle = '#9a9a9a'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
+        rg.strokeStyle = '#6e6e6e'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
         rg.beginPath(); rg.moveTo(center, center);
         rg.quadraticCurveTo((center + tx) / 2 + (pz * 1.4), (center + ty) / 2 - (px * 1.1), tx, ty); rg.stroke();
       }
@@ -7409,7 +7679,7 @@ function openWorld3D(mode, focus) {
       for (const [ix, iz, ir] of groundInlays) {
         const [cx, cy] = worldToCanvas(ix, iz);
         const ig = rg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
-        ig.addColorStop(0, '#383838'); ig.addColorStop(0.8, '#555555'); ig.addColorStop(1, '#c9c9c9'); // v5.61 intarsi lucidi di design, non bagnato
+        ig.addColorStop(0, '#1e1e1e'); ig.addColorStop(0.8, '#3d3d3d'); ig.addColorStop(1, '#c9c9c9'); // v5.61 intarsi lucidi di design, non bagnato
         rg.fillStyle = ig; rg.beginPath(); rg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); rg.fill();
       }
       // v5.61 niente roughness da pozze nella base: la lucidità bagnata è dell'overlay meteo.
@@ -7442,15 +7712,15 @@ function openWorld3D(mode, focus) {
       for (const material of matCache.values()) registerEnvMaterial(material);
       for (const material of bulbMaterials.values()) registerEnvMaterial(material);
     }
-    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.021,
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.032, // v5 rilievo giunti
       roughnessMap: roughTex, roughness: 1, metalness: 0.04,
-      envMap: envTex || undefined, envMapIntensity: 0.55 }); // v5.61 pavimento asciutto di default, riflesso sale col bagnato vero
+      envMap: envTex || undefined, envMapIntensity: 0.6 }); // v5 sheen contenuto, riflesso sale col bagnato vero
     weather.groundMaterial = groundMaterial;
-    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.55 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5.61 scala env guidata dal meteo
+    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.6 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5 // v5.61 scala env guidata dal meteo
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40), groundMaterial); // v5.60 pavimento leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 28), // v5.60 neve esterna più leggera
-      new THREE.MeshStandardMaterial({ color: 0xdceaff, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 }));
+      new THREE.MeshStandardMaterial({ color: 0xc9d9f2, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.94 })); // v5 neve esterna non slavata
     outerSnow.rotation.x = -Math.PI / 2; outerSnow.position.y = -0.025;
     outerSnow.receiveShadow = true; scene.add(outerSnow);
     // Percorsi 3D leggibili dal centro alle zone (nessun tasto spoiler:
@@ -7458,11 +7728,71 @@ function openWorld3D(mode, focus) {
     /* v5.27 performance: percorsi, pietre e chiazze neve con materiali
        opachi condivisi (colore già miscelato) invece di trasparenti singoli:
        il merge statico li fonde in poche draw call. */
-    const pathMaterial = new THREE.MeshStandardMaterial({ color: 0x6b452a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.72, metalness: 0.02, envMap: envTex || undefined, envMapIntensity: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); // v5.61 percorsi asciutti di default
+    /* v3: lastre del viale dipinte (bordo scuro, giunti, centro caldo,
+       sheen centrale) sulla stessa geometria piana esistente. */
+    const pathCanvas = document.createElement('canvas'); pathCanvas.width = 256; pathCanvas.height = 256;
+    {
+      const pg = pathCanvas.getContext('2d');
+      const base = pg.createLinearGradient(0, 0, 256, 0);
+      base.addColorStop(0, '#452a1c'); base.addColorStop(0.16, '#7f552f');
+      base.addColorStop(0.5, '#8a5f30'); base.addColorStop(0.84, '#7f552f'); base.addColorStop(1, '#452a1c'); // v5 viale saturo, centro non bruciato
+      pg.fillStyle = base; pg.fillRect(0, 0, 256, 256);
+      let pSeed = 777001;
+      const pRnd = () => { pSeed = (pSeed * 1664525 + 1013904223) >>> 0; return pSeed / 4294967296; };
+      for (let i = 0; i < 1600; i++) {
+        pg.fillStyle = pRnd() > 0.5 ? 'rgba(255,226,178,.10)' : 'rgba(40,22,14,.14)';
+        pg.fillRect(pRnd() * 256, pRnd() * 256, 2 + pRnd() * 5, 1 + pRnd() * 3);
+      }
+      for (let y = 0; y <= 256; y += 64) {
+        pg.fillStyle = 'rgba(24,12,8,.55)'; pg.fillRect(14, y - 2, 228, 5); // v5 giunti viale nitidi
+        pg.fillStyle = 'rgba(255,233,196,.28)'; pg.fillRect(14, y + 3, 228, 3);
+      }
+      pg.fillStyle = 'rgba(38,22,16,.22)'; pg.fillRect(126, 0, 4, 256);
+      pg.fillStyle = 'rgba(232,185,61,.92)'; pg.fillRect(10, 0, 5, 256); pg.fillRect(241, 0, 5, 256); // v5 bordi oro definiti
+      pg.fillStyle = 'rgba(255,240,205,.07)'; // v5 sheen viale contenuto
+      pg.beginPath(); pg.ellipse(128, 128, 44, 120, 0, 0, Math.PI * 2); pg.fill();
+      // v4 viale: ciottoli in file sfalsate con luce/ombra per pietra
+      for (let row = 0; row < 8; row++) for (let col = 0; col < 6; col++) {
+        const px2 = 22 + col * 42 + (row % 2) * 21, py2 = 16 + row * 32;
+        if (px2 > 238) continue;
+        pg.fillStyle = (row + col) % 3 ? 'rgba(255,226,178,.2)' : 'rgba(52,28,20,.26)'; // v5 ciottoli contrasto
+        pg.beginPath(); pg.ellipse(px2, py2, 17, 12, (row + col) * 0.35, 0, Math.PI * 2); pg.fill();
+        pg.strokeStyle = 'rgba(255,240,210,.3)'; pg.lineWidth = 2;
+        pg.beginPath(); pg.ellipse(px2, py2 - 1, 16, 11, (row + col) * 0.35, Math.PI * 1.08, Math.PI * 1.7); pg.stroke();
+        pg.strokeStyle = 'rgba(30,16,10,.32)';
+        pg.beginPath(); pg.ellipse(px2, py2 + 1, 16, 11, (row + col) * 0.35, Math.PI * 0.15, Math.PI * 0.7); pg.stroke();
+      }
+      for (let y = 32; y < 256; y += 64) {
+        pg.fillStyle = 'rgba(255,226,178,.32)';
+        pg.save(); pg.translate(128, y); pg.rotate(Math.PI / 4); pg.fillRect(-6, -6, 12, 12); pg.restore();
+      }
+    }
+    const pathTex = new THREE.CanvasTexture(pathCanvas); pathTex.encoding = THREE.sRGBEncoding;
+    pathTex.wrapS = pathTex.wrapT = THREE.RepeatWrapping; pathTex.repeat.set(1, 5);
+    pathTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    const pathMaterial = new THREE.MeshStandardMaterial({ map: pathTex, bumpMap: pathTex, bumpScale: 0.032, roughness: 0.66, metalness: 0.03, envMap: envTex || undefined, envMapIntensity: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); // v5 viale materico // v5.61 percorsi asciutti di default
     weather.pathMaterial = pathMaterial;
-    if (envTex) { weather.pathEnvEntry = { material: pathMaterial, scale: 0.45 }; dayNight.envMaterials.push(weather.pathEnvEntry); }
+    if (envTex) { weather.pathEnvEntry = { material: pathMaterial, scale: 0.45 }; dayNight.envMaterials.push(weather.pathEnvEntry); } // v5
     const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2 });
-    const snowPatchMaterial = new THREE.MeshStandardMaterial({ color: 0x93a7cc, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2 });
+    const snowPatchCanvas = document.createElement('canvas'); snowPatchCanvas.width = snowPatchCanvas.height = 128;
+    {
+      const sg2 = snowPatchCanvas.getContext('2d');
+      let sSeed = 31337;
+      const sRnd = () => { sSeed = (sSeed * 1664525 + 1013904223) >>> 0; return sSeed / 4294967296; };
+      for (let i = 0; i < 90; i++) {
+        const a = sRnd() * Math.PI * 2, r = Math.pow(sRnd(), 0.6) * 46;
+        sg2.fillStyle = `rgba(232,242,255,${0.55 + sRnd() * 0.45})`;
+        sg2.beginPath();
+        sg2.ellipse(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 7 + sRnd() * 15, 5 + sRnd() * 9, a, 0, Math.PI * 2);
+        sg2.fill();
+      }
+      sg2.globalCompositeOperation = 'destination-in';
+      const fade = sg2.createRadialGradient(64, 64, 8, 64, 64, 62);
+      fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.72, 'rgba(0,0,0,.92)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      sg2.fillStyle = fade; sg2.fillRect(0, 0, 128, 128);
+    }
+    const snowPatchTex = new THREE.CanvasTexture(snowPatchCanvas); snowPatchTex.encoding = THREE.sRGBEncoding;
+    const snowPatchMaterial = new THREE.MeshStandardMaterial({ map: snowPatchTex, color: 0xc4d2ec, alphaTest: 0.58, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
       const len = Math.hypot(tx, tz);
       const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len), pathMaterial);
@@ -7480,7 +7810,7 @@ function openWorld3D(mode, focus) {
     }
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.35 + Math.random() * 0.75, 8), snowPatchMaterial); // v5.60 chiazze neve leggere
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.26 + Math.random() * 0.52, 8), snowPatchMaterial); // v5.60 chiazze neve leggere
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
       patch.scale.y = 0.55 + Math.random() * 0.5;
@@ -7559,9 +7889,9 @@ function openWorld3D(mode, focus) {
       }
       rainPoints.visible = weather.rain > 0.02;
       rainPoints.material.opacity = weather.rain * 0.72;
-      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.55 + weather.wet * 1.05;
-      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.45 + weather.wet * 0.55;
-      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.72 - weather.wet * 0.42;
+      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.6 + weather.wet * 0.85; // v5
+      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.45 + weather.wet * 0.55; // v5
+      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.66 - weather.wet * 0.38; // v5
       if (weather.groundMaterial) weather.groundMaterial.metalness = 0.04 + weather.wet * 0.16;
     };
     const setWeatherKind = (kind, source, instant = false, zoneId = weather.zone) => {
@@ -7809,14 +8139,148 @@ function openWorld3D(mode, focus) {
           g.beginPath(); g.arc(px + 10 + f * 9, 706 - (f % 2) * 7, 4, 0, Math.PI * 2); g.fill();
         }
       }
+      /* v3 facciata: AO ai bordi e sotto cornicioni, architravi e
+         ombre davanzale, tende a pieghe, interno finestre con
+         gradiente emissivo, conci angolari, edera dipinta ai lati,
+         vetrina con riflesso e insegna. Solo texture, zero ingombro. */
+      {
+        const edgeAO = g.createLinearGradient(0, 0, 512, 0);
+        edgeAO.addColorStop(0, 'rgba(10,6,28,.42)'); edgeAO.addColorStop(0.14, 'rgba(10,6,28,0)');
+        edgeAO.addColorStop(0.86, 'rgba(10,6,28,0)'); edgeAO.addColorStop(1, 'rgba(10,6,28,.42)');
+        g.fillStyle = edgeAO; g.fillRect(0, 0, 512, 768);
+        const topLight = g.createLinearGradient(0, 0, 0, 220);
+        topLight.addColorStop(0, 'rgba(255,226,190,.20)'); topLight.addColorStop(1, 'rgba(255,226,190,0)');
+        g.fillStyle = topLight; g.fillRect(0, 0, 512, 220);
+        g.fillStyle = 'rgba(8,5,24,.4)'; g.fillRect(0, 52, 512, 16);
+        for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+          const x = 58 + col * 150; const y = 86 + row * 138;
+          const lit = ((variant + row * 2 + col) % 5) !== 0;
+          const cool = ((variant + row + col) % 7) === 0;
+          g.fillStyle = '#f3e7cf'; g.fillRect(x - 12, y - 16, 110, 10);
+          g.fillStyle = 'rgba(255,217,59,.55)'; g.fillRect(x - 12, y - 16, 110, 3);
+          g.fillStyle = 'rgba(8,5,24,.38)'; g.fillRect(x - 10, y + 112, 106, 12);
+          g.strokeStyle = 'rgba(255,240,210,.5)'; g.lineWidth = 2;
+          g.strokeRect(x + 3, y + 3, 80, 92);
+          if (lit) {
+            const inner = eg.createRadialGradient(x + 43, y + 42, 4, x + 43, y + 49, 62);
+            inner.addColorStop(0, 'rgba(255,255,240,.95)');
+            inner.addColorStop(0.55, cool ? 'rgba(150,200,255,.45)' : 'rgba(255,190,100,.5)');
+            inner.addColorStop(1, 'rgba(255,150,60,0)');
+            eg.fillStyle = inner; eg.fillRect(x, y, 86, 98);
+            g.fillStyle = 'rgba(120,60,40,.35)'; g.fillRect(x, y + 72, 86, 26);
+          }
+          g.fillStyle = 'rgba(255,255,255,.13)';
+          for (let f = 0; f < 4; f++) g.fillRect(x + 4 + f * 5, y + 2, 2, 94);
+          for (let f = 0; f < 3; f++) g.fillRect(x + 72 + f * 5, y + 2, 2, 94);
+        }
+        for (const qx of [0, 484]) for (let i = 0; i < 9; i++) {
+          g.fillStyle = i % 2 ? 'rgba(255,233,196,.20)' : 'rgba(20,12,44,.28)';
+          g.fillRect(qx, 60 + i * 66, 28, 34);
+          g.strokeStyle = 'rgba(255,233,196,.3)'; g.lineWidth = 2;
+          g.strokeRect(qx + 1, 60 + i * 66, 26, 34);
+        }
+        let ivySeed = 5000 + variant * 131;
+        const ivyRnd = () => { ivySeed = (ivySeed * 1664525 + 1013904223) >>> 0; return ivySeed / 4294967296; };
+        for (const sideX of [26, 486]) for (let i = 0; i < 46; i++) {
+          const iy = 640 - i * 11 - ivyRnd() * 8;
+          const ix = sideX + (ivyRnd() - 0.5) * 34;
+          g.fillStyle = ['#1e5a38', '#276b3f', '#2f7a4a', '#3f9159'][i % 4];
+          g.beginPath(); g.ellipse(ix, iy, 7 + ivyRnd() * 7, 4 + ivyRnd() * 4, ivyRnd() * 3, 0, Math.PI * 2); g.fill();
+          if (i % 9 === 0) { g.fillStyle = '#ff8ac2'; g.beginPath(); g.arc(ix + 4, iy - 3, 3.4, 0, Math.PI * 2); g.fill(); }
+        }
+        g.fillStyle = 'rgba(255,255,255,.20)';
+        g.beginPath(); g.moveTo(232, 716); g.lineTo(262, 662); g.lineTo(278, 662); g.lineTo(248, 716); g.closePath(); g.fill();
+        g.strokeStyle = '#e8dcc8'; g.lineWidth = 4; g.strokeRect(220, 662, 72, 54);
+        g.beginPath(); g.moveTo(256, 662); g.lineTo(256, 716); g.stroke();
+        g.fillStyle = '#241636'; g.fillRect(186, 606, 140, 30);
+        g.strokeStyle = '#ffd27d'; g.lineWidth = 3; g.strokeRect(186, 606, 140, 30);
+        g.fillStyle = '#ffd93b';
+        for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(206 + i * 17, 621, 4, 0, Math.PI * 2); g.fill(); }
+        eg.fillStyle = 'rgba(255,190,90,.85)';
+        for (let i = 0; i < 7; i++) { eg.beginPath(); eg.arc(206 + i * 17, 621, 3.4, 0, Math.PI * 2); eg.fill(); }
+        const bottomAO = g.createLinearGradient(0, 600, 0, 768);
+        bottomAO.addColorStop(0, 'rgba(8,5,24,0)'); bottomAO.addColorStop(1, 'rgba(8,5,24,.45)');
+        g.fillStyle = bottomAO; g.fillRect(0, 600, 512, 168);
+      }
+      /* v4 facciata: archi sopra finestre con chiave di volta, dentelli
+         sotto cornicione, grondaie dipinte, fioriere su ogni finestra,
+         basamento a blocchi marcati, insegna con glifo stella.
+         Solo texture esistente, zero geometrie/ingombro/draw call. */
+      {
+        g.fillStyle = 'rgba(255,233,196,.34)';
+        for (let x = 6; x < 512; x += 22) g.fillRect(x, 54, 12, 10);
+        g.fillStyle = 'rgba(8,5,24,.32)'; g.fillRect(0, 64, 512, 5);
+        for (const px of [46, 466]) {
+          g.fillStyle = 'rgba(30,22,52,.85)'; g.fillRect(px, 66, 7, 584);
+          g.fillStyle = 'rgba(255,233,196,.35)'; g.fillRect(px, 66, 2, 584);
+          for (let y = 110; y < 640; y += 88) { g.fillStyle = '#c9a35c'; g.fillRect(px - 2, y, 11, 5); }
+        }
+        for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+          const x = 58 + col * 150; const y = 86 + row * 138;
+          g.strokeStyle = '#f3e7cf'; g.lineWidth = 7;
+          g.beginPath(); g.arc(x + 43, y - 4, 52, Math.PI * 1.06, Math.PI * 1.94); g.stroke();
+          g.strokeStyle = 'rgba(255,217,59,.65)'; g.lineWidth = 3;
+          g.beginPath(); g.arc(x + 43, y - 4, 58, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+          g.fillStyle = '#ffd93b';
+          g.beginPath(); g.moveTo(x + 36, y - 62); g.lineTo(x + 50, y - 62); g.lineTo(x + 46, y - 44); g.lineTo(x + 40, y - 44); g.closePath(); g.fill();
+          g.fillStyle = '#4a3226'; g.fillRect(x - 4, y + 112, 94, 13);
+          g.fillStyle = 'rgba(255,233,196,.4)'; g.fillRect(x - 4, y + 112, 94, 3);
+          for (let f = 0; f < 8; f++) {
+            g.fillStyle = ['#2f7a4a', '#3f9159', '#276b3f'][f % 3];
+            g.beginPath(); g.arc(x + 4 + f * 12, y + 111, 7.5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = ['#ff7a6b', '#ffd93b', '#ffb3d9', '#b48cff'][f % 4];
+            g.beginPath(); g.arc(x + 6 + f * 12, y + 106, 3.6, 0, Math.PI * 2); g.fill();
+          }
+        }
+        g.strokeStyle = 'rgba(255,233,196,.3)'; g.lineWidth = 3;
+        for (let x = 0; x <= 512; x += 86) { g.beginPath(); g.moveTo(x, 650); g.lineTo(x, 768); g.stroke(); }
+        g.fillStyle = 'rgba(255,217,59,.9)'; g.font = 'bold 24px Georgia'; g.textAlign = 'center';
+        g.fillText('✦', 256, 630);
+        eg.fillStyle = 'rgba(255,190,90,.8)'; g.fillText('✦', 256, 630);
+      }
+      /* v5 facciata: micro-contrasto leggibile da mobile/zoom — contorno
+         scuro+oro finestre, croce telaio marcata, ombra sotto marcapiano,
+         conci angolari contrastati, arco porta, AO base forte.
+         Solo texture esistente, zero geometrie/ingombro/draw call. */
+      {
+        for (let row = 0; row < 4; row++) {
+          const fy = 76 + row * 138;
+          g.fillStyle = 'rgba(8,5,24,.34)'; g.fillRect(0, fy + 11, 512, 7);
+          g.fillStyle = 'rgba(255,217,59,.4)'; g.fillRect(0, fy, 512, 3);
+        }
+        for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+          const x = 58 + col * 150; const y = 86 + row * 138;
+          g.strokeStyle = 'rgba(16,10,36,.92)'; g.lineWidth = 6; g.strokeRect(x - 3, y - 3, 92, 104);
+          g.strokeStyle = 'rgba(255,205,92,.75)'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, 82, 94);
+          g.fillStyle = 'rgba(16,10,36,.88)';
+          g.fillRect(x + 40, y, 6, 98); g.fillRect(x, y + 46, 86, 6);
+          const glassShade = g.createLinearGradient(x, y, x, y + 98);
+          glassShade.addColorStop(0, 'rgba(20,16,60,.34)'); glassShade.addColorStop(0.4, 'rgba(20,16,60,0)');
+          glassShade.addColorStop(1, 'rgba(90,40,20,.3)');
+          g.fillStyle = glassShade; g.fillRect(x, y, 86, 98);
+          g.fillStyle = 'rgba(8,5,24,.45)'; g.fillRect(x - 12, y + 124, 110, 8);
+        }
+        for (const qx of [0, 484]) for (let i = 0; i < 9; i++) {
+          g.strokeStyle = 'rgba(10,6,28,.65)'; g.lineWidth = 3;
+          g.strokeRect(qx + 1, 60 + i * 66, 26, 34);
+        }
+        g.strokeStyle = '#ffd27d'; g.lineWidth = 5;
+        g.beginPath(); g.arc(256, 652, 56, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+        g.fillStyle = '#ffd93b';
+        g.beginPath(); g.moveTo(248, 588); g.lineTo(264, 588); g.lineTo(259, 606); g.lineTo(253, 606); g.closePath(); g.fill();
+        const baseAO2 = g.createLinearGradient(0, 640, 0, 768);
+        baseAO2.addColorStop(0, 'rgba(6,4,20,0)'); baseAO2.addColorStop(1, 'rgba(6,4,20,.55)');
+        g.fillStyle = baseAO2; g.fillRect(0, 640, 512, 128);
+        g.fillStyle = 'rgba(255,217,59,.55)'; g.fillRect(0, 14, 512, 4);
+      }
       const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
       map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 facciate più nitide in scorcio
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
       emissiveMap.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 finestre facciate più nitide
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.84,
-        bumpMap: detailTex, bumpScale: 0.026, roughness: 0.52, metalness: 0.05,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.8 // v5.60 edifici caldi riflettenti concept
+        bumpMap: detailTex, bumpScale: 0.045, roughness: 0.58, metalness: 0.05,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.52 // v5 facciate materiche, meno velo
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
@@ -7824,7 +8288,7 @@ function openWorld3D(mode, focus) {
       return material;
     };
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
-    const buildingColors = [0x4a356e, 0x553a72, 0x5d3f68, 0x463268, 0x65456a]; // v5.35 viola caldi concept
+    const buildingColors = [0x3d2a63, 0x472f6b, 0x4f3360, 0x38275e, 0x573a63]; // v5 viola profondi/saturi
     for (let i = 0; i < 18; i++) {
       if (i === 2 || i === 7) continue; /* varchi veri: strada sud-est e sentiero ovest verso il Lago delle Stelle v5.39 */
       const a = (i / 18) * Math.PI * 2 + 0.08;
@@ -7837,8 +8301,8 @@ function openWorld3D(mode, focus) {
       b.lookAt(0, h / 2, 0); b.castShadow = true; b.receiveShadow = true;
       const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), shingleMat()); // v5.59 tetti edifici tegole materiche
       roof.position.set(x, h + 0.68, z); roof.rotation.y = Math.PI / 4 - a; roof.castShadow = true; scene.add(roof);
-      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.0, 4), mat(0xf4ecff));
-      snowRoof.position.set(x, h + 1.02, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
+      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.82, 4), mat(0xd3c6ee)); // v5 neve tetti definita
+      snowRoof.position.set(x, h + 1.08, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
       // Cornicione dorato e basamento: profilo leggibile contro il cielo.
       const cornice = box(x, h - 0.12, z, 4.62, 0.2, 3.82, 0xc9a35c, { roughness: 0.45, metalness: 0.35 });
       cornice.lookAt(0, h - 0.12, 0);
@@ -7960,10 +8424,10 @@ function openWorld3D(mode, focus) {
     sign(-4.8, 1.8, -14.8, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0);
     zone(-4.8, -12.4, 3.0, '💡 Angolo idee: le proposte migliori diventano realtà.');
     // Facciata casa discreta: più lontana dal centro, senza vetrina.
-    box(5.2, 2.15, -15.6, 5.0, 4.3, 0.55, 0x8a5a6b);
+    box(5.2, 2.15, -15.6, 5.0, 4.3, 0.55, 0x6e4a5e); // v5 facciata casa profonda
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.95, 1.85, 4), mat(0x5d3a2a));
     roof.position.set(5.2, 5.15, -15.6); roof.rotation.y = Math.PI / 4; roof.castShadow = true; scene.add(roof);
-    const houseSnow = new THREE.Mesh(new THREE.ConeGeometry(3.62, 1.45, 4), mat(0xffffff));
+    const houseSnow = new THREE.Mesh(new THREE.ConeGeometry(3.62, 1.45, 4), mat(0xd8cdf0)); // v5
     houseSnow.position.set(5.2, 5.34, -15.6); houseSnow.rotation.y = Math.PI / 4; scene.add(houseSnow);
     box(5.2, 1.2, -15.28, 1.15, 2.4, 0.15, 0x3a2a63);
     box(5.2, 1.72, -15.18, 0.72, 0.72, 0.06, 0xffd27d, { emissive: 0xffc46b });
@@ -7986,7 +8450,7 @@ function openWorld3D(mode, focus) {
     }
     const porchRoof = box(5.2, 2.82, -14.82, 2.65, 0.14, 1.15, 0x5d3a2a);
     porchRoof.rotation.x = -0.18; porchRoof.castShadow = true;
-    const porchSnow = box(5.2, 2.93, -14.82, 2.5, 0.07, 1.05, 0xffffff);
+    const porchSnow = box(5.2, 2.93, -14.82, 2.5, 0.07, 1.05, 0xd8cdf0); // v5
     porchSnow.rotation.x = -0.18;
     box(5.2, 0.09, -14.55, 1.7, 0.18, 0.85, 0x8a8fa8);
     sign(5.2, 3.72, -15.26, 3.1, 0.95, 'Casa privata', 'Muse&Giuse ⭐', 0);
@@ -8029,7 +8493,7 @@ function openWorld3D(mode, focus) {
       block(x, z, 1.05, 0.55);
     }
     for (const [x, z] of [[-13, 11], [13, 11], [-13, -6], [13, -6], [-9.4, 12.5], [9.4, 12.5], [-16, -8], [16, -8]]) { // v5.53 lampioni fuori da bancarelle/cartelli
-      const lightPool = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4),
+      const lightPool = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), // v5 pozza contenuta
         new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffb84d, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })); // v5.58 pozza luce radiale morbida, 2 triangoli
       lightPool.rotation.x = -Math.PI / 2;
       lightPool.position.set(x, 0.045, z);
@@ -8210,9 +8674,64 @@ function openWorld3D(mode, focus) {
        nessuna presenza inventata, palco intatto. Geometrie statiche
        fuse dal merge; animati solo pochi oggetti leggeri. */
     {
+      /* v5 arco/pilastri: pietra viola profonda con conci, giunti scuri,
+         intarsi oro e stelle dipinte sulle superfici esistenti.
+         Stessi volumi/blocker, zero ingombro. */
+      const archStoneTex = (() => {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+        const g = c.getContext('2d');
+        for (let i = 0; i < 16; i++) {
+          g.fillStyle = ['#4a3578', '#3f2c6b', '#553d84', '#46306f'][i % 4];
+          g.fillRect(i * 32, 0, 32, 128);
+          const grad = g.createLinearGradient(0, 0, 0, 128);
+          grad.addColorStop(0, 'rgba(255,233,196,.28)'); grad.addColorStop(0.5, 'rgba(255,233,196,0)');
+          grad.addColorStop(1, 'rgba(8,5,24,.42)');
+          g.fillStyle = grad; g.fillRect(i * 32, 0, 32, 128);
+          g.fillStyle = 'rgba(10,6,28,.85)'; g.fillRect(i * 32, 0, 3, 128);
+          g.fillStyle = 'rgba(255,240,210,.35)'; g.fillRect(i * 32 + 3, 0, 2, 128);
+          if (i % 2 === 0) {
+            g.fillStyle = 'rgba(255,217,59,.9)'; g.font = 'bold 21px Georgia'; g.textAlign = 'center';
+            g.fillText('✦', i * 32 + 17, 72);
+          }
+        }
+        g.fillStyle = '#c9a35c'; g.fillRect(0, 5, 512, 5); g.fillRect(0, 118, 512, 5);
+        g.fillStyle = 'rgba(255,240,210,.65)'; g.fillRect(0, 11, 512, 2); g.fillRect(0, 114, 512, 2);
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
+        t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+        return t;
+      })();
+      const archStoneMat = new THREE.MeshStandardMaterial({ map: archStoneTex, bumpMap: archStoneTex,
+        bumpScale: 0.035, roughness: 0.62, metalness: 0.06, envMapIntensity: 0.45 });
+      archStoneMat.userData.sharedMat = true;
+      const pillarTex = (() => {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#241842'; g.fillRect(0, 0, 256, 512);
+        for (let row = 0; row < 8; row++) for (let col = 0; col < 2; col++) {
+          const x = col * 128 + (row % 2) * 20 - 10, y = row * 64;
+          g.fillStyle = ['#4a3578', '#3f2c6b', '#553d84', '#46306f'][(row + col) % 4];
+          g.fillRect(x + 3, y + 3, 122, 58);
+          g.fillStyle = 'rgba(255,233,196,.22)'; g.fillRect(x + 3, y + 3, 122, 5);
+          g.fillStyle = 'rgba(8,5,24,.45)'; g.fillRect(x + 3, y + 53, 122, 8);
+        }
+        g.fillStyle = '#c9a35c'; g.fillRect(122, 0, 12, 512);
+        g.fillStyle = 'rgba(255,240,210,.7)'; g.fillRect(126, 0, 3, 512);
+        g.fillStyle = 'rgba(255,217,59,.95)'; g.font = 'bold 30px Georgia'; g.textAlign = 'center';
+        for (const yy of [92, 220, 348, 462]) g.fillText('✦', 128, yy);
+        const ao = g.createLinearGradient(0, 380, 0, 512);
+        ao.addColorStop(0, 'rgba(6,4,20,0)'); ao.addColorStop(1, 'rgba(6,4,20,.6)');
+        g.fillStyle = ao; g.fillRect(0, 380, 256, 132);
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+        return t;
+      })();
+      const pillarMat = new THREE.MeshStandardMaterial({ map: pillarTex, bumpMap: pillarTex,
+        bumpScale: 0.04, roughness: 0.64, metalness: 0.06, envMapIntensity: 0.45 });
+      pillarMat.userData.sharedMat = true;
       // Arco monumentale d'ingresso: incornicia la prima vista dallo spawn.
       for (const side of [-1, 1]) {
-        box(side * 3.4, 2.6, 11.6, 0.85, 5.2, 0.85, 0x46345e);
+        box(side * 3.4, 2.6, 11.6, 0.85, 5.2, 0.85, 0x5a4390).material = pillarMat; // v5
         box(side * 3.4, 5.35, 11.6, 1.25, 0.35, 1.25, 0xffd93b, { emissive: 0xcc8f1a });
         sphere(side * 3.4, 5.95, 11.6, 0.34, 0xffe9a8, { emissive: 0xffc46b });
         const flame = sphere(side * 3.4, 4.55, 11.05, 0.17, 0xff9d3c, { emissive: 0xff7a2a });
@@ -8221,7 +8740,7 @@ function openWorld3D(mode, focus) {
       }
       for (const side of [-1, 1]) {
         // v5.22: basamento scuro, striscia dorata e edera sui pilastri.
-        box(side * 3.4, 0.4, 11.6, 1.15, 0.8, 1.15, 0x2c2145);
+        box(side * 3.4, 0.4, 11.6, 1.15, 0.8, 1.15, 0x2c2145).material = stoneMat; // v5 basamento pietra
         box(side * 3.4, 2.6, 11.12, 0.16, 4.6, 0.08, 0xc9a35c, { roughness: 0.4, metalness: 0.4, emissive: 0x4a3208 });
         for (let i = 0; i < 6; i++) {
           const ivy = sphere(side * (3.4 + (i % 2 ? 0.42 : -0.4)), 0.9 + i * 0.62, 11.25, 0.2,
@@ -8232,10 +8751,10 @@ function openWorld3D(mode, focus) {
         sculptedTrim(side * 3.4, 5.08, 11.08, 1.15, 0, 0xfff3df, 0.045); // v5.48 profilo pilastro arco
         sculptedTrim(side * 3.4, 0.88, 11.08, 1.15, 0, 0xc9a35c, 0.04); // v5.48 profilo base arco
       }
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 10, 28, Math.PI), mat(0x4a3875)); // v5.48
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 9, 24, Math.PI), archStoneMat); // v5 conci pietra/oro, meno tri
       arch.position.set(0, 5.2, 11.6); arch.castShadow = true; scene.add(arch);
-      const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 7, 28, Math.PI), // v5.48
-        new THREE.MeshBasicMaterial({ color: 0xffd93b, transparent: true, opacity: 0.85, fog: false }));
+      const archGlow = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.1, 6, 24, Math.PI), // v5 meno tri
+        new THREE.MeshBasicMaterial({ color: 0xffc93d, transparent: true, opacity: 0.62, fog: false })); // v5 filo oro definito
       archGlow.position.set(0, 5.2, 11.25); archGlow.userData.noMerge = true; scene.add(archGlow);
       animated.push({ obj: archGlow, kind: 'rune', phase: 0 });
       sign(0, 6.35, 11.6, 5.6, 1.25, '✦ MUSE WORLD ✦', 'la piazza dei Muse · sempre aperta', 0);
@@ -8251,6 +8770,26 @@ function openWorld3D(mode, focus) {
           block(side * 3.15, z, 0.45, 0.45);
         }
       }
+      /* Anteprima grafica 28 dic: primo piano concept — grappoli di
+         cristallo e lanterna ai lati dell'arco d'ingresso, come nel
+         concept approvato. Budget: 12 coni + 2 sprite, nessuna luce
+         reale nuova, blocker coerenti, percorso centrale libero. */
+      for (const side of [-1, 1]) {
+        const bx = side * 3.0, bz = 13.55;
+        const cols = [[0x8a4dff, 0x6a3fd4], [0x2fa8ff, 0x2a7ab8], [0xffa63d, 0xcc8f1a]];
+        for (let i = 0; i < 6; i++) {
+          const h = [1.25, 0.85, 0.6, 0.95, 0.5, 0.42][i];
+          const cr = new THREE.Mesh(new THREE.ConeGeometry(0.2 - i * 0.012, h, 6),
+            new THREE.MeshBasicMaterial({ color: cols[i % 3][0], transparent: true, opacity: 0.96 }));
+          cr.position.set(bx + (i % 3 - 1) * 0.34, h / 2 + 0.05, bz + (Math.floor(i / 3) - 0.5) * 0.42);
+          cr.rotation.set((i % 3 - 1) * 0.16, i * 0.7, side * (0.1 + (i % 2) * 0.14));
+          cr.userData.noMerge = true; scene.add(cr);
+          animated.push({ obj: cr, kind: 'crystal', phase: i * 0.9 + side * 2, baseY: h / 2 + 0.05 });
+        }
+        const rock = sphereLow(bx, 0.16, bz, 0.62, 0x4a3a5e); rock.scale.y = 0.45;
+        glowSprite(bx, 0.75, bz, 2.2, 0.3);
+        block(bx, bz, 0.75, 0.6);
+      }
       // Anelli runici luminosi al centro: pulsano piano, guidano lo sguardo.
       for (const [r, col] of [[3.1, 0xffd93b], [4.4, 0x7dd8ff]]) {
         const rune = new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r + 0.09, 36), // v5.51 // v5.48
@@ -8261,14 +8800,16 @@ function openWorld3D(mode, focus) {
       }
       // Torre delle Stelle: landmark a nord, visibile appena entri.
       const tower = new THREE.Group(); tower.position.set(0, 0, -21.5); scene.add(tower);
-      gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x7a5588);
+      const towerBody = gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x7a5588);
+      towerBody.material = stoneMat; // v4 torre in pietra materica esistente, stesso volume
       gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
       const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x3a4a9e, 4); spire.rotation.y = Math.PI / 4;
+      spire.material = shingleMat(); // v4 guglia a tegole esistenti, stesso volume
       const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xffffff, 4); spireSnow.rotation.y = Math.PI / 4;
       // v5.35 torre concept: pilastri angolari, cornici dorate, balconcino
       // sotto l'orologio e finestre incorniciate. Statico fuso per materiale.
       for (const sx of [-1, 1]) for (const sz of [-1, 1])
-        gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x8a6396);
+        gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x6e4f82); // v5 angoli Torre profondi
       for (const cy of [1.1, 4.9, 8.15, 10.95]) gBox(tower, 0, cy, 0, 3.72, 0.22, 3.72, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
       gBox(tower, 0, 8.32, 1.95, 2.2, 0.16, 0.55, 0xe8dcc8);
       for (let rp = -4; rp <= 4; rp++) gBox(tower, rp * 0.24, 8.62, 2.18, 0.045, 0.48, 0.045, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
@@ -8277,11 +8818,43 @@ function openWorld3D(mode, focus) {
       gSculptedTrim(tower, 0, 11.14, 1.92, 3.7, 0, 0xfff3df, 0.05); // v5.48 profilo cornice torre
       for (let i = 0; i < 4; i++) {
         gBox(tower, 0, 2.2 + i * 2.4, 1.72, 1.05, 1.45, 0.07, 0xe8dcc8);
-        gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffd27d, { emissive: 0xffc46b });
+        gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffbe78, { emissive: 0xe89a3d }); // v5 finestre Torre calde non bianche
         gBox(tower, 0, 2.2 + i * 2.4, 1.81, 0.07, 1.25, 0.04, 0x5d3a2a);
       }
       const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 24); // v5.48
       clockFace.rotation.x = Math.PI / 2;
+      /* v4 quadrante dipinto: anelli oro/blu, stelle cardinali, centro
+         sole. Texture su cilindro esistente, lancette vere intatte. */
+      {
+        const cc = document.createElement('canvas'); cc.width = cc.height = 256;
+        const cg3 = cc.getContext('2d');
+        const face = cg3.createRadialGradient(128, 118, 8, 128, 128, 128);
+        face.addColorStop(0, '#fff3d9'); face.addColorStop(0.78, '#f7d9a8'); face.addColorStop(1, '#dfae6e'); // v5 quadrante non slavato
+        cg3.fillStyle = face; cg3.fillRect(0, 0, 256, 256);
+        cg3.strokeStyle = '#9a742f'; cg3.lineWidth = 9; // v5 anello quadrante marcato
+        cg3.beginPath(); cg3.arc(128, 128, 118, 0, Math.PI * 2); cg3.stroke();
+        cg3.strokeStyle = '#3a4a9e'; cg3.lineWidth = 3;
+        cg3.beginPath(); cg3.arc(128, 128, 104, 0, Math.PI * 2); cg3.stroke();
+        cg3.strokeStyle = 'rgba(201,163,92,.65)'; cg3.lineWidth = 2;
+        cg3.beginPath(); cg3.arc(128, 128, 74, 0, Math.PI * 2); cg3.stroke();
+        cg3.fillStyle = '#3a2a63'; cg3.font = 'bold 25px Georgia'; cg3.textAlign = 'center'; cg3.textBaseline = 'middle';
+        cg3.fillText('✦', 128, 34); cg3.fillText('✦', 128, 224);
+        cg3.fillText('✦', 34, 128); cg3.fillText('✦', 222, 128);
+        for (let i = 0; i < 60; i++) {
+          const a = i / 60 * Math.PI * 2; const big = i % 5 === 0;
+          cg3.strokeStyle = big ? '#3a2a63' : 'rgba(58,42,99,.45)'; cg3.lineWidth = big ? 4 : 2;
+          cg3.beginPath();
+          cg3.moveTo(128 + Math.sin(a) * (big ? 88 : 94), 128 - Math.cos(a) * (big ? 88 : 94));
+          cg3.lineTo(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100); cg3.stroke();
+        }
+        const sun = cg3.createRadialGradient(128, 128, 2, 128, 128, 26);
+        sun.addColorStop(0, '#fff3c4'); sun.addColorStop(1, 'rgba(255,184,77,0)');
+        cg3.fillStyle = sun; cg3.beginPath(); cg3.arc(128, 128, 26, 0, Math.PI * 2); cg3.fill();
+        const clockTex = new THREE.CanvasTexture(cc); clockTex.encoding = THREE.sRGBEncoding;
+        clockTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+        clockFace.material = new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.42, metalness: 0.08,
+          emissive: 0xffe2b2, emissiveMap: clockTex, emissiveIntensity: 0.26 }); // v5
+      }
       const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 7, 24), mat(0xffd93b, { emissive: 0xcc8f1a })); // v5.48
       clockRim.position.set(0, 9.6, 1.86); tower.add(clockRim);
       /* v5.28 dettaglio orologio: tacche radiali pulite e lancette su
@@ -8328,29 +8901,54 @@ function openWorld3D(mode, focus) {
          cime e pendii viola/rosa, una mesh per strato con vertex color.
          Sostituiscono i coni: più profondità, meno draw call. */
       {
+        /* v3: creste dipinte — profilo frastagliato, faccette luce/ombra
+           secondo il verso del pendio, strati rocciosi, neve irregolare
+           con bordo rosa. Stesse 3 mesh di sfondo, zero ingombro. */
         const ridge = (z, baseH, amp, seed, low, mid, snow) => {
           const pts = []; const cols = []; const idx = [];
           const cLow = new THREE.Color(low), cMid = new THREE.Color(mid), cSnow = new THREE.Color(snow);
-          const N = 42;
+          const cRock = cLow.clone().lerp(cMid, 0.45);
+          const N = 56; // v4 stessi triangoli montagne v3 con piu strati
+          const heights = [];
+          for (let i = 0; i <= N; i++) {
+            const raw = 0.46 + Math.sin(i * 0.41 + seed) * 0.26 + Math.sin(i * 0.17 + seed * 2.1) * 0.24
+              + Math.sin(i * 1.35 + seed * 3.7) * 0.09;
+            heights.push(baseH + Math.pow(Math.max(0.04, raw), 1.25) * amp);
+          }
           for (let i = 0; i <= N; i++) {
             const x = -95 + (190 * i) / N;
-            const peak = 0.42 + Math.sin(i * 0.83 + seed) * 0.28 + Math.sin(i * 0.31 + seed * 2.1) * 0.30;
-            const h = baseH + peak * amp;
-            const snowLine = Math.min(h - 0.4, baseH + amp * 0.58);
-            pts.push(x, -1, z, x, snowLine, z, x, h, z);
-            cols.push(cLow.r, cLow.g, cLow.b, cMid.r, cMid.g, cMid.b, cSnow.r, cSnow.g, cSnow.b);
-            if (i < N) { const a = i * 3; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4); }
+            const h = heights[i];
+            const slope = (heights[Math.min(N, i + 1)] - heights[Math.max(0, i - 1)]);
+            const shade = slope > 0.6 ? 1.42 : slope < -0.6 ? 0.42 : 0.86; // v6 faccette volumetriche
+            const snowLine = Math.min(h - 0.3, baseH + amp * (0.72 + Math.sin(i * 0.9 + seed) * 0.06));
+            /* v4 montagne: due strati rocciosi in piu e canaloni
+               d'ombra secondo pendenza, stesse 3 mesh di sfondo. */
+            const gully = 0.8 + 0.2 * Math.sin(i * 2.35 + seed * 5.1) * Math.sin(i * 0.53 + seed); // v5 canaloni
+            const rows = [[-1, cLow, 0.78 * gully], [baseH * 0.3, cRock, 0.88 * gully],
+              [baseH * 0.52, cLow.clone().lerp(cMid, 0.68), 0.95],
+              [Math.max(baseH * 0.55 + 0.5, snowLine - amp * 0.3), cMid, 1.0 * gully],
+              [Math.max(baseH * 0.6 + 0.6, snowLine - amp * 0.13), cMid.clone().lerp(cSnow, 0.34), 1.03],
+              [snowLine, cSnow.clone().lerp(cMid, 0.42), 1.05], [h, cSnow, 1.1]];
+            for (const [ry, rc, rs] of rows) {
+              pts.push(x, Math.min(ry, h), z + Math.sin(i * 0.83 + seed + ry * 0.16) * 2.6 + (ry / Math.max(1,h)) * 3.2); // v6 profondita pieghe stesse mesh
+              const cc = rc.clone().multiplyScalar(shade * rs);
+              cols.push(Math.min(1, cc.r), Math.min(1, cc.g), Math.min(1, cc.b));
+            }
+            if (i < N) {
+              const a = i * 7;
+              for (let r2 = 0; r2 < 6; r2++) idx.push(a + r2, a + r2 + 1, a + r2 + 7, a + r2 + 1, a + r2 + 8, a + r2 + 7);
+            }
           }
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
           geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
           geo.setIndex(idx); geo.computeVertexNormals();
-          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide }));
+          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
           mesh.userData.noMerge = true; scene.add(mesh); return mesh;
         };
-        ridge(-86, 13, 17, 1.3, 0x6a5f96, 0xa894cc, 0xffffff);
-        ridge(-70, 8, 14, 4.1, 0x554a7d, 0x8f7ab5, 0xf6efff);
-        ridge(-56, 4.5, 10, 7.7, 0x463a6b, 0x77639e, 0xefe4ff);
+        ridge(-78, 15, 22, 1.3, 0x3d3380, 0x6a54a8, 0xe2d4ff); // v5 strati saturi
+        ridge(-64, 10, 17, 4.1, 0x2a2160, 0x57448f, 0xffcfe8);
+        ridge(-50, 5.5, 13, 7.7, 0x1c1540, 0x46367a, 0xffb9d9);
       }
       /* v5.35 aurora concept: texture procedurale con gradiente verticale
          e striature, blending additivo. Stessi tre nastri/draw call. */
@@ -8365,11 +8963,33 @@ function openWorld3D(mode, focus) {
         grad.addColorStop(0.82, 'rgba(61,255,176,.18)');
         grad.addColorStop(1, 'rgba(61,255,176,0)');
         ag.fillStyle = grad; ag.fillRect(0, 0, 512, 128);
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0; i < 170; i++) {
           const x = (i * 37) % 512;
-          ag.fillStyle = i % 3 ? 'rgba(255,255,255,.10)' : 'rgba(61,255,176,.16)';
-          ag.fillRect(x, 14 + (i % 5) * 8, 2.2, 76 - (i % 4) * 9);
+          const rayGrad = ag.createLinearGradient(0, 8, 0, 118);
+          rayGrad.addColorStop(0, 'rgba(190,140,255,0)');
+          rayGrad.addColorStop(0.45, i % 3 ? 'rgba(140,230,255,.20)' : 'rgba(61,255,176,.30)');
+          rayGrad.addColorStop(0.8, 'rgba(61,255,176,.34)');
+          rayGrad.addColorStop(1, 'rgba(61,255,176,0)');
+          ag.fillStyle = rayGrad;
+          ag.fillRect(x, 10 + (i % 5) * 6, i % 4 ? 2.2 : 4.2, 92 - (i % 4) * 10);
         }
+        /* v4 aurora: pieghe a tenda con bande chiare/scure alternate */
+        for (let i = 0; i < 64; i++) {
+          const x = (i * 53) % 512; const w = 5 + (i % 4) * 4;
+          const fold = ag.createLinearGradient(x, 0, x + w, 0);
+          fold.addColorStop(0, 'rgba(220,255,240,0)');
+          fold.addColorStop(0.5, i % 2 ? 'rgba(200,255,230,.20)' : 'rgba(70,60,160,.14)');
+          fold.addColorStop(1, 'rgba(220,255,240,0)');
+          ag.fillStyle = fold; ag.fillRect(x, 6, w, 112);
+        }
+        const lowerGlow = ag.createLinearGradient(0, 78, 0, 112);
+        lowerGlow.addColorStop(0, 'rgba(120,255,200,0)');
+        lowerGlow.addColorStop(0.75, 'rgba(120,255,200,.5)');
+        lowerGlow.addColorStop(1, 'rgba(120,255,200,0)');
+        ag.fillStyle = lowerGlow; ag.fillRect(0, 78, 512, 34);
+        const pinkTop = ag.createLinearGradient(0, 0, 0, 46);
+        pinkTop.addColorStop(0, 'rgba(255,150,220,.34)'); pinkTop.addColorStop(1, 'rgba(255,150,220,0)');
+        ag.fillStyle = pinkTop; ag.fillRect(0, 0, 512, 46);
         const fade = ag.createLinearGradient(0, 0, 512, 0);
         fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.18, 'rgba(0,0,0,0)');
         fade.addColorStop(0.82, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
@@ -8379,7 +8999,7 @@ function openWorld3D(mode, focus) {
       const auroraTex = new THREE.CanvasTexture(auroraCanvas);
       auroraTex.encoding = THREE.sRGBEncoding;
       for (let i = 0; i < 3; i++) {
-        const aurora = new THREE.Mesh(new THREE.PlaneGeometry(76, 7.5 - i * 1.3, 48, 1),
+        const aurora = new THREE.Mesh(new THREE.PlaneGeometry(76, 7.5 - i * 1.3, 32, 1), // v5 meno tri
           new THREE.MeshBasicMaterial({ map: auroraTex, color: [0xffffff, 0xbfe9ff, 0xd9c9ff][i], transparent: true,
             opacity: 0.34 - i * 0.07, depthWrite: false, side: THREE.DoubleSide, fog: false,
             blending: THREE.AdditiveBlending }));
@@ -8398,7 +9018,7 @@ function openWorld3D(mode, focus) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const lanterns = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffc46b, size: 0.55, map: glowTex,
+        const lanterns = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffb84d, size: 0.42, map: glowTex, // v5 lanterne definite
           transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
         lanterns.userData.noMerge = true; scene.add(lanterns);
         animated.push({ obj: lanterns, kind: 'lanterns', phase: 0 });
@@ -8419,7 +9039,7 @@ function openWorld3D(mode, focus) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const sparkles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6e9, size: 0.14, map: glowTex,
+        const sparkles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff6e9, size: 0.11, map: glowTex, // v5
           transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
         sparkles.userData.noMerge = true; scene.add(sparkles);
         animated.push({ obj: sparkles, kind: 'sparkles', phase: 0 });
@@ -8429,7 +9049,7 @@ function openWorld3D(mode, focus) {
       for (const lz of [9.2, 5.4, 1.6, -2.2]) for (const side of [-1, 1]) {
         const lx = side * 2.25;
         box(lx, 0.16, lz, 0.34, 0.32, 0.34, 0x2c2145);
-        box(lx, 0.52, lz, 0.26, 0.4, 0.26, 0xffd9a0, { emissive: 0xffb84d });
+        box(lx, 0.52, lz, 0.26, 0.4, 0.26, 0xffd9a0, { emissive: 0xffb84d }).material = bulbMaterial(0xffd9a0, lz + 1, 0xffb84d);
         const capL = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.24, 4), mat(0x3a2a63));
         capL.position.set(lx, 0.84, lz); capL.rotation.y = Math.PI / 4; scene.add(capL);
         glowSprite(lx, 0.55, lz, 1.25, 0.5);
@@ -8451,9 +9071,9 @@ function openWorld3D(mode, focus) {
       }
       for (const [tx, tz, ts] of [[-12.8, -4.2, 0.9], [12.8, -4.2, 0.85], [-18.5, 1.5, 0.9], [18.5, 1.5, 0.95]]) { // v5.53 alberi viale fuori da presepe/bancarelle
         cyl(tx, 1.1 * ts, tz, 0.16 * ts, 0.24 * ts, 2.2 * ts, 0x5d3a2a, 9);
-        const crown = sphere(tx, 3.1 * ts, tz, 1.45 * ts, 0x2f7a3a); crown.scale.y = 0.88;
-        const crown2 = sphere(tx + 0.9 * ts, 2.6 * ts, tz + 0.4 * ts, 0.95 * ts, 0x3f9142); crown2.scale.y = 0.85;
-        const crown3 = sphere(tx - 0.85 * ts, 2.7 * ts, tz - 0.3 * ts, 0.9 * ts, 0x276b3f); crown3.scale.y = 0.85;
+        const crown = sphere(tx, 3.1 * ts, tz, 1.45 * ts, 0x2f7a3a); crown.material = leafDarkMat; crown.scale.y = 0.88; // v5 chioma materica
+        const crown2 = sphere(tx + 0.9 * ts, 2.6 * ts, tz + 0.4 * ts, 0.95 * ts, 0x3f9142); crown2.material = leafAutumnMat; crown2.scale.y = 0.85; // v5
+        const crown3 = sphere(tx - 0.85 * ts, 2.7 * ts, tz - 0.3 * ts, 0.9 * ts, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85; // v5
         for (let i = 0; i < 6; i++) {
           const la = i * 2.2;
           sphere(tx + Math.cos(la) * 1.35 * ts, (2.7 + (i % 3) * 0.35) * ts, tz + Math.sin(la) * 1.35 * ts,
@@ -8479,7 +9099,7 @@ function openWorld3D(mode, focus) {
       const roadNormal = { x: -roadDz / roadLen, z: roadDx / roadLen };
       // Terreno esterno continuo: strada e quartiere non galleggiano nel vuoto.
       const outerTerrain = new THREE.Mesh(new THREE.PlaneGeometry(190, 150),
-        new THREE.MeshStandardMaterial({ color: 0x66806f, bumpMap: detailTex, bumpScale: 0.035, roughness: 0.98 })); // v5.56 terreno esterno più profondo/materico
+        new THREE.MeshStandardMaterial({ color: 0x4f6b58, bumpMap: detailTex, bumpScale: 0.035, roughness: 0.98 })); // v5 terreno esterno profondo
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
@@ -9698,7 +10318,7 @@ function openWorld3D(mode, focus) {
     const visit = (obj, insideAnimated) => {
       if (obj.visible === false || (!ignoreRootNoMerge || obj !== root) && obj.userData && obj.userData.noMerge) return;
       const animatedHere = insideAnimated || animatedRoots.has(obj);
-      if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial)
+      if (!animatedHere && obj.isMesh && obj.material && (obj.material.isMeshLambertMaterial || obj.material.isMeshStandardMaterial || obj.material.isMeshBasicMaterial) /* v4 merge anche basic opachi statici */
           && !obj.material.transparent && obj.geometry && obj.geometry.attributes
           && obj.geometry.attributes.position) {
         if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
@@ -9752,9 +10372,378 @@ function openWorld3D(mode, focus) {
   if (mode === 'piazza' && gardenDistrictGroup) {
     mergeStaticGeometry(gardenDistrictGroup, true);
   }
+  /* Anteprima grafica v2 (28 dic, verdetto Giuseppe: «spingi molto di
+     più»): pacchetto concept evidente, solo rendering/scenografia.
+     Fioriere primo piano, vegetazione instanziata, cristalli saturi,
+     pini lontani, riflessi finti leggeri sul viale. Percorso centrale
+     libero, nessuna presenza inventata, nessuna luce reale nuova. */
+  if (mode === 'piazza') {
+    let v2Seed = 20261228;
+    const v2Rnd = () => { v2Seed = (v2Seed * 1664525 + 1013904223) >>> 0; return v2Seed / 4294967296; };
+    const v2Dummy = new THREE.Object3D();
+    const v2Stats = { instanced: 0, meshes: 0, sprites: 0 };
+    const addInstanced = (geo, material, transforms, colors) => {
+      const mesh = new THREE.InstancedMesh(geo, material, transforms.length);
+      transforms.forEach((t, i) => {
+        v2Dummy.position.set(t[0], t[1], t[2]);
+        v2Dummy.rotation.set(t[6] || 0, t[7] || 0, t[8] || 0);
+        v2Dummy.scale.set(t[3], t[4], t[5]);
+        v2Dummy.updateMatrix();
+        mesh.setMatrixAt(i, v2Dummy.matrix);
+        if (colors) mesh.setColorAt(i, new THREE.Color(colors[i % colors.length]));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.userData.noMerge = true;
+      scene.add(mesh);
+      v2Stats.instanced += transforms.length; v2Stats.meshes += 1;
+      return mesh;
+    };
+
+    // Aiuole: primo piano ingresso (angoli concept) + bordi viale.
+    const beds = [
+      [-5.1, 15.9, 3.4, 2.2], [5.1, 15.9, 3.4, 2.2],
+      [-4.6, 10.8, 2.4, 3.2], [4.6, 10.8, 2.4, 3.2],
+      [-4.8, 5.6, 2.6, 3.6], [4.8, 5.6, 2.6, 3.6],
+      [-5.0, 0.2, 2.8, 3.8], [5.0, 0.2, 2.8, 3.8],
+      [-5.4, -5.4, 3.0, 3.4], [5.4, -5.4, 3.0, 3.4],
+      [-10.5, 13.8, 4.2, 2.0], [10.5, 13.8, 4.2, 2.0],
+      [-13.5, 2.5, 3.2, 4.4], [13.5, 2.5, 3.2, 4.4]
+    ];
+    for (const [bx, bz, bw, bd] of beds) {
+      const rimBed = box(bx, 0.22, bz, bw, 0.44, bd, 0x6b4a5e);
+      rimBed.material = stoneMat;
+      const soil = box(bx, 0.46, bz, bw - 0.28, 0.1, bd - 0.28, 0x3d2a1a);
+      soil.material = soilMat;
+      for (let i = 0; i < 4; i++) {
+        const bush = sphereLow(bx + (v2Rnd() - 0.5) * (bw - 1), 0.78, bz + (v2Rnd() - 0.5) * (bd - 1),
+          0.55 + v2Rnd() * 0.4, 0x1e5a38);
+        bush.material = leafDarkMat; bush.scale.y = 0.72;
+      }
+      block(bx, bz, bw / 2, bd / 2);
+    }
+
+    // Erba: 950 ciuffi instanziati nelle aiuole e ai bordi piazza.
+    const grassT = [];
+    for (const [bx, bz, bw, bd] of beds) {
+      const n = Math.round(bw * bd * 16);
+      for (let i = 0; i < n; i++) {
+        grassT.push([bx + (v2Rnd() - 0.5) * (bw - 0.5), 0.72, bz + (v2Rnd() - 0.5) * (bd - 0.5),
+          0.7 + v2Rnd() * 0.9, 0.8 + v2Rnd() * 1.1, 0.7 + v2Rnd() * 0.9,
+          (v2Rnd() - 0.5) * 0.5, v2Rnd() * Math.PI, (v2Rnd() - 0.5) * 0.5]);
+      }
+    }
+    for (let i = 0; i < 220; i++) {
+      const a = v2Rnd() * Math.PI * 2, r = 17.5 + v2Rnd() * 3.2;
+      const gx = Math.cos(a) * r, gz = Math.sin(a) * r;
+      if (Math.abs(gx) < 3.4 && gz > 6) continue;
+      grassT.push([gx, 0.3, gz, 0.8 + v2Rnd(), 0.9 + v2Rnd() * 1.2, 0.8 + v2Rnd(),
+        (v2Rnd() - 0.5) * 0.5, v2Rnd() * Math.PI, (v2Rnd() - 0.5) * 0.5]);
+    }
+    /* v3: stesso numero/posizioni ciuffi, geometria a due piani
+       incrociati con fili dipinti alphaTest: 4 tri invece di 8. */
+    const grassCanvas = document.createElement('canvas'); grassCanvas.width = grassCanvas.height = 128;
+    {
+      const gg3 = grassCanvas.getContext('2d');
+      let grSeed = 60606;
+      const grRnd = () => { grSeed = (grSeed * 1664525 + 1013904223) >>> 0; return grSeed / 4294967296; };
+      for (let i = 0; i < 78; i++) { // v4 fili erba piu fitti dipinti, stessa impronta
+        const bx = 8 + grRnd() * 112;
+        const tipX = bx + (grRnd() - 0.5) * 44;
+        const tipY = 6 + grRnd() * 46;
+        const bladeGrad = gg3.createLinearGradient(0, 128, 0, tipY);
+        bladeGrad.addColorStop(0, '#14502c'); bladeGrad.addColorStop(0.6, '#2f8a44'); bladeGrad.addColorStop(1, '#8fe08a');
+        gg3.strokeStyle = bladeGrad; gg3.lineWidth = 3.4; gg3.lineCap = 'round';
+        gg3.beginPath(); gg3.moveTo(bx, 128);
+        gg3.quadraticCurveTo(bx + (tipX - bx) * 0.3, 74, tipX, tipY); gg3.stroke();
+      }
+      for (let i = 0; i < 16; i++) { // v4 fiorellini nel ciuffo
+        gg3.fillStyle = ['#ffd93b', '#ffb3d9', '#ffffff'][i % 3];
+        gg3.beginPath(); gg3.arc(10 + grRnd() * 108, 34 + grRnd() * 60, 2.6, 0, Math.PI * 2); gg3.fill();
+      }
+    }
+    const grassTex = new THREE.CanvasTexture(grassCanvas); grassTex.encoding = THREE.sRGBEncoding;
+    const grassPlaneA = new THREE.PlaneGeometry(0.34, 0.55);
+    const grassPlaneB = grassPlaneA.clone(); grassPlaneB.rotateY(Math.PI / 2);
+    const grassGeo = new THREE.BufferGeometry();
+    {
+      const pos = [], nor = [], uv = [], idx = [];
+      [grassPlaneA, grassPlaneB].forEach((plane, pi) => {
+        const pp = plane.attributes.position, nn = plane.attributes.normal, uu = plane.attributes.uv;
+        for (let i = 0; i < pp.count; i++) {
+          pos.push(pp.getX(i), pp.getY(i), pp.getZ(i));
+          nor.push(nn.getX(i), nn.getY(i), nn.getZ(i));
+          uv.push(uu.getX(i), uu.getY(i));
+        }
+        plane.index.array.forEach((vi) => idx.push(vi + pi * pp.count));
+      });
+      grassGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      grassGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      grassGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      grassGeo.setIndex(idx);
+    }
+    addInstanced(grassGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }),
+      grassT, [0x5da86e, 0x74bd7e, 0x4c9a62, 0x86c98c, 0x63b374]); // v5 erba satura
+
+    // Fiori: 420 corolle instanziate, colori concept.
+    const flowerT = [];
+    for (const [bx, bz, bw, bd] of beds) {
+      const n = Math.round(bw * bd * 7);
+      for (let i = 0; i < n; i++) {
+        flowerT.push([bx + (v2Rnd() - 0.5) * (bw - 0.6), 0.82 + v2Rnd() * 0.35,
+          bz + (v2Rnd() - 0.5) * (bd - 0.6), 1, 0.75, 1, 0, v2Rnd() * Math.PI, 0]);
+      }
+    }
+    addInstanced(new THREE.IcosahedronGeometry(0.085, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, emissive: 0x332211, flatShading: true }),
+      flowerT, [0xff8ac2, 0xffd93b, 0xb48cff, 0xffffff, 0xff9d6b, 0x7dd8ff]);
+
+    // Cristalli primo piano prominenti e saturi, percorso libero.
+    const crystalCols = [[0x8a4dff, 0x5a2fd4], [0x2fa8ff, 0x1a6fd4], [0xffa63d, 0xcc7a1a], [0xff5fb0, 0xb83a7a]];
+    for (const side of [-1, 1]) {
+      const clusters = [[side * 3.95, 17.4, 1.9], [side * 5.7, 15.4, 1.35], [side * 4.0, 12.4, 1.15], [side * 6.2, 8.6, 1.0]];
+      clusters.forEach(([cx, cz, big], ci) => {
+        for (let i = 0; i < 5; i++) {
+          const h = big * [1, 0.72, 0.55, 0.82, 0.42][i];
+          const [col, em] = crystalCols[(ci + i) % 4];
+          const cry = new THREE.Mesh(new THREE.ConeGeometry(0.17 + h * 0.09, h, 6),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.96 }));
+          cry.position.set(cx + (i % 3 - 1) * 0.34, h / 2 + 0.42, cz + (Math.floor(i / 3) - 0.5) * 0.42);
+          cry.rotation.set((i % 3 - 1) * 0.22, i * 0.8, side * (0.12 + (i % 2) * 0.2));
+          cry.userData.noMerge = true; scene.add(cry);
+          animated.push({ obj: cry, kind: 'crystal', phase: ci * 1.7 + i * 0.8 + side, baseY: h / 2 + 0.42 });
+          v2Stats.meshes += 1;
+        }
+        const rock = sphereLow(cx, 0.5, cz, 0.62, 0x4a3a5e); rock.scale.y = 0.5;
+        glowSprite(cx, 1.05, cz, 3.0, 0.5); v2Stats.sprites += 1;
+        block(cx, cz, 0.7, 0.6);
+      });
+      // Lanterne calde ai bordi del viale, come nel concept.
+      for (const lz of [14.6, 8.2, 2.0, -4.2]) {
+        const lx = side * 3.05;
+        box(lx, 0.2, lz, 0.4, 0.4, 0.4, 0x2c2145);
+        box(lx, 0.62, lz, 0.3, 0.46, 0.3, 0xffd9a0, { emissive: 0xffb84d }).material = bulbMaterial(0xffd9a0, lz, 0xffb84d);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.28, 4), mat(0x3a2a63));
+        cap.position.set(lx, 0.99, lz); cap.rotation.y = Math.PI / 4; scene.add(cap);
+        glowSprite(lx, 0.66, lz, 1.7, 0.65); v2Stats.sprites += 1;
+        block(lx, lz, 0.28, 0.28);
+      }
+    }
+
+    // Riflessi finti leggeri: scie ambra/blu sul viale e in piazza.
+    const streakT = [];
+    for (let i = 0; i < 110; i++) {
+      const onAvenue = i < 62;
+      const sx = onAvenue ? (v2Rnd() - 0.5) * 4.6 : (v2Rnd() - 0.5) * 26;
+      const sz = onAvenue ? 16 - v2Rnd() * 27 : (v2Rnd() - 0.5) * 26;
+      streakT.push([sx, 0.055, sz, 0.17 + v2Rnd() * 0.38, 0.45 + v2Rnd() * 0.85, 1, // v5 scie corte/definite
+        -Math.PI / 2, 0, (v2Rnd() - 0.5) * 0.7]);
+    }
+    const streaks = addInstanced(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTex, transparent: true, opacity: 0.1, // v5 niente pozza foreground slavata
+        depthWrite: false, blending: THREE.AdditiveBlending }),
+      streakT, [0xffb84d, 0xff9d6b, 0x7dd8ff, 0xb48cff, 0xffe2b2]);
+    streaks.renderOrder = 3;
+
+    // Pini lontani instanziati: anello nord/lati, silhouette concept.
+    const pineT = [], trunkT = [], snowT = [];
+    for (let i = 0; i < 130; i++) {
+      const a = Math.PI + (i / 130) * Math.PI + (v2Rnd() - 0.5) * 0.05;
+      const r = 34 + v2Rnd() * 15;
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r - 6;
+      const s = 0.9 + v2Rnd() * 1.5;
+      trunkT.push([px, 0.8 * s, pz, s, s, s, 0, v2Rnd() * Math.PI, 0]);
+      pineT.push([px, 3.1 * s, pz, s, s, s, 0, v2Rnd() * Math.PI, 0]);
+      pineT.push([px, 4.6 * s, pz, s * 0.72, s * 0.8, s * 0.72, 0, v2Rnd() * Math.PI, 0]);
+      if (i % 2 === 0) snowT.push([px, 5.55 * s, pz, s * 0.4, s * 0.45, s * 0.4, 0, 0, 0]);
+    }
+    addInstanced(new THREE.CylinderGeometry(0.14, 0.22, 1.7, 6),
+      new THREE.MeshStandardMaterial({ color: 0x5d3a2a, roughness: 0.95 }), trunkT);
+    const pineGeo = new THREE.ConeGeometry(1.35, 3.6, 7);
+    {
+      const pp = pineGeo.attributes.position; const pCols = [];
+      for (let i = 0; i < pp.count; i++) {
+        const f = 0.34 + ((pp.getY(i) + 1.8) / 3.6) * 0.78; // v5 pini contrasto base/punta
+        pCols.push(f * 0.82, f, f * 0.86);
+      }
+      pineGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCols, 3));
+    }
+    addInstanced(pineGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, flatShading: true }),
+      pineT, [0x155c33, 0x1d6b3a, 0x0f4426, 0x237a42]); // v5 pini profondi
+    addInstanced(new THREE.ConeGeometry(0.8, 1.5, 7),
+      new THREE.MeshStandardMaterial({ color: 0xc9d9f2, roughness: 0.9, flatShading: true }), snowT); // v5
+
+    window.__mwConceptV2 = v2Stats;
+  }
+
+  /* Anteprima grafica v3 (28 dic, correzione Giuseppe: «Non riempirla
+     di roba e se no non ci si puo piu muovere, spingi su dettagli
+     grafici»): ZERO oggetti/ingombri/blocker nuovi. Solo rifinitura
+     visiva dell'esistente (texture, materiali, luce, sfondo) e
+     ottimizzazione: cristalli, aloni statici e pozze luce esistenti
+     diventano istanze (stesse posizioni/dimensioni). */
+  const v3Stats = { crystalsBefore: 0, crystalGroups: 0, glowsBefore: 0, glowGroups: 0, poolsBefore: 0, newBlockers: 0, newObjects: 0 };
+  if (mode === 'piazza') {
+    // Cristalli esistenti: da mesh singole animate a istanze per colore,
+    // materiale standard sfaccettato con gradiente base->punta.
+    const crystalEntries = animated.filter((a) => a.kind === 'crystal');
+    v3Stats.crystalsBefore = crystalEntries.length;
+    const crystalGroups = new Map();
+    for (const entry of crystalEntries) {
+      const obj = entry.obj;
+      const params = obj.geometry.parameters || {};
+      const colorHex = obj.material.color.getHex();
+      if (!crystalGroups.has(colorHex)) crystalGroups.set(colorHex, []);
+      crystalGroups.get(colorHex).push({
+        x: obj.position.x, z: obj.position.z, baseY: entry.baseY,
+        rotX: obj.rotation.x, rotZ: obj.rotation.z, phase: entry.phase,
+        radius: params.radius || 0.2, height: params.height || 1
+      });
+      if (obj.parent) obj.parent.remove(obj);
+      animated.splice(animated.indexOf(entry), 1);
+    }
+    const crystalGeo = new THREE.ConeGeometry(0.5, 1, 6).toNonIndexed();
+    {
+      // Faccette dipinte: ombra/luce per faccia + gradiente base->punta.
+      // Materiale basic saturo come in v2 (lo standard slavava i colori)
+      // e piu leggero in fragment su mobile.
+      const pp = crystalGeo.attributes.position; const cCols = [];
+      for (let i = 0; i + 2 < pp.count; i += 3) {
+        const mx = (pp.getX(i) + pp.getX(i + 1) + pp.getX(i + 2)) / 3;
+        const mz = (pp.getZ(i) + pp.getZ(i + 1) + pp.getZ(i + 2)) / 3;
+        const faceShade = 0.34 + 0.86 * Math.pow(Math.max(0, Math.cos(Math.atan2(mz, mx) - 0.9)), 1.35); // v6 cristalli contrasto
+        for (let k = 0; k < 3; k++) {
+          const f = faceShade * (0.38 + (pp.getY(i + k) + 0.5) * 0.92); // v5 base profonda, punta luminosa
+          cCols.push(f, f, f);
+        }
+      }
+      crystalGeo.setAttribute('color', new THREE.Float32BufferAttribute(cCols, 3));
+    }
+    for (const [colorHex, items] of crystalGroups) {
+      const color = new THREE.Color(colorHex);
+      const material = new THREE.MeshBasicMaterial({ color, vertexColors: true });
+      const mesh = new THREE.InstancedMesh(crystalGeo, material, items.length);
+      mesh.userData.noMerge = true; mesh.frustumCulled = false;
+      scene.add(mesh);
+      animated.push({ obj: mesh, kind: 'crystalInstanced', items, phase: 0, dummy: new THREE.Object3D() });
+      v3Stats.crystalGroups += 1;
+    }
+
+    // Aloni statici esistenti: sprite singoli -> billboard istanziati.
+    const animatedObjs = new Set(animated.map((a) => a.obj));
+    const glowSprites = [];
+    scene.traverse((obj) => {
+      if (obj.isSprite && obj.material.map === glowTex && !animatedObjs.has(obj)) glowSprites.push(obj);
+    });
+    v3Stats.glowsBefore = glowSprites.length;
+    const lampHaloMats = new Set(dayNight.lampHalos);
+    const lampSprites = glowSprites.filter((spr) => lampHaloMats.has(spr.material));
+    const otherSprites = glowSprites.filter((spr) => !lampHaloMats.has(spr.material));
+    dayNight.lampHalos = dayNight.lampHalos.filter((m) => !lampHaloMats.has(m));
+    const makeGlowInstanced = (list, isLamp) => {
+      if (!list.length) return;
+      const geo = new THREE.PlaneGeometry(1, 1);
+      const glowAttr = new Float32Array(list.length * 4);
+      list.forEach((spr, i) => {
+        const c = spr.material.color;
+        const a = isLamp ? 1 : spr.material.opacity;
+        glowAttr.set([c.r * a, c.g * a, c.b * a, 1], i * 4);
+      });
+      geo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(glowAttr, 4));
+      const material = new THREE.ShaderMaterial({
+        uniforms: { map: { value: glowTex }, uOpacity: { value: 0.5 } },
+        vertexShader: `
+          attribute vec4 aGlow;
+          varying vec2 vUv; varying vec4 vGlow;
+          void main() {
+            vUv = uv; vGlow = aGlow;
+            vec3 center = vec3(instanceMatrix[3]);
+            vec2 scale = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+            vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+            vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+            vec3 wp = center + right * position.x * scale.x + up * position.y * scale.y;
+            gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          }`,
+        fragmentShader: `
+          uniform sampler2D map; uniform float uOpacity;
+          varying vec2 vUv; varying vec4 vGlow;
+          void main() {
+            vec4 tex = texture2D(map, vUv);
+            gl_FragColor = vec4(tex.rgb * vGlow.rgb * uOpacity, tex.a);
+          }`,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const mesh = new THREE.InstancedMesh(geo, material, list.length);
+      const dummy = new THREE.Object3D();
+      list.forEach((spr, i) => {
+        dummy.position.copy(spr.position);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(spr.scale.x * (isLamp ? 0.78 : 0.7), spr.scale.y * (isLamp ? 0.78 : 0.7), 1); // v5 aloni definiti
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        if (spr.parent) spr.parent.remove(spr);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.noMerge = true; mesh.frustumCulled = false; mesh.renderOrder = 5;
+      scene.add(mesh);
+      v3Stats.glowGroups += 1;
+      // Stesso canale palette dei vecchi aloni: lampioni pieni al
+      // crepuscolo, altri aloni attenuati di giorno (meno slavatura).
+      dayNight.lampHalos.push({
+        set opacity(v) { material.uniforms.uOpacity.value = isLamp ? v : 0.26 + 0.62 * v; }, // v5 aloni giorno contenuti
+        get opacity() { return material.uniforms.uOpacity.value; }
+      });
+    };
+    makeGlowInstanced(lampSprites, true);
+    makeGlowInstanced(otherSprites, false);
+
+    // Pozze luce lampioni esistenti: piani singoli -> una istanza.
+    const poolMats = new Set(dayNight.lampPools);
+    const pools = [];
+    scene.traverse((obj) => {
+      if (obj.isMesh && poolMats.has(obj.material)) pools.push(obj);
+    });
+    v3Stats.poolsBefore = pools.length;
+    if (pools.length) {
+      dayNight.lampPools = dayNight.lampPools.filter((m) => !poolMats.has(m));
+      const poolMaterial = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffb84d,
+        transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
+      const poolMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), poolMaterial, pools.length);
+      const dummy = new THREE.Object3D();
+      pools.forEach((pool, i) => {
+        dummy.position.copy(pool.position);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.scale.set(4.4, 4.4, 1); // v5 pozze esistenti ridotte, zero oggetti
+        dummy.updateMatrix();
+        poolMesh.setMatrixAt(i, dummy.matrix);
+        if (pool.parent) pool.parent.remove(pool);
+      });
+      poolMesh.instanceMatrix.needsUpdate = true;
+      poolMesh.userData.noMerge = true; poolMesh.frustumCulled = false; poolMesh.renderOrder = 2;
+      scene.add(poolMesh);
+      dayNight.lampPools.push(poolMaterial);
+    }
+    if (typeof window !== 'undefined') window.__mwConceptV3 = v3Stats;
+  }
+
   mergeStaticGeometry();
   updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
+  /* v4 gancio test anteprima: verifica movimento senza ingombri nuovi. */
+  if (typeof window !== 'undefined') window.__mwV4Test = {
+    blockers: () => blockers.length,
+    playerPos: () => ({ x: player.x, z: player.z }),
+    sceneStats: () => { const by = {}; let meshes = 0, sprites = 0, inst = 0;
+      scene.traverse(o => { if (o.isMesh) { meshes++; const t = o.material && o.material.type || '?'; by[t] = (by[t] || 0) + 1; if (o.isInstancedMesh) inst++; } if (o.isSprite) sprites++; });
+      return { meshes, sprites, inst, by }; },
+    walkable: () => { let free = 0, tot = 0;
+      for (let gx = -20; gx <= 20; gx++) for (let gz = -20; gz <= 20; gz++) {
+        tot++; const x = gx, z = gz;
+        if (!blockers.some(b => Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd)) free++;
+      } return { free, tot }; }
+  };
   const keys = {};
   const joy = { x: 0, y: 0 };
   const onKey = (down) => (ev) => {
@@ -9999,8 +10988,8 @@ function openWorld3D(mode, focus) {
         a.obj.position.y = (a.baseY || 0) + bounce;
         if (a.tag) {
           const tagDist = camera.position.distanceTo(a.obj.position);
-          const tagFactor = Math.max(0.68, Math.min(1.04, tagDist / 7.5)) * (a.tagScale || 1);
-          a.tag.scale.set(1.14 * tagFactor, 0.375 * tagFactor, 1);
+          const tagFactor = Math.max(0.72, Math.min(1.08, tagDist / 7.0)) * (a.tagScale || 1); // v5
+          a.tag.scale.set(1.34 * tagFactor, 0.44 * tagFactor, 1);
         }
         if (a.legs) {
           const legSwing = Math.sin(anim.walkPhase) * 0.64 * speedFactor
@@ -10278,9 +11267,19 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
+      else if (a.kind === 'crystalInstanced') {
+        a.items.forEach((item, i) => {
+          a.dummy.position.set(item.x, item.baseY + Math.sin(t * 1.6 + item.phase) * 0.14, item.z);
+          a.dummy.rotation.set(item.rotX, t * 0.7 + item.phase, item.rotZ);
+          a.dummy.scale.set(item.radius * 2, item.height, item.radius * 2);
+          a.dummy.updateMatrix();
+          a.obj.setMatrixAt(i, a.dummy.matrix);
+        });
+        a.obj.instanceMatrix.needsUpdate = true;
+      }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
-      else if (a.kind === 'beam') { a.obj.material.opacity = 0.1 + Math.sin(t * 1.1) * 0.045; a.obj.rotation.y = t * 0.25; }
-      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.48 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) : 1); }
+      else if (a.kind === 'beam') { a.obj.material.opacity = 0.055 + Math.sin(t * 1.1) * 0.025; a.obj.rotation.y = t * 0.25; } // v5 fascio Torre tenue
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.5 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) : 1); }
       else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = 0.05 + 0.07 * (dayNight.palette ? dayNight.palette.lamp : 1); }
       else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
