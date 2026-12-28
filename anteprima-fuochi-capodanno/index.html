@@ -1,19 +1,345 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anteprima fuochi Capodanno Muse World</title><style>html,body{margin:0;height:100%;background:#070b24;color:#fff;font-family:system-ui;overflow:hidden}canvas{width:100%;height:100%;display:block}#ui{position:fixed;inset:auto 12px 12px 12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}button{padding:10px 14px;border-radius:999px;border:1px solid #ffffff66;background:#111a44;color:#fff}#clock{position:fixed;top:14px;left:0;right:0;text-align:center;font-size:clamp(28px,8vw,72px);font-weight:800;text-shadow:0 2px 18px #000}</style></head><body><canvas id="c"></canvas><div id="clock">Prova fuochi<br><span style="font-size:.38em">Tocca un pulsante sotto</span></div><div id="ui"><button id="test">Prova fuochi</button><button id="count">Prova conto alla rovescia</button><button id="calm">Modalità calma</button></div><script>
-const cv=document.getElementById('c'),x=cv.getContext('2d'),clock=document.getElementById('clock');let W,H,parts=[],rockets=[],calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function resize(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio}addEventListener('resize',resize);resize();
-const colors=['#ffd166','#ff5d8f','#7bf1a8','#6ecbff','#c792ff','#ffffff'];
-function launch(){if(rockets.length>(calm?2:7))return;rockets.push({x:W*(.15+Math.random()*.7),y:H,vy:-(H*.011+Math.random()*H*.004),target:H*(.16+Math.random()*.32),c:colors[Math.random()*colors.length|0]})}
-function burst(r){const n=calm?28:80;for(let i=0;i<n&&parts.length<(calm?180:650);i++){const a=Math.random()*Math.PI*2,s=(Math.random()*.75+.25)*W*.0035;parts.push({x:r.x,y:r.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c:r.c})}}
-let last=0;function frame(ts){requestAnimationFrame(frame);x.fillStyle='rgba(7,11,36,.22)';x.fillRect(0,0,W,H);
- // skyline silhouette
- x.fillStyle='#0d1433';for(let i=0;i<12;i++){const bw=W/12,bh=H*(.10+((i*37)%10)/55);x.fillRect(i*bw,H-bh,bw-3,bh)}
- rockets=rockets.filter(r=>{r.y+=r.vy;x.fillStyle=r.c;x.beginPath();x.arc(r.x,r.y,3*devicePixelRatio,0,7);x.fill();if(r.y<=r.target){burst(r);return false}return true});
- parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=H*.000035;p.vx*=.992;p.life-=.012;x.globalAlpha=Math.max(0,p.life);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,2.2*devicePixelRatio,0,7);x.fill();x.globalAlpha=1;return p.life>0});
- if(ts-last>(calm?900:420)){last=ts;if(auto)launch()}}
-let auto=false;requestAnimationFrame(frame);
-document.getElementById('test').onclick=()=>{auto=!auto;clock.textContent=auto?'Buon 2027!':'Muse World';if(auto)for(let i=0;i<5;i++)setTimeout(launch,i*180)};
-document.getElementById('calm').onclick=e=>{calm=!calm;e.target.textContent=calm?'Modalità normale':'Modalità calma'};
-document.getElementById('count').onclick=()=>{let n=10;auto=false;clock.textContent=n;const iv=setInterval(()=>{n--;clock.textContent=n>0?n:'Buon 2027!';if(n===0){auto=true;for(let i=0;i<7;i++)setTimeout(launch,i*160);clearInterval(iv)}},1000)};
-// Event sync helper: target 2027-01-01T00:00:00 Europe/Rome = 2026-12-31T23:00:00Z
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anteprima fuochi Capodanno — Muse World</title>
+<style>
+  html,body{margin:0;height:100%;background:#04061a;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #clock{position:fixed;top:5vh;left:0;right:0;text-align:center;pointer-events:none;
+    font-size:clamp(34px,10vw,84px);font-weight:800;letter-spacing:.02em;
+    text-shadow:0 0 24px rgba(120,160,255,.65),0 3px 18px #000}
+  #clock small{display:block;font-size:.30em;font-weight:600;opacity:.92;margin-top:.35em}
+  #ui{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));
+    display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  button{padding:10px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.45);
+    background:rgba(16,24,68,.82);color:#fff;font-size:14px;font-weight:650;cursor:pointer;
+    backdrop-filter:blur(4px)}
+  button:active{transform:scale(.97)}
+  button[aria-pressed="true"]{background:rgba(90,60,180,.9)}
+  #warn{position:fixed;top:8px;right:10px;font-size:11px;opacity:.75;text-align:right;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="clock">Prova fuochi<small>Tocca «Prova fuochi» o il conto alla rovescia</small></div>
+<div id="warn">⚠ lampeggi luminosi<br>usa «Modalità calma» se sensibile</div>
+<div id="ui">
+  <button id="test">🎆 Prova fuochi</button>
+  <button id="count">⏱ Conto alla rovescia</button>
+  <button id="finale">✨ Gran finale</button>
+  <button id="calm" aria-pressed="false">Modalità calma</button>
+  <button id="sound" aria-pressed="true">🔊 Suono</button>
+</div>
+<script>
+'use strict';
+/* Fuochi d'artificio Capodanno Muse World — codice originale, canvas 2D.
+   Budget mobile: max ~1700 particelle, 14 razzi simultanei (calma: ~380/4),
+   DPR limitato a 2, qualità automatica se il frame-time sale. */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),clockEl=document.getElementById('clock');
+let W=0,H=0,DPR=1,stars=[],buildings=[];
+let calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let soundOn=true,audioCtx=null;
+const rockets=[],parts=[],flashes=[],smokes=[];
+let auto=false,quality=1,frameEMA=16,lastT=performance.now();
+const DEMO=new URLSearchParams(location.search).has('demo');
+
+function resize(){
+  DPR=Math.min(devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  stars=Array.from({length:Math.min(160,W/4)},()=>({x:Math.random()*W,y:Math.random()*H*.72,r:Math.random()*1.3+.3,tw:Math.random()*6.28}));
+  buildings=[];let bx=0;
+  while(bx<W){const bw=34+Math.random()*56,bh=H*(.07+Math.random()*.13);
+    const wins=[];for(let wy=H-bh+8;wy<H-10;wy+=13)for(let wx=bx+6;wx<bx+bw-6;wx+=11)
+      if(Math.random()<.38)wins.push([wx,wy,Math.random()]);
+    buildings.push({x:bx,w:bw,h:bh,wins});bx+=bw+3;}
+  paintSky(1);
+}
+addEventListener('resize',resize);
+
+function paintSky(alpha){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#03051a');g.addColorStop(.55,'#0a1038');g.addColorStop(.85,'#1b1c4e');g.addColorStop(1,'#2a2158');
+  ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+}
+function drawBackdrop(t){
+  // stelle
+  ctx.fillStyle='#cdd8ff';
+  for(const s of stars){ctx.globalAlpha=.35+.45*Math.abs(Math.sin(t*.001+s.tw));
+    ctx.fillRect(s.x,s.y,s.r,s.r);}
+  ctx.globalAlpha=1;
+  // luna
+  const mx=W*.86,my=H*.13,mr=Math.min(W,H)*.035;
+  const mg=ctx.createRadialGradient(mx,my,mr*.4,mx,my,mr*3.2);
+  mg.addColorStop(0,'rgba(240,244,255,.5)');mg.addColorStop(1,'rgba(240,244,255,0)');
+  ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,mr*3.2,0,7);ctx.fill();
+  ctx.fillStyle='#eef1ff';ctx.beginPath();ctx.arc(mx,my,mr,0,7);ctx.fill();
+  ctx.fillStyle='rgba(180,190,225,.55)';
+  ctx.beginPath();ctx.arc(mx-mr*.3,my-mr*.15,mr*.18,0,7);ctx.arc(mx+mr*.25,my+mr*.3,mr*.13,0,7);ctx.fill();
+}
+function drawSkyline(glow){
+  // bagliore ambientale delle esplosioni sul cielo basso
+  if(glow>0.01){const g=ctx.createLinearGradient(0,H*.45,0,H);
+    g.addColorStop(0,'rgba(255,190,120,0)');g.addColorStop(1,`rgba(255,190,120,${Math.min(.28,glow)})`);
+    ctx.fillStyle=g;ctx.fillRect(0,H*.45,W,H*.55);}
+  // Torre Muse World (sagoma centrale)
+  const tx=W/2,base=H,tw=Math.min(54,W*.11),th=H*.34;
+  ctx.fillStyle='#131c4a';
+  ctx.beginPath();
+  ctx.moveTo(tx-tw*.62,base);ctx.lineTo(tx-tw*.34,base-th*.78);ctx.lineTo(tx-tw*.16,base-th*.78);
+  ctx.lineTo(tx,base-th);ctx.lineTo(tx+tw*.16,base-th*.78);ctx.lineTo(tx+tw*.34,base-th*.78);
+  ctx.lineTo(tx+tw*.62,base);ctx.closePath();ctx.fill();
+  // finestra-orologio luminosa della torre
+  const pulse=.75+.25*Math.sin(performance.now()*.002);
+  ctx.fillStyle=`rgba(255,209,102,${pulse})`;
+  ctx.beginPath();ctx.arc(tx,base-th*.66,tw*.17,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(255,209,102,.8)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(tx,base-th*.66);ctx.lineTo(tx,base-th*.66-tw*.12);
+  ctx.moveTo(tx,base-th*.66);ctx.lineTo(tx+tw*.09,base-th*.66+tw*.03);ctx.stroke();
+  // edifici
+  ctx.fillStyle='#0b1236';
+  for(const b of buildings)ctx.fillRect(b.x,H-b.h,b.w,b.h);
+  for(const b of buildings)for(const w of b.wins){
+    ctx.fillStyle=w[2]>.5?'rgba(255,205,120,.85)':'rgba(170,205,255,.7)';
+    ctx.fillRect(w[0],w[1],3.4,4.6);}
+  // suolo
+  ctx.fillStyle='#05081c';ctx.fillRect(0,H-4,W,4);
+}
+
+/* ---------- audio sintetizzato (solo dopo tocco utente) ---------- */
+function ensureAudio(){
+  if(!soundOn)return;
+  if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+}
+function boom(big){
+  if(!soundOn||!audioCtx)return;
+  const t=audioCtx.currentTime,dur=big?1.1:.7;
+  const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*dur,audioCtx.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);
+  const src=audioCtx.createBufferSource();src.buffer=buf;
+  const f=audioCtx.createBiquadFilter();f.type='lowpass';
+  f.frequency.setValueAtTime(big?420:640,t);f.frequency.exponentialRampToValueAtTime(60,t+dur);
+  const g=audioCtx.createGain();g.gain.setValueAtTime(big?.5:.32,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f).connect(g).connect(audioCtx.destination);src.start();
+  // crackle ritardato
+  if(!calm)setTimeout(()=>{if(!soundOn||!audioCtx)return;
+    const t2=audioCtx.currentTime,b2=audioCtx.createBuffer(1,audioCtx.sampleRate*.5,audioCtx.sampleRate);
+    const d2=b2.getChannelData(0);
+    for(let i=0;i<d2.length;i++)d2[i]=(Math.random()<.06?(Math.random()*2-1):0)*(1-i/d2.length);
+    const s2=audioCtx.createBufferSource();s2.buffer=b2;
+    const f2=audioCtx.createBiquadFilter();f2.type='highpass';f2.frequency.value=2400;
+    const g2=audioCtx.createGain();g2.gain.value=.16;
+    s2.connect(f2).connect(g2).connect(audioCtx.destination);s2.start();},260+Math.random()*300);
+}
+function whistle(){
+  if(!soundOn||!audioCtx||calm)return;
+  const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.setValueAtTime(900,t);
+  o.frequency.exponentialRampToValueAtTime(2400,t+.75);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.045,t+.15);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.85);
+  o.connect(g).connect(audioCtx.destination);o.start();o.stop(t+.9);
+}
+
+/* ---------- fuochi ---------- */
+const HUES=[45,330,140,205,275,15,180,55,310,95];
+const TYPES=['peony','peony','willow','ring','palm','strobe','double'];
+const MAXP=()=>calm?380:1700, MAXR=()=>calm?4:14;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function launch(opts={}){
+  if(rockets.length>=MAXR())return;
+  const tx=opts.x??W*rnd(.10,.90), ty=opts.y??H*rnd(.14,.42);
+  const sx=tx+rnd(-W*.05,W*.05);
+  const flight=rnd(.95,1.35);                       // secondi di salita
+  const g=H*.30;                                     // gravità razzo px/s²
+  rockets.push({
+    x:sx,y:H-6,px:sx,py:H-6,
+    vx:(tx-sx)/flight,
+    vy:-( (H-6-ty)/flight + .5*g*flight ),           // arriva ~fermo all'apice
+    g,ty,hue:opts.hue??HUES[Math.random()*HUES.length|0],
+    type:opts.type??TYPES[Math.random()*TYPES.length|0],
+    big:!!opts.big,age:0
+  });
+  whistle();
+}
+function addPart(p){if(parts.length<MAXP()*quality)parts.push(p)}
+
+function burst(r){
+  const scale=(r.big?1.45:1)*Math.min(W,H)/620;
+  const base=(calm?52:155)*quality;
+  flashes.push({x:r.x,y:r.y,hue:r.hue,life:1,r:(r.big?190:130)*scale+40});
+  for(let i=0;i<(calm?2:5);i++)smokes.push({x:r.x+rnd(-14,14),y:r.y+rnd(-10,10),
+    vx:rnd(-6,10),vy:rnd(-14,-4),r:rnd(16,34)*scale+8,life:rnd(.5,.9)});
+  boom(r.big);
+  const spawn=(n,speed,life,size,grav,drag,extra={})=>{
+    for(let i=0;i<n;i++){
+      const a=extra.angle?extra.angle(i,n):Math.random()*Math.PI*2;
+      const sp=speed*(extra.uniform?rnd(.92,1.05):Math.pow(Math.random(),.42)*.85+.18);
+      addPart({x:r.x,y:r.y,px:r.x,py:r.y,
+        vx:Math.cos(a)*sp+(extra.vx||0),vy:Math.sin(a)*sp+(extra.vy||0),
+        life:1,decay:1/(life*rnd(.75,1.25)),hue:extra.hue??r.hue,
+        size:size*rnd(.7,1.3),grav,drag,
+        strobe:!!extra.strobe,crackle:!!extra.crackle,seed:Math.random()*10});
+    }};
+  const S=H*.44*scale; // velocità base esplosione
+  switch(r.type){
+    case 'willow': // salice dorato cadente, scie lunghe
+      spawn(base*.85,S*.72,3.4,2.1,H*.16,.965,{hue:46,crackle:true});break;
+    case 'ring':{ // anello inclinato
+      const tilt=rnd(.35,.6),rot=rnd(0,3.14);
+      spawn(base*.8,S*.95,1.9,2.3,H*.10,.982,{uniform:true,
+        angle:(i,n)=>{const a=i/n*Math.PI*2;
+          return Math.atan2(Math.sin(a)*tilt,Math.cos(a))+rot;},
+        hue:r.hue}); 
+      spawn(14,S*.3,1.4,2,H*.08,.98,{hue:0});break;}
+    case 'palm': // palma: pochi rami spessi verso l'alto
+      spawn(base*.5,S*1.02,2.6,3.1,H*.20,.972,{crackle:true,
+        angle:()=>-Math.PI/2+rnd(-1.15,1.15)});break;
+    case 'strobe': // strobo lampeggiante (mai in modalità calma)
+      spawn(base,S*.88,2.6,2.4,H*.09,.98,{strobe:!calm,hue:r.hue});break;
+    case 'double': // doppia sfera, due colori
+      spawn(base*.75,S,2.0,2.3,H*.11,.982,{uniform:true});
+      spawn(base*.55,S*.55,1.8,2.2,H*.10,.982,{uniform:true,
+        hue:(r.hue+140)%360});break;
+    default: // peonia classica + cuore bianco
+      spawn(base,S,2.3,2.9,H*.11,.984,{crackle:Math.random()<.5});
+      spawn(base*.22,S*.42,1.3,2.0,H*.09,.98,{hue:-1});
+  }
+}
+
+function grandFinale(){
+  const n=calm?5:16;
+  for(let i=0;i<n;i++)setTimeout(()=>launch({big:i%4===3,
+    x:W*(.08+.84*(i/(n-1||1)))+rnd(-18,18),y:H*rnd(.13,.34)}),i*(calm?420:170));
+  setTimeout(()=>{for(let i=0;i<(calm?3:7);i++)
+    setTimeout(()=>launch({big:true}),i*110);},n*(calm?420:170)+500);
+}
+
+/* ---------- loop ---------- */
+let autoTimer=0;
+function frame(now,manual){
+  if(!manual)requestAnimationFrame(frame);
+  let dt=manual?1/60:Math.min(.05,(now-lastT)/1000);lastT=now;
+  frameEMA=frameEMA*.95+(dt*1000)*.05;
+  quality=frameEMA>26?.55:frameEMA>20?.8:1;   // qualità automatica
+  // scie persistenti: velo scuro semitrasparente
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle=`rgba(9,12,44,${calm?.32:.19})`;ctx.fillRect(0,0,W,H);
+  drawBackdrop(now);
+  // bagliori esplosioni
+  ctx.globalCompositeOperation='lighter';
+  let glow=0;
+  for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];
+    f.life-=dt*(calm?2.6:1.7);if(f.life<=0){flashes.splice(i,1);continue;}
+    glow=Math.max(glow,f.life*.5);
+    const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r*(1.6-f.life*.6));
+    g.addColorStop(0,`hsla(${f.hue},100%,82%,${.55*f.life})`);
+    g.addColorStop(.35,`hsla(${f.hue},100%,62%,${.28*f.life})`);
+    g.addColorStop(1,'hsla(0,0%,0%,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.x,f.y,f.r*1.6,0,7);ctx.fill();}
+  // fumo leggero
+  ctx.globalCompositeOperation='source-over';
+  for(let i=smokes.length-1;i>=0;i--){const s=smokes[i];
+    s.life-=dt*.22;if(s.life<=0){smokes.splice(i,1);continue;}
+    s.x+=s.vx*dt;s.y+=s.vy*dt;s.r+=dt*16;
+    ctx.fillStyle=`rgba(165,170,205,${.032*s.life})`;
+    ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();}
+  drawSkyline(glow);
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  // razzi con scia di scintille
+  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];
+    r.age+=dt;r.px=r.x;r.py=r.y;
+    r.vy+=r.g*dt;r.x+=r.vx*dt;r.y+=r.vy*dt;
+    // scintille della scia
+    const sparks=calm?1:3;
+    for(let k=0;k<sparks;k++)addPart({x:r.x+rnd(-2,2),y:r.y+rnd(0,6),px:r.x,py:r.y,
+      vx:rnd(-26,26)-r.vx*.12,vy:rnd(30,95),life:1,decay:rnd(1.6,2.6),
+      hue:44,size:rnd(1.1,2),grav:H*.05,drag:.94,seed:Math.random()*10});
+    // testa luminosa con alone
+    const hg=ctx.createRadialGradient(r.x,r.y,0,r.x,r.y,15);
+    hg.addColorStop(0,'rgba(255,246,220,.95)');
+    hg.addColorStop(.35,`hsla(${r.hue},100%,72%,.55)`);
+    hg.addColorStop(1,'hsla(0,0%,0%,0)');
+    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(r.x,r.y,15,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(255,238,200,.95)';ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(r.x-r.vx*.022,r.y-r.vy*.022);ctx.lineTo(r.x,r.y);ctx.stroke();
+    if(r.vy>=-H*.02||r.y<=r.ty){burst(r);rockets.splice(i,1);}}
+  // particelle: scia (linea prev->pos), gravità, attrito, fading
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];
+    p.life-=p.decay*dt;
+    if(p.life<=0){
+      if(p.crackle&&!calm&&Math.random()<.5) // crackle secondario
+        for(let k=0;k<3;k++)addPart({x:p.x,y:p.y,px:p.x,py:p.y,
+          vx:rnd(-46,46),vy:rnd(-46,30),life:1,decay:rnd(2.4,4),
+          hue:-1,size:1.2,grav:H*.06,drag:.92,seed:Math.random()*10});
+      parts.splice(i,1);continue;}
+    p.px=p.x;p.py=p.y;
+    const dr=Math.pow(p.drag,dt*60);
+    p.vx*=dr;p.vy=p.vy*dr+p.grav*dt;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    let a=Math.min(1,p.life*2.3);
+    if(p.strobe)a*=(Math.sin(now*.045+p.seed*9)>0?1:.06);
+    const col=p.hue<0?`rgba(255,250,238,${a})`
+      :`hsla(${p.hue},100%,${62+26*p.life}%,${a})`;
+    ctx.strokeStyle=col;ctx.lineWidth=p.size*(0.45+0.55*p.life);
+    ctx.beginPath();
+    ctx.moveTo(p.x-p.vx*.052,p.y-p.vy*.052);   // scia proporzionale alla velocità
+    ctx.lineTo(p.x,p.y);ctx.stroke();
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,p.size*.62,0,7);ctx.fill();
+    if(p.life>.72){ctx.fillStyle=`rgba(255,252,244,${(p.life-.72)*2.4})`;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.size*.42,0,7);ctx.fill();}}
+  ctx.globalCompositeOperation='source-over';
+  if(auto){autoTimer-=dt;
+    if(autoTimer<=0){launch();if(Math.random()<.32)setTimeout(launch,rnd(120,420));
+      autoTimer=calm?rnd(1.1,1.9):rnd(.45,1.05);}}
+}
+resize();requestAnimationFrame(frame);
+
+/* ---------- comandi ---------- */
+const $=id=>document.getElementById(id);
+function setClock(main,sub){clockEl.innerHTML=main+(sub?`<small>${sub}</small>`:'')}
+$('test').onclick=()=>{ensureAudio();auto=!auto;
+  $('test').textContent=auto?'⏸ Ferma fuochi':'🎆 Prova fuochi';
+  setClock(auto?'Buon 2027!':'Prova fuochi',auto?'Muse World · Concerto di Capodanno':'Tocca un pulsante sotto');
+  if(auto)for(let i=0;i<4;i++)setTimeout(launch,i*260);};
+$('finale').onclick=()=>{ensureAudio();setClock('✨ Gran finale!','Muse World');grandFinale();};
+$('calm').onclick=e=>{calm=!calm;e.target.setAttribute('aria-pressed',calm);
+  e.target.textContent=calm?'Modalità normale':'Modalità calma';
+  if(calm){parts.length=Math.min(parts.length,380);flashes.length=0;}};
+$('sound').onclick=e=>{soundOn=!soundOn;e.target.setAttribute('aria-pressed',soundOn);
+  e.target.textContent=soundOn?'🔊 Suono':'🔇 Muto';if(soundOn)ensureAudio();};
+if(calm)$('calm').textContent='Modalità normale',$('calm').setAttribute('aria-pressed','true');
+
+let counting=false;
+$('count').onclick=()=>{if(counting)return;ensureAudio();counting=true;auto=false;
+  $('test').textContent='🎆 Prova fuochi';
+  let n=10;setClock(n,'preparati…');
+  const iv=setInterval(()=>{n--;
+    if(n>0){setClock(n,n<=3?'ci siamo…':'preparati…');
+      if(n<=3)launch({x:W*rnd(.25,.75),y:H*rnd(.2,.3)});}
+    else{clearInterval(iv);counting=false;
+      setClock('🎉 Buon 2027!','Muse World · Concerto di Capodanno');
+      grandFinale();auto=true;$('test').textContent='⏸ Ferma fuochi';}
+  },1000);};
+
+// Sincronizzazione evento reale: 2027-01-01 00:00 Europe/Rome = 2026-12-31 23:00 UTC
 window.MW_NEW_YEAR_UTC=Date.UTC(2026,11,31,23,0,0);
-</script></body></html>
+// ?demo=1 avvia subito uno spettacolo (anteprime/screenshot)
+if(DEMO){
+  setClock('🎉 Buon 2027!','Muse World · Concerto di Capodanno');
+  auto=true;
+  // preriscaldamento a passi veri 1/60s: screenshot rappresentativi
+  const STEPS=+new URLSearchParams(location.search).get('steps')||300;
+  for(let i=0;i<STEPS;i++){if(i%36===0)launch({big:i%108===0});frame(i*16.7,true);}
+  lastT=performance.now();
+}
+</script>
+</body>
+</html>
