@@ -5157,6 +5157,7 @@ function closeWorld3D() {
       world3dState.renderer.domElement.remove();
     }
     world3dState = null;
+    if (window.__mwFireworks3D) delete window.__mwFireworks3D;
   }
   if (modal) modal.hidden = true;
   document.body.classList.remove('no-scroll');
@@ -10731,6 +10732,231 @@ function openWorld3D(mode, focus) {
   mergeStaticGeometry();
   updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
+  /* v5.70 fuochi IN PIAZZA 3D (correzione Giuseppe): razzi lanciati
+     dalla piazza/dietro la Torre, esplosioni nel cielo sopra edifici e
+     cittadini, stessa camera del giocatore. Zero ingombro: nessun
+     blocker, nessun oggetto calpestabile. Budget mobile dichiarato:
+     max 2200 particelle in 1 Points + 1 LineSegments scie + max 8
+     sprite bagliore + 1 PointLight riutilizzata = ~11 draw call extra
+     solo durante lo spettacolo. Qualita adattiva se frame-time sale. */
+  const fireworks3D = (() => {
+    if (mode !== 'piazza') return null;
+    const MAXP = 2200;
+    const pos = new Float32Array(MAXP * 3), col = new Float32Array(MAXP * 3);
+    const siz = new Float32Array(MAXP), alp = new Float32Array(MAXP);
+    const linePos = new Float32Array(MAXP * 6), lineCol = new Float32Array(MAXP * 6);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alp, 1));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute vec3 aColor; attribute float aSize; attribute float aAlpha;' +
+        'varying vec3 vC; varying float vA;' +
+        'void main(){ vC=aColor; vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.0);' +
+        'gl_PointSize=aSize*210.0/max(1.0,-mv.z); gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'varying vec3 vC; varying float vA;' +
+        'void main(){ vec2 d=gl_PointCoord-0.5; float r=length(d)*2.0;' +
+        'float a=vA*smoothstep(1.0,0.15,r); if(a<0.01) discard;' +
+        'gl_FragColor=vec4(vC*(0.75+0.65*smoothstep(0.55,0.0,r)),a); }'
+    });
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false; points.renderOrder = 30; points.visible = false;
+    points.userData.noMerge = true; scene.add(points);
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+    lineGeo.setAttribute('color', new THREE.BufferAttribute(lineCol, 3));
+    const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({
+      vertexColors: true, transparent: true, opacity: 0.85,
+      depthWrite: false, blending: THREE.AdditiveBlending }));
+    lines.frustumCulled = false; lines.renderOrder = 29; lines.visible = false;
+    lines.userData.noMerge = true; scene.add(lines);
+    // bagliori: sprite radiali riutilizzati
+    const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 128;
+    const gg = glowCanvas.getContext('2d');
+    const grad = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.35, 'rgba(255,255,255,.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)'); gg.fillStyle = grad; gg.fillRect(0, 0, 128, 128);
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    const flashes = [];
+    for (let i = 0; i < 8; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true,
+        opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.visible = false; sp.renderOrder = 28; sp.userData.noMerge = true; scene.add(sp);
+      flashes.push({ sp, life: 0, max: 1 });
+    }
+    const fireLight = new THREE.PointLight(0xffcc88, 0, 90, 1.2);
+    fireLight.position.set(0, 24, -22); scene.add(fireLight);
+    const ORIGINS = [[-12, -13], [12, -13], [0, -25], [-19, -19], [19, -19], [-6, -9], [6, -9]];
+    const HUES = [0.125, 0.92, 0.39, 0.57, 0.76, 0.04, 0.5, 0.15, 0.86, 0.26];
+    const TYPES = ['peony', 'peony', 'willow', 'ring', 'palm', 'strobe', 'double'];
+    let calm = false, quality = 1, showUntil = 0, autoTimer = 0;
+    const rockets = [], parts = [];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const maxParts = () => Math.floor((calm ? 420 : 2000) * quality);
+    const maxRockets = () => calm ? 4 : 12;
+    const tmpColor = new THREE.Color();
+    function emit(name, detail) {
+      try { window.dispatchEvent(new CustomEvent('mw-firework', { detail: { name, ...detail } })); } catch (e) {}
+    }
+    function addPart(p) { if (parts.length < maxParts()) parts.push(p); }
+    function launch(opts = {}) {
+      if (rockets.length >= maxRockets()) return false;
+      const o = ORIGINS[Math.floor(Math.random() * ORIGINS.length)];
+      const tx = opts.x != null ? opts.x : rnd(-17, 17);
+      const ty = opts.y != null ? opts.y : rnd(15, 24);
+      const tz = opts.z != null ? opts.z : rnd(-28, -12);
+      const flight = rnd(1.05, 1.45), g = 7.5;
+      rockets.push({ x: o[0], y: 0.4, z: o[1],
+        vx: (tx - o[0]) / flight, vz: (tz - o[1]) / flight,
+        vy: (ty - 0.4) / flight + 0.5 * g * flight, g, ty,
+        hue: opts.hue != null ? opts.hue : HUES[Math.floor(Math.random() * HUES.length)],
+        type: opts.type || TYPES[Math.floor(Math.random() * TYPES.length)],
+        big: !!opts.big, age: 0 });
+      emit('launch', {});
+      return true;
+    }
+    function burst(r) {
+      const scale = r.big ? 1.45 : 1;
+      const base = Math.floor((calm ? 60 : 170) * quality);
+      tmpColor.setHSL(r.hue, 1, 0.62);
+      fireLight.color.copy(tmpColor); fireLight.position.set(r.x, r.y, r.z);
+      fireLight.intensity = calm ? 1.6 : 3.4;
+      const f = flashes.find((x) => x.life <= 0) || flashes[0];
+      f.sp.position.set(r.x, r.y, r.z); f.sp.material.color.copy(tmpColor);
+      f.max = (r.big ? 24 : 17) * scale; f.life = 1; f.sp.visible = true;
+      emit('burst', { big: r.big });
+      const spawn = (n, speed, life, size, grav, drag, extra = {}) => {
+        for (let j = 0; j < n; j++) {
+          let dx, dy, dz;
+          if (extra.ring) {
+            const a = j / n * Math.PI * 2, tilt = extra.tilt;
+            dx = Math.cos(a); dy = Math.sin(a) * tilt; dz = Math.sin(a) * Math.sqrt(1 - tilt * tilt);
+          } else if (extra.palm) {
+            const a = rnd(0, Math.PI * 2), up = rnd(0.55, 1);
+            dx = Math.cos(a) * (1 - up) * 1.4; dz = Math.sin(a) * (1 - up) * 1.4; dy = up;
+          } else {
+            const u = rnd(-1, 1), a = rnd(0, Math.PI * 2), s = Math.sqrt(1 - u * u);
+            dx = s * Math.cos(a); dy = u; dz = s * Math.sin(a);
+          }
+          const sp = speed * (extra.uniform ? rnd(0.92, 1.05) : 0.25 + Math.pow(Math.random(), 0.45) * 0.85);
+          addPart({ x: r.x, y: r.y, z: r.z, px: r.x, py: r.y, pz: r.z,
+            vx: dx * sp, vy: dy * sp, vz: dz * sp,
+            life: 1, decay: 1 / (life * rnd(0.75, 1.25)),
+            hue: extra.hue != null ? extra.hue : r.hue, white: !!extra.white,
+            size: size * rnd(0.7, 1.3), grav, drag,
+            strobe: !!extra.strobe && !calm, crackle: !!extra.crackle, seed: Math.random() * 10 });
+        }
+      };
+      const S = 10.8 * scale;
+      if (r.type === 'willow') spawn(base * 0.85, S * 0.72, 3.6, 0.55, 2.6, 0.965, { hue: 0.125, crackle: true });
+      else if (r.type === 'ring') { spawn(base * 0.8, S * 0.95, 2.0, 0.6, 1.6, 0.982, { uniform: true, ring: true, tilt: rnd(0.3, 0.65) });
+        spawn(16, S * 0.3, 1.4, 0.5, 1.3, 0.98, { white: true }); }
+      else if (r.type === 'palm') spawn(base * 0.55, S * 1.05, 2.8, 0.8, 3.2, 0.972, { palm: true, crackle: true });
+      else if (r.type === 'strobe') spawn(base, S * 0.88, 2.8, 0.62, 1.5, 0.98, { strobe: true });
+      else if (r.type === 'double') { spawn(base * 0.75, S, 2.1, 0.6, 1.8, 0.982, { uniform: true });
+        spawn(base * 0.55, S * 0.55, 1.9, 0.58, 1.6, 0.982, { uniform: true, hue: (r.hue + 0.39) % 1 }); }
+      else { spawn(base, S, 2.4, 1.05, 1.8, 0.984, { crackle: Math.random() < 0.5 });
+        spawn(base * 0.22, S * 0.42, 1.3, 0.52, 1.5, 0.98, { white: true }); }
+    }
+    function grandFinale() {
+      const n = calm ? 5 : 16;
+      for (let i = 0; i < n; i++) {
+        setTimeout(() => launch({ big: i % 4 === 3, x: -19 + 38 * (i / (n - 1 || 1)) + rnd(-2, 2),
+          y: rnd(17, 27), z: rnd(-33, -17) }), i * (calm ? 420 : 170));
+      }
+      setTimeout(() => { for (let k = 0; k < (calm ? 3 : 7); k++)
+        setTimeout(() => launch({ big: true }), k * 110); }, n * (calm ? 420 : 170) + 500);
+    }
+    function startShow(durationMs) {
+      showUntil = Math.max(showUntil, performance.now() + durationMs);
+      for (let i = 0; i < (calm ? 2 : 4); i++) setTimeout(() => launch(), i * 260);
+    }
+    function update(dt, frameEma) {
+      quality = frameEma > 26 ? 0.55 : frameEma > 20 ? 0.8 : 1;
+      if (performance.now() < showUntil) {
+        autoTimer -= dt;
+        if (autoTimer <= 0) {
+          launch();
+          if (Math.random() < 0.32) setTimeout(() => launch(), rnd(120, 420));
+          autoTimer = calm ? rnd(1.1, 1.9) : rnd(0.45, 1.05);
+        }
+      }
+      const active = rockets.length || parts.length || flashes.some((f) => f.life > 0);
+      points.visible = lines.visible = !!active;
+      fireLight.intensity = Math.max(0, fireLight.intensity - dt * (calm ? 3 : 5));
+      for (const f of flashes) {
+        if (f.life <= 0) { f.sp.visible = false; continue; }
+        f.life -= dt * (calm ? 2.6 : 1.7);
+        const s = f.max * (1.7 - Math.max(0, f.life) * 0.7);
+        f.sp.scale.set(s, s, 1);
+        f.sp.material.opacity = Math.max(0, f.life) * (calm ? 0.35 : 0.6);
+        f.sp.visible = f.life > 0;
+      }
+      if (!active) { geo.setDrawRange(0, 0); lineGeo.setDrawRange(0, 0); return; }
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i]; r.age += dt;
+        r.vy -= r.g * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
+        for (let k = 0; k < (calm ? 1 : 3); k++) {
+          addPart({ x: r.x + rnd(-0.08, 0.08), y: r.y - rnd(0, 0.25), z: r.z + rnd(-0.08, 0.08),
+            px: r.x, py: r.y, pz: r.z, vx: rnd(-0.7, 0.7) - r.vx * 0.1,
+            vy: rnd(-2.4, -0.8), vz: rnd(-0.7, 0.7), life: 1, decay: rnd(1.6, 2.6),
+            hue: 0.12, white: Math.random() < 0.4, size: rnd(0.35, 0.55),
+            grav: 0.8, drag: 0.94, seed: Math.random() * 10 });
+        }
+        addPart({ x: r.x, y: r.y, z: r.z, px: r.x - r.vx * 0.03, py: r.y - r.vy * 0.03, pz: r.z - r.vz * 0.03,
+          vx: 0, vy: 0, vz: 0, life: 1, decay: 14, hue: r.hue, white: true,
+          size: 1.15, grav: 0, drag: 1, seed: 0 });
+        if (r.vy <= 0.4 || r.y >= r.ty) { burst(r); rockets.splice(i, 1); }
+      }
+      let n = 0;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.life -= p.decay * dt;
+        if (p.life <= 0) {
+          if (p.crackle && !calm && Math.random() < 0.4) {
+            for (let c = 0; c < 3; c++) addPart({ x: p.x, y: p.y, z: p.z, px: p.x, py: p.y, pz: p.z,
+              vx: rnd(-1.2, 1.2), vy: rnd(-1.2, 0.8), vz: rnd(-1.2, 1.2), life: 1,
+              decay: rnd(2.4, 4), hue: 0.12, white: true, size: 0.32, grav: 1, drag: 0.92, seed: Math.random() * 10 });
+          }
+          parts.splice(i, 1); continue;
+        }
+        p.px = p.x; p.py = p.y; p.pz = p.z;
+        const dr = Math.pow(p.drag, dt * 60);
+        p.vx *= dr; p.vz *= dr; p.vy = p.vy * dr - p.grav * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (n >= MAXP) continue;
+        let a = Math.min(1, p.life * 2.3);
+        if (p.strobe) a *= (Math.sin(performance.now() * 0.045 + p.seed * 9) > 0 ? 1 : 0.06);
+        if (p.white) tmpColor.setRGB(1, 0.98, 0.93);
+        else tmpColor.setHSL(p.hue, 1, 0.58 + 0.24 * p.life);
+        pos[n * 3] = p.x; pos[n * 3 + 1] = p.y; pos[n * 3 + 2] = p.z;
+        col[n * 3] = tmpColor.r; col[n * 3 + 1] = tmpColor.g; col[n * 3 + 2] = tmpColor.b;
+        siz[n] = p.size * (0.45 + 0.55 * p.life); alp[n] = a;
+        const tail = 0.055;
+        linePos[n * 6] = p.x - p.vx * tail; linePos[n * 6 + 1] = p.y - p.vy * tail; linePos[n * 6 + 2] = p.z - p.vz * tail;
+        linePos[n * 6 + 3] = p.x; linePos[n * 6 + 4] = p.y; linePos[n * 6 + 5] = p.z;
+        lineCol[n * 6] = tmpColor.r * a * 0.55; lineCol[n * 6 + 1] = tmpColor.g * a * 0.55; lineCol[n * 6 + 2] = tmpColor.b * a * 0.55;
+        lineCol[n * 6 + 3] = tmpColor.r * a; lineCol[n * 6 + 4] = tmpColor.g * a; lineCol[n * 6 + 5] = tmpColor.b * a;
+        n++;
+      }
+      geo.setDrawRange(0, n); lineGeo.setDrawRange(0, n * 2);
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.aColor.needsUpdate = true;
+      geo.attributes.aSize.needsUpdate = true;
+      geo.attributes.aAlpha.needsUpdate = true;
+      lineGeo.attributes.position.needsUpdate = true;
+      lineGeo.attributes.color.needsUpdate = true;
+    }
+    const api = { launch, grandFinale, startShow, update,
+      setCalm(v) { calm = !!v; if (calm && parts.length > 420) parts.length = 420; },
+      stats: () => ({ rockets: rockets.length, parts: parts.length, calm, quality,
+        active: !!(rockets.length || parts.length), maxParts: maxParts(),
+        drawCallsExtra: points.visible ? 2 + flashes.filter((f) => f.sp.visible).length : 0 }) };
+    window.__mwFireworks3D = api;
+    return api;
+  })();
+
   /* v4 gancio test anteprima: verifica movimento senza ingombri nuovi. */
   if (typeof window !== 'undefined') window.__mwV4Test = {
     blockers: () => blockers.length,
@@ -11339,6 +11565,7 @@ function openWorld3D(mode, focus) {
         if (updateCarpentryDistrict3D) updateCarpentryDistrict3D(false);
       }
     }
+    if (fireworks3D) fireworks3D.update(Math.min(0.1, Math.max(dt, frameTimeEma / 1000)), frameTimeEma); // fuochi a tempo reale anche se FPS cala
     renderer.render(scene, camera);
   }
   tick();

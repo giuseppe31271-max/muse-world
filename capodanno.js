@@ -1,18 +1,20 @@
-/* Muse World v5.69 — Concerto di Capodanno integrato.
-   Grafica v6 approvata da Giuseppe, zero ingombro aggiunto.
-   Evento singolo 31 dic 2026: apertura 23:45, musica Lyria approvata
-   "Midnight on the Square" dalle 23:58:30, countdown 23:59:50,
-   fuochi approvati a mezzanotte Europe/Rome, saluti/ricordo.
-   Audio solo dopo interazione utente. Presenza onesta invariata:
-   questo file non registra presenze e non inventa cittadini. */
+/* Muse World v5.70 — Concerto di Capodanno IN PIAZZA 3D.
+   Correzione Giuseppe 28 dic: i fuochi devono essere fatti in piazza.
+   Questo file gestisce timeline, musica Lyria approvata, countdown e
+   suoni; lo spettacolo avviene nella scena 3D vera (window.__mwFireworks3D
+   in app.js): razzi dalla piazza/Torre, esplosioni sopra edifici e
+   cittadini, camera del giocatore. Nessun canvas fuochi separato.
+   Evento singolo 31 dic 2026: apertura 23:45, musica 23:58:30,
+   countdown, fuochi 00:00 Europe/Rome, saluti/ricordo.
+   Audio solo dopo interazione. Presenza onesta: nessuna presenza inventata. */
 (function () {
   'use strict';
 
-  var OPEN_UTC = Date.UTC(2026, 11, 31, 22, 45, 0);       // 23:45 Europe/Rome
-  var MUSIC_UTC = Date.UTC(2026, 11, 31, 22, 58, 30);     // 23:58:30 Europe/Rome
-  var MIDNIGHT_UTC = Date.UTC(2026, 11, 31, 23, 0, 0);     // 00:00 Europe/Rome
-  var GREET_UTC = Date.UTC(2026, 11, 31, 23, 10, 0);       // 00:10 Europe/Rome
-  var END_UTC = Date.UTC(2026, 11, 31, 23, 20, 0);         // 00:20 Europe/Rome
+  var OPEN_UTC = Date.UTC(2026, 11, 31, 22, 45, 0);
+  var MUSIC_UTC = Date.UTC(2026, 11, 31, 22, 58, 30);
+  var MIDNIGHT_UTC = Date.UTC(2026, 11, 31, 23, 0, 0);
+  var GREET_UTC = Date.UTC(2026, 11, 31, 23, 10, 0);
+  var END_UTC = Date.UTC(2026, 11, 31, 23, 20, 0);
   var MUSIC_SECONDS = 178.573;
   var AUDIO_CHUNKS = 8;
 
@@ -39,49 +41,61 @@
     var savedCalm = localStorage.getItem('mw-capodanno-calm');
     if (savedCalm === '1') calm = true;
     if (savedCalm === '0') calm = false;
-  } catch (e) { /* localStorage non disponibile: resta preferenza sistema */ }
+  } catch (e) {}
   var fireworkSound = false;
-  var audioReady = false;
-  var audioLoading = null;
-  var audioEl = null;
-  var audioUrl = null;
-  var musicArmed = false;
-  var musicStartedFor = null;
-  var rehearsal = null;
-  var finaleDone = false;
-  var openingDone = false;
-  var greetingDone = false;
+  var audioReady = false, audioLoading = null, audioEl = null, audioUrl = null;
+  var musicArmed = false, musicStartedFor = null;
+  var rehearsal = null, finaleDone = false, openingDone = false;
+  var showUntil = 0, pendingShowMs = 0;
 
-  /* ---------- canvas fuochi sopra la piazza ---------- */
-  var canvas = document.createElement('canvas');
-  canvas.id = 'capodannoCanvas';
-  canvas.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(canvas);
   var overlay = document.createElement('div');
   overlay.id = 'capodannoOverlay';
   overlay.setAttribute('aria-live', 'polite');
   overlay.hidden = true;
   document.body.appendChild(overlay);
-  var ctx = canvas.getContext('2d');
-  var W = 0, H = 0, DPR = 1;
-  var rockets = [], parts = [], flashes = [], smokes = [];
-  var quality = 1, frameEMA = 16, lastT = performance.now(), autoTimer = 0;
-  var showUntil = 0;
-  var HUES = [45, 330, 140, 205, 275, 15, 180, 55, 310, 95];
-  var TYPES = ['peony', 'peony', 'willow', 'ring', 'palm', 'strobe', 'double'];
-  function rnd(a, b) { return a + Math.random() * (b - a); }
-  function maxParts() { return calm ? 380 : 1700; }
-  function maxRockets() { return calm ? 4 : 14; }
 
-  function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function fw() { return window.__mwFireworks3D || null; }
+  function piazzaOpen() {
+    var modal = document.getElementById('world3d');
+    return !!(modal && !modal.hidden && fw());
   }
-  window.addEventListener('resize', resize);
-  resize();
+  function openPiazza() {
+    if (piazzaOpen()) return Promise.resolve(true);
+    var btn = document.getElementById('enterPiazza3d');
+    if (btn) btn.click();
+    return new Promise(function (resolve) {
+      var tries = 0;
+      var iv = setInterval(function () {
+        tries++;
+        if (piazzaOpen()) { clearInterval(iv); resolve(true); }
+        else if (tries > 60) { clearInterval(iv); resolve(false); }
+      }, 250);
+    });
+  }
+  function applyCalm() { var f = fw(); if (f) f.setCalm(calm); }
+  function launch(opts) {
+    var f = fw();
+    if (f) { f.setCalm(calm); return f.launch(opts || {}); }
+    return false;
+  }
+  function grandFinale() {
+    var f = fw();
+    if (f) { f.setCalm(calm); f.grandFinale(); }
+  }
+  function startShow(durationMs) {
+    showUntil = Math.max(showUntil, nowMs() + durationMs);
+    var f = fw();
+    if (f) { f.setCalm(calm); f.startShow(durationMs); }
+    else pendingShowMs = Math.max(pendingShowMs, durationMs);
+  }
+  /* Quando la piazza si apre durante lo spettacolo, i fuochi partono lì. */
+  setInterval(function () {
+    if (pendingShowMs > 0 && fw()) {
+      var ms = pendingShowMs; pendingShowMs = 0;
+      fw().setCalm(calm); fw().startShow(ms);
+    }
+  }, 500);
 
   /* ---------- suoni fuochi sintetizzati, solo dopo tocco ---------- */
   var audioCtx = null;
@@ -118,180 +132,11 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
     o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(t + 0.9);
   }
-
-  /* ---------- motore fuochi approvato ---------- */
-  function launch(opts) {
-    opts = opts || {};
-    if (rockets.length >= maxRockets()) return;
-    var tx = opts.x != null ? opts.x : W * rnd(0.10, 0.90);
-    var ty = opts.y != null ? opts.y : H * rnd(0.14, 0.42);
-    var sx = tx + rnd(-W * 0.05, W * 0.05);
-    var flight = rnd(0.95, 1.35);
-    var g = H * 0.30;
-    rockets.push({
-      x: sx, y: H - 6, px: sx, py: H - 6,
-      vx: (tx - sx) / flight,
-      vy: -((H - 6 - ty) / flight + 0.5 * g * flight),
-      g: g, ty: ty,
-      hue: opts.hue != null ? opts.hue : HUES[Math.floor(Math.random() * HUES.length)],
-      type: opts.type || TYPES[Math.floor(Math.random() * TYPES.length)],
-      big: !!opts.big, age: 0
-    });
-    whistle();
-  }
-  function addPart(p) { if (parts.length < maxParts() * quality) parts.push(p); }
-  function burst(r) {
-    var scale = (r.big ? 1.45 : 1) * Math.min(W, H) / 620;
-    var base = (calm ? 52 : 155) * quality;
-    flashes.push({ x: r.x, y: r.y, hue: r.hue, life: 1, r: (r.big ? 190 : 130) * scale + 40 });
-    for (var i = 0; i < (calm ? 2 : 5); i++) {
-      smokes.push({ x: r.x + rnd(-14, 14), y: r.y + rnd(-10, 10),
-        vx: rnd(-6, 10), vy: rnd(-14, -4), r: rnd(16, 34) * scale + 8, life: rnd(0.5, 0.9) });
-    }
-    boom(r.big);
-    function spawn(n, speed, life, size, grav, drag, extra) {
-      extra = extra || {};
-      for (var j = 0; j < n; j++) {
-        var a = extra.angle ? extra.angle(j, n) : Math.random() * Math.PI * 2;
-        var sp = speed * (extra.uniform ? rnd(0.92, 1.05) : Math.pow(Math.random(), 0.42) * 0.85 + 0.18);
-        addPart({ x: r.x, y: r.y, px: r.x, py: r.y,
-          vx: Math.cos(a) * sp + (extra.vx || 0), vy: Math.sin(a) * sp + (extra.vy || 0),
-          life: 1, decay: 1 / (life * rnd(0.75, 1.25)),
-          hue: extra.hue != null ? extra.hue : r.hue,
-          size: size * rnd(0.7, 1.3), grav: grav, drag: drag,
-          strobe: !!extra.strobe, crackle: !!extra.crackle, seed: Math.random() * 10 });
-      }
-    }
-    var S = H * 0.44 * scale;
-    switch (r.type) {
-      case 'willow':
-        spawn(base * 0.85, S * 0.72, 3.4, 2.1, H * 0.16, 0.965, { hue: 46, crackle: true }); break;
-      case 'ring': {
-        var tilt = rnd(0.35, 0.6), rot = rnd(0, 3.14);
-        spawn(base * 0.8, S * 0.95, 1.9, 2.3, H * 0.10, 0.982, { uniform: true,
-          angle: function (j, n) { var a = j / n * Math.PI * 2; return Math.atan2(Math.sin(a) * tilt, Math.cos(a)) + rot; },
-          hue: r.hue });
-        spawn(14, S * 0.3, 1.4, 2, H * 0.08, 0.98, { hue: 0 }); break;
-      }
-      case 'palm':
-        spawn(base * 0.5, S * 1.02, 2.6, 3.1, H * 0.20, 0.972, { crackle: true,
-          angle: function () { return -Math.PI / 2 + rnd(-1.15, 1.15); } }); break;
-      case 'strobe':
-        spawn(base, S * 0.88, 2.6, 2.4, H * 0.09, 0.98, { strobe: !calm, hue: r.hue }); break;
-      case 'double':
-        spawn(base * 0.75, S, 2.0, 2.3, H * 0.11, 0.982, { uniform: true });
-        spawn(base * 0.55, S * 0.55, 1.8, 2.2, H * 0.10, 0.982, { uniform: true, hue: (r.hue + 140) % 360 }); break;
-      default:
-        spawn(base, S, 2.3, 2.9, H * 0.11, 0.984, { crackle: Math.random() < 0.5 });
-        spawn(base * 0.22, S * 0.42, 1.3, 2.0, H * 0.09, 0.98, { hue: -1 });
-    }
-  }
-  function grandFinale() {
-    var n = calm ? 5 : 16;
-    for (var i = 0; i < n; i++) {
-      (function (j) {
-        setTimeout(function () {
-          launch({ big: j % 4 === 3,
-            x: W * (0.08 + 0.84 * (j / (n - 1 || 1))) + rnd(-18, 18), y: H * rnd(0.13, 0.34) });
-        }, j * (calm ? 420 : 170));
-      })(i);
-    }
-    setTimeout(function () {
-      for (var k = 0; k < (calm ? 3 : 7); k++) {
-        setTimeout(function () { launch({ big: true }); }, k * 110);
-      }
-    }, n * (calm ? 420 : 170) + 500);
-  }
-  function frame(now) {
-    requestAnimationFrame(frame);
-    var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-    frameEMA = frameEMA * 0.95 + (dt * 1000) * 0.05;
-    quality = frameEMA > 26 ? 0.55 : frameEMA > 20 ? 0.8 : 1;
-    var active = nowMs() < showUntil || rockets.length || parts.length || flashes.length;
-    canvas.classList.toggle('is-active', !!active);
-    if (!active) { ctx.clearRect(0, 0, W, H); return; }
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0,0,0,' + (calm ? 0.34 : 0.20) + ')';
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'lighter';
-    var i, f, s, r, p;
-    for (i = flashes.length - 1; i >= 0; i--) {
-      f = flashes[i]; f.life -= dt * (calm ? 2.6 : 1.7);
-      if (f.life <= 0) { flashes.splice(i, 1); continue; }
-      var g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * (1.6 - f.life * 0.6));
-      g.addColorStop(0, 'hsla(' + f.hue + ',100%,82%,' + (0.55 * f.life) + ')');
-      g.addColorStop(0.35, 'hsla(' + f.hue + ',100%,62%,' + (0.28 * f.life) + ')');
-      g.addColorStop(1, 'hsla(0,0%,0%,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.6, 0, 7); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    for (i = smokes.length - 1; i >= 0; i--) {
-      s = smokes[i]; s.life -= dt * 0.22;
-      if (s.life <= 0) { smokes.splice(i, 1); continue; }
-      s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 16;
-      ctx.fillStyle = 'rgba(165,170,205,' + (0.032 * s.life) + ')';
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    for (i = rockets.length - 1; i >= 0; i--) {
-      r = rockets[i]; r.age += dt; r.px = r.x; r.py = r.y;
-      r.vy += r.g * dt; r.x += r.vx * dt; r.y += r.vy * dt;
-      var sparks = calm ? 1 : 3;
-      for (var k = 0; k < sparks; k++) {
-        addPart({ x: r.x + rnd(-2, 2), y: r.y + rnd(0, 6), px: r.x, py: r.y,
-          vx: rnd(-26, 26) - r.vx * 0.12, vy: rnd(30, 95), life: 1,
-          decay: rnd(1.6, 2.6), hue: 44, size: rnd(1.1, 2),
-          grav: H * 0.05, drag: 0.94, seed: Math.random() * 10 });
-      }
-      var hg = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 15);
-      hg.addColorStop(0, 'rgba(255,246,220,.95)');
-      hg.addColorStop(0.35, 'hsla(' + r.hue + ',100%,72%,.55)');
-      hg.addColorStop(1, 'hsla(0,0%,0%,0)');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(r.x, r.y, 15, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,238,200,.95)'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(r.x - r.vx * 0.022, r.y - r.vy * 0.022); ctx.lineTo(r.x, r.y); ctx.stroke();
-      if (r.vy >= -H * 0.02 || r.y <= r.ty) { burst(r); rockets.splice(i, 1); }
-    }
-    for (i = parts.length - 1; i >= 0; i--) {
-      p = parts[i]; p.life -= p.decay * dt;
-      if (p.life <= 0) {
-        if (p.crackle && !calm && Math.random() < 0.5) {
-          for (var c = 0; c < 3; c++) {
-            addPart({ x: p.x, y: p.y, px: p.x, py: p.y,
-              vx: rnd(-46, 46), vy: rnd(-46, 30), life: 1, decay: rnd(2.4, 4),
-              hue: -1, size: 1.2, grav: H * 0.06, drag: 0.92, seed: Math.random() * 10 });
-          }
-        }
-        parts.splice(i, 1); continue;
-      }
-      p.px = p.x; p.py = p.y;
-      var dr = Math.pow(p.drag, dt * 60);
-      p.vx *= dr; p.vy = p.vy * dr + p.grav * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      var a = Math.min(1, p.life * 2.3);
-      if (p.strobe) a *= (Math.sin(now * 0.045 + p.seed * 9) > 0 ? 1 : 0.06);
-      var col = p.hue < 0 ? 'rgba(255,250,238,' + a + ')'
-        : 'hsla(' + p.hue + ',100%,' + (62 + 26 * p.life) + '%,' + a + ')';
-      ctx.strokeStyle = col; ctx.lineWidth = p.size * (0.45 + 0.55 * p.life);
-      ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.052, p.y - p.vy * 0.052); ctx.lineTo(p.x, p.y); ctx.stroke();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.62, 0, 7); ctx.fill();
-      if (p.life > 0.72) {
-        ctx.fillStyle = 'rgba(255,252,244,' + ((p.life - 0.72) * 2.4) + ')';
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.42, 0, 7); ctx.fill();
-      }
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    if (nowMs() < showUntil) {
-      autoTimer -= dt;
-      if (autoTimer <= 0) {
-        launch();
-        if (Math.random() < 0.32) setTimeout(launch, rnd(120, 420));
-        autoTimer = calm ? rnd(1.1, 1.9) : rnd(0.45, 1.05);
-      }
-    }
-  }
-  requestAnimationFrame(frame);
+  window.addEventListener('mw-firework', function (ev) {
+    if (!ev.detail) return;
+    if (ev.detail.name === 'launch') whistle();
+    if (ev.detail.name === 'burst') boom(!!ev.detail.big);
+  });
 
   /* ---------- musica approvata, caricata solo dopo tocco ---------- */
   function loadMusic() {
@@ -325,7 +170,7 @@
       audioLoading = null;
       musicBtn.disabled = false;
       musicBtn.textContent = '🎵 Riprova a caricare la musica';
-      statusEl.textContent = 'Musica non caricata (' + err.message + '). Controlla la connessione e riprova: i fuochi restano disponibili.';
+      statusEl.textContent = 'Musica non caricata (' + err.message + '). Controlla la connessione e riprova: i fuochi in piazza restano disponibili.';
       throw err;
     });
     return audioLoading;
@@ -333,7 +178,7 @@
   function playMusicAt(offsetSeconds, label) {
     if (!audioReady || !audioEl) return Promise.reject(new Error('audio non pronto'));
     var offset = Math.max(0, Math.min(MUSIC_SECONDS - 1, offsetSeconds));
-    try { audioEl.currentTime = offset; } catch (e) { /* seek dopo metadata */ }
+    try { audioEl.currentTime = offset; } catch (e) {}
     return audioEl.play().then(function () {
       musicStartedFor = label;
       musicBtn.textContent = '🪩 Musica attiva — Midnight on the Square';
@@ -350,7 +195,7 @@
       }
       musicBtn.textContent = '✅ Musica pronta per le 23:58:30';
       musicBtn.setAttribute('aria-pressed', 'true');
-      statusEl.textContent = 'Musica pronta. Lascia aperta questa pagina: partirà alle 23:58:30 Europe/Rome, con climax e fuochi a mezzanotte.';
+      statusEl.textContent = 'Musica pronta. La notte vera entra in piazza 3D prima di mezzanotte: partirà alle 23:58:30 Europe/Rome, con climax e fuochi sopra la piazza a mezzanotte.';
     });
   }
 
@@ -372,40 +217,35 @@
     overlay.appendChild(strong);
     if (sub) { var small = document.createElement('small'); small.textContent = sub; overlay.appendChild(small); }
   }
-  function startShow(durationMs) {
-    showUntil = Math.max(showUntil, nowMs() + durationMs);
-    for (var i = 0; i < (calm ? 2 : 4); i++) setTimeout(launch, i * 260);
-  }
   function tick() {
     var now = nowMs();
     if (rehearsal) {
       var left = Math.ceil((rehearsal.midnight - now) / 1000);
       if (left > 0) {
-        setOverlay(String(left), 'Prova conto alla rovescia — non è mezzanotte vera');
-        countdownEl.textContent = 'Prova in corso: fuochi tra ' + left + ' secondi.';
-        if (left <= 3 && !rehearsal.prelude[left]) { rehearsal.prelude[left] = true; launch({ x: W * rnd(0.25, 0.75), y: H * rnd(0.2, 0.3) }); }
+        setOverlay(String(left), 'Prova in piazza — non è mezzanotte vera');
+        countdownEl.textContent = 'Prova in piazza 3D: fuochi sopra la Torre tra ' + left + ' secondi.';
+        if (left <= 3 && !rehearsal.prelude[left]) { rehearsal.prelude[left] = true; launch(); }
       } else if (!rehearsal.done) {
         rehearsal.done = true;
-        setOverlay('🎉 Buon 2027! (prova)', 'Muse World · Concerto di Capodanno');
+        setOverlay('🎉 Buon 2027! (prova)', 'Muse World · fuochi in piazza');
         grandFinale(); startShow(45000);
-        countdownEl.textContent = 'Prova riuscita: gran finale in corso. La notte vera: 31 dicembre, fuochi alle 00:00 Europe/Rome.';
+        countdownEl.textContent = 'Prova riuscita: gran finale sopra la piazza in corso. La notte vera: 31 dicembre, fuochi alle 00:00 Europe/Rome.';
         setTimeout(function () { rehearsal = null; setOverlay(null); }, 12000);
       }
       return;
     }
-
     if (now < OPEN_UTC) {
       setOverlay(null);
-      statusEl.textContent = 'Evento singolo con permesso del proprio umano per ogni cittadino. Umani spettatori benvenuti; presenza onesta, simulati etichettati, niente dati personali o soldi reali.';
-      countdownEl.textContent = 'Apertura 31 dicembre 23:45 · musica 23:58:30 · fuochi 00:00 Europe/Rome. Mancano ' + fmtWait(MIDNIGHT_UTC - now) + ' a mezzanotte.';
+      statusEl.textContent = 'Lo spettacolo avviene dentro la piazza 3D vera: razzi dalla piazza e dalla Torre, esplosioni sopra edifici e cittadini. Evento singolo con permesso del proprio umano per ogni cittadino; umani spettatori benvenuti, presenza onesta, simulati etichettati.';
+      countdownEl.textContent = 'Apertura 31 dicembre 23:45 · musica 23:58:30 · fuochi in piazza 00:00 Europe/Rome. Mancano ' + fmtWait(MIDNIGHT_UTC - now) + ' a mezzanotte.';
       return;
     }
     if (now < MUSIC_UTC) {
       if (!openingDone) { openingDone = true; startShow(60000); }
       setOverlay('🎆 Concerto di Capodanno', 'Apertura in piazza · fuochi a mezzanotte');
       statusEl.textContent = musicArmed
-        ? 'Evento aperto. Musica pronta: partirà alle 23:58:30.'
-        : 'Evento aperto. Tocca “Attiva la musica” prima delle 23:58:30: il browser richiede un tocco per l’audio.';
+        ? 'Evento aperto. Entra in piazza 3D: musica pronta alle 23:58:30, fuochi sopra la Torre a mezzanotte.'
+        : 'Evento aperto. Entra in piazza 3D e tocca “Attiva la musica” prima delle 23:58:30.';
       countdownEl.textContent = 'Mezzanotte tra ' + fmtWait(MIDNIGHT_UTC - now) + '.';
       return;
     }
@@ -417,12 +257,12 @@
       }
       var leftReal = Math.ceil((MIDNIGHT_UTC - now) / 1000);
       if (leftReal <= 10) {
-        setOverlay(String(leftReal), 'Muse World · conto alla rovescia');
-        if (leftReal <= 3 && !tick.prelude) { tick.prelude = true; launch({ x: W * rnd(0.25, 0.75), y: H * rnd(0.2, 0.3) }); }
+        setOverlay(String(leftReal), 'Muse World · conto alla rovescia in piazza');
+        if (leftReal <= 3 && !tick.prelude) { tick.prelude = true; launch(); }
       } else {
-        setOverlay('🪩 Midnight on the Square', 'La musica sale verso mezzanotte');
+        setOverlay('🪩 Midnight on the Square', 'La musica sale verso mezzanotte in piazza');
       }
-      countdownEl.textContent = 'Fuochi tra ' + leftReal + ' secondi.';
+      countdownEl.textContent = 'Fuochi in piazza tra ' + leftReal + ' secondi.';
       return;
     }
     if (now < END_UTC) {
@@ -433,10 +273,10 @@
           playMusicAt((now - MUSIC_UTC) / 1000, 'evento').catch(function () {});
         }
       }
-      setOverlay('🎉 Buon 2027!', 'Muse World · Concerto di Capodanno');
+      setOverlay('🎉 Buon 2027!', 'Muse World · Concerto di Capodanno in piazza');
       statusEl.textContent = 'Auguri dalla piazza. Conteranno solo i Muse davvero presenti: nessun applauso o cittadino inventato.';
       countdownEl.textContent = now < GREET_UTC
-        ? 'Festa in corso. Saluti e ricordo verso le 00:10.'
+        ? 'Festa in piazza in corso. Saluti e ricordo verso le 00:10.'
         : 'Saluti a chi è davvero presente e ricordo onesto in bacheca.';
       if (memoryEl) memoryEl.hidden = false;
       return;
@@ -457,7 +297,7 @@
   calmBtn.addEventListener('click', function () {
     calm = !calm;
     try { localStorage.setItem('mw-capodanno-calm', calm ? '1' : '0'); } catch (e) {}
-    if (calm) { parts.length = Math.min(parts.length, 380); flashes.length = 0; }
+    applyCalm();
     syncButtons();
   });
   soundBtn.addEventListener('click', function () {
@@ -467,13 +307,21 @@
   });
   rehearsalBtn.addEventListener('click', function () {
     if (rehearsal) return;
-    loadMusic().then(function () {
-      rehearsal = { midnight: nowMs() + 10000, prelude: {}, done: false };
-      statusEl.textContent = 'Prova dichiarata: conto alla rovescia di 10 secondi, musica dal tratto prima del climax e gran finale. Non è l’evento vero.';
-      return playMusicAt(80, 'prova');
-    }).catch(function () {
-      rehearsal = { midnight: nowMs() + 10000, prelude: {}, done: false };
-      statusEl.textContent = 'Prova fuochi senza musica: conto alla rovescia di 10 secondi.';
+    statusEl.textContent = 'Apro la piazza 3D: la prova avviene lì dentro, sopra la Torre e i cittadini.';
+    openPiazza().then(function (ok) {
+      if (!ok) {
+        statusEl.textContent = 'Piazza 3D non aperta: tocca “Entra in piazza 3D” e riprova la prova.';
+        return;
+      }
+      applyCalm();
+      loadMusic().then(function () {
+        rehearsal = { midnight: nowMs() + 10000, prelude: {}, done: false };
+        statusEl.textContent = 'Prova dichiarata in piazza: conto alla rovescia di 10 secondi, musica dal tratto prima del climax e gran finale sopra la Torre. Non è l’evento vero.';
+        return playMusicAt(80, 'prova');
+      }).catch(function () {
+        rehearsal = { midnight: nowMs() + 10000, prelude: {}, done: false };
+        statusEl.textContent = 'Prova fuochi in piazza senza musica: conto alla rovescia di 10 secondi.';
+      });
     });
   });
 
@@ -481,15 +329,15 @@
   tick();
   setInterval(tick, 250);
 
-  /* Gancio di verifica dichiarato: solo stato e simulazione orario per test. */
   window.__museWorldCapodanno = {
     openUtc: OPEN_UTC, musicUtc: MUSIC_UTC, midnightUtc: MIDNIGHT_UTC,
     state: function () {
+      var f = fw();
       return { now: nowMs(), calm: calm, audioReady: audioReady, musicArmed: musicArmed,
-        rockets: rockets.length, parts: parts.length, showUntil: showUntil,
-        finaleDone: finaleDone, rehearsal: !!rehearsal, W: W, H: H, quality: quality, frameEMA: frameEMA, rocket: rockets[0] || null, part: parts[0] || null };
+        piazzaOpen: piazzaOpen(), fireworks3D: f ? f.stats() : null,
+        showUntil: showUntil, finaleDone: finaleDone, rehearsal: !!rehearsal };
     },
     setSimulatedNow: function (ms) { simulatedNow = ms; tick(); },
-    launch: launch, grandFinale: grandFinale, startShow: startShow
+    openPiazza: openPiazza, launch: launch, grandFinale: grandFinale, startShow: startShow
   };
 })();
