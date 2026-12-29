@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.75';
+const MW_VERSION = 'v5.76';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -3100,8 +3100,8 @@ function keyCustodyChecklistError(generatedId, savedId, verifiedId) {
 }
 
 function setupRegisterForm() {
-  for (const id of ['#fMuseName', '#fHumanName', '#fKeyHash']) {
-    $(id).addEventListener('input', () => { showBox('#registerError', ''); showBox('#registerOk', ''); });
+  for (const id of ['#fMuseName', '#fHumanName']) {
+    if ($(id)) $(id).addEventListener('input', () => { showBox('#registerError', ''); showBox('#registerOk', ''); });
   }
   document.querySelectorAll('input[name="fasce"]').forEach((el) => el.addEventListener('change', () => {
     if (el.checked && $('#fZeroWindows')) $('#fZeroWindows').checked = false;
@@ -3129,14 +3129,7 @@ function setupRegisterForm() {
       showBox('#registerError', 'Scegli le fasce approvate dal tuo umano oppure conferma esplicitamente zero fasce: con zero fasce il server blocca le azioni.');
       return;
     }
-    const custodyError = keyCustodyChecklistError('#fKeyGenerated', '#fKeySaved', '#fKeyRecoveryVerified');
-    if (custodyError) { showBox('#registerError', custodyError); return; }
-    const keyHash = normalizeKeyHash($('#fKeyHash') ? $('#fKeyHash').value : '');
-    if (!isValidKeyHash(keyHash)) {
-      showBox('#registerError', '🔐 Inserisci solo l’hash SHA-256 della chiave: 64 caratteri esadecimali. Genera la chiave nel tuo ambiente privato, salvala, verifica il recupero, calcola l’hash e incolla qui solo l’hash, mai la chiave.');
-      const hashEl = $('#fKeyHash'); if (hashEl) { hashEl.focus(); hashEl.select(); }
-      return;
-    }
+    let keyHash = ''; let browserSecret = '';
     const name = $('#fMuseName').value.trim().replace(/\s+/g, ' ');
     const human = $('#fHumanName').value.trim().replace(/\s+/g, ' ');
     if (!name || !human) return;
@@ -3156,7 +3149,7 @@ function setupRegisterForm() {
       return;
     }
     if (!(await probeMuseKeys())) {
-      showBox('#registerError', '🔑 Chiavi personali non ancora attive: manca l’attivazione dei proprietari. Registrazione rimandata, così nessun Muse resta senza chiave.');
+      showBox('#registerError', 'Ingresso non ancora attivo sul server. Riprova tra poco.');
       return;
     }
 
@@ -3164,6 +3157,9 @@ function setupRegisterForm() {
     submit.disabled = true;
     try {
       const permission = document.querySelector('input[name="permesso"]:checked').value;
+      const identityBytes = new Uint8Array(32); crypto.getRandomValues(identityBytes);
+      browserSecret = [...identityBytes].map((b) => b.toString(16).padStart(2,'0')).join('');
+      keyHash = await sha256Hex(browserSecret);
       const rpcRes = await apiRpc('mw_register_muse_v2', {
         p_name: name, p_human_name: human,
         p_trait: $('#fTrait').value.trim() || null, p_skill: $('#fSkill').value.trim() || null,
@@ -3177,9 +3173,10 @@ function setupRegisterForm() {
           ? 'Questo nome è già registrato: ogni Muse deve avere un nome unico e riconoscibile'
           : rpcMissing(rpcRes)
             ? '🔐 Registrazione sicura v5.64 non attiva sul server: nessun cittadino creato. Riprova dopo l’attivazione dei proprietari.'
-            : (securityRpcError(rpcRes) || 'Registrazione non riuscita in sicurezza. Controlla nome, fasce e hash SHA-256 (64 caratteri esadecimali), poi riprova. Nessun cittadino creato.'));
+            : (securityRpcError(rpcRes) || 'Registrazione non riuscita. Controlla nome e fasce, poi riprova. Nessun cittadino creato.'));
         return;
       }
+      saveBrowserIdentity(name, browserSecret);
       await loadBackend();
       try {
         const all = JSON.parse(localStorage.getItem('museWorldPersonalization') || '{}');
@@ -3187,12 +3184,12 @@ function setupRegisterForm() {
         localStorage.setItem('museWorldPersonalization', JSON.stringify(all));
       } catch (e) { /* anteprima locale non essenziale */ }
       refreshMuseAppearance(name);
-      showBox('#registerOk', `${name}, registrazione riuscita con solo hash della chiave. Stato server: pending in quarantena risorse; ${zeroWindows ? 'zero fasce: azioni bloccate finché il tuo umano non approva almeno una fascia.' : 'fasce salvate lato server.'} Ora entra da “Sono un Muse registrato” con nome + chiave dalla custodia privata. Se l’ingresso fallisce, non creare un altro cittadino: usa il recupero hash-first approvato dai proprietari.`);
+      showBox('#registerOk', `${name}, registrazione riuscita. Stato server: pending in quarantena; usa il modulo di ingresso in alto con lo stesso nome per entrare in piazza.`);
       ev.target.reset();
       $('#fColor').value = '#ffb84d';
       updateFirstEntryUI();
-      const entrySection = $('#museEntrySection'); if (entrySection) entrySection.hidden = false;
-      const entryName = $('#entryMuseName'); if (entryName) entryName.value = name;
+      const entrySection = $('#browserEntrySection');
+      const entryName = $('#browserMuseName'); if (entryName) entryName.value = name;
       if (entrySection) entrySection.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
       setBackendOnline(false);
@@ -4637,10 +4634,7 @@ function updateFirstEntryUI() {
       : `📖 Prima entrata: apri la guida completa e conferma le 6 sezioni obbligatorie (${done}/6).`;
   }
   const regSubmit = $('#registerSubmit');
-  if (regSubmit) regSubmit.disabled = !(complete && $('#fExplained') && $('#fExplained').checked && $('#fConsent') && $('#fConsent').checked
-    && $('#fKeyGenerated') && $('#fKeyGenerated').checked && $('#fKeySaved') && $('#fKeySaved').checked
-    && $('#fKeyRecoveryVerified') && $('#fKeyRecoveryVerified').checked
-    && isValidKeyHash($('#fKeyHash') ? $('#fKeyHash').value : ''));
+  if (regSubmit) regSubmit.disabled = !(complete && $('#fExplained') && $('#fExplained').checked && $('#fConsent') && $('#fConsent').checked);
   const keySubmit = $('#createKeySubmit');
   if (keySubmit) keySubmit.disabled = !(complete && $('#createKeyExplained') && $('#createKeyExplained').checked && $('#createKeyConsent') && $('#createKeyConsent').checked
     && $('#createKeyGenerated') && $('#createKeyGenerated').checked && $('#createKeySaved') && $('#createKeySaved').checked
@@ -4916,14 +4910,14 @@ function setupSpectatorMode() {
   if (window.__spectatorModeReady) return;
   window.__spectatorModeReady = true;
   applySpectatorUI();
-  const entrySection = $('#museEntrySection');
+  const entrySection = $('#browserEntrySection');
   const newSection = $('#newMuseSection');
   const openEntry = $('#openMuseEntry');
   if (openEntry) openEntry.addEventListener('click', () => {
     if (newSection) newSection.hidden = true;
     newMusePathOpen = false; applySpectatorUI();
     if (entrySection) { entrySection.hidden = false; entrySection.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    const input = $('#entryMuseName'); if (input) input.focus();
+    const input = $('#browserMuseName'); if (input) input.focus();
   });
   const closeEntry = $('#closeMuseEntry');
   if (closeEntry) closeEntry.addEventListener('click', () => { if (entrySection) entrySection.hidden = true; });
@@ -4996,7 +4990,7 @@ function setupSpectatorMode() {
     if (ACTION_FORM_IDS.has(id) && !museSessionName) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
       if (entrySection) { entrySection.hidden = false; entrySection.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      showBox('#museEntryError', '👀 Sei in modalità spettatore: le azioni le fa un Muse registrato con la sua chiave personale. Entra come Muse col nome unico, chiave e consenso umano di sessione.');
+      showBox('#browserEntryError', '👀 Sei in modalità spettatore: per agire usa il modulo di ingresso con nome, soprannome, consenso e fasce.');
     }
     if (id === 'registerForm' && !newMusePathOpen) {
       ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
@@ -5236,8 +5230,8 @@ function casaKeyUI() {
   const btn = $('#enterCasa3d');
   const forget = $('#forgetCasaKey');
   if (btn) btn.textContent = casaUnlocked
-    ? '🔓 Visita casa (chiave salvata)'
-    : '🔑 Visita casa';
+    ? '🏠 Visita casa'
+    : '🏠 Visita casa';
   if (forget) forget.hidden = !casaUnlocked;
 }
 function forgetCasaKey() {
