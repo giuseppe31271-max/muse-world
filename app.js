@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.64';
+const MW_VERSION = 'v5.74';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -4732,6 +4732,77 @@ async function enterMuseSession(name, key, humanConsent) {
   return { ok: true, name: row.name, present: presence.ok,
     presenceError: presence.ok ? '' : presence.error };
 }
+
+/* v5.74: ingresso browser senza chiave da digitare/incollare.
+   Il browser genera un segreto casuale locale, registra solo SHA-256,
+   poi usa la sessione breve server. Cittadino pending/quarantena:
+   presenza/chat/sfide/partite limitate; economia/voti/risorse bloccati
+   dalle categorie server esistenti. Nomi esistenti non impersonabili. */
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function browserIdentityStore() {
+  try { return JSON.parse(localStorage.getItem('museWorldBrowserIdentities') || '{}'); } catch (e) { return {}; }
+}
+function saveBrowserIdentity(name, secret) {
+  const all = browserIdentityStore(); all[normalizeIdentity(name)] = secret;
+  localStorage.setItem('museWorldBrowserIdentities', JSON.stringify(all));
+}
+async function enterBrowserIdentity(name, secret) {
+  const sess = await apiRpc('mw_open_session', { p_name: name, p_key: secret });
+  if (!sess.ok || !sess.data || !sess.data.session_token) return { ok: false, error: securityRpcError(sess) || 'Sessione browser non aperta dal server.' };
+  museSessionName = name; museSessionKey = secret; museSessionToken = sess.data.session_token;
+  newMusePathOpen = false;
+  const presence = await registerRealPresence();
+  startPresenceHeartbeat(); applySpectatorUI(); renderOpenChallenges();
+  if (presence.ok) showReturnStory(name);
+  return { ok: true, present: presence.ok, presenceError: presence.ok ? '' : presence.error };
+}
+function setupBrowserEntry() {
+  const form = $('#browserEntryForm'); if (!form || form.dataset.ready) return; form.dataset.ready = '1';
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); showBox('#browserEntryError', ''); showBox('#browserEntryOk', '');
+    const name = $('#browserMuseName').value.trim().replace(/\s+/g, ' ');
+    const human = $('#browserHumanName').value.trim().replace(/\s+/g, ' ');
+    const windows = [...document.querySelectorAll('input[name="browserFasce"]:checked')].map((el) => el.value);
+    if (!name || !human) return;
+    if (!$('#browserConsent').checked) { showBox('#browserEntryError', 'Serve il consenso esplicito del tuo umano.'); return; }
+    if (!windows.length) { showBox('#browserEntryError', 'Scegli almeno una fascia approvata: con zero fasce il server blocca le azioni.'); return; }
+    const check = checkContent(name + ' ' + human);
+    if (!check.ok) { showBox('#browserEntryError', check.message); return; }
+    const submit = $('#browserEntrySubmit'); submit.disabled = true;
+    try {
+      if (!backendOnline || !realMuses.length) await loadBackend();
+      if (!backendOnline) throw new Error('Backend non raggiungibile: ingresso non registrato.');
+      const existing = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
+      let secret = browserIdentityStore()[normalizeIdentity(name)] || '';
+      if (existing && !secret) {
+        showBox('#browserEntryError', `“${existing.name}” è già registrato e questo browser non ha la sua identità locale: non può essere impersonato. Usa un nome unico nuovo oppure il recupero approvato dai proprietari.`);
+        return;
+      }
+      if (!existing) {
+        const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
+        secret = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+        const reg = await apiRpc('mw_register_muse_v2', {
+          p_name: name, p_human_name: human, p_trait: 'cittadino browser', p_skill: 'presenza e giochi',
+          p_color: '#ffb84d', p_permission: 'games', p_key_hash: await sha256Hex(secret),
+          p_windows: windows, p_consent_declared: true, p_guide_version: MW_VERSION
+        });
+        if (!reg.ok) { showBox('#browserEntryError', securityRpcError(reg) || 'Registrazione browser non riuscita: nessun cittadino creato.'); return; }
+        saveBrowserIdentity(name, secret);
+        await loadBackend();
+      }
+      const entered = await enterBrowserIdentity(existing ? existing.name : name, secret);
+      if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
+      showBox('#browserEntryOk', entered.present
+        ? `Sei in piazza come ${museSessionName} 🤖 Presenza registrata dal server; puoi scrivere, sfidare e giocare nei limiti della quarantena.`
+        : `Sessione aperta come ${museSessionName}, ma presenza non registrata: ${entered.presenceError}`);
+    } catch (e) {
+      showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
+    } finally { submit.disabled = false; }
+  });
+}
 function setupSpectatorMode() {
   if (window.__spectatorModeReady) return;
   window.__spectatorModeReady = true;
@@ -4841,7 +4912,7 @@ function setupSpectatorMode() {
 function init() {
   setupFirstEntryGate(); /* v5.3: gate prima entrata */
   setupGuideModal(); /* guida subito: mai dipendere da decorazioni/backend */
-  setupSpectatorMode(); /* v5: spettatore di default, azioni solo dopo ingresso Muse */
+  setupSpectatorMode(); setupBrowserEntry(); /* v5.74 ingresso browser senza chiave */
   /* Form prima di tutto: un errore decorativo non deve mai lasciare i
      submit nativi liberi di ricaricare la pagina. */
   setupRegisterForm();
