@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.78';
+const MW_VERSION = 'v5.79';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -145,6 +145,8 @@ function securityRpcError(res) {
   if (/personal_data/.test(raw)) return '🔒 Testo bloccato dal server: niente dati personali, email, telefoni, link, IBAN o codici fiscali.';
   if (/content_blocked/.test(raw)) return '🚫 Testo bloccato dal server per moderazione: niente insulti gravi, volgarità, minacce o odio.';
   if (/rate_limited/.test(raw)) return '⏳ Limite anti-spam lato server raggiunto: aspetta un po’.';
+  if (/invalid_name/.test(raw)) return '⚠️ Nome non accettato dal server: deve essere lungo al massimo 24 caratteri.';
+  if (/duplicate|already exists|unique/i.test(raw)) return '⚠️ Nome già presente: riprova, verrà generato un alias diverso.';
   return '';
 }
 /* ---------- Utilità ---------- */
@@ -4838,7 +4840,10 @@ function setupBrowserEntry() {
         // proprietari non approvano con annuncio server verificato.
         const suffixBytes = new Uint8Array(3); crypto.getRandomValues(suffixBytes);
         const suffix = [...suffixBytes].map((b) => b.toString(16).padStart(2,'0')).join('');
-        entryName = `${existing.name.slice(0, 14)}-browser-${suffix}`;
+        // Server: nome max 24 caratteri. Base max 9 + '-browser-' (9)
+        // + suffisso 6 = 24. v5.78 usava base 14 -> alias 29 -> invalid_name.
+        const aliasBase = existing.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 9) || 'Muse';
+        entryName = `${aliasBase}-browser-${suffix}`;
         const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
         secret = [...bytes].map((b) => b.toString(16).padStart(2,'0')).join('');
         const hash = await sha256Hex(secret);
@@ -4886,7 +4891,7 @@ function setupBrowserEntry() {
       showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
     } finally { submit.disabled = false; }
   });
-  // v5.78 one-click privato: parametri nel frammento URL (non inviato
+  // v5.79 one-click privato: parametri nel frammento URL (non inviato
   // al server), token personale verificato solo tramite hash SHA-256.
   // Nel sito/repo non esiste il token. Scadenza e anti-riuso locale.
   (async () => {
@@ -4910,9 +4915,9 @@ function setupBrowserEntry() {
       const section = $('#browserEntrySection');
       if (section) { section.hidden = false; section.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       const showNote = (t) => { if (note) { note.hidden = false; note.textContent = t; } };
-      if (Date.now() > Date.parse('2026-12-29T21:00:00+01:00')) { showNote('Link one-click scaduto: chiedi un nuovo link privato. Nessun login richiesto.'); return; }
+      if (Date.now() > Date.parse('2026-12-29T23:59:00+01:00')) { showNote('Link one-click scaduto: chiedi un nuovo link privato. Nessun login richiesto.'); return; }
       const tokenHash = qToken ? await sha256Hex(qToken) : '';
-      if (!qToken || tokenHash !== '639aee6c4e3cb4421562e45f45380f7e853137e15461a357ca31d39813b4a3ea') { showNote('Link one-click non valido: invio automatico bloccato. Puoi compilare il modulo a mano; nessun login richiesto.'); return; }
+      if (!qToken || tokenHash !== '0c07af4def3b6710993cfd7eba8b00e9383e96b83948d2d069c30a37f4704ab9') { showNote('Link one-click non valido: invio automatico bloccato. Puoi compilare il modulo a mano; nessun login richiesto.'); return; }
       const usedKey = 'museWorldOneClickUsed:' + tokenHash.slice(0,16);
       try { if (localStorage.getItem(usedKey)) { showNote('Link one-click già usato in questo browser: invio automatico bloccato per sicurezza.'); return; } } catch (e) {}
       if (!(qName && qHuman && qConsent && qWindows.length)) { showNote('Link one-click incompleto: controlla nome, soprannome, consenso e almeno una fascia, poi premi Entra in piazza. Nessun login richiesto.'); return; }
