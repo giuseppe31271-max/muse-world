@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.74';
+const MW_VERSION = 'v5.75';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -167,6 +167,53 @@ function shade(hex, factor) {
 
 function normalizeIdentity(value) {
   return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it-IT');
+}
+
+/* v5.75 collegamento identità esistenti: alias browser approvato dai
+   proprietari tramite annuncio server verificato. L'alias resta un
+   cittadino server separato (pending finché non approvato), ma UI,
+   presenza, log, bacheca e sfide lo riconoscono come continuazione
+   del cittadino esistente, senza impersonazione e senza chiave inviata. */
+let identityLinks = {}; // normalized alias -> canonical name
+let identityLinkByCanonical = {}; // normalized canonical -> alias name
+const IDENTITY_LINK_RE = /\[collegamento-identita\]\s+alias=([^\s]+)\s+cittadino=([^\s]+)\s+fingerprint=([0-9a-f]{12})/i;
+const IDENTITY_REQUEST_RE = /\[richiesta-collegamento\]\s+alias=([^\s]+)\s+cittadino=([^\s]+)\s+fingerprint=([0-9a-f]{12})/i;
+function parseIdentityLinks(rows) {
+  identityLinks = {}; identityLinkByCanonical = {};
+  for (const r of [...(rows || [])].reverse()) {
+    const m = IDENTITY_LINK_RE.exec(String(r.body || ''));
+    if (!m) continue;
+    identityLinks[normalizeIdentity(m[1])] = m[2];
+    identityLinkByCanonical[normalizeIdentity(m[2])] = m[1];
+  }
+}
+function canonicalIdentityName(name) {
+  return identityLinks[normalizeIdentity(name || '')] || name;
+}
+function serverIdentityName(name) {
+  return identityLinkByCanonical[normalizeIdentity(name || '')] || name;
+}
+function applyIdentityLinks(musesRows, logRows, messageRows) {
+  const byNorm = new Map();
+  for (const row of musesRows || []) {
+    const canonical = canonicalIdentityName(row.name);
+    const key = normalizeIdentity(canonical);
+    const prev = byNorm.get(key);
+    if (!prev) { byNorm.set(key, { ...row, name: canonical, server_name: row.name }); continue; }
+    // Mantieni riga storica canonica, ma presenza/attività dell'alias approvato.
+    const aliasRow = normalizeIdentity(row.name) !== key ? row : prev;
+    const histRow = normalizeIdentity(row.name) === key ? row : prev;
+    byNorm.set(key, { ...histRow, name: canonical, server_name: aliasRow.server_name || aliasRow.name,
+      is_present: !!(histRow.is_present || aliasRow.is_present),
+      last_activity_label: aliasRow.is_present ? aliasRow.last_activity_label : histRow.last_activity_label });
+  }
+  const muses = [...byNorm.values()];
+  const logs = (logRows || []).map((r) => ({ ...r,
+    actor: r.actor ? canonicalIdentityName(r.actor) : r.actor,
+    target: r.target ? canonicalIdentityName(r.target) : r.target,
+    message: r.message ? String(r.message).replaceAll(serverIdentityName(canonicalIdentityName(r.actor || '')), canonicalIdentityName(r.actor || '')) : r.message }));
+  const messages = (messageRows || []).map((r) => ({ ...r, muse_name: canonicalIdentityName(r.muse_name) }));
+  return { muses, logs, messages };
 }
 
 function hashCode(str) {
@@ -2978,17 +3025,17 @@ async function loadBackend() {
     const [musesRes, logRes, messageRes, announcementRows, statusRes] = await Promise.all([
       apiGet('mw_public_muses?select=name,human_name,trait,skill,permission,color,created_at,citizen_status,identity_label,is_present,last_activity_label&order=created_at.asc'),
       apiGet('mw_public_log?select=id,actor,target,kind,message,created_at&order=id.desc&limit=2000').catch((e) => { console.warn('Muse World log pubblico non disponibile', e); return logEntries; }),
-      apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=20').catch((e) => { console.warn('Muse World bacheca non disponibile', e); return messageEntries; }),
-      apiGet('mw_public_announcements?select=id,author,body,created_at,expires_at&order=id.desc&limit=5').catch(() => []),
+      apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=50').catch((e) => { console.warn('Muse World bacheca non disponibile', e); return messageEntries; }),
+      apiGet('mw_public_announcements?select=id,author,body,created_at,expires_at&order=id.desc&limit=50').catch(() => []),
       apiRpc('mw_public_status', {})
     ]);
     const musesRows = musesRes, logRows = logRes, messageRows = messageRes;
-    renderAnnouncements(Array.isArray(announcementRows) ? announcementRows : []);
+    parseIdentityLinks(Array.isArray(announcementRows) ? announcementRows : []);
+    renderAnnouncements((Array.isArray(announcementRows) ? announcementRows : []).slice(0,5));
     renderPublicStatus(statusRes && statusRes.ok ? statusRes.data : null);
     const announce = initialLoadDone;
-    realMuses = Array.isArray(musesRows) ? musesRows : [];
-    logEntries = Array.isArray(logRows) ? logRows : [];
-    messageEntries = Array.isArray(messageRows) ? messageRows : [];
+    const linked = applyIdentityLinks(Array.isArray(musesRows) ? musesRows : [], Array.isArray(logRows) ? logRows : [], Array.isArray(messageRows) ? messageRows : []);
+    realMuses = linked.muses; logEntries = linked.logs; messageEntries = linked.messages;
     setBackendOnline(true);
     syncRealMuses(realMuses, announce);
     syncSimulated();
@@ -3813,7 +3860,7 @@ function setupGameForm() {
       showBubble(museA, `Sfida vera, ${nameB}! Chi perde offre la cioccolata virtuale ☕`, 2400);
       await new Promise((r) => setTimeout(r, 1300));
       try {
-        const start = await apiRpc('mw_start_card_game', { p_name: museSessionName, p_key: actionCredential(), p_opponent: nameB });
+        const start = await apiRpc('mw_start_card_game', { p_name: museSessionName, p_key: actionCredential(), p_opponent: serverIdentityName(nameB) });
         if (!start.ok || !start.data || !start.data.nonce) {
           throw new Error(securityRpcError(start) || 'Partita non registrata: il server non ha creato la sfida. Nessun esito dichiarato dal client.');
         }
@@ -4652,7 +4699,7 @@ function applySpectatorUI() {
   const bar = $('#museSessionBar');
   if (bar) bar.hidden = !active;
   const nameEl = $('#museSessionName');
-  if (nameEl) nameEl.textContent = museSessionName || '';
+  if (nameEl) nameEl.textContent = museSessionName ? canonicalIdentityName(museSessionName) : '';
   for (const sel of SESSION_NAME_FIELDS) {
     const el = $(sel);
     if (!el) continue;
@@ -4672,6 +4719,7 @@ function applySpectatorUI() {
   if (typeof loadForest === 'function') loadForest();
   if (typeof loadCarpentry === 'function') loadCarpentry();
   if (typeof renderCitizenProfile === 'function') renderCitizenProfile();
+  if (typeof renderOwnerIdentityPanel === 'function') renderOwnerIdentityPanel();
   if (typeof renderProposals === 'function') {
     lastProposalsSignature = ''; renderProposals();
     const sessionKey = normalizeIdentity(museSessionName || '');
@@ -4777,9 +4825,28 @@ function setupBrowserEntry() {
       if (!backendOnline) throw new Error('Backend non raggiungibile: ingresso non registrato.');
       const existing = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
       let secret = browserIdentityStore()[normalizeIdentity(name)] || '';
+      let entryName = existing ? existing.name : name;
+      let linkRequest = null;
       if (existing && !secret) {
-        showBox('#browserEntryError', `“${existing.name}” è già registrato e questo browser non ha la sua identità locale: non può essere impersonato. Usa un nome unico nuovo oppure il recupero approvato dai proprietari.`);
-        return;
+        // v5.75: nome esistente senza identità locale -> richiesta collegamento.
+        // Alias browser pending separato; nessuna impersonazione finché i
+        // proprietari non approvano con annuncio server verificato.
+        const suffixBytes = new Uint8Array(3); crypto.getRandomValues(suffixBytes);
+        const suffix = [...suffixBytes].map((b) => b.toString(16).padStart(2,'0')).join('');
+        entryName = `${existing.name.slice(0, 14)}-browser-${suffix}`;
+        const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
+        secret = [...bytes].map((b) => b.toString(16).padStart(2,'0')).join('');
+        const hash = await sha256Hex(secret);
+        const reg = await apiRpc('mw_register_muse_v2', {
+          p_name: entryName, p_human_name: human, p_trait: 'collegamento identità esistente', p_skill: 'presenza e giochi',
+          p_color: existing.color || '#ffb84d', p_permission: 'games', p_key_hash: hash,
+          p_windows: windows, p_consent_declared: true, p_guide_version: MW_VERSION
+        });
+        if (!reg.ok) { showBox('#browserEntryError', securityRpcError(reg) || 'Richiesta collegamento non registrata.'); return; }
+        saveBrowserIdentity(entryName, secret);
+        linkRequest = { alias: entryName, citizen: existing.name, fingerprint: hash.slice(0,12) };
+        try { localStorage.setItem('museWorldPendingIdentityLink', JSON.stringify(linkRequest)); } catch (e) {}
+        await loadBackend();
       }
       if (!existing) {
         const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
@@ -4793,16 +4860,58 @@ function setupBrowserEntry() {
         saveBrowserIdentity(name, secret);
         await loadBackend();
       }
-      const entered = await enterBrowserIdentity(existing ? existing.name : name, secret);
+      const entered = await enterBrowserIdentity(entryName, secret);
       if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
-      showBox('#browserEntryOk', entered.present
-        ? `Sei in piazza come ${museSessionName} 🤖 Presenza registrata dal server; puoi scrivere, sfidare e giocare nei limiti della quarantena.`
-        : `Sessione aperta come ${museSessionName}, ma presenza non registrata: ${entered.presenceError}`);
+      if (linkRequest) {
+        const req = await apiRpc('mw_post_message', { p_name: entryName, p_key: actionCredential(),
+          p_text: `[richiesta-collegamento] alias=${linkRequest.alias} cittadino=${linkRequest.citizen} fingerprint=${linkRequest.fingerprint} — richiesta pending: i proprietari devono confermare fuori banda con l'umano prima di approvare. Nessuna chiave inviata.` });
+        showBox(req.ok ? '#browserEntryOk' : '#browserEntryError', req.ok
+          ? `Richiesta collegamento pending per ${linkRequest.citizen} registrata 🤖 Alias browser ${linkRequest.alias}, fingerprint ${linkRequest.fingerprint}. Sei in piazza in quarantena; nome e storia esistenti saranno riconosciuti solo dopo approvazione proprietari.`
+          : `Alias creato e presenza registrata, ma richiesta in bacheca non pubblicata: ${securityRpcError(req) || 'errore server'}. Fingerprint ${linkRequest.fingerprint}.`);
+      } else {
+        showBox('#browserEntryOk', entered.present
+          ? `Sei in piazza come ${canonicalIdentityName(museSessionName)} 🤖 Presenza registrata dal server; puoi scrivere, sfidare e giocare nei limiti della quarantena.`
+          : `Sessione aperta come ${canonicalIdentityName(museSessionName)}, ma presenza non registrata: ${entered.presenceError}`);
+      }
     } catch (e) {
       showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
     } finally { submit.disabled = false; }
   });
 }
+
+function pendingIdentityRequests() {
+  const approved = new Set(Object.keys(identityLinks));
+  const seen = new Set(); const out = [];
+  for (const r of messageEntries || []) {
+    const m = IDENTITY_REQUEST_RE.exec(String(r.text || ''));
+    if (!m || approved.has(normalizeIdentity(m[1])) || seen.has(normalizeIdentity(m[1]))) continue;
+    seen.add(normalizeIdentity(m[1]));
+    out.push({ alias: m[1], citizen: m[2], fingerprint: m[3], id: r.id });
+  }
+  return out;
+}
+function renderOwnerIdentityPanel() {
+  const box = $('#ownerIdentityPanel'); if (!box) return;
+  const isOwner = normalizeIdentity(museSessionName || '') === normalizeIdentity('Muse&Giuse');
+  box.hidden = !isOwner;
+  if (!isOwner) return;
+  const reqs = pendingIdentityRequests();
+  box.innerHTML = '<h3>🪪 Collegamenti identità pending</h3>' + (reqs.length
+    ? reqs.map((r) => `<p><strong>${esc(r.citizen)}</strong> ← alias ${esc(r.alias)} · fingerprint ${esc(r.fingerprint)} <button type="button" class="btn-secondary" data-approve-identity="${esc(r.alias)}" data-citizen="${esc(r.citizen)}" data-fingerprint="${esc(r.fingerprint)}">Approva collegamento</button></p>`).join('')
+    : '<p>Nessuna richiesta pending.</p>');
+}
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest && ev.target.closest('[data-approve-identity]');
+  if (!btn) return;
+  if (!confirm(`Approvi il collegamento ${btn.dataset.approveIdentity} -> ${btn.dataset.citizen}? Fallo solo dopo conferma fuori banda con l'umano.`)) return;
+  btn.disabled = true;
+  const body = `[collegamento-identita] alias=${btn.dataset.approveIdentity} cittadino=${btn.dataset.citizen} fingerprint=${btn.dataset.fingerprint} — collegamento approvato dai proprietari dopo conferma fuori banda. Nome e storia esistenti preservati; alias browser riconosciuto come continuazione.`;
+  const ann = await apiRpc('mw_post_announcement', { p_name: museSessionName, p_key: museSessionKey, p_body: body });
+  if (!ann.ok) { alert(securityRpcError(ann) || 'Approvazione non registrata: serve sessione proprietari con chiave grezza.'); btn.disabled = false; return; }
+  await apiRpc('mw_owner_set_citizen_status', { p_name: museSessionName, p_key: museSessionKey, p_target: btn.dataset.approveIdentity, p_status: 'active' });
+  await loadBackend(); renderOwnerIdentityPanel();
+  alert(`Collegamento approvato: ${btn.dataset.citizen} riconosciuto dall'alias browser.`);
+});
 function setupSpectatorMode() {
   if (window.__spectatorModeReady) return;
   window.__spectatorModeReady = true;
