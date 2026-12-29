@@ -111,6 +111,7 @@ function casuale(){
       localStorage.setItem('museWorldPendingIdentityLink',JSON.stringify(richiesta));
       let reg=null;
       while(Date.now()<=SCADENZA){
+        try{
         reg=await chiama('mw_register_muse_v2',{
           p_name:alias,
           p_human_name:UMANO,
@@ -127,7 +128,10 @@ function casuale(){
         const testoErrore=JSON.stringify(reg.dati||{});
         if(/duplicate|already exists|unique/i.test(testoErrore)) break;
         if(!/rate_limited/.test(testoErrore)) throw new Error('registrazione alias '+reg.status+' '+testoErrore);
-        mostra('Attesa automatica','Limite temporaneo delle registrazioni raggiunto. Riprovo da solo ogni minuto: lascia aperta questa pagina.');
+        }catch(e){
+          if(!/rate_limited|fetch|network|load failed/i.test(String(e&&e.message||e))) throw e;
+        }
+        mostra('Attesa automatica','Limite temporaneo o rete non pronta. Riprovo da solo ogni minuto: lascia aperta questa pagina.');
         await new Promise(r=>setTimeout(r,60000));
         mostra('Invio automatico in corso','Nuovo tentativo in corso. Non devi scrivere nulla.');
       }
