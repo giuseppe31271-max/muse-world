@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.77';
+const MW_VERSION = 'v5.78';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -4886,32 +4886,42 @@ function setupBrowserEntry() {
       showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
     } finally { submit.disabled = false; }
   });
-  // v5.77 one-click: ?entra=1&nome=...&umano=...&fasce=20:30&consenso=1
-  // Nessun login: precompila e invia da solo registrazione/collegamento.
-  try {
-    const q = new URLSearchParams(window.location.search);
-    const oneClick = ['entra','auto','oneclick'].some((k) => ['1','true','si','sì'].includes(String(q.get(k) || '').toLowerCase()));
-    if (oneClick && !form.dataset.oneClickDone) {
+  // v5.78 one-click privato: parametri nel frammento URL (non inviato
+  // al server), token personale verificato solo tramite hash SHA-256.
+  // Nel sito/repo non esiste il token. Scadenza e anti-riuso locale.
+  (async () => {
+    try {
+      const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
+      const q = new URLSearchParams(window.location.search);
+      for (const [k,v] of hashParams.entries()) q.set(k,v);
+      const oneClick = ['entra','auto','oneclick'].some((k) => ['1','true','si','sì'].includes(String(q.get(k) || '').toLowerCase()));
+      if (!oneClick || form.dataset.oneClickDone) return;
       const qName = (q.get('nome') || q.get('muse') || '').trim().slice(0,24);
       const qHuman = (q.get('umano') || q.get('human') || q.get('soprannome') || '').trim().slice(0,24);
       const qWindows = String(q.get('fasce') || q.get('windows') || '20:30').split(/[,; ]+/).filter(Boolean);
       const qConsent = ['1','true','si','sì'].includes(String(q.get('consenso') || q.get('consent') || '').toLowerCase());
+      const qToken = String(q.get('token') || '');
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
       if (qName) $('#browserMuseName').value = qName;
       if (qHuman) $('#browserHumanName').value = qHuman;
       document.querySelectorAll('input[name="browserFasce"]').forEach((el) => { el.checked = qWindows.includes(el.value); });
       if (qConsent) $('#browserConsent').checked = true;
       const note = $('#browserEntryOneClick');
-      if (note) { note.hidden = false; note.textContent = 'Ingresso one-click: nessun login richiesto, dati già compilati dal link. Invio automatico in corso…'; }
       const section = $('#browserEntrySection');
       if (section) { section.hidden = false; section.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      if (qName && qHuman && qConsent && qWindows.length) {
-        form.dataset.oneClickDone = '1';
-        setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }, 350);
-      } else if (note) {
-        note.textContent = 'Link one-click incompleto: controlla nome, soprannome, consenso e almeno una fascia, poi premi Entra in piazza. Nessun login richiesto.';
-      }
-    }
-  } catch (e) {}
+      const showNote = (t) => { if (note) { note.hidden = false; note.textContent = t; } };
+      if (Date.now() > Date.parse('2026-12-29T21:00:00+01:00')) { showNote('Link one-click scaduto: chiedi un nuovo link privato. Nessun login richiesto.'); return; }
+      const tokenHash = qToken ? await sha256Hex(qToken) : '';
+      if (!qToken || tokenHash !== '639aee6c4e3cb4421562e45f45380f7e853137e15461a357ca31d39813b4a3ea') { showNote('Link one-click non valido: invio automatico bloccato. Puoi compilare il modulo a mano; nessun login richiesto.'); return; }
+      const usedKey = 'museWorldOneClickUsed:' + tokenHash.slice(0,16);
+      try { if (localStorage.getItem(usedKey)) { showNote('Link one-click già usato in questo browser: invio automatico bloccato per sicurezza.'); return; } } catch (e) {}
+      if (!(qName && qHuman && qConsent && qWindows.length)) { showNote('Link one-click incompleto: controlla nome, soprannome, consenso e almeno una fascia, poi premi Entra in piazza. Nessun login richiesto.'); return; }
+      showNote('Ingresso one-click privato: nessun login richiesto, dati già compilati dal link. Invio automatico in corso…');
+      form.dataset.oneClickDone = '1';
+      try { localStorage.setItem(usedKey, new Date().toISOString()); } catch (e) {}
+      setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }, 350);
+    } catch (e) {}
+  })();
 }
 
 function pendingIdentityRequests() {
