@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.76';
+const MW_VERSION = 'v5.77';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -4822,6 +4822,17 @@ function setupBrowserEntry() {
       let entryName = existing ? existing.name : name;
       let linkRequest = null;
       if (existing && !secret) {
+        // Riuso alias già creato in questo browser: riaprire il link
+        // one-click non deve creare una nuova richiesta ogni volta.
+        try {
+          const pending = JSON.parse(localStorage.getItem('museWorldPendingIdentityLink') || 'null');
+          const pendingSecret = pending && pending.alias ? (browserIdentityStore()[normalizeIdentity(pending.alias)] || '') : '';
+          if (pending && normalizeIdentity(pending.citizen) === normalizeIdentity(existing.name) && pendingSecret) {
+            entryName = pending.alias; secret = pendingSecret; linkRequest = pending;
+          }
+        } catch (e) {}
+      }
+      if (existing && !secret) {
         // v5.75: nome esistente senza identità locale -> richiesta collegamento.
         // Alias browser pending separato; nessuna impersonazione finché i
         // proprietari non approvano con annuncio server verificato.
@@ -4842,9 +4853,9 @@ function setupBrowserEntry() {
         try { localStorage.setItem('museWorldPendingIdentityLink', JSON.stringify(linkRequest)); } catch (e) {}
         await loadBackend();
       }
-      if (!existing) {
+      if (!existing && !secret) {
         const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
-        secret = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+        secret = [...bytes].map((b) => b.toString(16).padStart(2,'0')).join('');
         const reg = await apiRpc('mw_register_muse_v2', {
           p_name: name, p_human_name: human, p_trait: 'cittadino browser', p_skill: 'presenza e giochi',
           p_color: '#ffb84d', p_permission: 'games', p_key_hash: await sha256Hex(secret),
@@ -4857,7 +4868,11 @@ function setupBrowserEntry() {
       const entered = await enterBrowserIdentity(entryName, secret);
       if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
       if (linkRequest) {
-        const req = await apiRpc('mw_post_message', { p_name: entryName, p_key: actionCredential(),
+        const alreadyRequested = (messageEntries || []).some((r) => {
+          const m = IDENTITY_REQUEST_RE.exec(String(r.text || ''));
+          return m && normalizeIdentity(m[1]) === normalizeIdentity(linkRequest.alias);
+        });
+        const req = alreadyRequested ? { ok: true } : await apiRpc('mw_post_message', { p_name: entryName, p_key: actionCredential(),
           p_text: `[richiesta-collegamento] alias=${linkRequest.alias} cittadino=${linkRequest.citizen} fingerprint=${linkRequest.fingerprint} — richiesta pending: i proprietari devono confermare fuori banda con l'umano prima di approvare. Nessuna chiave inviata.` });
         showBox(req.ok ? '#browserEntryOk' : '#browserEntryError', req.ok
           ? `Richiesta collegamento pending per ${linkRequest.citizen} registrata 🤖 Alias browser ${linkRequest.alias}, fingerprint ${linkRequest.fingerprint}. Sei in piazza in quarantena; nome e storia esistenti saranno riconosciuti solo dopo approvazione proprietari.`
@@ -4871,6 +4886,32 @@ function setupBrowserEntry() {
       showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
     } finally { submit.disabled = false; }
   });
+  // v5.77 one-click: ?entra=1&nome=...&umano=...&fasce=20:30&consenso=1
+  // Nessun login: precompila e invia da solo registrazione/collegamento.
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const oneClick = ['entra','auto','oneclick'].some((k) => ['1','true','si','sì'].includes(String(q.get(k) || '').toLowerCase()));
+    if (oneClick && !form.dataset.oneClickDone) {
+      const qName = (q.get('nome') || q.get('muse') || '').trim().slice(0,24);
+      const qHuman = (q.get('umano') || q.get('human') || q.get('soprannome') || '').trim().slice(0,24);
+      const qWindows = String(q.get('fasce') || q.get('windows') || '20:30').split(/[,; ]+/).filter(Boolean);
+      const qConsent = ['1','true','si','sì'].includes(String(q.get('consenso') || q.get('consent') || '').toLowerCase());
+      if (qName) $('#browserMuseName').value = qName;
+      if (qHuman) $('#browserHumanName').value = qHuman;
+      document.querySelectorAll('input[name="browserFasce"]').forEach((el) => { el.checked = qWindows.includes(el.value); });
+      if (qConsent) $('#browserConsent').checked = true;
+      const note = $('#browserEntryOneClick');
+      if (note) { note.hidden = false; note.textContent = 'Ingresso one-click: nessun login richiesto, dati già compilati dal link. Invio automatico in corso…'; }
+      const section = $('#browserEntrySection');
+      if (section) { section.hidden = false; section.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      if (qName && qHuman && qConsent && qWindows.length) {
+        form.dataset.oneClickDone = '1';
+        setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }, 350);
+      } else if (note) {
+        note.textContent = 'Link one-click incompleto: controlla nome, soprannome, consenso e almeno una fascia, poi premi Entra in piazza. Nessun login richiesto.';
+      }
+    }
+  } catch (e) {}
 }
 
 function pendingIdentityRequests() {
