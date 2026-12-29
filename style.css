@@ -1459,3 +1459,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
   .muse-entry-card{margin:10px;padding:14px}
   .layout{gap:14px;padding:10px}
 }
+
+/* v5.86 solo 3D: niente pagine 2D, solo piazza con pannelli in overlay */
+body.solo3d{background:#0d0b24}
+body.solo3d>header,body.solo3d>nav,body.solo3d>main,body.solo3d>footer,
+body.solo3d>#backendBanner,body.solo3d>#museSessionBar,body.solo3d>#returnStory,
+body.solo3d>#newMuseSection,body.solo3d>dialog{display:none!important}
+body.solo3d #world3dClose{display:none}
+.solo-actions{position:absolute;left:50%;transform:translateX(-50%);bottom:max(.8rem,env(safe-area-inset-bottom));z-index:30;display:flex;gap:.45rem;max-width:96vw}
+.solo-actions button{border:0;border-radius:999px;padding:.65rem .95rem;font-weight:700;font-size:.95rem;background:rgba(38,28,86,.92);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap}
+.solo-actions button:active{transform:scale(.96)}
+.solo-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:4.6rem;z-index:31;width:min(560px,94vw);max-height:72dvh;overflow:auto;background:rgba(255,248,238,.98);border-radius:20px;padding:1rem;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.solo-panel[hidden]{display:none}
+#soloPanelClose{position:sticky;top:0;float:right;border:0;border-radius:50%;width:2.2rem;height:2.2rem;font-size:1rem;background:#3a2a63;color:#fff;cursor:pointer;z-index:2}
+.solo-panel section{box-shadow:none!important;margin:0!important}
+.solo-panel .negozio-card .registra-intro,.solo-panel .objectives-box,.solo-panel .wallet-history,
+.solo-panel .inventory-box .registra-intro,.solo-panel #walletForm label{display:none!important}
+.solo-panel #walletForm{display:block}
+.case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;margin:.6rem 0}
+.case-item{background:#fff;border:2px solid #e8dcc8;border-radius:14px;padding:.7rem;text-align:center}
+.case-item .case-emoji{font-size:2rem}
+.case-item button{margin-top:.4rem}
+@media(max-width:560px){.solo-actions button{padding:.6rem .7rem;font-size:.88rem}.world3d-caption{display:none}}
+.solo-panel section:not([hidden]){display:block!important}
+.solo-panel #negozioSection:not([hidden]),.solo-panel #giocoSection:not([hidden]),
+.solo-panel #browserEntrySection:not([hidden]),.solo-panel #capodannoSection:not([hidden]){display:block!important}

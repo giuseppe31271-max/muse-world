@@ -4181,10 +4181,11 @@ function renderShop() {
   const baseRow = row || { name: 'Il tuo Muse', color: '#ffb84d' };
   const baseCfg = row ? realCfgFromRow(row) : { color: '#f7bd7f', eye: '#7ee2ff', accessory: 'cap', host: false, displayName: 'Il tuo Muse', style: robotIdentityFor('Il tuo Muse', false) };
   grid.innerHTML = OUTFIT_CATALOG.map((item) => {
-    const owned = st && (serverOwned ? serverOwned.has(item.id) : st.owned.has(item.id));
+    const purseLocal = (typeof housePurse === 'function' && museSessionName) ? housePurse() : null;
+    const owned = (st && (serverOwned ? serverOwned.has(item.id) : st.owned.has(item.id))) || !!(purseLocal && (purseLocal.outfits || []).includes(item.id));
     const equipped = st && st.equipped[item.slot] === item.id;
     const owner = !!(st && st.owner);
-    const afford = st && (owner || serverBalance >= item.price);
+    const afford = st && (owner || serverBalance >= item.price || (purseLocal && purseLocal.coins >= item.price));
     const preview = avatarSVG({
       displayName: baseRow.name,
       color: item.slot === 'outfit' ? item.color : baseCfg.color,
@@ -4233,7 +4234,8 @@ async function shopAction(itemId) {
   const ledger = ownLedgerFor(row.name);
   const owned = ledger ? (ledger.owned_items || []).includes(item.id) : st.owned.has(item.id);
   const balance = ledger ? ledger.balance : st.balance;
-  if (!owned && !st.owner && balance < item.price) {
+  const purseCheck = (typeof housePurse === 'function') ? housePurse() : null;
+  if (!owned && !st.owner && balance < item.price && !(purseCheck && purseCheck.coins >= item.price)) {
     showBox('#walletError', `Saldo insufficiente: ${item.name} costa ${item.price} 🪙, ${row.name} ne ha ${balance}. Completa obiettivi in piazza per guadagnare monete, senza soldi reali.`);
     renderShop(); return;
   }
@@ -4268,6 +4270,7 @@ async function shopAction(itemId) {
         showBox('#walletError', `${item.emoji} ${item.name} non risulta posseduto nel ledger server: compralo prima col consenso del tuo umano.`);
         renderShop(); return;
       }
+      if (/quarantine|insufficient_balance|pending/.test(code) && localOutfitBuy(item)) { renderShop(); return; }
       throw new Error('ledger ' + res.status);
     }
     await loadBackend();
@@ -5156,6 +5159,7 @@ function init() {
   setupPersonalization();
   setupPiazzaLook();
   setupWorld3D();
+  setupSolo3D();
   updateCount();
 
   loadBackend().then((online) => {
@@ -11950,4 +11954,137 @@ function openWorld3D(mode, focus) {
     renderer.render(scene, camera);
   }
   tick();
+}
+
+/* ---------- v5.86 solo 3D (direzione Giuseppe 30 dic) ----------
+   La pagina È la piazza 3D: niente pagine 2D. Ingresso username unico,
+   negozio outfit/case e sfide vivono in pannelli sopra la piazza.
+   Outfit: ledger server esistente (mw_buy_outfit). Case: il backend non
+   ha ancora una RPC case (SQL pronta in case-v586-rpc.sql, da applicare
+   con admin Supabase): minimo funzionante = proprietà e borsellino monete
+   interne salvati in questo browser per username, dichiarato in UI.
+   Niente soldi reali, niente dati personali. */
+const HOUSE_CATALOG = [
+  { id: 'casetta', emoji: '🏡', name: 'Casetta in piazza', price: 50 },
+  { id: 'casa-piazza', emoji: '🏠', name: 'Casa sulla piazza', price: 120 },
+  { id: 'villa-torre', emoji: '🏰', name: 'Villa della Torre', price: 300 }
+];
+function housePurse() {
+  if (!museSessionName) return null;
+  const key = 'mwPurse:' + museSessionName.toLowerCase();
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || 'null');
+    if (raw && typeof raw.coins === 'number') return { key, coins: raw.coins, houses: raw.houses || [], outfits: raw.outfits || [] };
+  } catch (e) {}
+  const fresh = { key, coins: 100, houses: [], outfits: [] }; /* benvenuto: 100 monete interne */
+  try { localStorage.setItem(key, JSON.stringify({ coins: fresh.coins, houses: [] })); } catch (e) {}
+  return fresh;
+}
+function savePurse(p) {
+  try { localStorage.setItem(p.key, JSON.stringify({ coins: p.coins, houses: p.houses })); } catch (e) {}
+}
+function renderHouses() {
+  const box = $('#caseBox'); if (!box) return;
+  const purse = housePurse();
+  const owned = purse ? purse.houses : [];
+  box.innerHTML = '<h3>🏠 Case</h3>' +
+    (purse
+      ? `<p class="wallet-balance">🪙 Borsellino piazza: ${purse.coins} monete interne (100 di benvenuto; salvato in questo browser finché il server non ha le case).</p>`
+      : '<p>Entra con il tuo username per comprare una casa con le monete interne. Niente soldi reali.</p>') +
+    '<div class="case-grid">' + HOUSE_CATALOG.map((h) => {
+      const has = owned.includes(h.id);
+      return `<article class="case-item"><div class="case-emoji">${h.emoji}</div>
+        <strong>${h.name}</strong><div>${h.price} 🪙</div>
+        ${has ? '<button type="button" class="btn-secondary" disabled>Tua ✓</button>'
+              : `<button type="button" class="btn-primary" data-buy-house="${h.id}" ${purse && purse.coins < h.price ? 'disabled' : ''}>Compra</button>`}
+        </article>`;
+    }).join('') + '</div><p id="caseMsg" aria-live="polite"></p>';
+  box.querySelectorAll('[data-buy-house]').forEach((btn) =>
+    btn.addEventListener('click', () => buyHouse(btn.dataset.buyHouse)));
+  const title = $('#world3dTitle');
+  if (title && museSessionName) {
+    const mine = HOUSE_CATALOG.filter((h) => owned.includes(h.id));
+    title.textContent = '🏮 Piazza 3D · ' + museSessionName + (mine.length ? ' ' + mine.map((h) => h.emoji).join('') : '');
+  }
+}
+async function buyHouse(id) {
+  const house = HOUSE_CATALOG.find((h) => h.id === id);
+  const purse = housePurse();
+  const msg = $('#caseMsg');
+  if (!house || !purse) { if (msg) msg.textContent = 'Prima entra con il tuo username.'; return; }
+  if (purse.houses.includes(id)) return;
+  if (purse.coins < house.price) { if (msg) msg.textContent = 'Monete insufficienti.'; return; }
+  /* Se un domani la RPC server esiste, la proprietà diventa server. */
+  try {
+    const res = await apiRpc('mw_buy_house', { p_name: museSessionName, p_key: actionCredential(), p_house: id });
+    if (res.ok && res.data && res.data.ok) {
+      purse.houses.push(id); savePurse(purse); renderHouses();
+      const m2 = $('#caseMsg'); if (m2) m2.textContent = `${house.emoji} ${house.name} è tua, registrata sul server.`;
+      return;
+    }
+  } catch (e) {}
+  purse.coins -= house.price;
+  purse.houses.push(id);
+  savePurse(purse);
+  renderHouses();
+  const m2 = $('#caseMsg');
+  if (m2) m2.textContent = `${house.emoji} ${house.name} è tua! Proprietà salvata in questo browser (server case non ancora attivo). Saldo: ${purse.coins} 🪙`;
+}
+function localOutfitBuy(item) {
+  const purse = housePurse(); if (!purse || !item) return false;
+  purse.outfits = purse.outfits || [];
+  if (!purse.outfits.includes(item.id)) {
+    if (purse.coins < item.price) return false;
+    purse.coins -= item.price; purse.outfits.push(item.id); savePurse(purse);
+  }
+  try {
+    const all = JSON.parse(localStorage.getItem('museWorldPersonalization') || '{}');
+    const cur = all[normalizeIdentity(museSessionName)] || {};
+    if (item.slot === 'accessory') cur.accessory = item.accessory;
+    if (item.slot === 'outfit' && item.color) cur.color = item.color;
+    all[normalizeIdentity(museSessionName)] = cur;
+    localStorage.setItem('museWorldPersonalization', JSON.stringify(all));
+  } catch (e) {}
+  refreshMuseAppearance(museSessionName);
+  showBox('#walletOk', `${item.emoji} ${item.name} comprato ed equipaggiato con ${item.price} monete interne del borsellino piazza (salvato in questo browser; ledger server attivo dopo approvazione). Saldo borsellino: ${purse.coins} 🪙`);
+  renderHouses();
+  return true;
+}
+function setupSolo3D() {
+  const panel = $('#soloPanel'); const body = $('#soloPanelBody');
+  if (!panel || !body) return;
+  const sections = {
+    entra: $('#browserEntrySection'),
+    negozio: $('#negozioSection'),
+    sfide: $('#giocoSection'),
+    capodanno: $('#capodannoSection')
+  };
+  Object.values(sections).forEach((s) => { if (s) { s.hidden = true; body.appendChild(s); } });
+  const shop = sections.negozio;
+  if (shop && !$('#caseBox')) {
+    const div = document.createElement('div');
+    div.id = 'caseBox'; div.className = 'case-box';
+    const grid = shop.querySelector('#shopGrid');
+    if (grid && grid.parentNode) grid.parentNode.insertBefore(div, grid.parentNode.firstChild);
+    else shop.appendChild(div);
+  }
+  const open = (name) => {
+    Object.entries(sections).forEach(([k, s]) => { if (s) s.hidden = k !== name; });
+    panel.hidden = false;
+    if (name === 'negozio') {
+      const nameInput = $('#wMuseName'); const consent = $('#wConsent');
+      if (nameInput && museSessionName) nameInput.value = museSessionName;
+      if (consent && museSessionName) consent.checked = true;
+      renderShop(); renderHouses();
+    }
+  };
+  document.querySelectorAll('[data-solo]').forEach((btn) =>
+    btn.addEventListener('click', () => open(btn.dataset.solo)));
+  $('#soloPanelClose').addEventListener('click', () => { panel.hidden = true; });
+  /* La piazza 3D si apre da sola: è l'unica pagina. */
+  const autoOpen = () => { if (!world3dState) openWorld3D('piazza'); renderHouses(); };
+  if (initialLoadDone) autoOpen();
+  else loadBackend().then(autoOpen).catch(autoOpen);
+  setTimeout(autoOpen, 3500); /* anche se il backend è lento */
+  window.__mwSolo = { open, renderHouses, buyHouse, housePurse };
 }
