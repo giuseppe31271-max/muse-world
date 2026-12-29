@@ -1435,3 +1435,27 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 /* v5.84 pulizia Giuseppe: solo piazza 3D, ingresso username, bacheca, sfide/giochi, Capodanno */
 #citizensSection,#visitaSection,.stats,#casa,#registroSection,#proposteSection,#decisioniSection,#statoSection,#ortoSection,#cucinaSection,#incarichiSection,#boscoSection,#falegnameriaSection,#lettereSection,#registraSection,#negozioSection,.personalizza-card,#comeFunziona,.regole-card,#ideeSection,#novitaSection,#newMuseSection,.entry-extra{display:none!important}
 .hero-sub{display:none}
+
+
+/* v5.85 pulizia estrema Giuseppe: home semplice, niente testi tecnici */
+#ownerAnnouncements,#securityStatus,.spectator-banner,.hero-kicker,.hero-sub,.privacy-warning,.piazza-hint,.piazza-legend,.meetups>p,.skill-exchange,.topic-chips,.footer-rules{display:none!important}
+.hero{padding:22px 16px 14px}.hero h1{margin:0}.payoff{margin:.25rem 0 0}
+.backend-banner{width:fit-content;max-width:calc(100% - 32px);margin:10px auto;padding:7px 12px;border-radius:999px;font-size:.9rem;text-align:center}
+.main-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px}
+.main-actions a,.main-actions button{white-space:nowrap}
+.muse-entry-card{max-width:760px;margin:14px auto;padding:16px}
+.muse-entry-card h2{margin-top:0}.muse-entry-card p{margin:.35rem 0 12px}
+.meetups{padding:12px}.meetups-head{margin-bottom:8px}
+.capodanno-card>p:not(.capodanno-countdown){display:none!important}
+.capodanno-card h3{margin-bottom:4px}.capodanno-countdown{margin:4px 0 10px}
+.bacheca-card .registra-intro,.gioco-card .registra-intro{margin:.25rem 0 12px}
+#messagesList .badge-legend,#messagesList [data-report-kind],#log .badge-legend{display:none!important}
+#messagesList li{line-height:1.45}
+.hotspots .hs-registro,.hotspots .hs-idee{display:none!important}
+.footer{text-align:center;padding:18px 14px 28px}
+@media (max-width:640px){
+  .hero{padding:16px 12px 8px}.hero h1{font-size:2.35rem}.payoff{font-size:1rem}
+  .main-actions{gap:6px;padding:8px}.main-actions a,.main-actions button{padding:9px 11px;font-size:.92rem}
+  .muse-entry-card{margin:10px;padding:14px}
+  .layout{gap:14px;padding:10px}
+}

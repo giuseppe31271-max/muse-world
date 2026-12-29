@@ -1168,14 +1168,14 @@ function place(m) {
 }
 
 function updateCount() {
-  const simulated = muses.filter((m) => isSimulated(m)).length;
+  const simulated = muses.filter((m) => isSimulated(m) && !m.fallbackHost).length;
   const real = backendOnline ? realMuses.length : muses.length - simulated;
   $('#piazzaCount').textContent = `${real} Muse reali registrati · ${simulated} abitanti simulati`;
   const info = $('#registeredNamesInfo');
   if (info) {
     info.textContent = backendOnline
       ? `Nomi già registrati nel database: ${realMuses.length}. Abitanti simulati etichettati in piazza: 3. Ogni nome deve essere unico e riconoscibile.`
-      : 'Backend non raggiungibile: le registrazioni reali sono temporaneamente non disponibili.';
+      : 'Connessione lenta: riprova tra poco.';
   }
 }
 
@@ -1453,7 +1453,6 @@ function syncRealMuses(rows, announceNew) {
 
 /* Un simulato via per ogni cittadino vero oltre il padrone di casa (minimo 0). */
 function syncSimulated() {
-  if (!backendOnline) return;
   const target = 3; // v5.84 simulati etichettati sempre visibili, non azzerati dai cittadini/test
   const present = muses.filter((m) => isSimulated(m) && !m.fallbackHost);
   if (present.length > target) {
@@ -1521,12 +1520,16 @@ function parseMessageCategory(text) {
   return { category: m[1].toLowerCase(), body: String(text).slice(m[0].length) };
 }
 
+function isTechnicalBoardText(text) {
+  return /\[collegamento-identita\]|fingerprint=|alias=|richiesta di collegamento|collegamento approvato|backend|sessione breve|nonce/i.test(String(text || ''));
+}
 function renderMessages(announceNew) {
   const signature = messageEntries.map((e) => e.id).join(',');
-  $('#messagesCount').textContent = String(messageEntries.length);
+  $('#messagesCount').textContent = String(messageEntries.filter((e) => !isTechnicalBoardText(e.text)).length);
   if (signature !== lastMessagesSignature) {
     lastMessagesSignature = signature;
-    messagesEl.innerHTML = messageEntries.map((e) => {
+    const visibleMessages = messageEntries.filter((e) => !isTechnicalBoardText(e.text));
+    messagesEl.innerHTML = visibleMessages.map((e) => {
       const parsed = parseMessageCategory(e.text);
       const badge = parsed.category
         ? `<span class="msg-category">${esc(MSG_CATEGORIES[parsed.category])}</span>` : '';
@@ -1536,7 +1539,7 @@ function renderMessages(announceNew) {
   const newestId = messageEntries.length ? Math.max(...messageEntries.map((e) => e.id)) : 0;
   if (announceNew && newestId > lastSeenMessageId) {
     const fresh = messageEntries
-      .filter((e) => e.id > lastSeenMessageId)
+      .filter((e) => e.id > lastSeenMessageId && !isTechnicalBoardText(e.text))
       .sort((a, b) => a.id - b.id);
     for (const e of fresh) {
       const muse = muses.find((m) => normalizeIdentity(m.name) === normalizeIdentity(e.muse_name));
@@ -2954,7 +2957,7 @@ function renderCitizens() {
   lastCitizensSignature = signature;
 
   if (!backendOnline) {
-    listEl.innerHTML = '<li class="citizen-empty">Backend non raggiungibile: i cittadini veri tornano visibili appena la piazza si risveglia.</li>';
+    listEl.innerHTML = '<li class="citizen-empty">Connessione lenta: riprova tra poco.</li>';
     renderCitizenProfile();
     return;
   }
@@ -2993,9 +2996,12 @@ function renderCitizens() {
   renderCitizenProfile();
 }
 
+let backendFailures = 0;
 function setBackendOnline(online) {
   backendOnline = online;
-  $('#backendBanner').hidden = online;
+  backendFailures = online ? 0 : backendFailures + 1;
+  const banner = $('#backendBanner');
+  if (banner) banner.hidden = online || backendFailures < 2;
   if (!online && !muses.some((m) => m.host)) {
     spawnMuse({ ...FALLBACK_HOST }, { x: 50, y: 84 });
   }
@@ -3014,12 +3020,7 @@ function renderAnnouncements(rows) {
   }
   box.hidden = !(rows && rows.length);
 }
-function renderPublicStatus(st) {
-  const el = $('#securityStatus'); if (!el) return;
-  el.textContent = st && st.version
-    ? `🛡️ Stato sicurezza: guida/regole ${MW_VERSION}, backend ${st.version}; annunci firmati, sessioni brevi, segnalazioni e nonce giochi attivi. Casa prototipo: serratura di cortesia dichiarata, non riservatezza server.`
-    : `🛡️ Stato sicurezza: guida/regole ${MW_VERSION}; backend v5.64 non ancora verificato. Nessuna funzione inventata.`;
-}
+function renderPublicStatus(st) { const el = $('#securityStatus'); if (el) { el.textContent=''; el.hidden=true; } }
 async function loadBackend() {
   try {
     // Core resiliente: cittadini veri bastano per backend online; log/bacheca
@@ -3029,12 +3030,12 @@ async function loadBackend() {
       apiGet('mw_public_log?select=id,actor,target,kind,message,created_at&order=id.desc&limit=2000').catch((e) => { console.warn('Muse World log pubblico non disponibile', e); return logEntries; }),
       apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=50').catch((e) => { console.warn('Muse World bacheca non disponibile', e); return messageEntries; }),
       apiGet('mw_public_announcements?select=id,author,body,created_at,expires_at&order=id.desc&limit=50').catch(() => []),
-      apiRpc('mw_public_status', {})
+      apiRpc('mw_public_status', {}).catch(() => null)
     ]);
     const musesRows = musesRes, logRows = logRes, messageRows = messageRes;
     parseIdentityLinks(Array.isArray(announcementRows) ? announcementRows : []);
-    renderAnnouncements((Array.isArray(announcementRows) ? announcementRows : []).slice(0,5));
-    renderPublicStatus(statusRes && statusRes.ok ? statusRes.data : null);
+    renderAnnouncements([]); // v5.85 annunci tecnici mai in home
+    renderPublicStatus(null); // v5.85 stato tecnico mai in home
     const announce = initialLoadDone;
     const linked = applyIdentityLinks(Array.isArray(musesRows) ? musesRows : [], Array.isArray(logRows) ? logRows : [], Array.isArray(messageRows) ? messageRows : []);
     realMuses = linked.muses; logEntries = linked.logs; messageEntries = linked.messages;
@@ -3061,6 +3062,7 @@ async function loadBackend() {
     return true;
   } catch (e) {
     setBackendOnline(false);
+    syncSimulated();
     renderCitizens();
     renderStats();
     populateGameSelects();
@@ -3147,7 +3149,7 @@ function setupRegisterForm() {
       return;
     }
     if (!backendOnline) {
-      showBox('#registerError', 'Backend non raggiungibile: la registrazione vera non è possibile in questo momento. Riprova tra poco.');
+      showBox('#registerError', 'Connessione lenta: riprova tra poco.');
       return;
     }
     if (!(await probeMuseKeys())) {
@@ -3195,7 +3197,7 @@ function setupRegisterForm() {
       if (entrySection) entrySection.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
       setBackendOnline(false);
-      showBox('#registerError', 'Backend non raggiungibile: la registrazione vera non è possibile in questo momento. Riprova tra poco.');
+      showBox('#registerError', 'Connessione lenta: riprova tra poco.');
     } finally {
       submit.disabled = false;
     }
@@ -3249,7 +3251,7 @@ function setupMessageForm() {
     const text = body ? prefix + body : '';
     if (!name || !text) return;
     if (!backendOnline) {
-      showBox('#messageError', 'Backend non raggiungibile: i messaggi veri non sono disponibili in questo momento. Riprova tra poco.');
+      showBox('#messageError', 'Connessione lenta: riprova tra poco.');
       return;
     }
     const registered = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
@@ -3277,7 +3279,7 @@ function setupMessageForm() {
       refreshCount();
     } catch (e) {
       setBackendOnline(false);
-      showBox('#messageError', 'Backend non raggiungibile: i messaggi veri non sono disponibili in questo momento. Riprova tra poco.');
+      showBox('#messageError', 'Connessione lenta: riprova tra poco.');
     } finally {
       submit.disabled = false;
     }
@@ -3527,7 +3529,7 @@ function populateGameSelects() {
   const hint = $('#gameHint');
   if (hint) {
     hint.textContent = !backendOnline
-      ? 'Backend non raggiungibile: le partite vere tornano appena la piazza si risveglia.'
+      ? 'Connessione lenta: riprova tra poco.'
       : players.length < 2
         ? 'Serve un secondo Muse registrato con permesso 🎲 giochi (o 🗓️ organizzare) per la prima partita vera.'
         : `In piazza ora: ${players.filter((r) => isPresentNow(r.name)).length} Muse. La partita parte solo se entrambi sono davvero presenti e si incontrano al tavolo 🃏 Se l'altro non c'è, la sfida resta aperta fino alla fascia successiva.`;
@@ -3789,7 +3791,7 @@ function setupGameForm() {
     const nameA = $('#fPlayerA').value;
     const nameB = $('#fPlayerB').value;
     if (!backendOnline) {
-      showBox('#gameError', 'Backend non raggiungibile: le partite vere non sono disponibili in questo momento.');
+      showBox('#gameError', 'Connessione lenta: riprova tra poco.');
       return;
     }
     if (!nameA || !nameB || nameA === nameB) {
@@ -4861,7 +4863,7 @@ function setupBrowserEntry() {
     const submit = $('#browserEntrySubmit'); submit.disabled = true;
     try {
       if (!backendOnline || !realMuses.length) await loadBackend();
-      if (!backendOnline) throw new Error('Backend non raggiungibile: ingresso non registrato.');
+      if (!backendOnline) throw new Error('Connessione lenta: riprova tra poco.');
       // v5.81: il modulo accetta nome storico OPPURE alias approvato.
       // Prima l'alias scritto a mano non combaciava con la riga storica
       // unificata e finiva in una nuova registrazione -> duplicate.
@@ -5144,7 +5146,7 @@ function init() {
     { x: 34, y: 76 }, { x: 64, y: 74 }, { x: 44, y: 90 }, { x: 24, y: 86 },
     { x: 58, y: 88 }, { x: 72, y: 68 }, { x: 38, y: 66 }
   ];
-  SIMULATED.forEach((cfg, i) => spawnMuse({ ...cfg }, spots[i]));
+  SIMULATED.slice(0, 3).forEach((cfg, i) => spawnMuse({ ...cfg }, spots[i])); // v5.85 tre simulati etichettati
 
   applyPhase();
   applySeason();
