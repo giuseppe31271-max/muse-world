@@ -2112,6 +2112,8 @@ const MUSE_WORLD_MAP = {
   forestDistrict: { minX: 28, maxX: 50, minZ: -42, maxZ: -22, centerX: 39, centerZ: -32 },
   lakeCorridor: { ax: -12, az: 12.5, bx: -30.8, bz: 19, halfWidth: 2.7 },
   lakeDistrict: { minX: -50, maxX: -30, minZ: 6, maxZ: 32, centerX: -40, centerZ: 19 },
+  riverCorridor: { ax: -31, az: 23.5, bx: -27, bz: 34.5, halfWidth: 2.5 },
+  riverDistrict: { minX: -44, maxX: -23, minZ: 26, maxZ: 40, centerX: -33.5, centerZ: 33 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2126,16 +2128,18 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
   if (x >= f.minX + 0.55 && x <= f.maxX - 0.55 && z >= f.minZ + 0.55 && z <= f.maxZ - 0.55) return true;
   if (x >= l.minX + 0.55 && x <= l.maxX - 0.55 && z >= l.minZ + 0.55 && z <= l.maxZ - 0.55) return true;
+  if (x >= r.minX + 0.55 && x <= r.maxX - 0.55 && z >= r.minZ + 0.55 && z <= r.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.lakeCorridor) <= MUSE_WORLD_MAP.lakeCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.lakeCorridor) <= MUSE_WORLD_MAP.lakeCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.riverCorridor) <= MUSE_WORLD_MAP.riverCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -9394,7 +9398,7 @@ function openWorld3D(mode, focus) {
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
-      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [18, 52, 17, 8], [-24, 42, 15, 7]]) {
+      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [18, 52, 17, 8], [-16, 56, 15, 7] /* v5.89 collina sfondo spostata sud, fuori da fiume/approdo */]) {
         const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
         hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
@@ -10483,7 +10487,7 @@ function openWorld3D(mode, focus) {
       const pad = cyl(x, 0.14, z, 0.55, 0.6, 0.06, 0x24734c, 14); pad.scale.z = 0.8; // v5.56 ninfee più ricche/leggere
       sculptedOrb(x + 0.18, 0.28, z, 0.14, 0xffb3d9, 0x8f4a6b);
     }
-    for (const [x, z, s] of [[-49, 10, 1.25], [-48.5, 27, 1.1], [-33, 9.5, 1.0], [-32.5, 28.5, 1.15], [-46, 30.5, 0.95]]) {
+    for (const [x, z, s] of [[-49, 10, 1.25], [-48.5, 27, 1.1], [-33, 9.5, 1.0], [-35.2, 29.8, 1.15], [-46, 30.5, 0.95] /* v5.89 albero lago su sponda ovest, fuori dal fiume */]) {
       cyl(x, 0.8 * s, z, 0.18 * s, 0.28 * s, 1.6 * s, 0x5d3a2a, 10);
       for (const [ox, oy, oz, r, col] of [[0, 2.25, 0, 1.25, 0x276b3f], [-0.75, 1.85, 0.25, 0.85, 0x1e5a38], [0.75, 1.9, -0.2, 0.9, 0x2e7a4a], [0.1, 2.85, 0.35, 0.72, 0x3f8a52],[-0.35,2.55,-0.45,0.62,0x2e7a4a],[0.45,2.45,0.5,0.58,0x276b3f]]) {
         const blob = sphereLow(x + ox * s, oy * s, z + oz * s, r * s, col); blob.scale.y = 0.82;
@@ -10587,7 +10591,171 @@ function openWorld3D(mode, focus) {
     }
   }
 
-  if (mode === 'piazza') buildLakeDistrict();
+
+  /* v5.89 espansione mappa fase 1 (Giuseppe: piazza non toccarla, fuori):
+     il Lago delle Stelle esiste gia, non duplicato. Il ruscello esistente
+     diventa fiume percorribile sulle sponde fino a un ponte vero e a un
+     piccolo approdo sud con panchine/cartello. Uso vero: anello lago ->
+     sponda est -> ponte -> approdo -> sponda ovest -> lago. Tutto fuori
+     dal core piazza (x <= -23, z >= 23.5), zero ingombro in piazza.
+     Asset: geometrie procedurali originali + materiali condivisi esistenti;
+     nessun asset esterno nuovo. Budget: ~5.5k triangoli, acqua 1 draw call,
+     dettagli LOD visibili solo entro 34 m dal centro espansione. */
+  function buildRiverExpansion() {
+    const detail = new THREE.Group();
+    detail.userData.noMerge = true;
+    scene.add(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(geo, material);
+      m.position.set(x, y, z); m.rotation.y = ry;
+      detail.add(m); return m;
+    };
+    // Prato sud e approdo sabbioso: piccola zona usabile, non luogo enorme.
+    const southMeadow = new THREE.Mesh(new THREE.CircleGeometry(10.5, 24), mat(0x27573c, { roughness: 0.96 }));
+    southMeadow.rotation.x = -Math.PI / 2; southMeadow.position.set(-34, 0.018, 34);
+    southMeadow.scale.set(1.15, 0.72, 1); southMeadow.receiveShadow = true; scene.add(southMeadow);
+    const landing = new THREE.Mesh(new THREE.CircleGeometry(4.6, 22), mat(0xc7a878, { roughness: 0.94 }));
+    landing.rotation.x = -Math.PI / 2; landing.position.set(-36.5, 0.04, 35.5);
+    landing.scale.set(1.12, 0.78, 1); landing.receiveShadow = true; scene.add(landing);
+
+    // Fiume: nastro d'acqua continuo dal ruscello del lago verso sud.
+    const riverPts = [[-36, 25.2], [-33.4, 27.8], [-30.8, 30.6], [-29.2, 33.2], [-29.4, 36.2], [-30.6, 39.2], [-31.4, 41.2]];
+    const rc = document.createElement('canvas'); rc.width = 128; rc.height = 256;
+    const rg = rc.getContext('2d');
+    const rgrad = rg.createLinearGradient(0, 0, 128, 0);
+    rgrad.addColorStop(0, '#0d4d7d'); rgrad.addColorStop(0.5, '#1a7db4'); rgrad.addColorStop(1, '#0d4d7d');
+    rg.fillStyle = rgrad; rg.fillRect(0, 0, 128, 256);
+    let rseed = 4242; const rrnd = () => { rseed = (rseed * 1664525 + 1013904223) >>> 0; return rseed / 4294967296; };
+    for (let i = 0; i < 90; i++) {
+      rg.strokeStyle = `rgba(205,240,255,${0.12 + rrnd() * 0.3})`;
+      rg.lineWidth = 1 + rrnd() * 2;
+      const x = 8 + rrnd() * 112, y = rrnd() * 256;
+      rg.beginPath(); rg.moveTo(x, y); rg.quadraticCurveTo(x + 3, y + 22, x - 2, y + 46); rg.stroke();
+    }
+    const riverTex = new THREE.CanvasTexture(rc);
+    riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping; riverTex.encoding = THREE.sRGBEncoding;
+    riverTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const riverMat = new THREE.MeshPhysicalMaterial({ map: riverTex, color: 0xffffff,
+      roughness: 0.16, metalness: 0.02, clearcoat: 0.65, clearcoatRoughness: 0.14,
+      emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.75,
+      transparent: true, opacity: 0.97 });
+    const riverGroup = new THREE.Group(); riverGroup.userData.noMerge = true; scene.add(riverGroup);
+    for (let i = 0; i < riverPts.length - 1; i++) {
+      const [ax, az] = riverPts[i]; const [bx, bz] = riverPts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az) + 0.7;
+      const seg = new THREE.Mesh(new THREE.PlaneGeometry(2.75, len, 1, 4), riverMat);
+      seg.rotation.x = -Math.PI / 2;
+      seg.rotation.z = Math.atan2(bx - ax, bz - az);
+      seg.position.set((ax + bx) / 2, 0.075, (az + bz) / 2);
+      seg.receiveShadow = true; riverGroup.add(seg);
+      // Sponde sabbiose sotto il nastro, larghezza contenuta.
+      const bank = new THREE.Mesh(new THREE.PlaneGeometry(3.65, len), mat(0xb99a6e, { roughness: 0.95 }));
+      bank.rotation.x = -Math.PI / 2; bank.rotation.z = seg.rotation.z;
+      bank.position.set((ax + bx) / 2, 0.045, (az + bz) / 2); bank.receiveShadow = true; scene.add(bank);
+    }
+    animated.push({ obj: riverGroup, kind: 'riverFlow', phase: 0, material: riverMat });
+    // Acqua bloccata: blocker lungo il canale, varco solo sul ponte z 33.4-35.6.
+    block(-34.7, 26.5, 1.55, 1.55);
+    block(-32.1, 29.2, 1.45, 1.65);
+    block(-30.0, 31.9, 1.35, 1.35);
+    block(-29.5, 37.7, 1.35, 1.75);
+    block(-31.0, 40.2, 1.45, 1.35);
+
+    // Sentieri in pietra: sponda est lago->ponte e ritorno sponda ovest.
+    const pathStone = (x, z, i) => {
+      const st = cyl(x, 0.055, z, 0.92 - (i % 3) * 0.08, 1.02 - (i % 3) * 0.08, 0.1,
+        i % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
+      st.scale.z = 0.74; st.rotation.y = i * 0.7; st.receiveShadow = true;
+    };
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      pathStone(-31 + 4.2 * t + Math.sin(t * 5) * 0.35, 23.8 + 10.7 * t, i);
+    }
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      pathStone(-35.8 - 2.4 * Math.sin(t * Math.PI * 0.72), 35.2 - 8.2 * t, i + 3);
+    }
+
+    // Ponte vero sul fiume: tavole, longheroni, ringhiere bloccanti ai lati.
+    for (let i = 0; i < 13; i++) {
+      const px = -32.6 + i * 0.58;
+      const py = 0.34 + Math.sin(i / 12 * Math.PI) * 0.22;
+      const plank = box(px, py, 34.5, 0.56, 0.14, 2.25, i % 2 ? 0x8a5a3a : 0xa06a42);
+      plank.material = woodMat; plank.receiveShadow = true;
+    }
+    for (const side of [-1.02, 1.02]) {
+      const beam = box(-29.1, 0.24, 34.5 + side, 7.6, 0.18, 0.2, 0x5d3a2a);
+      beam.material = woodMat;
+      sculptedTrim(-29.1, 1.18, 34.5 + side, 7.3, 0, 0x5d3a2a, 0.065);
+      sculptedTrim(-29.1, 0.88, 34.5 + side, 7.3, 0, 0xfff3df, 0.04);
+      for (let i = 0; i < 7; i++) cyl(-32.4 + i * 1.1, 0.72, 34.5 + side, 0.065, 0.085, 1.05, 0x5d3a2a, 8);
+      block(-29.1, 34.5 + side, 3.65, 0.16);
+    }
+    for (const px of [-32.2, -26.0]) {
+      box(px, 0.16, 34.5, 1.15, 0.32, 2.7, 0x8a7a68).material = stoneMat;
+      sculptedOrb(px, 1.32, 33.45, 0.16, 0xffd9a0, 0xffb84d);
+      sculptedOrb(px, 1.32, 35.55, 0.16, 0xffd9a0, 0xffb84d);
+    }
+    zone(-29.1, 34.5, 4.4, '🌉 Ponte del Fiume: collega la sponda del Lago delle Stelle all’approdo sud.');
+
+    // Approdo sud: panchine, cartello, lanterne; sosta vera fuori piazza.
+    for (const [x, z, ry] of [[-38.2, 36.8, 0.5], [-35.2, 38.0, -0.25]]) {
+      for (let i = 0; i < 3; i++) {
+        const slat = box(x, 0.48, z - 0.2 + i * 0.2, 2.05, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f);
+        slat.rotation.y = ry; slat.material = woodMat;
+      }
+      block(x, z, 0.78, 0.48);
+    }
+    sign(-33.8, 1.9, 37.8, 3.4, 1.0, '🌉 Approdo del Fiume', 'ponte · sponda · lago', Math.PI / 3);
+    cyl(-33.8, 0.85, 37.8, 0.09, 0.12, 1.7, 0x5d3a2a, 9);
+    block(-33.8, 37.8, 0.35, 0.35);
+    zone(-36.5, 35.8, 4.6, '🌉 Approdo del Fiume: piccola sosta fuori piazza, collegata al Lago delle Stelle dal ponte.');
+
+    // Dettagli LOD vicino: canne, rocce, schiuma leggera, fiori di sponda.
+    const reedMat = mat(0x2e7a4a, { roughness: 0.9 });
+    const rockMat = mat(0x7d8499, { roughness: 0.85, flatShading: true });
+    const foamMat = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.42, depthWrite: false });
+    for (let i = 0; i < 34; i++) {
+      const t = i / 33;
+      const seg = Math.min(riverPts.length - 2, Math.floor(t * (riverPts.length - 1)));
+      const lt = t * (riverPts.length - 1) - seg;
+      const x = riverPts[seg][0] + (riverPts[seg + 1][0] - riverPts[seg][0]) * lt;
+      const z = riverPts[seg][1] + (riverPts[seg + 1][1] - riverPts[seg][1]) * lt;
+      const side = i % 2 ? 1 : -1;
+      if (z > 33.2 && z < 35.8) continue; // varco ponte libero
+      for (let r = 0; r < 3; r++) {
+        const reed = detailMesh(new THREE.CylinderGeometry(0.025, 0.04, 1.0 + (i % 4) * 0.13, 5),
+          reedMat, x + side * (1.55 + r * 0.14), 0.52, z + (r - 1) * 0.16);
+        reed.rotation.z = side * (0.05 + r * 0.04);
+      }
+      if (i % 4 === 0) {
+        const rock = detailMesh(new THREE.DodecahedronGeometry(0.34 + (i % 3) * 0.1, 0),
+          rockMat, x - side * 1.7, 0.24, z + 0.35, i);
+        rock.scale.y = 0.68;
+      }
+      if (i % 3 === 0) {
+        const foam = detailMesh(new THREE.RingGeometry(0.32, 0.48, 14), foamMat,
+          x + side * 0.75, 0.105, z);
+        foam.rotation.x = -Math.PI / 2; foam.renderOrder = 2;
+      }
+    }
+    for (const [x, z] of [[-40.5, 33.5], [-39.5, 38.5], [-25.8, 31.5], [-24.8, 37.5]]) {
+      cyl(x, 0.75, z, 0.16, 0.25, 1.5, 0x5d3a2a, 9);
+      const crown = sphereLow(x, 2.05, z, 1.08, 0x276b3f);
+      crown.material = leafDarkMat; crown.scale.y = 0.84;
+      const crown2 = sphereLow(x + 0.62, 1.72, z - 0.2, 0.72, 0x2e7a4a);
+      crown2.material = leafDarkMat; crown2.scale.y = 0.82;
+      block(x, z, 0.5, 0.5);
+    }
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -32, centerZ: 33, radius: 34 });
+    if (typeof window !== 'undefined') {
+      window.__mwRiverExpansion = { district: MUSE_WORLD_MAP.riverDistrict,
+        bridge: { x: -29.1, z: 34.5 }, detailVisible: () => detail.visible,
+        budget: { approxTris: 5500, waterDrawCalls: 6, detailDrawCallsMax: 120, lodRadius: 34 } };
+    }
+  }
+
+  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); }
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
@@ -11868,6 +12036,8 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
+      else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
+      else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
       else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'crystalInstanced') {
