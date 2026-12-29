@@ -11033,6 +11033,85 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined') window.__mwConceptV3 = v3Stats;
   }
 
+  /* v5.82 asset Patch/Kenney CC0 (29 dic, ordine Giuseppe): castello,
+     alberi, rocce e lanterne SOLO sullo sfondo nord/laterale, fuori da
+     ogni percorso camminabile. Zero blocker, zero ingombro in piazza,
+     pezzi approvati intatti. Geometrie uniche in patch-assets-data.js
+     (colori vertice dalla palette Kenney, nessuna texture), istanze
+     espanse qui in UNA mesh fusa: +1 draw call, ~5.040 triangoli,
+     0 texture, 0 luci nuove. Registro: asset-patch/REGISTRO-LICENZE.md */
+  if (mode === 'piazza' && typeof window !== 'undefined' && window.MW_PATCH_ASSETS) {
+    const dec = (s, Type) => {
+      const bin = atob(s); const buf = new ArrayBuffer(bin.length);
+      const u8 = new Uint8Array(buf);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return new Type(buf);
+    };
+    const placements = [
+      ['castello', -29, -47, 2.1, 0.4, 4],
+      ['lanterna', -19.5, -38.5, 1, 0], ['lanterna', -34.5, -38, 1, 0],
+      ['alberoAlto', -56, -40, 1.15, 0.7], ['albero', -50, -35, 1, 2.1],
+      ['alberoStorto', -40, -40, 1.1, 1.2], ['alberoAlto', -15, -36, 1.2, 0.3],
+      ['albero', -8, -40, 1, 2.8], ['alberoAlto', 8, -41, 1.25, 1.7],
+      ['albero', 15, -37, 1.05, 0.9], ['alberoStorto', 22, -40, 1.15, 2.4],
+      ['alberoAlto', 56, -34, 1.1, 0.5], ['albero', 57, -18, 1, 1.9],
+      ['alberoStorto', -57, -22, 1.1, 0.2], ['albero', -56, -8, 0.95, 2.6],
+      ['rocce', -28, -40, 0.32, 0.8], ['rocce', -44, -38, 0.3, 2.2],
+      ['rocce', 19, -35, 0.28, 1.4], ['rocce', -19, -34, 0.26, 0.1],
+      ['rocce', 52, -28, 0.34, 2.9], ['rocce', -52, -28, 0.3, 1.1]
+    ];
+    let totalVerts = 0; let totalIdx = 0; let totalTris = 0;
+    const decoded = {};
+    for (const [name] of placements) {
+      if (!decoded[name]) {
+        const a = window.MW_PATCH_ASSETS[name];
+        decoded[name] = { p: dec(a.p, Int16Array), n: dec(a.n, Int8Array),
+          c: dec(a.c, Uint8Array), i: dec(a.i, Uint16Array), v: a.v, t: a.t };
+      }
+    }
+    for (const [name] of placements) {
+      totalVerts += decoded[name].v; totalIdx += decoded[name].i.length;
+      totalTris += decoded[name].t;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const nor = new Float32Array(totalVerts * 3);
+    const col = new Float32Array(totalVerts * 3);
+    const idx = new Uint32Array(totalIdx);
+    let vOff = 0; let iOff = 0;
+    for (const [name, px, pz, scale, rotY, py] of placements) {
+      const a = decoded[name];
+      const cos = Math.cos(rotY); const sin = Math.sin(rotY);
+      for (let v = 0; v < a.v; v++) {
+        const lx = a.p[v * 3] / 100; const ly = a.p[v * 3 + 1] / 100; const lz = a.p[v * 3 + 2] / 100;
+        pos[(vOff + v) * 3] = px + (lx * cos + lz * sin) * scale;
+        pos[(vOff + v) * 3 + 1] = ly * scale - 0.05 + (py || 0);
+        pos[(vOff + v) * 3 + 2] = pz + (-lx * sin + lz * cos) * scale;
+        const nx = a.n[v * 3] / 127; const ny = a.n[v * 3 + 1] / 127; const nz = a.n[v * 3 + 2] / 127;
+        nor[(vOff + v) * 3] = nx * cos + nz * sin;
+        nor[(vOff + v) * 3 + 1] = ny;
+        nor[(vOff + v) * 3 + 2] = -nx * sin + nz * cos;
+        // Tinta fredda leggera per fondersi con palette crepuscolare v6.
+        col[(vOff + v) * 3] = Math.min(1, a.c[v * 3] / 255 * 0.94);
+        col[(vOff + v) * 3 + 1] = Math.min(1, a.c[v * 3 + 1] / 255 * 0.93);
+        col[(vOff + v) * 3 + 2] = Math.min(1, a.c[v * 3 + 2] / 255 * 1.04);
+      }
+      for (let i = 0; i < a.i.length; i++) idx[iOff + i] = vOff + a.i[i];
+      vOff += a.v; iOff += a.i.length;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: true }));
+    mesh.userData.noMerge = true; mesh.frustumCulled = false;
+    mesh.castShadow = false; mesh.receiveShadow = false;
+    scene.add(mesh);
+    window.__mwPatchAssets = { placements: placements.length, tris: totalTris,
+      verts: totalVerts, drawCalls: 1, textures: 0, newBlockers: 0 };
+  }
+
   mergeStaticGeometry();
   updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
