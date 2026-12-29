@@ -5651,10 +5651,10 @@ function openWorld3D(mode, focus) {
   moonLight.position.set(-14, 22, 10);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(isSmallScreen ? 1024 : 2048, isSmallScreen ? 1024 : 2048);
-  moonLight.shadow.camera.left = -30; moonLight.shadow.camera.right = 30;
-  moonLight.shadow.camera.top = 30; moonLight.shadow.camera.bottom = -30;
+  moonLight.shadow.camera.left = -23; moonLight.shadow.camera.right = 23; // v5.83 ombre piu nitide stesso costo
+  moonLight.shadow.camera.top = 23; moonLight.shadow.camera.bottom = -23;
   moonLight.shadow.camera.far = 95;
-  scene.add(moonLight.target); moonLight.shadow.bias = -0.00035; moonLight.shadow.normalBias = 0.025; moonLight.shadow.radius = 1.05; // v6 contatto piu definito
+  scene.add(moonLight.target); moonLight.shadow.bias = -0.0002; moonLight.shadow.normalBias = 0.018; moonLight.shadow.radius = 0.85; // v5.83 contatto definito senza acne
   scene.add(moonLight);
   const warm = new THREE.PointLight(0xffb84d, 1.12, 42, 1.45);
   warm.position.set(0, 6.5, 0); scene.add(warm);
@@ -5724,10 +5724,10 @@ function openWorld3D(mode, focus) {
     scene.fog.far = state.altitudeDeg > 2 ? 132 : 98;
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
-    hemiLight.intensity = palette.hemi;
-    ambientLight.intensity = palette.ambient;
+    hemiLight.intensity = palette.hemi * 0.94; // v5.83 meno velo piatto, piu modellato
+    ambientLight.intensity = palette.ambient * 0.55;
     moonLight.color.set(palette.sunColor);
-    moonLight.intensity = palette.sun;
+    moonLight.intensity = palette.sun * 1.08; // v5.83 direzione luce leggibile
     const az = state.azimuthDeg * Math.PI / 180;
     const alt = Math.max(-0.18, Math.min(1.15, state.altitudeDeg * Math.PI / 180));
     if (state.altitudeDeg > -3) {
@@ -5742,7 +5742,7 @@ function openWorld3D(mode, focus) {
     districtLight.intensity = 0.04 + palette.lamp * 0.6; // v5
     rim.intensity = palette.rim;
     if (palette.rimColor) rim.color.set(palette.rimColor);
-    renderer.toneMappingExposure = palette.exposure;
+    renderer.toneMappingExposure = palette.exposure * 1.02; // v5.83 compenso contrasto
     if (dayNight.skyCanvas && dayNight.skyTexture) {
       const g = dayNight.skyCanvas.getContext('2d');
       /* v6 cielo strutturale: gradiente morbido a molti stop interpolati
@@ -8019,9 +8019,9 @@ function openWorld3D(mode, focus) {
     }
     const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.032, // v5 rilievo giunti
       roughnessMap: roughTex, roughness: 1, metalness: 0.04,
-      envMap: envTex || undefined, envMapIntensity: 0.6 }); // v5 sheen contenuto, riflesso sale col bagnato vero
+      envMap: envTex || undefined, envMapIntensity: 0.88 }); // v5.83 riflesso suolo piu presente, riflesso sale col bagnato vero
     weather.groundMaterial = groundMaterial;
-    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.6 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5 // v5.61 scala env guidata dal meteo
+    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.88 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5 // v5.61 scala env guidata dal meteo
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40), groundMaterial); // v5.60 pavimento leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 28), // v5.60 neve esterna più leggera
@@ -8585,7 +8585,7 @@ function openWorld3D(mode, focus) {
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.84,
         bumpMap: detailTex, bumpScale: 0.045, roughness: 0.58, metalness: 0.05,
-        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.52 // v5 facciate materiche, meno velo
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.72 // v5.83 facciate materiche, meno velo
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
@@ -10670,6 +10670,7 @@ function openWorld3D(mode, focus) {
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2));
       const merged = new THREE.Mesh(geo, bucket.material);
       merged.castShadow = bucket.castShadow === true; merged.receiveShadow = bucket.receiveShadow === true;
+      merged.matrixAutoUpdate = false; merged.updateMatrix(); // v5.83 statico: niente ricalcolo matrice/frame
       root.add(merged);
     });
   }
@@ -11495,6 +11496,7 @@ function openWorld3D(mode, focus) {
   let lastFrameAt = performance.now();
   let frameTimeEma = 16.7;
   let framesSinceResize = 0;
+  const camSmooth = { x: null, z: null, yaw: 0, pitch: 0, bob: 0 }; // v5.83 camera fluida, logica movimento intatta
   const defaultCaption = caption.textContent;
   function tick() {
     if (!world3dState) {
@@ -11507,11 +11509,11 @@ function openWorld3D(mode, focus) {
     frameTimeEma = frameTimeEma * 0.94 + Math.min(80, frameNow - lastFrameAt) * 0.06;
     lastFrameAt = frameNow;
     framesSinceResize += 1;
-    if (framesSinceResize >= 110) {
+    if (framesSinceResize >= 240) { // v5.83 isteresi: resize rari, niente scatti visibili
       framesSinceResize = 0;
       let nextPixelRatio = currentPixelRatio;
-      if (frameTimeEma > 23 && currentPixelRatio > 1) nextPixelRatio = Math.max(1, currentPixelRatio - 0.18);
-      else if (frameTimeEma < 14.5 && currentPixelRatio < maxPixelRatio) nextPixelRatio = Math.min(maxPixelRatio, currentPixelRatio + 0.12);
+      if (frameTimeEma > 25 && currentPixelRatio > 1) nextPixelRatio = Math.max(1, currentPixelRatio - 0.15);
+      else if (frameTimeEma < 13.5 && currentPixelRatio < maxPixelRatio) nextPixelRatio = Math.min(maxPixelRatio, currentPixelRatio + 0.08);
       if (Math.abs(nextPixelRatio - currentPixelRatio) > 0.01) {
         currentPixelRatio = nextPixelRatio;
         renderer.setPixelRatio(currentPixelRatio);
@@ -11558,10 +11560,22 @@ function openWorld3D(mode, focus) {
        leggibile; in casa resta l'altezza naturale 1,68. Movimento e
        joystick invariati. */
     const eyeHeight = mode === 'piazza' ? 2.55 : 1.68;
-    camera.position.set(player.x, eyeHeight + Math.sin(t * 7) * (len > 0.01 ? 0.018 : 0), player.z);
+    if (camSmooth.x == null || Math.hypot(player.x - camSmooth.x, player.z - camSmooth.z) > 4) {
+      camSmooth.x = player.x; camSmooth.z = player.z; camSmooth.yaw = player.yaw; camSmooth.pitch = player.pitch;
+    }
+    const camK = 1 - Math.exp(-dt * 14); // v5.83 smorzamento esponenziale indipendente dagli FPS
+    camSmooth.x += (player.x - camSmooth.x) * camK;
+    camSmooth.z += (player.z - camSmooth.z) * camK;
+    let yawDelta = player.yaw - camSmooth.yaw;
+    while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+    while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+    camSmooth.yaw += yawDelta * (1 - Math.exp(-dt * 18));
+    camSmooth.pitch += (player.pitch - camSmooth.pitch) * (1 - Math.exp(-dt * 18));
+    camSmooth.bob += ((len > 0.01 ? 1 : 0) - camSmooth.bob) * (1 - Math.exp(-dt * 6));
+    camera.position.set(camSmooth.x, eyeHeight + Math.sin(t * 7) * 0.018 * camSmooth.bob, camSmooth.z);
     camera.rotation.order = 'YXZ';
-    camera.rotation.y = player.yaw;
-    camera.rotation.x = player.pitch;
+    camera.rotation.y = camSmooth.yaw;
+    camera.rotation.x = camSmooth.pitch;
     for (const a of animated) {
       if (a.kind === 'bulb') a.obj.material.emissiveIntensity = (0.65 + Math.sin(t * 2.4 + a.phase) * 0.35) * dayNight.bulb;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
@@ -11930,8 +11944,11 @@ function openWorld3D(mode, focus) {
         }
       }
       if (dayNight.skyMesh) dayNight.skyMesh.position.set(player.x, 0, player.z);
-      if (Math.hypot(player.x - dayNight.shadowCenter.x, player.z - dayNight.shadowCenter.z) > 5) {
-        dayNight.shadowCenter = { x: player.x, z: player.z };
+      { // v5.83 ombra segue con snap a texel: niente pop ogni 5 m, niente shimmer
+        const texel = 46 / (isSmallScreen ? 1024 : 2048);
+        const snapped = { x: Math.round(player.x / texel) * texel, z: Math.round(player.z / texel) * texel };
+        if (snapped.x !== dayNight.shadowCenter.x || snapped.z !== dayNight.shadowCenter.z) {
+        dayNight.shadowCenter = snapped;
         moonLight.position.set(player.x + dayNight.lightOffset.x, dayNight.lightOffset.y,
           player.z + dayNight.lightOffset.z);
         moonLight.target.position.set(player.x, 0, player.z);
@@ -11940,6 +11957,7 @@ function openWorld3D(mode, focus) {
         if (dayNight.sunMesh) dayNight.sunMesh.position.set(
           player.x + dayNight.sunOffset.x, dayNight.sunOffset.y, player.z + dayNight.sunOffset.z);
         if (dayNight.sunHalo && dayNight.sunMesh) dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
+        }
       }
       if (Math.floor(t / 30) !== Math.floor((t - dt) / 30)) {
         if (updateGardenDistrict3D) updateGardenDistrict3D(false);

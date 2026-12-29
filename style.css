@@ -1403,7 +1403,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 /* v5 anteprima grafica: top bar mobile non tronca (titolo+Esci riga 1,
    orologio/meteo riga 2 intera) e vignetta con piu contrasto ai bordi. */
 #world3dCanvas::after {
-  background: radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(18,8,36,.36) 100%);
+  background: radial-gradient(ellipse at 50% 42%, transparent 44%, rgba(14,6,30,.44) 100%); /* v5.83 vignetta cinematografica */
 }
 @media (max-width: 700px) {
   .world3d-hud { flex-wrap: wrap; row-gap: .4rem; }
