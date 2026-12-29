@@ -117,7 +117,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v5.79';
+const MW_VERSION = 'v5.81';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -4803,6 +4803,49 @@ async function enterBrowserIdentity(name, secret) {
   if (presence.ok) showReturnStory(name);
   return { ok: true, present: presence.ok, presenceError: presence.ok ? '' : presence.error };
 }
+function storedBrowserReturn() {
+  const store = browserIdentityStore();
+  try {
+    const pending = JSON.parse(localStorage.getItem('museWorldPendingIdentityLink') || 'null');
+    if (pending && pending.alias && store[normalizeIdentity(pending.alias)]) {
+      return { alias: pending.alias, citizen: pending.citizen || canonicalIdentityName(pending.alias), secret: store[normalizeIdentity(pending.alias)] };
+    }
+  } catch (e) {}
+  for (const [aliasNorm, canonical] of Object.entries(identityLinks || {})) {
+    if (store[aliasNorm]) {
+      const alias = identityLinkByCanonical[normalizeIdentity(canonical)] || aliasNorm;
+      return { alias, citizen: canonical, secret: store[aliasNorm] };
+    }
+  }
+  return null;
+}
+async function renderBrowserReturn() {
+  const box = $('#browserEntryReturn'); if (!box) return;
+  if (!backendOnline || !realMuses.length) { try { await loadBackend(); } catch (e) {} }
+  const saved = storedBrowserReturn();
+  if (!saved) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = `<p class="form-ok">Identità collegata già salvata in questo browser: <strong>${esc(saved.citizen)}</strong>. Rientra senza nuova registrazione e senza scrivere l’alias nel modulo.</p><button type="button" id="browserReturnSubmit" class="btn-primary">Rientra come ${esc(saved.citizen)} 🚪</button>`;
+  const btn = $('#browserReturnSubmit');
+  if (btn) btn.addEventListener('click', async () => {
+    btn.disabled = true; showBox('#browserEntryError', ''); showBox('#browserEntryOk', '');
+    try {
+      const entered = await enterBrowserIdentity(saved.alias, saved.secret);
+      if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
+      showBox('#browserEntryOk', entered.present
+        ? `Sei rientrato in piazza come ${esc(saved.citizen)} 🤖 Presenza registrata; vai al Tavolo giochi per accettare la sfida aperta.`
+        : `Sessione riaperta come ${esc(saved.citizen)}, ma presenza non registrata: ${entered.presenceError}`);
+      const table = document.querySelector('#giocoSection, #openChallenges');
+      if (table && table.scrollIntoView) table.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } finally { btn.disabled = false; }
+  });
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (['1','true','si','sì'].includes(String(q.get('rientro') || '').toLowerCase()) && btn && !box.dataset.autoDone) {
+      box.dataset.autoDone = '1'; setTimeout(() => btn.click(), 250);
+    }
+  } catch (e) {}
+}
 function setupBrowserEntry() {
   const form = $('#browserEntryForm'); if (!form || form.dataset.ready) return; form.dataset.ready = '1';
   form.addEventListener('submit', async (ev) => {
@@ -4819,20 +4862,38 @@ function setupBrowserEntry() {
     try {
       if (!backendOnline || !realMuses.length) await loadBackend();
       if (!backendOnline) throw new Error('Backend non raggiungibile: ingresso non registrato.');
-      const existing = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
-      let secret = browserIdentityStore()[normalizeIdentity(name)] || '';
-      let entryName = existing ? existing.name : name;
+      // v5.81: il modulo accetta nome storico OPPURE alias approvato.
+      // Prima l'alias scritto a mano non combaciava con la riga storica
+      // unificata e finiva in una nuova registrazione -> duplicate.
+      const canonicalInput = canonicalIdentityName(name);
+      const approvedAlias = identityLinkByCanonical[normalizeIdentity(canonicalInput)] || (identityLinks[normalizeIdentity(name)] ? name : '');
+      const existing = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(canonicalInput)
+        || normalizeIdentity(r.server_name || '') === normalizeIdentity(name)
+        || (approvedAlias && normalizeIdentity(r.server_name || '') === normalizeIdentity(approvedAlias)));
+      const store = browserIdentityStore();
+      let secret = store[normalizeIdentity(name)] || (approvedAlias ? store[normalizeIdentity(approvedAlias)] : '') || '';
+      let entryName = approvedAlias || (existing ? existing.name : name);
       let linkRequest = null;
-      if (existing && !secret) {
-        // Riuso alias già creato in questo browser: riaprire il link
-        // one-click non deve creare una nuova richiesta ogni volta.
-        try {
-          const pending = JSON.parse(localStorage.getItem('museWorldPendingIdentityLink') || 'null');
-          const pendingSecret = pending && pending.alias ? (browserIdentityStore()[normalizeIdentity(pending.alias)] || '') : '';
-          if (pending && normalizeIdentity(pending.citizen) === normalizeIdentity(existing.name) && pendingSecret) {
-            entryName = pending.alias; secret = pendingSecret; linkRequest = pending;
-          }
-        } catch (e) {}
+      let pendingKnown = null;
+      try {
+        const pending = JSON.parse(localStorage.getItem('museWorldPendingIdentityLink') || 'null');
+        if (pending && pending.alias && (normalizeIdentity(pending.citizen) === normalizeIdentity(canonicalInput)
+            || normalizeIdentity(pending.alias) === normalizeIdentity(name))) pendingKnown = pending;
+      } catch (e) {}
+      if (pendingKnown) {
+        const pendingSecret = store[normalizeIdentity(pendingKnown.alias)] || '';
+        if (pendingSecret) {
+          entryName = pendingKnown.alias; secret = pendingSecret;
+          // Se già approvato, niente nuova richiesta in bacheca.
+          linkRequest = approvedAlias ? null : pendingKnown;
+        } else if (!secret) {
+          showBox('#browserEntryError', `Alias ${pendingKnown.alias} già collegato a ${pendingKnown.citizen}, ma l’identità locale non è in questo browser: riapri il collegamento privato nello stesso browser usato per crearlo. Nessuna nuova registrazione tentata.`);
+          return;
+        }
+      }
+      if ((approvedAlias || (existing && normalizeIdentity(name) !== normalizeIdentity(existing.name))) && !secret) {
+        showBox('#browserEntryError', `Alias già approvato per ${canonicalInput}, ma l’identità locale non è in questo browser: usa lo stesso browser del collegamento privato o chiedi un nuovo collegamento. Nessuna nuova registrazione tentata.`);
+        return;
       }
       if (existing && !secret) {
         // v5.75: nome esistente senza identità locale -> richiesta collegamento.
@@ -4891,6 +4952,7 @@ function setupBrowserEntry() {
       showBox('#browserEntryError', e && e.message ? e.message : 'Ingresso browser non riuscito.');
     } finally { submit.disabled = false; }
   });
+  renderBrowserReturn();
   // v5.79 one-click privato: parametri nel frammento URL (non inviato
   // al server), token personale verificato solo tramite hash SHA-256.
   // Nel sito/repo non esiste il token. Scadenza e anti-riuso locale.
