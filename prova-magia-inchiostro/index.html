@@ -1,0 +1,214 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORVATHIA — Drago d'Inchiostro</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#070b16;color:#eef3ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#wrap{height:100dvh;display:flex;flex-direction:column;align-items:center;background:radial-gradient(120% 90% at 50% 0,#1b2a4d,#070b16 65%)}
+header{width:min(520px,100%);padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:end;gap:10px}
+h1{font-size:19px;margin:0;letter-spacing:.14em}header small{color:#a9bce0;text-align:right;line-height:1.25}
+#stage{position:relative;width:min(520px,100vw);flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#phase{position:absolute;left:12px;top:10px;background:rgba(5,10,22,.55);border:1px solid rgba(150,190,255,.35);border-radius:999px;padding:6px 10px;font-size:12px;backdrop-filter:blur(4px)}
+#budget{position:absolute;right:12px;top:10px;background:rgba(5,10,22,.55);border:1px solid rgba(150,190,255,.35);border-radius:12px;padding:6px 9px;font-size:11px;color:#c8d8f5;text-align:right;backdrop-filter:blur(4px)}
+#controls{width:min(520px,100%);padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+button,select{font:inherit;border-radius:14px;border:1px solid rgba(160,200,255,.45);background:#12203d;color:#fff;padding:12px 12px}
+#launch{background:linear-gradient(180deg,#2b6cff,#173f9e);font-weight:800;box-shadow:0 8px 24px rgba(43,108,255,.35)}
+button:active{transform:translateY(1px)}label{font-size:12px;color:#b9c9e8;display:flex;gap:6px;align-items:center}
+#note{width:min(520px,100%);padding:0 14px 8px;color:#93a7cb;font-size:11px;line-height:1.35}
+@media(max-height:650px){#note{display:none}h1{font-size:16px}}
+</style></head><body><div id="wrap">
+<header><h1>ORVATHIA</h1><small>Prova separata originale<br>Drago d'Inchiostro</small></header>
+<div id="stage"><canvas id="c" aria-label="Scena verticale: due maghi originali faccia a faccia e drago d'inchiostro"></canvas>
+<div id="phase">Pronto: tocca Lancio</div><div id="budget">Budget: ~95 path/frame<br>particelle pool 900 max<br>target 60 FPS</div></div>
+<div id="controls"><button id="launch">Lancio Drago d'Inchiostro</button><button id="reset" aria-label="Reset">Reset</button>
+<select id="quality" aria-label="Qualità"><option value="auto">Auto</option><option value="alta">Alta</option><option value="leggera">Leggera</option></select></div>
+<div id="note"><label><input type="checkbox" id="calm"> Modalità calma / meno movimento</label> · Audio originale dopo il tocco, niente voce falsa. Esito calcolato prima, recitazione spaziale dopo; residuo resta fino a Reset.</div>
+</div>
+<script>
+'use strict';
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),phaseEl=document.getElementById('phase');
+const launchBtn=document.getElementById('launch'),resetBtn=document.getElementById('reset'),qualitySel=document.getElementById('quality'),calmBox=document.getElementById('calm');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'); if(reduced.matches)calmBox.checked=true;
+let W=0,H=0,DPR=1,last=performance.now(),fpsEMA=60,qualityScale=1;
+function resize(){const r=cv.parentElement.getBoundingClientRect();DPR=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},easeOut=t=>1-Math.pow(1-clamp(t,0,1),3),easeInOut=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+// Contratto magia dichiarativo (principio studio, implementazione originale)
+const SPELL={id:'drago-inchiostro',nome:"Drago d'Inchiostro",classe:'Grande',elemento:'inchiostro/vento',esitoFrazione:0.82,terreno:'inchiostro riflettente persistente',cielo:'piano bianco e montagne inchiostro',audioCulmine:4.15,budget:{pathFrame:95,particellePool:900,luciReali:0,textureMB:0}};
+const DUR=6.8;let state='idle',t0=0,hitstopUntil=0,residue=0,launched=false;
+// Pool particelle fisso, riusato
+const POOL=900,parts=Array.from({length:POOL},()=>({on:false,x:0,y:0,vx:0,vy:0,life:0,max:1,r:2,hue:220,drop:false}));
+let pCursor=0;
+function spawn(x,y,vx,vy,life,r,hue,drop){const p=parts[pCursor];pCursor=(pCursor+1)%POOL;Object.assign(p,{on:true,x,y,vx,vy,life,max:life,r,hue,drop:!!drop})}
+function burst(x,y,n,speed,hue,drop){n=Math.round(n*qualityScale);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=speed*(.25+Math.random());spawn(x,y,Math.cos(a)*s,Math.sin(a)*s-20,.5+Math.random()*1.1,1+Math.random()*3.2,hue,drop)}}
+// Audio originale WebAudio: rumore filtrato + bassi, niente laser/8-bit, niente voce
+let AC=null,master=null,musicGain=null,musicNodes=[];
+function audioInit(){if(AC)return;AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.9;const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);musicGain=AC.createGain();musicGain.gain.value=.05;musicGain.connect(master);
+ // tappeto semplice originale: due oscillatori gravi lenti
+ [55,82.41].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.value=i?.35:.5;o.connect(g);g.connect(musicGain);o.start();musicNodes.push(o)});}
+function noiseBuffer(){const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+let NB=null;
+function noiseHit(at,dur,freq,q,gain,type='bandpass'){const s=AC.createBufferSource();s.buffer=NB||(NB=noiseBuffer());const f=AC.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(freq,at);f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(gain,at+.03);g.gain.exponentialRampToValueAtTime(.0001,at+dur);s.connect(f);f.connect(g);g.connect(master);s.start(at);s.stop(at+dur+.1);return f}
+function tone(at,dur,f0,f1,gain,type='sine'){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),at+dur);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(gain,at+.04);g.gain.exponentialRampToValueAtTime(.0001,at+dur);o.connect(g);g.connect(master);o.start(at);o.stop(at+dur+.1)}
+function playAudio(){audioInit();if(AC.state==='suspended')AC.resume();const t=AC.currentTime+.02;
+ // ducking musica durante voce assente/lancio/impatto
+ musicGain.gain.cancelScheduledValues(t);musicGain.gain.setValueAtTime(.05,t);musicGain.gain.linearRampToValueAtTime(.012,t+.5);musicGain.gain.setValueAtTime(.012,t+4.4);musicGain.gain.linearRampToValueAtTime(.05,t+6.2);
+ noiseHit(t,.7,900,.7,.10);                 // pagine/respiro
+ noiseHit(t+.55,.9,420,1.1,.22,'highpass'); // strappo pennellata
+ tone(t+.6,1.4,72,38,.20);                  // rombo grave
+ const sweep=noiseHit(t+1.2,2.6,300,.8,.16);sweep.frequency.exponentialRampToValueAtTime(1100,t+3.6); // viaggio
+ tone(t+SPELL.audioCulmine,1.5,58,29,.42);  // impatto grave
+ noiseHit(t+SPELL.audioCulmine,.9,180,.6,.34,'lowpass');
+ noiseHit(t+4.8,1.8,650,.7,.07);            // coda gocce/vento
+}
+function start(){audioInit();state='cast';t0=performance.now();launched=true;residue=0;parts.forEach(p=>p.on=false);playAudio();launchBtn.textContent='Replay Drago d\'Inchiostro'}
+function reset(){state='idle';launched=false;residue=0;parts.forEach(p=>p.on=false);phaseEl.textContent='Pronto: tocca Lancio';launchBtn.textContent='Lancio Drago d\'Inchiostro'}
+launchBtn.onclick=start;resetBtn.onclick=reset;
+// Geometria scena: mago basso-sinistra, avversario alto-destra, faccia a faccia diagonale leggibile verticale
+function geom(){const ground=H*.82;return{ground,caster:{x:W*.30,y:ground},foe:{x:W*.72,y:H*.40},horizon:H*.34}}
+function dragonPoint(u,time){const g=geom(),a={x:g.caster.x+34,y:g.caster.y-92},b={x:g.foe.x-10,y:g.foe.y+36};
+ // curva S parametrica originale
+ const x=lerp(a.x,b.x,easeInOut(u))+Math.sin(u*Math.PI*2.2)*W*.23*(1-u*.35);
+ const y=lerp(a.y,b.y,easeInOut(u))-Math.sin(u*Math.PI)*H*.20+Math.cos(u*Math.PI*3)*14;
+ return{x,y,a,b}}
+function drawSky(env){const grd=ctx.createLinearGradient(0,0,0,H);
+ if(env<.5){grd.addColorStop(0,'#16264a');grd.addColorStop(.55,'#35507e');grd.addColorStop(1,'#0c1528')}
+ else{grd.addColorStop(0,'#dfe9f7');grd.addColorStop(.55,'#f7fbff');grd.addColorStop(1,'#c9d8ee')}
+ ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+ // stelle/nubi che svaniscono con dominio
+ ctx.save();ctx.globalAlpha=1-env;ctx.fillStyle='rgba(255,255,255,.75)';
+ for(let i=0;i<46;i++){const x=(i*73)%W,y=(i*41)%(H*.42);ctx.fillRect(x,y,1.6,1.6)}ctx.restore();}
+function ridge(baseY,amp,color,seed,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,baseY);
+ for(let x=0;x<=W;x+=18){const y=baseY-amp*(.45+.55*Math.abs(Math.sin(x*.011+seed)))-Math.sin(x*.027+seed*2)*amp*.18;ctx.lineTo(x,y)}
+ ctx.lineTo(W,baseY);ctx.closePath();ctx.fill();ctx.restore()}
+function tree(x,y,s,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle='#0a1224';ctx.fillStyle='#0a1224';ctx.lineWidth=2*s;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+4*s,y-26*s,x-2*s,y-48*s);ctx.stroke();
+ for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(x-2*s,y-(30+i*6)*s);ctx.quadraticCurveTo(x+(i%2?22:-22)*s,y-(42+i*7)*s,x+(i%2?34:-34)*s,y-(34+i*8)*s);ctx.stroke()}
+ for(let i=0;i<6;i++){ctx.beginPath();ctx.ellipse(x+(i-2.5)*11*s,y-(54+((i*7)%13))*s,17*s,9*s,(i-2)*.18,0,Math.PI*2);ctx.fill()}ctx.restore()}
+function drawEnvironment(env,time){const g=geom();
+ ridge(g.horizon+54,H*.20,'#263d68',1.7,1-env*.55);
+ ridge(g.horizon+30,H*.26,'#0d1830',4.2,env);
+ ridge(g.horizon+76,H*.17,'#16294d',2.6,.55+env*.45);
+ // piano riflettente bianco
+ const pg=ctx.createLinearGradient(0,g.horizon,0,H);pg.addColorStop(0,env>.5?'#ffffff':'#24365c');pg.addColorStop(1,env>.5?'#b9cbe8':'#0a1326');
+ ctx.fillStyle=pg;ctx.beginPath();ctx.moveTo(0,g.horizon+58);ctx.lineTo(W,g.horizon+34);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ // linee prospettiva / riflesso
+ ctx.save();ctx.globalAlpha=.16+env*.30;ctx.strokeStyle=env>.5?'#31527f':'#8fb4ff';ctx.lineWidth=1;
+ for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(W/2+(i-4)*18,g.horizon+52);ctx.lineTo(W/2+(i-4)*W*.22,H);ctx.stroke()}
+ for(let i=0;i<6;i++){const y=g.horizon+70+i*i*7+i*22;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y-18);ctx.stroke()}ctx.restore();
+ if(env>.03){tree(W*.14,g.horizon+96,1.05,env);tree(W*.88,g.horizon+82,.85,env);tree(W*.62,g.horizon+62,.55,env*.8)}
+ // residuo inchiostro persistente
+ if(residue>0){ctx.save();ctx.globalAlpha=.55*residue;ctx.fillStyle='#07101f';
+  for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(g.foe.x-30+i*13,g.ground-8+Math.sin(i*2.1)*9,34-i*2,7+i, .2,0,Math.PI*2);ctx.fill()}
+  ctx.beginPath();ctx.ellipse(g.caster.x+50,g.ground+8,86,12,-.08,0,Math.PI*2);ctx.fill();ctx.restore()}
+}
+function drawMage(x,y,s,flip,robe,trim,pose,time,label){ctx.save();ctx.translate(x,y);ctx.scale(flip*s,s);
+ const bob=Math.sin(time*2+pose)*2;ctx.translate(0,bob);
+ // ombra contatto
+ ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(0,4,34,8,0,0,Math.PI*2);ctx.fill();
+ // mantello/robe originale semplice leggibile
+ const rg=ctx.createLinearGradient(0,-118,0,0);rg.addColorStop(0,robe);rg.addColorStop(1,'#0a1122');ctx.fillStyle=rg;
+ ctx.beginPath();ctx.moveTo(-25,0);ctx.quadraticCurveTo(-30,-66,-13,-104);ctx.quadraticCurveTo(0,-122,15,-104);ctx.quadraticCurveTo(31,-62,26,0);ctx.quadraticCurveTo(0,8,-25,0);ctx.fill();
+ ctx.strokeStyle=trim;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-13,-102);ctx.quadraticCurveTo(0,-70,13,-102);ctx.stroke();
+ // testa/capelli
+ ctx.fillStyle='#f0c7a5';ctx.beginPath();ctx.arc(0,-116,15,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#17233f';ctx.beginPath();ctx.arc(0,-120,15.5,Math.PI,Math.PI*2);ctx.quadraticCurveTo(8,-126,0,-124);ctx.quadraticCurveTo(-9,-127,-15.5,-120);ctx.fill();ctx.beginPath();ctx.ellipse(-13,-112,4,10,.2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#10203f';ctx.beginPath();ctx.arc(6,-116,2.2,0,Math.PI*2);ctx.fill();
+ // braccio verso avversario / difesa
+ ctx.strokeStyle=robe;ctx.lineWidth=10;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(12,-88);ctx.quadraticCurveTo(34,-84-pose*18,48,-70-pose*30);ctx.stroke();
+ ctx.fillStyle='#f0c7a5';ctx.beginPath();ctx.arc(49,-70-pose*30,6,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+ // etichetta leggibile
+ ctx.save();ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(5,10,22,.62)';const w=ctx.measureText(label).width+14;ctx.beginPath();ctx.roundRect(x-w/2,y+10,w,18,9);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(label,x,y+23);ctx.restore();}
+function drawGrimoire(x,y,open,time){ctx.save();ctx.translate(x,y+Math.sin(time*3)*3);ctx.rotate(-.08);
+ ctx.fillStyle='#1b2c52';ctx.beginPath();ctx.roundRect(-34,-24,68,48,6);ctx.fill();
+ ctx.fillStyle='#f4ead2';const spread=8+open*20;
+ ctx.beginPath();ctx.moveTo(0,-20);ctx.quadraticCurveTo(-spread,-26,-30,-18);ctx.lineTo(-30,20);ctx.quadraticCurveTo(-spread,14,0,20);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(0,-20);ctx.quadraticCurveTo(spread,-26,30,-18);ctx.lineTo(30,20);ctx.quadraticCurveTo(spread,14,0,20);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(60,80,130,.55)';ctx.lineWidth=1.4;
+ for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-25,-10+i*8);ctx.quadraticCurveTo(-12,-13+i*8,-3,-9+i*8);ctx.stroke();ctx.beginPath();ctx.moveTo(3,-9+i*8);ctx.quadraticCurveTo(14,-13+i*8,25,-10+i*8);ctx.stroke()}
+ // sigillo originale: cerchio e onda, nessun kanji/simbolo anime
+ ctx.strokeStyle=`rgba(70,150,255,${.35+open*.65})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-34,12+open*7,time,time+Math.PI*1.55);ctx.stroke();
+ ctx.beginPath();for(let i=0;i<=24;i++){const px=-18+i*1.5,py=-34+Math.sin(i*.7+time*4)*4;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke();
+ ctx.restore()}
+function brushStroke(u,time){ // pennellata larga -> assottigliata
+ const pts=[];for(let i=0;i<=42;i++){const v=i/42;if(v>u)break;pts.push(dragonPoint(v,time))}
+ if(pts.length<2)return;
+ for(let pass=0;pass<3;pass++){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  for(let i=1;i<pts.length;i++){const v=i/42,width=(34*(1-v)+5)*(pass===0?1:pass===1?.62:.30);
+   ctx.strokeStyle=pass===0?'rgba(3,8,20,.88)':pass===1?'rgba(18,58,140,.82)':'rgba(125,205,255,.75)';ctx.lineWidth=width;
+   ctx.beginPath();ctx.moveTo(pts[i-1].x,pts[i-1].y);ctx.lineTo(pts[i].x,pts[i].y);ctx.stroke()}
+  ctx.restore()}
+}
+function drawDragon(u,time,wrap){if(u<=0)return;const head=dragonPoint(Math.min(1,u),time);
+ // corpo segmentato lungo curva, coda assottigliata
+ const segs=34;
+ for(let i=segs;i>=0;i--){const v=u-(i/segs)*.34;if(v<0)continue;const p=dragonPoint(v,time),r=lerp(5,21,i/segs)*(1+Math.sin(time*7+i)*.05);
+  const grd=ctx.createRadialGradient(p.x-r*.35,p.y-r*.4,1,p.x,p.y,r);grd.addColorStop(0,'#315f9e');grd.addColorStop(.45,'#0b1c38');grd.addColorStop(1,'#020712');
+  ctx.fillStyle=grd;ctx.beginPath();ctx.ellipse(p.x,p.y,r*1.25,r*.82,Math.sin(i)*.25,0,Math.PI*2);ctx.fill();
+  // scaglie archi
+  ctx.strokeStyle='rgba(140,210,255,.34)';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(p.x,p.y,r*.62,Math.PI*.15,Math.PI*.85);ctx.stroke();
+  // criniera nubi/inchiostro
+  if(i%3===0){ctx.fillStyle='rgba(6,14,30,.82)';ctx.beginPath();ctx.ellipse(p.x-r*.2,p.y-r*.95,r*.75,r*.38,-.5,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='rgba(220,240,255,.55)';ctx.beginPath();ctx.ellipse(p.x-r*.45,p.y-r*1.08,r*.42,r*.20,-.5,0,Math.PI*2);ctx.fill()}
+ }
+ // testa originale: muso lungo, corna curve, occhio blu
+ ctx.save();ctx.translate(head.x,head.y);const ang=Math.atan2(dragonPoint(Math.min(1,u+.01),time).y-head.y,dragonPoint(Math.min(1,u+.01),time).x-head.x);ctx.rotate(ang);
+ ctx.fillStyle='#08162e';ctx.beginPath();ctx.moveTo(-24,-17);ctx.quadraticCurveTo(8,-24,38,-7);ctx.quadraticCurveTo(52,0,38,8);ctx.quadraticCurveTo(6,22,-24,15);ctx.quadraticCurveTo(-34,0,-24,-17);ctx.fill();
+ ctx.fillStyle='#123a73';ctx.beginPath();ctx.moveTo(8,-8);ctx.quadraticCurveTo(34,-8,46,0);ctx.quadraticCurveTo(30,10,4,8);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#d9ecff';ctx.lineWidth=3;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-12,-15);ctx.quadraticCurveTo(-30,-34,-46,-30);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-4,-18);ctx.quadraticCurveTo(-16,-42,-34,-44);ctx.stroke();
+ // criniera
+ ctx.fillStyle='rgba(190,225,255,.55)';for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(-18-i*6,-12+i*5,10-i,4,-.7,0,Math.PI*2);ctx.fill()}
+ // occhio blu luminoso
+ ctx.shadowColor='#58b7ff';ctx.shadowBlur=16;ctx.fillStyle='#9fe0ff';ctx.beginPath();ctx.arc(16,-6,4.6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#03101f';ctx.beginPath();ctx.arc(17.5,-6,2,0,Math.PI*2);ctx.fill();
+ // zanne/barbette inchiostro
+ ctx.fillStyle='#eaf6ff';ctx.beginPath();ctx.moveTo(34,7);ctx.lineTo(39,15);ctx.lineTo(28,10);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(10,25,55,.9)';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(42,2);ctx.quadraticCurveTo(62,10,72,2);ctx.stroke();
+ ctx.restore();
+ // avvolgimento avversario: anelli inchiostro
+ if(wrap>0){const g=geom();ctx.save();for(let i=0;i<3;i++){ctx.strokeStyle=`rgba(4,12,28,${.78*wrap})`;ctx.lineWidth=13-i*3;ctx.beginPath();ctx.ellipse(g.foe.x,g.foe.y-58+i*34,58-i*7,24,Math.sin(time*3+i)*.18,Math.PI*.08,Math.PI*1.72);ctx.stroke();
+  ctx.strokeStyle=`rgba(110,190,255,${.55*wrap})`;ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(g.foe.x,g.foe.y-58+i*34,62-i*7,27,0,Math.PI*.2,Math.PI*1.35);ctx.stroke()}ctx.restore()}
+}
+function drawReflection(u,time,env){if(env<.15||u<=0)return;const g=geom();ctx.save();ctx.globalAlpha=.20*env;ctx.translate(0,g.ground*1.18);ctx.scale(1,-.52);drawDragon(u,time,0);ctx.restore()}
+function drawVortex(x,y,p,time){if(p<=0)return;ctx.save();for(let i=0;i<5;i++){ctx.strokeStyle=`rgba(20,55,110,${.34*p})`;ctx.lineWidth=7-i;ctx.beginPath();ctx.ellipse(x,y,34+i*24,13+i*9,Math.sin(time*2+i)*.25,time*(1+i*.2),time*(1+i*.2)+Math.PI*1.35);ctx.stroke()}ctx.restore()}
+function updateParts(dt){ctx.save();for(const p of parts){if(!p.on)continue;p.life-=dt;if(p.life<=0){p.on=false;continue}p.vy+=(p.drop?260:-18)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const a=clamp(p.life/p.max,0,1);ctx.fillStyle=p.drop?`rgba(3,10,24,${.85*a})`:`hsla(${p.hue},95%,72%,${.75*a})`;ctx.beginPath();ctx.ellipse(p.x,p.y,p.r*(p.drop?.7:1),p.r*(p.drop?1.7:1),0,0,Math.PI*2);ctx.fill()}ctx.restore()}
+function phaseName(t){if(state==='idle')return'Pronto: tocca Lancio';if(t<.65)return'Preparazione: grimorio e aura';if(t<1.25)return'Lancio: pennellata d\'inchiostro';if(t<2.6)return'Ambiente trasformato: piano riflettente';if(t<4.15)return'Drago in viaggio curva S';if(t<4.9)return'Impatto e avvolgimento';if(t<DUR)return'Residuo persistente, ritorno';return'Finito: Replay o Reset'}
+let impactDone=false;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(dt>0)fpsEMA=lerp(fpsEMA,1/dt,.04);
+ const calm=calmBox.checked, speed=calm?.72:1;
+ if(qualitySel.value==='alta')qualityScale=1;else if(qualitySel.value==='leggera')qualityScale=.45;else qualityScale=fpsEMA<45?.45:fpsEMA<55?.7:1;
+ let t=0;if(state==='cast'){t=(now-t0)/1000*speed;if(t>=DUR){state='done';residue=1}}
+ if(state==='done')t=DUR;
+ // hitstop ~80ms all'impatto (ridotto in calma)
+ if(state==='cast'&&t>=SPELL.audioCulmine&&!impactDone){impactDone=true;hitstopUntil=now+(calm?25:80);const g=geom();burst(g.foe.x,g.foe.y-58,150,190,205,true);burst(g.foe.x,g.foe.y-58,70,130,200,false)}
+ if(state!=='cast')impactDone=false;
+ const frozen=now<hitstopUntil, time=now/1000*(calm?.45:1);
+ const prep=smooth(t/.65),launch=smooth((t-.55)/.75),env=smooth((t-1.05)/1.25),travel=smooth((t-1.35)/2.8),wrap=smooth((t-4.0)/.75)*(1-smooth((t-5.7)/.8)),vortex=smooth((t-2.2)/1.2)*(1-smooth((t-5.8)/.7));
+ if(t>4.15)residue=Math.max(residue,smooth((t-4.15)/.8));
+ const g=geom(),shake=frozen&&!calm?3:0,shx=(Math.random()-.5)*shake,shy=(Math.random()-.5)*shake;
+ ctx.save();ctx.translate(shx,shy);
+ drawSky(env);drawEnvironment(env,time);
+ // aura preparazione, buco leggibilità: alone dietro, non sopra volto
+ if(prep>0&&t<1.5){ctx.save();ctx.globalAlpha=.55*prep*(1-launch*.5);const ag=ctx.createRadialGradient(g.caster.x,g.caster.y-78,8,g.caster.x,g.caster.y-78,105);ag.addColorStop(0,'rgba(90,180,255,.55)');ag.addColorStop(.55,'rgba(20,70,170,.25)');ag.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=ag;ctx.beginPath();ctx.arc(g.caster.x,g.caster.y-78,105,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(150,215,255,.8)';ctx.lineWidth=2;for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(g.caster.x,g.caster.y-8,52+i*18,14+i*5,0,time+i,time+i+Math.PI*1.4);ctx.stroke()}ctx.restore()}
+ // spawn gocce pennellata/viaggio
+ if(state==='cast'&&!frozen&&travel>0&&travel<1&&Math.random()<.9){const p=dragonPoint(travel,time);burst(p.x,p.y,3,55,215,true)}
+ if(state==='cast'&&t>.55&&t<1.3)burst(g.caster.x+42,g.caster.y-92,2,70,205,true);
+ drawReflection(travel,time,env);
+ brushStroke(Math.max(launch*.35,travel),time);
+ drawVortex(g.foe.x,g.foe.y-58,vortex,time);
+ // avversario prima drago avvolgente, lanciatore leggibile
+ drawMage(g.foe.x,g.foe.y,1,-1,'#4a2340','#ff9ecb',wrap,time+2,'Avversario');
+ drawDragon(travel,time,wrap);
+ drawMage(g.caster.x,g.caster.y,1.08,1,'#173d78','#8fd0ff',prep,time,'Mago');
+ drawGrimoire(g.caster.x+58,g.caster.y-58,prep,time);
+ // flash impatto controllato, niente sovraesposizione lunga
+ if(frozen){ctx.fillStyle='rgba(210,235,255,.20)';ctx.fillRect(-10,-10,W+20,H+20)}
+ updateParts(frozen?0:dt*(calm?.6:1));
+ ctx.restore();
+ phaseEl.textContent=phaseName(t)+(state==='cast'?` · ${Math.round(fpsEMA)} FPS`:'');
+}
+requestAnimationFrame(frame);
+// hook test headless
+window.__prova={start,reset,SPELL,get state(){return state},get residue(){return residue}};
+const shot=new URLSearchParams(location.search).get('shot');
+if(shot!==null){state='cast';launched=true;t0=performance.now()-parseFloat(shot)*1000;if(parseFloat(shot)>4.15)residue=1}
+</script></body></html>
