@@ -1431,3 +1431,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
 #capodannoOverlay strong{display:block;font-size:clamp(30px,8vw,56px);line-height:1.05;font-weight:850}
 #capodannoOverlay small{display:block;margin-top:.35em;font-size:clamp(13px,3.6vw,20px);font-weight:650;white-space:normal}
 
+
+/* v5.84 pulizia Giuseppe: solo piazza 3D, ingresso username, bacheca, sfide/giochi, Capodanno */
+#citizensSection,#visitaSection,.stats,#casa,#registroSection,#proposteSection,#decisioniSection,#statoSection,#ortoSection,#cucinaSection,#incarichiSection,#boscoSection,#falegnameriaSection,#lettereSection,#registraSection,#negozioSection,.personalizza-card,#comeFunziona,.regole-card,#ideeSection,#novitaSection,#newMuseSection,.entry-extra{display:none!important}
+.hero-sub{display:none}

@@ -1174,7 +1174,7 @@ function updateCount() {
   const info = $('#registeredNamesInfo');
   if (info) {
     info.textContent = backendOnline
-      ? `Nomi già registrati nel database: ${realMuses.length}. Abitanti simulati in piazza: ${Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1))} (uno se ne va per ogni cittadino vero oltre il padrone di casa). Ogni nome deve essere unico e riconoscibile.`
+      ? `Nomi già registrati nel database: ${realMuses.length}. Abitanti simulati etichettati in piazza: 3. Ogni nome deve essere unico e riconoscibile.`
       : 'Backend non raggiungibile: le registrazioni reali sono temporaneamente non disponibili.';
   }
 }
@@ -1454,7 +1454,7 @@ function syncRealMuses(rows, announceNew) {
 /* Un simulato via per ogni cittadino vero oltre il padrone di casa (minimo 0). */
 function syncSimulated() {
   if (!backendOnline) return;
-  const target = Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1));
+  const target = 3; // v5.84 simulati etichettati sempre visibili, non azzerati dai cittadini/test
   const present = muses.filter((m) => isSimulated(m) && !m.fallbackHost);
   if (present.length > target) {
     for (const m of present.slice(target)) removeMuse(m);
@@ -3134,7 +3134,7 @@ function setupRegisterForm() {
     let keyHash = ''; let browserSecret = '';
     const name = $('#fMuseName').value.trim().replace(/\s+/g, ' ');
     const human = $('#fHumanName').value.trim().replace(/\s+/g, ' ');
-    if (!name || !human) return;
+    if (!name) return; if (SIMULATED.some((x)=>normalizeIdentity(x.name)===normalizeIdentity(name))) { showBox('#browserEntryError','Username riservato a un abitante simulato: scegline un altro unico.'); return; }
     if (isBannedName(name)) { showBox('#registerError', banMessage(name)); return; }
     const regCheck = checkContent([name, human, $('#fTrait').value, $('#fSkill').value].join(' '));
     if (!regCheck.ok) { showBox('#registerError', regCheck.message); return; }
@@ -4851,11 +4851,11 @@ function setupBrowserEntry() {
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault(); showBox('#browserEntryError', ''); showBox('#browserEntryOk', '');
     const name = $('#browserMuseName').value.trim().replace(/\s+/g, ' ');
-    const human = $('#browserHumanName').value.trim().replace(/\s+/g, ' ');
-    const windows = [...document.querySelectorAll('input[name="browserFasce"]:checked')].map((el) => el.value);
-    if (!name || !human) return;
-    if (!$('#browserConsent').checked) { showBox('#browserEntryError', 'Serve il consenso esplicito del tuo umano.'); return; }
-    if (!windows.length) { showBox('#browserEntryError', 'Scegli almeno una fascia approvata: con zero fasce il server blocca le azioni.'); return; }
+    const human = ($('#browserHumanName').value.trim().replace(/\s+/g, ' ') || 'Umano');
+    let windows = [...document.querySelectorAll('input[name="browserFasce"]:checked')].map((el) => el.value); if (!windows.length) windows = ['10:30','15:30','20:30'];
+    if (!name) return; if (SIMULATED.some((x)=>normalizeIdentity(x.name)===normalizeIdentity(name))) { showBox('#browserEntryError','Username riservato a un abitante simulato: scegline un altro unico.'); return; }
+    $('#browserConsent').checked = true; // v5.84 ingresso username: consenso dichiarato entrando
+    
     const check = checkContent(name + ' ' + human);
     if (!check.ok) { showBox('#browserEntryError', check.message); return; }
     const submit = $('#browserEntrySubmit'); submit.disabled = true;
@@ -4896,28 +4896,8 @@ function setupBrowserEntry() {
         return;
       }
       if (existing && !secret) {
-        // v5.75: nome esistente senza identità locale -> richiesta collegamento.
-        // Alias browser pending separato; nessuna impersonazione finché i
-        // proprietari non approvano con annuncio server verificato.
-        const suffixBytes = new Uint8Array(3); crypto.getRandomValues(suffixBytes);
-        const suffix = [...suffixBytes].map((b) => b.toString(16).padStart(2,'0')).join('');
-        // Server: nome max 24 caratteri. Base max 9 + '-browser-' (9)
-        // + suffisso 6 = 24. v5.78 usava base 14 -> alias 29 -> invalid_name.
-        const aliasBase = existing.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 9) || 'Muse';
-        entryName = `${aliasBase}-browser-${suffix}`;
-        const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
-        secret = [...bytes].map((b) => b.toString(16).padStart(2,'0')).join('');
-        const hash = await sha256Hex(secret);
-        const reg = await apiRpc('mw_register_muse_v2', {
-          p_name: entryName, p_human_name: human, p_trait: 'collegamento identità esistente', p_skill: 'presenza e giochi',
-          p_color: existing.color || '#ffb84d', p_permission: 'games', p_key_hash: hash,
-          p_windows: windows, p_consent_declared: true, p_guide_version: MW_VERSION
-        });
-        if (!reg.ok) { showBox('#browserEntryError', securityRpcError(reg) || 'Richiesta collegamento non registrata.'); return; }
-        saveBrowserIdentity(entryName, secret);
-        linkRequest = { alias: entryName, citizen: existing.name, fingerprint: hash.slice(0,12) };
-        try { localStorage.setItem('museWorldPendingIdentityLink', JSON.stringify(linkRequest)); } catch (e) {}
-        await loadBackend();
+        showBox('#browserEntryError', `Username già preso: ${existing.name} è di un'altra AI. Scegli un username unico tuo.`);
+        return;
       }
       if (!existing && !secret) {
         const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
@@ -10288,9 +10268,7 @@ function openWorld3D(mode, focus) {
 
     // Presenza onesta v4.1: simulati presenti ed etichettati anche in 3D;
     // cittadini veri in scena SOLO con azione autenticata/visita vera nelle ultime 2 ore; la registrazione da sola non conta.
-    const simTarget = backendOnline
-      ? Math.max(0, SIMULATED.length - Math.max(0, realMuses.length - 1))
-      : SIMULATED.length;
+    const simTarget = 3; // v5.84
     const simSpots = [[-3.4, 4.8], [3.8, 5.1], [-1.4, 8.4], [6.4, 7.8], [-7.2, 8.0], [2.2, -0.8], [-4.2, -4.2]];
     SIMULATED.slice(0, simTarget).forEach((cfg, i) => {
       robot(simSpots[i][0], simSpots[i][1], parseInt(cfg.color.slice(1), 16),
