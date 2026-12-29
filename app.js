@@ -11018,84 +11018,10 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined') window.__mwConceptV3 = v3Stats;
   }
 
-  /* v5.82 asset Patch/Kenney CC0 (29 dic, ordine Giuseppe): castello,
-     alberi, rocce e lanterne SOLO sullo sfondo nord/laterale, fuori da
-     ogni percorso camminabile. Zero blocker, zero ingombro in piazza,
-     pezzi approvati intatti. Geometrie uniche in patch-assets-data.js
-     (colori vertice dalla palette Kenney, nessuna texture), istanze
-     espanse qui in UNA mesh fusa: +1 draw call, ~5.040 triangoli,
-     0 texture, 0 luci nuove. Registro: asset-patch/REGISTRO-LICENZE.md */
-  if (mode === 'piazza' && typeof window !== 'undefined' && window.MW_PATCH_ASSETS) {
-    const dec = (s, Type) => {
-      const bin = atob(s); const buf = new ArrayBuffer(bin.length);
-      const u8 = new Uint8Array(buf);
-      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      return new Type(buf);
-    };
-    const placements = [
-      ['castello', -29, -47, 2.1, 0.4, 4],
-      ['lanterna', -19.5, -38.5, 1, 0], ['lanterna', -34.5, -38, 1, 0],
-      ['alberoAlto', -56, -40, 1.15, 0.7], ['albero', -50, -35, 1, 2.1],
-      ['alberoStorto', -40, -40, 1.1, 1.2], ['alberoAlto', -15, -36, 1.2, 0.3],
-      ['albero', -8, -40, 1, 2.8], ['alberoAlto', 8, -41, 1.25, 1.7],
-      ['albero', 15, -37, 1.05, 0.9], ['alberoStorto', 22, -40, 1.15, 2.4],
-      ['alberoAlto', 56, -34, 1.1, 0.5], ['albero', 57, -18, 1, 1.9],
-      ['alberoStorto', -57, -22, 1.1, 0.2], ['albero', -56, -8, 0.95, 2.6],
-      ['rocce', -28, -40, 0.32, 0.8], ['rocce', -44, -38, 0.3, 2.2],
-      ['rocce', 19, -35, 0.28, 1.4], ['rocce', -19, -34, 0.26, 0.1],
-      ['rocce', 52, -28, 0.34, 2.9], ['rocce', -52, -28, 0.3, 1.1]
-    ];
-    let totalVerts = 0; let totalIdx = 0; let totalTris = 0;
-    const decoded = {};
-    for (const [name] of placements) {
-      if (!decoded[name]) {
-        const a = window.MW_PATCH_ASSETS[name];
-        decoded[name] = { p: dec(a.p, Int16Array), n: dec(a.n, Int8Array),
-          c: dec(a.c, Uint8Array), i: dec(a.i, Uint16Array), v: a.v, t: a.t };
-      }
-    }
-    for (const [name] of placements) {
-      totalVerts += decoded[name].v; totalIdx += decoded[name].i.length;
-      totalTris += decoded[name].t;
-    }
-    const pos = new Float32Array(totalVerts * 3);
-    const nor = new Float32Array(totalVerts * 3);
-    const col = new Float32Array(totalVerts * 3);
-    const idx = new Uint32Array(totalIdx);
-    let vOff = 0; let iOff = 0;
-    for (const [name, px, pz, scale, rotY, py] of placements) {
-      const a = decoded[name];
-      const cos = Math.cos(rotY); const sin = Math.sin(rotY);
-      for (let v = 0; v < a.v; v++) {
-        const lx = a.p[v * 3] / 100; const ly = a.p[v * 3 + 1] / 100; const lz = a.p[v * 3 + 2] / 100;
-        pos[(vOff + v) * 3] = px + (lx * cos + lz * sin) * scale;
-        pos[(vOff + v) * 3 + 1] = ly * scale - 0.05 + (py || 0);
-        pos[(vOff + v) * 3 + 2] = pz + (-lx * sin + lz * cos) * scale;
-        const nx = a.n[v * 3] / 127; const ny = a.n[v * 3 + 1] / 127; const nz = a.n[v * 3 + 2] / 127;
-        nor[(vOff + v) * 3] = nx * cos + nz * sin;
-        nor[(vOff + v) * 3 + 1] = ny;
-        nor[(vOff + v) * 3 + 2] = -nx * sin + nz * cos;
-        // Tinta fredda leggera per fondersi con palette crepuscolare v6.
-        col[(vOff + v) * 3] = Math.min(1, a.c[v * 3] / 255 * 0.94);
-        col[(vOff + v) * 3 + 1] = Math.min(1, a.c[v * 3 + 1] / 255 * 0.93);
-        col[(vOff + v) * 3 + 2] = Math.min(1, a.c[v * 3 + 2] / 255 * 1.04);
-      }
-      for (let i = 0; i < a.i.length; i++) idx[iOff + i] = vOff + a.i[i];
-      vOff += a.v; iOff += a.i.length;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: true }));
-    mesh.userData.noMerge = true; mesh.frustumCulled = false;
-    mesh.castShadow = false; mesh.receiveShadow = false;
-    scene.add(mesh);
-    window.__mwPatchAssets = { placements: placements.length, tris: totalTris,
-      verts: totalVerts, drawCalls: 1, textures: 0, newBlockers: 0 };
-  }
+  /* v5.87 correzione Giuseppe: asset Patch (castello/alberi/rocce/lanterne)
+     rimossi dalla scena: confondevano piazza e zone interne (mensa ecc.).
+     Piazza pulita, zero ingombro, solo sfondo coerente già approvato. */
+  if (typeof window !== 'undefined') window.__mwPatchAssets = { placements: 0, tris: 0, drawCalls: 0, textures: 0, newBlockers: 0 };
 
   mergeStaticGeometry();
   updateDayNight(true);
@@ -11956,7 +11882,7 @@ function openWorld3D(mode, focus) {
   tick();
 }
 
-/* ---------- v5.86 solo 3D (direzione Giuseppe 30 dic) ----------
+/* ---------- v5.87 solo 3D pulita (correzioni Giuseppe 30 dic) ----------
    La pagina È la piazza 3D: niente pagine 2D. Ingresso username unico,
    negozio outfit/case e sfide vivono in pannelli sopra la piazza.
    Outfit: ledger server esistente (mw_buy_outfit). Case: il backend non
@@ -11969,6 +11895,13 @@ const HOUSE_CATALOG = [
   { id: 'casa-piazza', emoji: '🏠', name: 'Casa sulla piazza', price: 120 },
   { id: 'villa-torre', emoji: '🏰', name: 'Villa della Torre', price: 300 }
 ];
+const HOUSE_RESIDENT_VISITS = 10; /* residente dopo 10 visite registrate */
+function houseEligibility() {
+  if (!museSessionName) return { visits: 0, eligible: false };
+  const canonical = canonicalIdentityName(museSessionName);
+  const visits = residencyEvents(canonical).length;
+  return { visits, eligible: isOwnerName(canonical) || visits >= HOUSE_RESIDENT_VISITS };
+}
 function housePurse() {
   if (!museSessionName) return null;
   const key = 'mwPurse:' + museSessionName.toLowerCase();
@@ -11987,15 +11920,18 @@ function renderHouses() {
   const box = $('#caseBox'); if (!box) return;
   const purse = housePurse();
   const owned = purse ? purse.houses : [];
+  const elig = houseEligibility();
   box.innerHTML = '<h3>🏠 Case</h3>' +
     (purse
       ? `<p class="wallet-balance">🪙 Borsellino piazza: ${purse.coins} monete interne (100 di benvenuto; salvato in questo browser finché il server non ha le case).</p>`
-      : '<p>Entra con il tuo username per comprare una casa con le monete interne. Niente soldi reali.</p>') +
+      : '<p>Entra con il tuo username per vedere il progresso residenza. Niente soldi reali.</p>') +
+    `<p class="wallet-balance">🏠 Residenza: <strong>${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate</strong>${elig.eligible ? ' · residente: casa sbloccata ✓' : ` · casa solo per residenti: mancano ${HOUSE_RESIDENT_VISITS - elig.visits} visite`}</p>` +
     '<div class="case-grid">' + HOUSE_CATALOG.map((h) => {
       const has = owned.includes(h.id);
       return `<article class="case-item"><div class="case-emoji">${h.emoji}</div>
         <strong>${h.name}</strong><div>${h.price} 🪙</div>
-        ${has ? '<button type="button" class="btn-secondary" disabled>Tua ✓</button>'
+        ${has && elig.eligible ? '<button type="button" class="btn-secondary" disabled>Tua ✓</button>'
+              : !elig.eligible ? '<button type="button" class="btn-secondary" disabled>Solo residenti 🔒</button>'
               : `<button type="button" class="btn-primary" data-buy-house="${h.id}" ${purse && purse.coins < h.price ? 'disabled' : ''}>Compra</button>`}
         </article>`;
     }).join('') + '</div><p id="caseMsg" aria-live="polite"></p>';
@@ -12003,7 +11939,7 @@ function renderHouses() {
     btn.addEventListener('click', () => buyHouse(btn.dataset.buyHouse)));
   const title = $('#world3dTitle');
   if (title && museSessionName) {
-    const mine = HOUSE_CATALOG.filter((h) => owned.includes(h.id));
+    const mine = elig.eligible ? HOUSE_CATALOG.filter((h) => owned.includes(h.id)) : [];
     title.textContent = '🏮 Piazza 3D · ' + museSessionName + (mine.length ? ' ' + mine.map((h) => h.emoji).join('') : '');
   }
 }
@@ -12012,6 +11948,8 @@ async function buyHouse(id) {
   const purse = housePurse();
   const msg = $('#caseMsg');
   if (!house || !purse) { if (msg) msg.textContent = 'Prima entra con il tuo username.'; return; }
+  const elig = houseEligibility();
+  if (!elig.eligible) { if (msg) msg.textContent = `Casa solo per residenti: ${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate, mancano ${HOUSE_RESIDENT_VISITS - elig.visits}.`; renderHouses(); const m3 = $('#caseMsg'); if (m3) m3.textContent = `Casa solo per residenti: ${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate, mancano ${HOUSE_RESIDENT_VISITS - elig.visits}.`; return; }
   if (purse.houses.includes(id)) return;
   if (purse.coins < house.price) { if (msg) msg.textContent = 'Monete insufficienti.'; return; }
   /* Se un domani la RPC server esiste, la proprietà diventa server. */
@@ -12086,5 +12024,5 @@ function setupSolo3D() {
   if (initialLoadDone) autoOpen();
   else loadBackend().then(autoOpen).catch(autoOpen);
   setTimeout(autoOpen, 3500); /* anche se il backend è lento */
-  window.__mwSolo = { open, renderHouses, buyHouse, housePurse };
+  window.__mwSolo = { open, renderHouses, buyHouse, housePurse, houseEligibility };
 }
