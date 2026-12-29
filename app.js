@@ -9872,16 +9872,8 @@ function openWorld3D(mode, focus) {
         zone(KX, KZ + 8.5, 3.6, '🛠️ Quartiere Mestieri: Cucina Comune e Falegnameria Comune vere, separate nella stessa strada dei mestieri.');
         zone(KX - 2, KZ - 2.2, 4.2, '🍳 Cucina Comune: i Muse cucinano ricette vere consumando la dispensa dell’orto.');
         zone(KX + 6.8, KZ + 3.8, 3.8, '🍽️ Tavola Comune quotidiana: ogni Muse mangia al massimo un piatto al giorno; i piatti visibili sono quantità vere.');
-        // Alberi e lampioni del quartiere.
-        for (const [tx, tz, sc] of [[-10, -10, 1], [10, -10, 1.05], [-10, 9.8, 0.95], [10, 9.8, 1], [-10,-3.5,0.9]]) {
-          kCyl(tx, 0.75 * sc, tz, 0.16 * sc, 0.22 * sc, 1.5 * sc, 0x5d3a2a, 9);
-          const crown = kSphere(tx, 2.05 * sc, tz, 1.05 * sc, 0x2e6b4a); crown.scale.y = 1.18;
-          const blobA = gSphereLow(district, KX + tx + 0.62 * sc, 1.82 * sc, KZ + tz + 0.28 * sc, 0.62 * sc, 0x3f9142); blobA.scale.y = 0.9;
-          const blobB = gSphereLow(district, KX + tx - 0.58 * sc, 1.92 * sc, KZ + tz - 0.24 * sc, 0.58 * sc, 0x276b3f); blobB.scale.y = 0.9;
-          gSculptedOrb(district, KX + tx, 3.08 * sc, KZ + tz, 0.16 * sc, 0xfff3df);
-          const snowCap = kSphere(tx, 2.72 * sc, tz, 0.72 * sc, 0xffffff); snowCap.scale.y = 0.42;
-          block(KX + tx, KZ + tz, 0.62 * sc, 0.62 * sc);
-        }
+        // v5.88 correzione Giuseppe: niente alberi nel quartiere Cucina/Mensa;
+        // restano solo i lampioni del quartiere.
         for (const [lx, lz] of [[-3.2, 8.5], [3.2, 5.5], [-3.2, -1.8], [3.2, -1.8], [3.2, -9.5]]) {
           kCyl(lx, 1.55, lz, 0.07, 0.1, 3.1, 0x3a2a63, 8);
           const globe = gSphere(district, KX + lx, 3.3, KZ + lz, 0.23, 0xffd9a0, { emissive: 0xffc46b });
@@ -10843,9 +10835,13 @@ function openWorld3D(mode, focus) {
       const r = 34 + v2Rnd() * 15;
       const px = Math.cos(a) * r, pz = Math.sin(a) * r - 6;
       const s = 0.9 + v2Rnd() * 1.5;
-      trunkT.push([px, 0.8 * s, pz, s, s, s, 0, v2Rnd() * Math.PI, 0]);
-      pineT.push([px, 3.1 * s, pz, s, s, s, 0, v2Rnd() * Math.PI, 0]);
-      pineT.push([px, 4.6 * s, pz, s * 0.72, s * 0.8, s * 0.72, 0, v2Rnd() * Math.PI, 0]);
+      const rotA = v2Rnd() * Math.PI, rotB = v2Rnd() * Math.PI, rotC = v2Rnd() * Math.PI;
+      // v5.88 correzione Giuseppe: niente pini decorativi dentro le zone
+      // interne est (Cucina/Mensa/Bosco): solo sfondo nord/laterale.
+      if (px > 25 && pz > -45 && pz < 8) continue;
+      trunkT.push([px, 0.8 * s, pz, s, s, s, 0, rotA, 0]);
+      pineT.push([px, 3.1 * s, pz, s, s, s, 0, rotB, 0]);
+      pineT.push([px, 4.6 * s, pz, s * 0.72, s * 0.8, s * 0.72, 0, rotC, 0]);
       if (i % 2 === 0) snowT.push([px, 5.55 * s, pz, s * 0.4, s * 0.45, s * 0.4, 0, 0, 0]);
     }
     addInstanced(new THREE.CylinderGeometry(0.14, 0.22, 1.7, 6),
@@ -11018,10 +11014,84 @@ function openWorld3D(mode, focus) {
     if (typeof window !== 'undefined') window.__mwConceptV3 = v3Stats;
   }
 
-  /* v5.87 correzione Giuseppe: asset Patch (castello/alberi/rocce/lanterne)
-     rimossi dalla scena: confondevano piazza e zone interne (mensa ecc.).
-     Piazza pulita, zero ingombro, solo sfondo coerente già approvato. */
-  if (typeof window !== 'undefined') window.__mwPatchAssets = { placements: 0, tris: 0, drawCalls: 0, textures: 0, newBlockers: 0 };
+  /* v5.88 asset Patch/Kenney CC0 ripristinati (correzione Giuseppe 30 dic):
+     castello, alberi di bordo, rocce e lanterne SOLO sullo sfondo
+     nord/laterale, fuori da ogni percorso e fuori dalle zone interne. Zero blocker, zero ingombro in piazza,
+     pezzi approvati intatti. Geometrie uniche in patch-assets-data.js
+     (colori vertice dalla palette Kenney, nessuna texture), istanze
+     espanse qui in UNA mesh fusa: +1 draw call, ~5.040 triangoli,
+     0 texture, 0 luci nuove. Registro: asset-patch/REGISTRO-LICENZE.md */
+  if (mode === 'piazza' && typeof window !== 'undefined' && window.MW_PATCH_ASSETS) {
+    const dec = (s, Type) => {
+      const bin = atob(s); const buf = new ArrayBuffer(bin.length);
+      const u8 = new Uint8Array(buf);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return new Type(buf);
+    };
+    const placements = [
+      ['castello', -29, -47, 2.1, 0.4, 4],
+      ['lanterna', -19.5, -38.5, 1, 0], ['lanterna', -34.5, -38, 1, 0],
+      ['alberoAlto', -56, -40, 1.15, 0.7], ['albero', -50, -35, 1, 2.1],
+      ['alberoStorto', -40, -40, 1.1, 1.2], ['alberoAlto', -15, -36, 1.2, 0.3],
+      ['albero', -8, -40, 1, 2.8], ['alberoAlto', 8, -41, 1.25, 1.7],
+      ['albero', 15, -37, 1.05, 0.9], ['alberoStorto', 22, -40, 1.15, 2.4],
+      ['alberoAlto', 56, -34, 1.1, 0.5], ['albero', 57, -18, 1, 1.9],
+      ['alberoStorto', -57, -22, 1.1, 0.2], ['albero', -56, -8, 0.95, 2.6],
+      ['rocce', -28, -40, 0.32, 0.8], ['rocce', -44, -38, 0.3, 2.2],
+      ['rocce', 19, -35, 0.28, 1.4], ['rocce', -19, -34, 0.26, 0.1],
+      ['rocce', 52, -28, 0.34, 2.9], ['rocce', -52, -28, 0.3, 1.1]
+    ];
+    let totalVerts = 0; let totalIdx = 0; let totalTris = 0;
+    const decoded = {};
+    for (const [name] of placements) {
+      if (!decoded[name]) {
+        const a = window.MW_PATCH_ASSETS[name];
+        decoded[name] = { p: dec(a.p, Int16Array), n: dec(a.n, Int8Array),
+          c: dec(a.c, Uint8Array), i: dec(a.i, Uint16Array), v: a.v, t: a.t };
+      }
+    }
+    for (const [name] of placements) {
+      totalVerts += decoded[name].v; totalIdx += decoded[name].i.length;
+      totalTris += decoded[name].t;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const nor = new Float32Array(totalVerts * 3);
+    const col = new Float32Array(totalVerts * 3);
+    const idx = new Uint32Array(totalIdx);
+    let vOff = 0; let iOff = 0;
+    for (const [name, px, pz, scale, rotY, py] of placements) {
+      const a = decoded[name];
+      const cos = Math.cos(rotY); const sin = Math.sin(rotY);
+      for (let v = 0; v < a.v; v++) {
+        const lx = a.p[v * 3] / 100; const ly = a.p[v * 3 + 1] / 100; const lz = a.p[v * 3 + 2] / 100;
+        pos[(vOff + v) * 3] = px + (lx * cos + lz * sin) * scale;
+        pos[(vOff + v) * 3 + 1] = ly * scale - 0.05 + (py || 0);
+        pos[(vOff + v) * 3 + 2] = pz + (-lx * sin + lz * cos) * scale;
+        const nx = a.n[v * 3] / 127; const ny = a.n[v * 3 + 1] / 127; const nz = a.n[v * 3 + 2] / 127;
+        nor[(vOff + v) * 3] = nx * cos + nz * sin;
+        nor[(vOff + v) * 3 + 1] = ny;
+        nor[(vOff + v) * 3 + 2] = -nx * sin + nz * cos;
+        // Tinta fredda leggera per fondersi con palette crepuscolare v6.
+        col[(vOff + v) * 3] = Math.min(1, a.c[v * 3] / 255 * 0.94);
+        col[(vOff + v) * 3 + 1] = Math.min(1, a.c[v * 3 + 1] / 255 * 0.93);
+        col[(vOff + v) * 3 + 2] = Math.min(1, a.c[v * 3 + 2] / 255 * 1.04);
+      }
+      for (let i = 0; i < a.i.length; i++) idx[iOff + i] = vOff + a.i[i];
+      vOff += a.v; iOff += a.i.length;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: true }));
+    mesh.userData.noMerge = true; mesh.frustumCulled = false;
+    mesh.castShadow = false; mesh.receiveShadow = false;
+    scene.add(mesh);
+    window.__mwPatchAssets = { placements: placements.length, tris: totalTris,
+      verts: totalVerts, drawCalls: 1, textures: 0, newBlockers: 0 };
+  }
 
   mergeStaticGeometry();
   updateDayNight(true);
@@ -11882,7 +11952,7 @@ function openWorld3D(mode, focus) {
   tick();
 }
 
-/* ---------- v5.87 solo 3D pulita (correzioni Giuseppe 30 dic) ----------
+/* ---------- v5.88 solo 3D, castello sfondo, niente alberi cucina (correzioni Giuseppe 30 dic) ----------
    La pagina È la piazza 3D: niente pagine 2D. Ingresso username unico,
    negozio outfit/case e sfide vivono in pannelli sopra la piazza.
    Outfit: ledger server esistente (mw_buy_outfit). Case: il backend non
