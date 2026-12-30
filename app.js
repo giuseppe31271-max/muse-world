@@ -11405,25 +11405,36 @@ function openWorld3D(mode, focus) {
       sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + len / 2, y - 3 - srnd() * 4, x + len, y); sg.stroke();
     }
     const seaTex = new THREE.CanvasTexture(sc);
-    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(11, 5);
+    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(1, 1);
     seaTex.encoding = THREE.SRGBEncoding;
     seaTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const seaMat = new THREE.MeshPhysicalMaterial({ map: seaTex, color: 0xffffff,
       roughness: 0.14, metalness: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.12,
       emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.85,
       transparent: true, opacity: 0.97 });
-    // v6.02 costa continua: la baia ovest finisce alla battigia est
-    // x=22, prima della passerella di collegamento (x=23): niente
-    // striscia d'acqua illogica tra sabbia, passerella e terra.
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(82.5, 44, 24, 8), seaMat);
-    sea.rotation.x = -Math.PI / 2; sea.position.set(-20.75, 0.09, 76.9);
+    // v6.05 mare unico continuo (Giuseppe: «Mare diviso?»): prima due
+    // rettangoli sfalsati (baia ovest + mare sud-est) lasciavano una
+    // striscia di terra/sabbia in mezzo all'acqua e un taglio netto di
+    // colore/scala onde alla giunzione. Ora una sola geometria a L:
+    // baia ovest fino alla battigia est x=20.5, poi costa che gira e
+    // mare aperto a sud (z>=75) per tutta la larghezza, isole comprese.
+    // UV ancorate alle coordinate mondo: texture e onde continue ovunque,
+    // nessun bordo interno. La terra (spiaggia, passerella, quartiere)
+    // resta fuori dalla L, nessun lotto allagato.
+    const seaShape = new THREE.Shape();
+    const seaPts = [[-62, 54.9], [20.5, 54.9], [20.5, 75], [94, 75], [94, 118], [-62, 118]];
+    seaPts.forEach(([px, pz], i) => { if (i === 0) seaShape.moveTo(px, -pz); else seaShape.lineTo(px, -pz); });
+    seaShape.closePath();
+    const seaGeo = new THREE.ShapeGeometry(seaShape);
+    { // UV mondo: una piastrella texture ogni 7.5 m, uguale in tutta la L
+      const pos = seaGeo.attributes.position, uv = seaGeo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 7.5, -pos.getY(i) / 7.5);
+      uv.needsUpdate = true;
+    }
+    const sea = new THREE.Mesh(seaGeo, seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.09, 0);
     sea.receiveShadow = true; sea.userData.noMerge = true; scene.add(sea);
     animated.push({ obj: sea, kind: 'riverFlow', phase: 0, material: seaMat });
-    // v6.01 mare aperto anche a sud del Quartiere delle Stelle: la
-    // costa gira a est e le case guardano l'acqua, senza allagare lotti.
-    const seaEast = new THREE.Mesh(new THREE.PlaneGeometry(72, 38, 18, 8), seaMat);
-    seaEast.rotation.x = -Math.PI / 2; seaEast.position.set(58, 0.085, 94);
-    seaEast.receiveShadow = true; seaEast.userData.noMerge = true; scene.add(seaEast);
     const shallow = new THREE.Mesh(new THREE.PlaneGeometry(60, 3.4),
       new THREE.MeshBasicMaterial({ color: 0x5fc4d8, transparent: true, opacity: 0.4, depthWrite: false }));
     shallow.rotation.x = -Math.PI / 2; shallow.position.set(-1, 0.07, 55.9); shallow.renderOrder = 1; scene.add(shallow);
@@ -11441,13 +11452,14 @@ function openWorld3D(mode, focus) {
     const shallowSouth = new THREE.Mesh(new THREE.PlaneGeometry(52, 2.6), shallow.material);
     shallowSouth.rotation.x = -Math.PI / 2; shallowSouth.position.set(48, 0.07, 76.1);
     shallowSouth.renderOrder = 1; scene.add(shallowSouth);
-    // Riva est continua lungo il collegamento: sabbia tra battigia
-    // (x=22) e passerella/terra, schiuma sulla linea d'acqua.
-    const sandEast = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 22), sand.material);
-    sandEast.rotation.x = -Math.PI / 2; sandEast.position.set(22.4, 0.04, 60);
+    // Riva est continua lungo il collegamento: sabbia solo tra battigia
+    // (x=20.5) e passerella/terra, mai dentro il mare; arriva fino alla
+    // spiaggia sud (z=75) così l'angolo di costa è continuo.
+    const sandEast = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 26), sand.material);
+    sandEast.rotation.x = -Math.PI / 2; sandEast.position.set(22.7, 0.04, 62);
     sandEast.receiveShadow = true; scene.add(sandEast);
-    const foamEast = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 20), foam.material);
-    foamEast.rotation.x = -Math.PI / 2; foamEast.position.set(20.4, 0.105, 60);
+    const foamEast = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 19.8), foam.material);
+    foamEast.rotation.x = -Math.PI / 2; foamEast.position.set(20.4, 0.105, 64.9);
     foamEast.renderOrder = 2; scene.add(foamEast);
     // Isola in lontananza sul mare sud (Giuseppe): niente montagna-cono
     // con neve in mezzo all'acqua; isola bassa vera, bordo di sabbia,
@@ -11460,7 +11472,7 @@ function openWorld3D(mode, focus) {
       foamRing.rotation.x = -Math.PI / 2; foamRing.position.set(ix, 0.12, iz);
       foamRing.scale.set(1.25, 0.72, 1); foamRing.renderOrder = 2; scene.add(foamRing);
       const dome = sphereLow(ix, 0.1, iz, ir * 0.72, 0x357a49);
-      dome.material = mat(0x1e5a38, { roughness: 0.95, flatShading: true }); dome.scale.set(1.3, 0.52, 0.78);
+      dome.material = mat(0x1e5a38, { roughness: 0.95, flatShading: true }); dome.scale.set(1.3, 0.38, 0.78);
       const dome2 = sphereLow(ix + ir * 0.38, 0.5, iz - ir * 0.12, ir * 0.42, 0x3f8a52);
       dome2.material = mat(0x276b3f, { roughness: 0.95, flatShading: true }); dome2.scale.set(1.2, 0.58, 0.8);
       for (const [dx, dz, lean] of [[-0.55, 0.18, 0.16], [-0.2, -0.3, -0.12], [0.62, 0.22, 0.13]]) {
@@ -11489,16 +11501,22 @@ function openWorld3D(mode, focus) {
         roof.position.set(lx, 3.78, lz); scene.add(roof);
       }
     };
-    island(40, 106, 11, true);
-    island(-42, 104, 8, false);
+    island(42, 109, 8.5, true);
+    island(-42, 107, 6.5, false);
     zone(47, 72.6, 5, '🏖️ Spiaggia sud: dalla passerella si scende sulla sabbia, poi il mare aperto e l’isola in lontananza.');
     // Acqua non attraversabile, varco solo sul pontile (x -15.2..-12.8).
     block(-21.6, 60, 6.4, 5); block(-2.4, 60, 10.4, 5); block(15, 60, 7, 5);
 
-    // Pontile percorribile: tavole, pali in acqua, ringhiere bloccanti.
+    // Pontile percorribile: tavole in legno chiaro (Giuseppe v6.05),
+    // pali in acqua, ringhiere scure bloccanti a contrasto.
+    const lightWoodMat = new THREE.MeshStandardMaterial({ color: 0xe0bc8a,
+      bumpMap: woodTex, bumpScale: 0.02, roughness: 0.85 });
+    const lightWoodMat2 = new THREE.MeshStandardMaterial({ color: 0xcfa878,
+      bumpMap: woodTex, bumpScale: 0.02, roughness: 0.85 });
     for (let i = 0; i < 16; i++) {
       const pz = 51.2 + i * 0.58;
-      const plank = sBox(-14, 0.42, pz, 2.3, 0.13, 0.55, i % 2 ? 0x8a5a3a : 0xa06a42, woodMat);
+      const plank = sBox(-14, 0.42, pz, 2.3, 0.13, 0.55, 0xe0bc8a,
+        i % 2 ? lightWoodMat2 : lightWoodMat);
       plank.receiveShadow = true;
     }
     for (const px of [-15.05, -12.95]) {
