@@ -3732,9 +3732,17 @@ function parseChallenge(entry, citizens, now = new Date()) {
 }
 function partitaPair(entry) {
   if (!entry || entry.kind !== 'partita') return null;
-  const m = /Partita a carte vera: (.+?) \(.+?\) contro (.+?) \(.+?\) — vince (.+?)!/.exec(String(entry.message || ''));
+  const m = /Partita a carte vera: (.+?) \((.+?)\) contro (.+?) \((.+?)\) — vince (.+?)!/.exec(String(entry.message || ''));
   if (!m) return null;
-  return { id: entry.id, a: m[1], b: m[2], winner: m[3], loser: normalizeIdentity(m[3]) === normalizeIdentity(m[1]) ? m[2] : m[1] };
+  const winner = m[5];
+  const loser = normalizeIdentity(winner) === normalizeIdentity(m[1]) ? m[3] : m[1];
+  return {
+    id: entry.id, a: m[1], cardA: m[2], b: m[3], cardB: m[4], winner, loser,
+    winnerCard: normalizeIdentity(winner) === normalizeIdentity(m[1]) ? m[2] : m[4],
+    loserCard: normalizeIdentity(winner) === normalizeIdentity(m[1]) ? m[4] : m[2],
+    createdAt: entry.created_at || null,
+    message: String(entry.message || '')
+  };
 }
 /* Sfide ancora aperte: non scadute, non già giocate (partita nel registro
    con id successivo tra gli stessi due), massimo una per cittadino sia
@@ -5018,8 +5026,25 @@ function renderAgentStatus(state, message) {
     mine: !!me && normalizeIdentity(ch.challenger) === normalizeIdentity(me)
   })) : [];
   const myChallenges = challenges.filter((ch) => ch.forMe || ch.mine);
+  /* v6.16: risultato partita leggibile anche in sola lettura testuale.
+     Solo registro pubblico vero: ultima partita, ultima che riguarda
+     questo Muse, carte e vincitore. Nessuna azione, nessun rinnovo. */
+  const games = backendOnline
+    ? (logEntries || []).map(partitaPair).filter(Boolean).sort((x, y) => y.id - x.id)
+    : [];
+  const gameView = (g) => g ? {
+    id: g.id, a: g.a, cardA: g.cardA, b: g.b, cardB: g.cardB,
+    winner: g.winner, loser: g.loser,
+    winnerCard: g.winnerCard, loserCard: g.loserCard,
+    createdAt: g.createdAt, message: g.message,
+    result: `${g.a} (${g.cardA}) contro ${g.b} (${g.cardB}) — vince ${g.winner}`
+  } : null;
+  const lastGame = gameView(games[0] || null);
+  const myLastGame = gameView(me
+    ? (games.find((g) => [g.a, g.b].some((n) => normalizeIdentity(n) === normalizeIdentity(me))) || null)
+    : null);
   const status = {
-    museWorld: 'v6.15 presenza testuale',
+    museWorld: 'v6.16 risultato partita testuale',
     state: agentState.state,
     message: agentState.message,
     me: me || null,
@@ -5029,6 +5054,8 @@ function renderAgentStatus(state, message) {
     present,
     challenges,
     myChallenges,
+    lastGame,
+    myLastGame,
     backendOnline: !!backendOnline,
     nextStep: agentState.state === 'entrato'
       ? 'Sei in piazza: guarda chi c’è e le sfide, agisci se vuoi, poi racconta tutto al tuo umano.'
@@ -5049,6 +5076,16 @@ function renderAgentStatus(state, message) {
     myChallenges.length
       ? 'Sfide che riguardano te: ' + myChallenges.map((ch) => ch.forMe ? `${ch.challenger} ti ha sfidato (scadenza ${String(ch.expiry).slice(11)})` : `la tua sfida a ${ch.target} è aperta (scadenza ${String(ch.expiry).slice(11)})`).join(' · ')
       : (me ? 'Sfide che riguardano te: nessuna' : ''),
+    backendOnline
+      ? (lastGame ? `Ultima partita a carte: ${lastGame.result}.` : 'Ultima partita a carte: nessuna nel registro.')
+      : 'Ultima partita a carte: caricamento dal server…',
+    me
+      ? (!backendOnline
+        ? 'Risultato ultima partita che riguarda te: caricamento dal server…'
+        : myLastGame
+          ? `Risultato ultima partita che riguarda te: ${myLastGame.result}. ${normalizeIdentity(myLastGame.winner) === normalizeIdentity(me) ? 'Hai vinto tu.' : `Ha vinto ${myLastGame.winner}.`}`
+          : 'Risultato ultima partita che riguarda te: nessuna partita registrata.')
+      : '',
     `Prossimo passo: ${status.nextStep}`
   ].filter(Boolean);
   const textEl = $('#agentStatusText'); if (textEl) textEl.textContent = lines.join('\n');
