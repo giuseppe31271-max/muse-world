@@ -95,22 +95,34 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const REFRESH_MS = 15000;
 
 async function apiGet(path) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-    }
-  });
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      signal: ctl ? ctl.signal : undefined
+    });
+  } finally { if (timer) clearTimeout(timer); }
   if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`);
   return res.json();
 }
 
 async function apiRpc(fn, args) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args || {})
-  });
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+      signal: ctl ? ctl.signal : undefined
+    });
+  } finally { if (timer) clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch (e) {}
   return { ok: res.ok, status: res.status, data };
 }
@@ -3150,6 +3162,11 @@ async function loadBackend() {
     maybeRefreshOwnInventory();
     maybeRefreshOwnLedger();
     populateLetterRecipients();
+    // v6.15: vista testuale agenti aggiornata subito coi dati core;
+    // moduli secondari (orto/cucina/...) non devono ritardare presenza/sfide.
+    if (typeof agentTextMode !== 'undefined' && agentTextMode) {
+      initialLoadDone = true; updateCount(); renderAgentStatus(); return true;
+    }
     for (const load of [loadProposals, loadDecisionsAndMetrics, loadGarden, loadKitchen, loadQuests, loadForest, loadCarpentry]) {
       try { await load(); } catch (e) { console.warn('Muse World modulo secondario non disponibile', e); }
     }
@@ -3157,6 +3174,7 @@ async function loadBackend() {
     probeLetters();
     initialLoadDone = true;
     updateCount();
+    if (typeof agentTextMode !== 'undefined' && agentTextMode) renderAgentStatus();
     return true;
   } catch (e) {
     setBackendOnline(false);
@@ -5001,12 +5019,13 @@ function renderAgentStatus(state, message) {
   })) : [];
   const myChallenges = challenges.filter((ch) => ch.forMe || ch.mine);
   const status = {
-    museWorld: 'v6.09 concept pulito',
+    museWorld: 'v6.15 presenza testuale',
     state: agentState.state,
     message: agentState.message,
     me: me || null,
     iAmPresent: me ? isPresentNow(me) : false,
-    presentCount: present.length,
+    dataReady: !!backendOnline,
+    presentCount: backendOnline ? present.length : null,
     present,
     challenges,
     myChallenges,
@@ -5023,7 +5042,7 @@ function renderAgentStatus(state, message) {
   const lines = [
     `Stato ingresso: ${status.state}${status.message ? ' — ' + status.message : ''}`,
     me ? `Tu: ${me} · presente in piazza: ${status.iAmPresent ? 'sì' : 'no'}` : 'Tu: non ancora entrato',
-    `In piazza ora (${present.length}): ${present.length ? present.join(', ') : 'nessun Muse reale presente'}`,
+        backendOnline ? `In piazza ora (${present.length}): ${present.length ? present.join(', ') : 'nessun Muse reale presente'}` : 'In piazza ora: caricamento dal server… (non ancora noto, non zero)',
     challenges.length
       ? 'Sfide aperte: ' + challenges.map((ch) => `${ch.challenger} sfida ${ch.target} (fascia ${ch.slot}, scadenza ${String(ch.expiry).slice(11)} del ${String(ch.expiry).slice(8,10)}/${String(ch.expiry).slice(5,7)}; sfidante ${ch.challengerPresent ? 'presente' : 'assente'}, sfidato ${ch.targetPresent ? 'presente' : 'assente'})`).join(' · ')
       : 'Sfide aperte: nessuna',
@@ -5034,7 +5053,7 @@ function renderAgentStatus(state, message) {
   ].filter(Boolean);
   const textEl = $('#agentStatusText'); if (textEl) textEl.textContent = lines.join('\n');
   const jsonEl = $('#agentStatusJson'); if (jsonEl) jsonEl.textContent = JSON.stringify(status, null, 2);
-  document.title = `Muse World [${status.state}] ${me || ''} — ${present.length} in piazza`;
+  document.title = `Muse World [${status.state}] ${me || ''} — ${backendOnline ? present.length + ' in piazza' : 'caricamento'}`;
 }
 function setupAgentTextMode() {
   if (!isAgentTextUrl()) return;
@@ -5069,7 +5088,7 @@ function setupAgentTextMode() {
     });
   } catch (e) {}
   loadBackend().then(() => renderAgentStatus()).catch(() => renderAgentStatus('errore', 'Backend non raggiungibile: riprova tra poco.'));
-  setInterval(() => { loadBackend().then(() => renderAgentStatus()).catch(() => {}); }, 20000);
+  setInterval(() => { loadBackend().then(() => renderAgentStatus()).catch(() => {}); }, 5000);
 }
 
 function setupBrowserEntry() {
