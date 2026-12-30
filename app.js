@@ -10760,7 +10760,7 @@ function openWorld3D(mode, focus) {
   }
 
 
-  /* v5.90 espansione montagne/rifugio (Giuseppe: piazza intoccata):
+  /* v5.90 espansione montagne/rifugio + v5.91 interno arredato (Giuseppe: piazza intoccata):
      dall'Approdo del Fiume un sentiero sale visivamente verso un piccolo
      rifugio aperto per riposo e incontro, con montagne coerenti sullo
      sfondo sud-ovest. Nessun sistema finto: panchine, camino decorativo
@@ -10819,17 +10819,240 @@ function openWorld3D(mode, focus) {
       snow.rotation.x = side * 0.48;
     }
     sculptedTrim(RX, 4.72, RZ, 8.3, 0, 0xfff3df, 0.09);
-    sign(RX, 2.82, RZ - 3.08, 4.8, 0.9, '🏔️ Rifugio delle Stelle', 'riposo · incontro · panorama', Math.PI);
+    sign(RX - 2.15, 2.98, RZ - 3.08, 3.7, 0.72, '🏔️ Rifugio delle Stelle', 'riposo · incontro · panorama', Math.PI);
     // Camino pietra con brace emissiva: nessun PointLight nuovo.
     box(RX - 2.35, 1.05, RZ + 1.95, 1.35, 2.1, 0.75, 0x7d8499).material = stoneMat;
     box(RX - 2.35, 0.72, RZ + 1.48, 0.82, 0.72, 0.16, 0xff8a3d).material = bulbMaterial(0xff8a3d, 1, 0xff6a1d);
     block(RX - 2.35, RZ + 1.85, 0.82, 0.62);
-    for (const [x, z, ry] of [[RX + 1.7, RZ + 0.7, 0], [RX + 0.4, RZ - 1.15, 0.25], [-46.7, 52.8, -0.45]]) {
+    /* v5.91 interno Rifugio delle Stelle (Giuseppe: «È vuoto»): arredi
+       veri per riposo/incontro nella stessa grafica della piazza —
+       pavimento legno, tappeto, camino completo con legna, tavolo con
+       sedie, cucina, letti a castello, libreria, finestre, lampade e
+       dettagli. Corridoio centrale nord-sud libero; blocker solo sugli
+       arredi. Mobili principali statici fusi dal merge; libri/vasetti/
+       tazze nel gruppo LOD esistente (visibili entro 38 m). Nessuna
+       luce nuova, nessun asset esterno, piazza intoccata. */
+    const iBox = (x, y, z, w, h, d, color, material) => {
+      const m = box(x, y, z, w, h, d, color); if (material) m.material = material; return m;
+    };
+    const iCyl = (x, y, z, rT, rB, h, color, seg, material) => {
+      const m = cyl(x, y, z, rT, rB, h, color, seg || 10); if (material) m.material = material; return m;
+    };
+    const dBox = (x, y, z, w, h, d, color, ry = 0) =>
+      detailMesh(new THREE.BoxGeometry(w, h, d), mat(color), x, y, z, ry);
+    const dCyl = (x, y, z, rT, rB, h, color, seg = 9) =>
+      detailMesh(new THREE.CylinderGeometry(rT, rB, h, seg), mat(color), x, y, z);
+
+    // Pavimento in tavole, battiscopa, boiserie e tappeto centrale.
+    iBox(RX, 0.385, RZ, 6.7, 0.05, 5.05, 0x8a5a3a, woodMat);
+    for (let i = 0; i < 7; i++) iBox(RX - 2.7 + i * 0.9, 0.415, RZ, 0.045, 0.012, 4.95, 0x5d3a2a);
+    iBox(RX, 0.72, RZ + 2.36, 6.7, 0.72, 0.07, 0x7a4a2f, woodMat);
+    iBox(RX - 3.26, 0.72, RZ, 0.07, 0.72, 5.0, 0x7a4a2f, woodMat);
+    iBox(RX + 3.26, 0.72, RZ, 0.07, 0.72, 5.0, 0x7a4a2f, woodMat);
+    iBox(RX + 0.15, 0.43, RZ - 0.05, 2.75, 0.035, 3.15, 0x8e3b4f);
+    iBox(RX + 0.15, 0.455, RZ - 0.05, 2.35, 0.03, 2.75, 0xc96f4a);
+    iBox(RX + 0.15, 0.475, RZ - 0.05, 1.75, 0.025, 2.15, 0xf2d8a7);
+    for (const dz of [-1.25, 0, 1.25]) { const rugDot = sculptedOrb(RX + 0.15, 0.49, RZ - 0.05 + dz, 0.13, 0x8e3b4f); rugDot.scale.y = 0.22; }
+
+    // Travi a vista, lampada sospesa e ghirlanda: calore senza luci nuove.
+    for (const dz of [-1.7, 0, 1.7]) iBox(RX, 3.08, RZ + dz, 6.9, 0.18, 0.24, 0x5d3a2a, woodMat);
+    iCyl(RX + 1.55, 2.9, RZ - 0.02, 0.022, 0.022, 0.34, 0x46345e, 7);
+    const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 12, 1, true), mat(0x1f6f5f, { side: THREE.DoubleSide }));
+    lampShade.position.set(RX + 1.55, 2.68, RZ - 0.02); scene.add(lampShade);
+    sculptedOrb(RX + 1.55, 2.56, RZ - 0.02, 0.13, 0xffd9a0, 0xffb84d);
+    stringLights(RX - 3.0, 2.92, RZ + 2.18, RX + 3.0, 2.92, RZ + 2.18, 0.22);
+
+    // Finestre luminose con cornici, crociere, tende e davanzali.
+    const windowSouth = (x) => {
+      iBox(x, 2.0, RZ + 2.34, 1.2, 1.12, 0.07, 0xbfe3ff, bulbMaterial(0xd8f2ff, 0, 0x9fd8ff));
+      iBox(x, 2.6, RZ + 2.3, 1.36, 0.1, 0.1, 0xfff3df); iBox(x, 1.4, RZ + 2.3, 1.42, 0.1, 0.16, 0xfff3df);
+      iBox(x - 0.64, 2.0, RZ + 2.3, 0.1, 1.28, 0.1, 0xfff3df); iBox(x + 0.64, 2.0, RZ + 2.3, 0.1, 1.28, 0.1, 0xfff3df);
+      iBox(x, 2.0, RZ + 2.29, 0.055, 1.12, 0.06, 0xfff3df); iBox(x, 2.0, RZ + 2.29, 1.2, 0.055, 0.06, 0xfff3df);
+      iBox(x - 0.82, 2.02, RZ + 2.26, 0.24, 1.3, 0.08, 0x2e7a6b); iBox(x + 0.82, 2.02, RZ + 2.26, 0.24, 1.3, 0.08, 0xc96f4a);
+      sculptedOrb(x - 0.35, 1.52, RZ + 2.18, 0.11, 0x2e7a4a); sculptedOrb(x + 0.35, 1.52, RZ + 2.18, 0.11, 0xffb3d9);
+    };
+    windowSouth(RX + 0.45);
+    const windowSide = (side, z) => {
+      const x = RX + side * 3.24;
+      iBox(x, 2.05, z, 0.07, 1.05, 1.1, 0xbfe3ff, bulbMaterial(0xd8f2ff, 1, 0x9fd8ff));
+      iBox(x - side * 0.04, 2.62, z, 0.1, 0.1, 1.28, 0xfff3df); iBox(x - side * 0.04, 1.48, z, 0.16, 0.1, 1.34, 0xfff3df);
+      iBox(x - side * 0.04, 2.05, z - 0.59, 0.1, 1.22, 0.1, 0xfff3df); iBox(x - side * 0.04, 2.05, z + 0.59, 0.1, 1.22, 0.1, 0xfff3df);
+      iBox(x - side * 0.05, 2.05, z, 0.06, 1.05, 0.055, 0xfff3df); iBox(x - side * 0.05, 2.05, z, 0.06, 0.055, 1.1, 0xfff3df);
+      iBox(x - side * 0.08, 2.05, z - 0.78, 0.08, 1.25, 0.22, side < 0 ? 0xc96f4a : 0x2e7a6b);
+      iBox(x - side * 0.08, 2.05, z + 0.78, 0.08, 1.25, 0.22, side < 0 ? 0x2e7a6b : 0xc96f4a);
+    };
+    windowSide(-1, RZ + 0.35); windowSide(1, RZ + 0.85);
+
+    // Camino completo: canna, mensola, fiamme, ceppi, bollitore, legna.
+    const FX = RX - 2.35, FZ = RZ + 1.95;
+    iBox(FX, 2.65, FZ + 0.08, 0.95, 1.35, 0.62, 0x7d8499, stoneMat);
+    iBox(FX, 1.68, FZ - 0.42, 1.75, 0.13, 0.34, 0x5d3a2a, woodMat);
+    iBox(FX, 0.78, FZ - 0.5, 0.92, 0.86, 0.1, 0x2b2140);
+    for (const [dx, dy, s, c] of [[-0.24, 0.72, 0.3, 0xff6a1d], [0, 0.88, 0.42, 0xff9a3d], [0.24, 0.72, 0.3, 0xffc46b]]) {
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.17 * s * 2.2, 0.62 * s * 1.7, 8), bulbMaterial(c, 1, c));
+      flame.position.set(FX + dx, dy, FZ - 0.56); flame.rotation.z = dx * 0.5; scene.add(flame);
+    }
+    for (let i = 0; i < 3; i++) {
+      const log = iCyl(FX - 0.26 + i * 0.26, 0.52, FZ - 0.58, 0.075, 0.085, 0.62, 0x5d3a2a, 8, woodMat);
+      log.rotation.z = Math.PI / 2; log.rotation.y = (i - 1) * 0.22;
+    }
+    iCyl(FX + 0.52, 1.86, FZ - 0.42, 0.13, 0.16, 0.24, 0x46598a, 10);
+    sculptedOrb(FX - 0.55, 1.88, FZ - 0.42, 0.11, 0xffd9a0, 0xffb84d);
+    dBox(FX - 0.18, 1.9, FZ - 0.42, 0.3, 0.32, 0.05, 0xc96f4a);
+    dBox(FX + 0.18, 1.9, FZ - 0.42, 0.3, 0.32, 0.05, 0x2e7a6b);
+    // Catasta di legna accanto al camino.
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - (row === 2 ? 1 : 0); i++) {
+      const log = iCyl(FX + 1.12, 0.55 + row * 0.24, FZ + 0.18 - i * 0.27, 0.11, 0.12, 0.78, 0x7a4a2f, 9, woodMat);
+      log.rotation.z = Math.PI / 2;
+    }
+    block(FX + 1.12, FZ - 0.05, 0.48, 0.52);
+    // Poltrona e sgabello davanti al fuoco.
+    const armchair = (x, z, color) => {
+      iBox(x, 0.58, z, 0.88, 0.28, 0.82, color);
+      iBox(x, 0.98, z - 0.36, 0.88, 0.88, 0.2, color);
+      iBox(x - 0.48, 0.82, z, 0.18, 0.56, 0.82, color); iBox(x + 0.48, 0.82, z, 0.18, 0.56, 0.82, color);
+      iBox(x, 0.76, z + 0.05, 0.62, 0.12, 0.55, 0xf2d8a7);
+      iBox(x, 0.47, z, 0.82, 0.14, 0.76, 0x174e42);
+      iBox(x, 1.02, z - 0.22, 0.58, 0.52, 0.14, 0xc96f4a);
+      for (const dx of [-0.34, 0.34]) for (const dz of [-0.3, 0.3]) iCyl(x + dx, 0.48, z + dz, 0.045, 0.055, 0.24, 0x5d3a2a, 7, woodMat);
+      block(x, z, 0.58, 0.52);
+    };
+    armchair(RX - 1.28, RZ + 0.82, 0x1f6f5f);
+
+    // Letti a castello lungo la parete ovest: riposo vero, corridoio libero.
+    const BX = RX - 2.48, BZ = RZ - 1.12;
+    for (const dx of [-0.5, 0.5]) for (const dz of [-1.08, 1.08])
+      iCyl(BX + dx, 1.35, BZ + dz, 0.07, 0.085, 2.35, 0x5d3a2a, 9, woodMat);
+    for (const [y, blanket] of [[0.72, 0x46648f], [1.78, 0xc96f4a]]) {
+      iBox(BX, y - 0.14, BZ, 1.12, 0.14, 2.3, 0x7a4a2f, woodMat);
+      iBox(BX, y, BZ, 1.02, 0.2, 2.18, 0xfff3df);
+      iBox(BX, y + 0.13, BZ + 0.28, 1.06, 0.1, 1.55, blanket);
+      iBox(BX, y + 0.16, BZ - 0.82, 0.72, 0.16, 0.42, 0xf6e7c8);
+      iBox(BX + 0.58, y + 0.24, BZ, 0.07, 0.16, 2.2, 0x8a5a3a, woodMat);
+    }
+    for (let i = 0; i < 4; i++) iBox(BX + 0.66, 0.68 + i * 0.42, BZ + 0.92, 0.08, 0.07, 0.52, 0x8a5a3a, woodMat);
+    iBox(BX + 0.66, 1.3, BZ + 0.68, 0.07, 1.9, 0.07, 0x5d3a2a, woodMat);
+    iBox(BX + 0.66, 1.3, BZ + 1.16, 0.07, 1.9, 0.07, 0x5d3a2a, woodMat);
+    block(BX, BZ, 0.68, 1.22);
+
+    // Tavolo da incontro con sedie, tazze, piatti, pane e lanterna.
+    const TX = RX + 1.55, TZ = RZ - 0.02;
+    iBox(TX, 1.02, TZ, 2.25, 0.13, 1.2, 0x8a5a3a, woodMat);
+    iBox(TX, 0.94, TZ, 2.0, 0.08, 0.95, 0x5d3a2a, woodMat);
+    for (const dx of [-0.95, 0.95]) for (const dz of [-0.42, 0.42])
+      iCyl(TX + dx, 0.68, TZ + dz, 0.06, 0.075, 0.62, 0x5d3a2a, 8, woodMat);
+    const chair = (x, z, backDz, backDx = 0) => {
+      iBox(x, 0.68, z, 0.56, 0.1, 0.54, 0x7a4a2f, woodMat);
+      iBox(x, 0.76, z, 0.48, 0.07, 0.46, 0xc96f4a);
+      if (backDx) iBox(x + backDx, 1.08, z, 0.1, 0.82, 0.54, 0x7a4a2f, woodMat);
+      else iBox(x, 1.08, z + backDz, 0.56, 0.82, 0.1, 0x7a4a2f, woodMat);
+      for (const dx of [-0.21, 0.21]) for (const dz of [-0.2, 0.2])
+        iCyl(x + dx, 0.52, z + dz, 0.035, 0.045, 0.34, 0x5d3a2a, 7, woodMat);
+    };
+    chair(TX - 0.62, TZ - 0.92, -0.26); chair(TX + 0.62, TZ - 0.92, -0.26);
+    chair(TX - 0.62, TZ + 0.92, 0.26); chair(TX + 0.62, TZ + 0.92, 0.26);
+    chair(TX + 1.48, TZ, 0, 0.26);
+    block(TX + 0.1, TZ, 1.12, 1.02);
+    for (const [dx, dz, c] of [[-0.72, -0.3, 0xc96f4a], [0.15, -0.34, 0x2e7a6b], [0.78, 0.28, 0x46648f], [-0.25, 0.34, 0xffb3d9]]) {
+      dCyl(TX + dx, 1.13, TZ + dz, 0.16, 0.18, 0.04, 0xfff3df, 12);
+      dCyl(TX + dx + 0.34, 1.17, TZ + dz, 0.075, 0.065, 0.13, c, 9);
+    }
+    const bread = sphereLow(TX - 0.05, 1.16, TZ + 0.02, 0.24, 0xd9a05b); bread.scale.set(1.35, 0.55, 0.8);
+    iCyl(TX + 0.52, 1.22, TZ - 0.05, 0.09, 0.12, 0.28, 0x46345e, 9);
+    sculptedOrb(TX + 0.52, 1.42, TZ - 0.05, 0.11, 0xffd9a0, 0xffb84d);
+    dBox(TX - 0.88, 1.13, TZ + 0.34, 0.42, 0.07, 0.3, 0x46648f, 0.25);
+    dBox(TX - 0.86, 1.19, TZ + 0.34, 0.36, 0.05, 0.26, 0xfff3df, 0.25);
+
+    // Cucina sud-est: banco, fornello con pentola, lavello, mensole, vasetti.
+    const KX = RX + 2.05, KZ = RZ + 2.0;
+    iBox(KX, 0.82, KZ, 2.55, 0.82, 0.78, 0x6e4f36, woodMat);
+    iBox(KX, 1.28, KZ, 2.7, 0.1, 0.9, 0xb08954, woodMat);
+    for (let i = 0; i < 3; i++) {
+      iBox(KX - 0.82 + i * 0.82, 0.82, KZ - 0.42, 0.68, 0.62, 0.045, i % 2 ? 0x7a5638 : 0x86603c, woodMat);
+      sculptedOrb(KX - 0.82 + i * 0.82, 0.82, KZ - 0.47, 0.045, 0xc9a35c);
+    }
+    iBox(KX - 0.78, 1.36, KZ, 0.78, 0.06, 0.62, 0x2b2140);
+    for (const dx of [-0.18, 0.18]) for (const dz of [-0.14, 0.14])
+      dCyl(KX - 0.78 + dx, 1.4, KZ + dz, 0.11, 0.11, 0.025, 0x46345e, 10);
+    iCyl(KX - 0.78, 1.55, KZ, 0.27, 0.24, 0.3, 0x7d8499, 12);
+    iCyl(KX - 0.78, 1.73, KZ, 0.29, 0.29, 0.06, 0x46598a, 12);
+    sculptedOrb(KX - 0.78, 1.82, KZ, 0.06, 0x2b2140);
+    iBox(KX + 0.72, 1.35, KZ, 0.82, 0.07, 0.58, 0x9fd8ff);
+    iCyl(KX + 0.72, 1.62, KZ + 0.28, 0.035, 0.045, 0.52, 0xc9a35c, 8);
+    const faucet = iCyl(KX + 0.72, 1.86, KZ + 0.12, 0.032, 0.032, 0.36, 0xc9a35c, 8); faucet.rotation.x = Math.PI / 2;
+    for (const y of [1.92, 2.42]) {
+      iBox(KX, y, KZ + 0.3, 2.45, 0.08, 0.42, 0x8a5a3a, woodMat);
+      for (let i = 0; i < 6; i++) {
+        const jx = KX - 1.0 + i * 0.4;
+        dCyl(jx, y + 0.18, KZ + 0.3, 0.11, 0.12, 0.28, [0xc96f4a, 0x2e7a6b, 0xf2d8a7, 0x46648f, 0xffb3d9, 0xd9a05b][i], 9);
+        dCyl(jx, y + 0.35, KZ + 0.3, 0.12, 0.12, 0.05, 0x5d3a2a, 9);
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const pan = dCyl(KX - 0.7 + i * 0.55, 1.62, KZ + 0.34, 0.17, 0.17, 0.045, 0x46598a, 12);
+      pan.rotation.x = Math.PI / 2;
+    }
+    block(KX, KZ, 1.42, 0.58);
+
+    // Libreria parete est: libri colorati, globo e pianta.
+    const LX = RX + 2.95, LZ = RZ - 1.18;
+    iBox(LX, 1.42, LZ, 0.42, 2.15, 2.25, 0x5d3a2a, woodMat);
+    iBox(LX - 0.2, 1.42, LZ, 0.08, 1.95, 2.02, 0x3d2a1a);
+    const bookColors = [0xc96f4a, 0x2e7a6b, 0x46648f, 0xf2d8a7, 0x8e3b4f, 0xd9a05b, 0x7a5aa6];
+    for (let shelf = 0; shelf < 3; shelf++) {
+      const y = 0.72 + shelf * 0.62;
+      iBox(LX - 0.24, y - 0.28, LZ, 0.5, 0.07, 2.08, 0x8a5a3a, woodMat);
+      for (let i = 0; i < 11; i++) {
+        if ((shelf === 1 && i > 7) || (shelf === 2 && i < 2)) continue;
+        const bh = 0.38 + ((i * 7 + shelf * 3) % 4) * 0.045;
+        dBox(LX - 0.27, y - 0.24 + bh / 2, LZ - 0.88 + i * 0.175, 0.3, bh, 0.12,
+          bookColors[(i + shelf * 2) % bookColors.length], (i % 5 === 4) ? 0.12 : 0);
+      }
+    }
+    iBox(LX - 0.24, 2.48, LZ, 0.52, 0.09, 2.2, 0x8a5a3a, woodMat);
+    const globe = sphereLow(LX - 0.28, 1.28, LZ + 0.72, 0.24, 0x7ec8e3); globe.scale.y = 0.92;
+    iCyl(LX - 0.28, 1.0, LZ + 0.72, 0.05, 0.09, 0.22, 0xc9a35c, 8);
+    iCyl(LX - 0.28, 2.68, LZ - 0.72, 0.16, 0.2, 0.28, 0xc96f4a, 10);
+    sphereLow(LX - 0.28, 2.98, LZ - 0.72, 0.3, 0x2e7a4a).material = leafDarkMat;
+    block(LX, LZ, 0.42, 1.2);
+
+    // Ingresso vissuto: attaccapanni, casse, barile, pianta e cartello interno.
+    const CX = RX + 2.82, CZ = RZ - 2.02;
+    iCyl(CX, 1.32, CZ, 0.06, 0.085, 1.95, 0x5d3a2a, 9, woodMat);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.4;
+      const peg = iCyl(CX + Math.cos(a) * 0.24, 2.08, CZ + Math.sin(a) * 0.24, 0.035, 0.035, 0.5, 0x8a5a3a, 7, woodMat);
+      peg.rotation.z = Math.PI / 2; peg.rotation.y = -a;
+    }
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.34, 11), mat(0xc96f4a));
+    hat.position.set(CX - 0.34, 2.12, CZ + 0.12); hat.rotation.z = 0.28; scene.add(hat);
+    iBox(CX + 0.3, 1.78, CZ - 0.18, 0.16, 0.72, 0.08, 0x2e7a6b);
+    iBox(CX - 0.28, 1.72, CZ - 0.28, 0.14, 0.62, 0.08, 0xffb3d9);
+    iBox(CX - 0.62, 0.68, CZ + 0.42, 0.58, 0.58, 0.58, 0x9a6a44, woodMat);
+    iBox(CX - 0.58, 1.2, CZ + 0.4, 0.44, 0.44, 0.44, 0x8a5a3a, woodMat);
+    iCyl(CX + 0.48, 0.78, CZ + 0.48, 0.3, 0.34, 0.78, 0x7a4a2f, 11, woodMat);
+    block(CX, CZ + 0.25, 0.72, 0.62);
+    const clock = iCyl(RX - 1.05, 2.55, RZ + 2.32, 0.34, 0.34, 0.08, 0xfff3df, 16);
+    clock.rotation.x = Math.PI / 2;
+    iBox(RX - 1.05, 2.62, RZ + 2.26, 0.045, 0.24, 0.035, 0x2b2140);
+    const clockHand = iBox(RX - 0.96, 2.5, RZ + 2.26, 0.2, 0.04, 0.035, 0x2b2140); clockHand.rotation.z = -0.5;
+    // Applique sulle pareti laterali, emissive senza nuove luci.
+    for (const side of [-1, 1]) {
+      iCyl(RX + side * 3.12, 2.28, RZ - 0.55, 0.045, 0.06, 0.34, 0x46345e, 8);
+      sculptedOrb(RX + side * 3.08, 2.52, RZ - 0.55, 0.14, 0xffd9a0, 0xffb84d);
+    }
+    // Panche: portico ovest, davanti all'ingresso e fuori a est.
+    for (const [x, z, ry] of [[RX - 2.15, RZ - 2.02, -0.12], [RX + 2.15, RZ - 2.02, 0.12], [-46.7, 52.8, -0.45]]) {
       for (let i = 0; i < 3; i++) {
-        const slat = box(x, 0.48, z - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f);
+        const slat = box(x, 0.62, z - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f);
         slat.rotation.y = ry; slat.material = woodMat;
       }
-      block(x, z, 0.82, 0.5);
+      const cushion = box(x, 0.7, z, 1.85, 0.08, 0.5, 0xc96f4a); cushion.rotation.y = ry;
+      for (const dx of [-0.88, 0.88]) {
+        const leg = box(x + Math.cos(ry) * dx, 0.48, z - Math.sin(ry) * dx, 0.14, 0.3, 0.52, 0x5d3a2a);
+        leg.rotation.y = ry; leg.material = woodMat;
+      }
+      block(x, z, 0.92, 0.5);
     }
     zone(RX, RZ - 1, 5.2, '🏔️ Rifugio delle Stelle: riposo e incontro fuori piazza, collegato a lago e fiume.');
 
@@ -10877,8 +11100,8 @@ function openWorld3D(mode, focus) {
     animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -49, centerZ: 49, radius: 38 });
     if (typeof window !== 'undefined') {
       window.__mwMountainExpansion = { district: MUSE_WORLD_MAP.mountainDistrict,
-        refuge: { x: RX, z: RZ }, detailVisible: () => detail.visible,
-        budget: { approxTris: 7000, detailDrawCallsMax: 70, lodRadius: 38, newLights: 0 } };
+        refuge: { x: RX, z: RZ }, interior: { beds: 2, tableSeats: 5, kitchen: true, library: true, fireplace: true }, detailVisible: () => detail.visible,
+        budget: { approxTris: 14500, interiorTris: 7500, detailDrawCallsMax: 190, lodRadius: 38, newLights: 0 } };
     }
   }
 
