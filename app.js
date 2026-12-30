@@ -2114,6 +2114,8 @@ const MUSE_WORLD_MAP = {
   lakeDistrict: { minX: -50, maxX: -30, minZ: 6, maxZ: 32, centerX: -40, centerZ: 19 },
   riverCorridor: { ax: -31, az: 23.5, bx: -27, bz: 34.5, halfWidth: 2.5 },
   riverDistrict: { minX: -44, maxX: -23, minZ: 26, maxZ: 40, centerX: -33.5, centerZ: 33 },
+  mountainCorridor: { ax: -36.5, az: 37.5, bx: -46, bz: 46, halfWidth: 2.7 },
+  mountainDistrict: { minX: -60, maxX: -38, minZ: 40, maxZ: 58, centerX: -49, centerZ: 49 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2128,18 +2130,20 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
   if (x >= f.minX + 0.55 && x <= f.maxX - 0.55 && z >= f.minZ + 0.55 && z <= f.maxZ - 0.55) return true;
   if (x >= l.minX + 0.55 && x <= l.maxX - 0.55 && z >= l.minZ + 0.55 && z <= l.maxZ - 0.55) return true;
   if (x >= r.minX + 0.55 && x <= r.maxX - 0.55 && z >= r.minZ + 0.55 && z <= r.maxZ - 0.55) return true;
+  if (x >= m.minX + 0.55 && x <= m.maxX - 0.55 && z >= m.minZ + 0.55 && z <= m.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.lakeCorridor) <= MUSE_WORLD_MAP.lakeCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.riverCorridor) <= MUSE_WORLD_MAP.riverCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.riverCorridor) <= MUSE_WORLD_MAP.riverCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.mountainCorridor) <= MUSE_WORLD_MAP.mountainCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -10755,7 +10759,130 @@ function openWorld3D(mode, focus) {
     }
   }
 
-  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); }
+
+  /* v5.90 espansione montagne/rifugio (Giuseppe: piazza intoccata):
+     dall'Approdo del Fiume un sentiero sale visivamente verso un piccolo
+     rifugio aperto per riposo e incontro, con montagne coerenti sullo
+     sfondo sud-ovest. Nessun sistema finto: panchine, camino decorativo
+     emissivo senza luce nuova, cartello e zona vera. Geometrie procedurali
+     originali/materiali condivisi; asset Patch/Kenney CC0 esistenti
+     invariati. Budget stimato ~7k triangoli; dettagli LOD entro 38 m. */
+  function buildMountainExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const mesh = new THREE.Mesh(geo, material); mesh.position.set(x, y, z); mesh.rotation.y = ry;
+      detail.add(mesh); return mesh;
+    };
+    // Terreno alpino leggero: prato profondo e piazzale del rifugio.
+    const alpine = new THREE.Mesh(new THREE.CircleGeometry(15, 26), mat(0x24513a, { roughness: 0.97 }));
+    alpine.rotation.x = -Math.PI / 2; alpine.position.set(-49, 0.016, 49); alpine.scale.set(1.08, 0.78, 1);
+    alpine.receiveShadow = true; scene.add(alpine);
+    const terrace = new THREE.Mesh(new THREE.CircleGeometry(6.4, 24), mat(0xb99a6e, { roughness: 0.95 }));
+    terrace.rotation.x = -Math.PI / 2; terrace.position.set(-49.5, 0.04, 49.5); terrace.scale.set(1.12, 0.8, 1);
+    terrace.receiveShadow = true; scene.add(terrace);
+
+    // Sentiero a tornanti dall'approdo: pietre coerenti lago/fiume.
+    const trailPts = [[-36.5,37.5],[-39.5,39.6],[-42.2,41.2],[-44.8,43.4],[-46.2,46.0],[-47.4,48.2]];
+    for (let seg = 0; seg < trailPts.length - 1; seg++) {
+      const [ax, az] = trailPts[seg]; const [bx, bz] = trailPts[seg + 1];
+      for (let i = 0; i < 6; i++) {
+        const t = i / 6; const x = ax + (bx - ax) * t + Math.sin((seg * 6 + i) * 1.7) * 0.28;
+        const z = az + (bz - az) * t;
+        const stone = cyl(x, 0.055, z, 0.88 - ((seg + i) % 3) * 0.07, 0.98 - ((seg + i) % 3) * 0.07, 0.1,
+          (seg + i) % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
+        stone.scale.z = 0.74; stone.rotation.y = (seg * 6 + i) * 0.65; stone.receiveShadow = true;
+      }
+    }
+    for (const [x, z] of [[-38.8,38.2],[-42.8,42.6],[-45.6,45.2]]) {
+      cyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
+      sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
+    }
+    sign(-37.8, 1.85, 38.8, 3.7, 1.0, '🏔️ Rifugio delle Stelle', 'sentiero · riposo · incontro', Math.PI / 4);
+    cyl(-37.8, 0.82, 38.8, 0.09, 0.12, 1.65, 0x5d3a2a, 9); block(-37.8, 38.8, 0.35, 0.35);
+    zone(-42, 42, 4.8, '🏔️ Sentiero delle Montagne: dall’Approdo del Fiume verso il Rifugio delle Stelle.');
+
+    // Rifugio aperto: base pietra, pareti legno, tetto a falde, portico.
+    const RX = -51.5, RZ = 50.5;
+    box(RX, 0.18, RZ, 7.6, 0.36, 5.8, 0x8a7a68).material = stoneMat;
+    box(RX, 1.65, RZ + 2.55, 7.2, 3.0, 0.32, 0x8a5a3a).material = woodMat;
+    box(RX - 3.45, 1.65, RZ, 0.32, 3.0, 5.4, 0x7a4a2f).material = woodMat;
+    box(RX + 3.45, 1.65, RZ, 0.32, 3.0, 5.4, 0x7a4a2f).material = woodMat;
+    block(RX, RZ + 2.55, 3.65, 0.3); block(RX - 3.45, RZ, 0.3, 2.8); block(RX + 3.45, RZ, 0.3, 2.8);
+    for (const px of [RX - 3.35, RX + 3.35]) {
+      cyl(px, 1.65, RZ - 2.55, 0.14, 0.18, 3.3, 0x5d3a2a, 10); block(px, RZ - 2.55, 0.3, 0.3);
+      sculptedOrb(px, 3.05, RZ - 2.72, 0.15, 0xffd9a0, 0xffb84d);
+    }
+    for (const side of [-1, 1]) {
+      const roof = box(RX, 3.85, RZ + side * 1.48, 8.4, 0.24, 3.65, 0x6e3f35);
+      roof.rotation.x = side * 0.48; roof.material = shingleSharedMat; roof.castShadow = true;
+      const snow = box(RX, 4.02, RZ + side * 1.42, 8.15, 0.1, 3.25, 0xe6def2);
+      snow.rotation.x = side * 0.48;
+    }
+    sculptedTrim(RX, 4.72, RZ, 8.3, 0, 0xfff3df, 0.09);
+    sign(RX, 2.82, RZ - 3.08, 4.8, 0.9, '🏔️ Rifugio delle Stelle', 'riposo · incontro · panorama', Math.PI);
+    // Camino pietra con brace emissiva: nessun PointLight nuovo.
+    box(RX - 2.35, 1.05, RZ + 1.95, 1.35, 2.1, 0.75, 0x7d8499).material = stoneMat;
+    box(RX - 2.35, 0.72, RZ + 1.48, 0.82, 0.72, 0.16, 0xff8a3d).material = bulbMaterial(0xff8a3d, 1, 0xff6a1d);
+    block(RX - 2.35, RZ + 1.85, 0.82, 0.62);
+    for (const [x, z, ry] of [[RX + 1.7, RZ + 0.7, 0], [RX + 0.4, RZ - 1.15, 0.25], [-46.7, 52.8, -0.45]]) {
+      for (let i = 0; i < 3; i++) {
+        const slat = box(x, 0.48, z - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f);
+        slat.rotation.y = ry; slat.material = woodMat;
+      }
+      block(x, z, 0.82, 0.5);
+    }
+    zone(RX, RZ - 1, 5.2, '🏔️ Rifugio delle Stelle: riposo e incontro fuori piazza, collegato a lago e fiume.');
+
+    // Montagne sfondo sud/ovest: coni sfaccettati, spalle e neve, palette piazza.
+    const rockMat = mat(0x46598a, { roughness: 0.96, flatShading: true });
+    const rockDarkMat = mat(0x35466e, { roughness: 0.97, flatShading: true });
+    const snowMat = mat(0xe6def2, { roughness: 0.92, flatShading: true });
+    for (const [x, z, r, h] of [[-65,42,10,15],[-66,54,12,18],[-61,64,13,16],[-48,67,15,17],[-35,64,11,13],[-68,31,9,12]]) {
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rockMat);
+      peak.position.set(x, h / 2 - 0.4, z); peak.rotation.y = x * 0.13; peak.castShadow = true; scene.add(peak);
+      const shoulder = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.68, 7), rockDarkMat);
+      shoulder.position.set(x + r * 0.48, h * 0.34 - 0.35, z + r * 0.22); shoulder.rotation.y = z * 0.11; scene.add(shoulder);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), snowMat);
+      cap.position.set(x, h * 0.83 - 0.4, z); cap.rotation.y = peak.rotation.y; scene.add(cap);
+    }
+    // Base montana non attraversabile ai bordi sud/ovest del distretto.
+    block(-59.4, 49, 0.65, 9.2); block(-49, 57.4, 11.2, 0.65);
+
+    // Pini e rocce coerenti; tronchi bloccanti, sentiero libero.
+    for (const [x, z, s] of [[-43,47,1.05],[-44.5,52.5,1.2],[-57,44,1.1],[-57.5,53,1.25],[-45,55.5,1.0],[-54,42.5,0.95]]) {
+      cyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9);
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
+        cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+      }
+      sculptedOrb(x, 3.75 * s, z, 0.13 * s, 0xfff3df); block(x, z, 0.48 * s, 0.48 * s);
+    }
+    // Dettagli LOD: rocce, ciuffi, fiori alpini e neve ai bordi.
+    const detailRockMat = mat(0x7d8499, { roughness: 0.88, flatShading: true });
+    const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
+    const flowerMats = [mat(0xffb3d9, { roughness: 0.75 }), mat(0xffe9a8, { roughness: 0.75 }), mat(0xc9b8ff, { roughness: 0.75 })];
+    for (let i = 0; i < 42; i++) {
+      const a = i * 2.399963; const rr = 5.5 + (i % 9) * 0.95;
+      const x = -49 + Math.cos(a) * rr * 1.08; const z = 49 + Math.sin(a) * rr * 0.78;
+      if (Math.abs(x - RX) < 4.6 && Math.abs(z - RZ) < 3.8) continue;
+      if (i % 3 === 0) {
+        const rock = detailMesh(new THREE.DodecahedronGeometry(0.32 + (i % 4) * 0.09, 0), detailRockMat, x, 0.22, z, i);
+        rock.scale.y = 0.66;
+      } else {
+        const tuft = detailMesh(new THREE.ConeGeometry(0.28, 0.62, 6), grassMat, x, 0.3, z, i);
+        tuft.scale.z = 0.72;
+        if (i % 4 === 1) detailMesh(new THREE.IcosahedronGeometry(0.11, 0), flowerMats[i % 3], x + 0.18, 0.48, z + 0.12, i);
+      }
+    }
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -49, centerZ: 49, radius: 38 });
+    if (typeof window !== 'undefined') {
+      window.__mwMountainExpansion = { district: MUSE_WORLD_MAP.mountainDistrict,
+        refuge: { x: RX, z: RZ }, detailVisible: () => detail.visible,
+        budget: { approxTris: 7000, detailDrawCallsMax: 70, lodRadius: 38, newLights: 0 } };
+    }
+  }
+
+  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); }
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
