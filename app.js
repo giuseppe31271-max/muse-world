@@ -5941,7 +5941,8 @@ function openWorld3D(mode, focus) {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
     lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null,
-    sunMesh: null, sunHalo: null, skyMesh: null,
+    sunMesh: null, sunHalo: null, skyMesh: null, skyPhotoMesh: null,
+    ridgeMaterials: [], cloudFactor: 0.7, // v6.18 cielo/montagne reali prova2
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
     moonOffset: { x: -19, y: 14.5, z: -27 }, sunOffset: { x: 24, y: 18, z: -34 }
   };
@@ -5994,9 +5995,30 @@ function openWorld3D(mode, focus) {
     const palette = museWorldPaletteAtAltitude(state.altitudeDeg);
     dayNight.state = state; dayNight.palette = palette; dayNight.bulb = palette.bulb;
     scene.background.set(palette.skyMid);
-    scene.fog.color.set(palette.fog);
-    scene.fog.near = state.altitudeDeg > 2 ? 46 : 28; // v5 nebbia meno slavante
-    scene.fog.far = state.altitudeDeg > 2 ? 132 : 98;
+    /* v6.18 nebbia prova2: piu' leggera e fredda, profondita' senza velo
+       viola; il colore palette si mescola verso il grigio-blu atmosferico. */
+    scene.fog.color.set(palette.fog).lerp(new THREE.Color(0x8d93ad), 0.38);
+    scene.fog.near = state.altitudeDeg > 2 ? 52 : 36;
+    scene.fog.far = state.altitudeDeg > 2 ? 150 : 128;
+    /* v6.18 foto cielo + creste + nuvole seguono il ciclo reale: tramonto
+       pieno e caldo, notte scurita blu (stelle/aurora restano visibili),
+       giorno piu' neutro. Nessun orario falsificato. */
+    {
+      const altDeg = state.altitudeDeg;
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const duskT = clamp01((altDeg + 14) / 14);
+      const photoOpacity = altDeg < -8 ? 0.5 + clamp01((altDeg + 18) / 10) * 0.28
+        : altDeg < 0 ? 0.78 + (altDeg + 8) / 8 * 0.19
+        : 0.97 - Math.min(altDeg, 30) / 30 * 0.13;
+      if (dayNight.skyPhotoMesh) {
+        dayNight.skyPhotoMesh.material.opacity = photoOpacity;
+        dayNight.skyPhotoMesh.material.color.setRGB(
+          0.42 + 0.58 * duskT, 0.48 + 0.46 * duskT, 0.72 + 0.18 * duskT);
+      }
+      dayNight.ridgeMaterials.forEach((m) => m.color.setRGB(
+        0.45 + 0.55 * duskT, 0.5 + 0.45 * duskT, 0.75 + 0.17 * duskT));
+      dayNight.cloudFactor = 0.35 + 0.65 * duskT - clamp01((altDeg - 8) / 22) * 0.2;
+    }
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
     hemiLight.intensity = palette.hemi * 0.94; // v5.83 meno velo piatto, piu modellato
@@ -6179,7 +6201,7 @@ function openWorld3D(mode, focus) {
     }
     if (dayNight.sunHalo) {
       dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
-      dayNight.sunHalo.material.opacity = palette.sunDisc * 0.15; // v5 alone sole definito
+      dayNight.sunHalo.material.opacity = palette.sunDisc * 0.3; // v6.18 alone sole prova2
       dayNight.sunHalo.visible = dayNight.sunMesh.visible;
     }
     if (clockBadge) {
@@ -8000,10 +8022,35 @@ function openWorld3D(mode, focus) {
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 12, 7), // v5.55 cielo più leggero
-      new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false }));
+      new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false,
+        depthWrite: false })); // v6.18 gradiente dietro la foto cielo
+    sky.renderOrder = -2; // v6.18
     sky.userData.noMerge = true;
     dayNight.skyMesh = sky;
     scene.add(sky);
+    /* v6.18 cielo fotografico prova2 (Belfast Sunset Pure Sky, Poly Haven
+       CC0, rotazione/grade registrati): cupola interna trasparente sopra
+       il gradiente, tinta/opacita' dal ciclo reale in updateDayNight.
+       Se il file cielo manca, resta il gradiente v6.17 (fallback). */
+    if (typeof window !== 'undefined' && window.__MW_CIELO_REALE) {
+      const skyImg = new Image();
+      skyImg.onload = () => {
+        const photoTex = new THREE.CanvasTexture(skyImg);
+        photoTex.encoding = THREE.sRGBEncoding;
+        const photo = new THREE.Mesh(new THREE.SphereGeometry(124, 24, 14),
+          new THREE.MeshBasicMaterial({ map: photoTex, side: THREE.BackSide,
+            fog: false, transparent: true, opacity: 0.9, depthWrite: false }));
+        photo.rotation.y = Math.PI; // v6.18 tramonto dietro la Torre
+        photo.userData.noMerge = true; photo.renderOrder = -1; // v6.18 sopra gradiente, sotto tutto il resto
+        dayNight.skyPhotoMesh = photo;
+        sky.add(photo);
+        window.__mwSkyPhotoInfo = () => ({ opacity: photo.material.opacity,
+          visible: photo.visible, img: [skyImg.naturalWidth, skyImg.naturalHeight],
+          parent: !!photo.parent, rotY: photo.rotation.y });
+        updateDayNight(true);
+      };
+      skyImg.src = window.__MW_CIELO_REALE;
+    }
     updateDayNight(true);
 
     const groundCanvas = document.createElement('canvas');
@@ -9435,58 +9482,75 @@ function openWorld3D(mode, focus) {
       beam.position.set(0, 29, -21.5); beam.userData.noMerge = true; scene.add(beam);
       animated.push({ obj: beam, kind: 'beam', phase: 0 });
       sign(0, 5.8, -19.68, 3.5, 0.85, 'Torre delle Stelle', 'il faro della piazza ✦', 0); // v5.48 tra le finestre, non coperto (critica Giuseppe)
-      /* v5.35 montagne concept: tre creste stratificate con neve sulle
-         cime e pendii viola/rosa, una mesh per strato con vertex color.
-         Sostituiscono i coni: più profondità, meno draw call. */
+      /* v6.18 montagne reali prova2: tre catene 3D stratificate ad arco
+         a nord (apertura a sud verso il mare), creste irregolari, versanti
+         bosco/roccia, neve in quota, texture roccia procedurale. Sostituiscono
+         le creste dipinte viola: stesse 3 draw call, ~8,6k triangoli. */
       {
-        /* v3: creste dipinte — profilo frastagliato, faccette luce/ombra
-           secondo il verso del pendio, strati rocciosi, neve irregolare
-           con bordo rosa. Stesse 3 mesh di sfondo, zero ingombro. */
-        const ridge = (z, baseH, amp, seed, low, mid, snow) => {
-          const pts = []; const cols = []; const idx = [];
-          const cLow = new THREE.Color(low), cMid = new THREE.Color(mid), cSnow = new THREE.Color(snow);
-          const cRock = cLow.clone().lerp(cMid, 0.45);
-          const N = 56; // v4 stessi triangoli montagne v3 con piu strati
-          const heights = [];
-          for (let i = 0; i <= N; i++) {
-            const raw = 0.46 + Math.sin(i * 0.41 + seed) * 0.26 + Math.sin(i * 0.17 + seed * 2.1) * 0.24
-              + Math.sin(i * 1.35 + seed * 3.7) * 0.09;
-            heights.push(baseH + Math.pow(Math.max(0.04, raw), 1.25) * amp);
+        const ridgeNoise = (a, seed) => 0.5 + 0.28 * Math.sin(a * 3 + seed * 1.7)
+          + 0.22 * Math.sin(a * 7 - seed * 0.9) + 0.16 * Math.sin(a * 13 + seed * 2.3)
+          + 0.12 * Math.abs(Math.sin(a * 5 + seed));
+        const rockCanvas = document.createElement('canvas');
+        rockCanvas.width = rockCanvas.height = 256;
+        {
+          const rx = rockCanvas.getContext('2d');
+          rx.fillStyle = '#cfc8c0'; rx.fillRect(0, 0, 256, 256);
+          let rs = 987654321;
+          const rrnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+          for (let i = 0; i < 2600; i++) {
+            const g = 150 + rrnd() * 95;
+            rx.fillStyle = `rgba(${g},${g * 0.96},${g * 0.9},.5)`;
+            rx.fillRect(rrnd() * 256, rrnd() * 256, 2 + rrnd() * 9, 1 + rrnd() * 3);
           }
-          for (let i = 0; i <= N; i++) {
-            const x = -95 + (190 * i) / N;
-            const h = heights[i];
-            const slope = (heights[Math.min(N, i + 1)] - heights[Math.max(0, i - 1)]);
-            const shade = slope > 0.6 ? 1.42 : slope < -0.6 ? 0.42 : 0.86; // v6 faccette volumetriche
-            const snowLine = Math.min(h - 0.3, baseH + amp * (0.72 + Math.sin(i * 0.9 + seed) * 0.06));
-            /* v4 montagne: due strati rocciosi in piu e canaloni
-               d'ombra secondo pendenza, stesse 3 mesh di sfondo. */
-            const gully = 0.8 + 0.2 * Math.sin(i * 2.35 + seed * 5.1) * Math.sin(i * 0.53 + seed); // v5 canaloni
-            const rows = [[-1, cLow, 0.78 * gully], [baseH * 0.3, cRock, 0.88 * gully],
-              [baseH * 0.52, cLow.clone().lerp(cMid, 0.68), 0.95],
-              [Math.max(baseH * 0.55 + 0.5, snowLine - amp * 0.3), cMid, 1.0 * gully],
-              [Math.max(baseH * 0.6 + 0.6, snowLine - amp * 0.13), cMid.clone().lerp(cSnow, 0.34), 1.03],
-              [snowLine, cSnow.clone().lerp(cMid, 0.42), 1.05], [h, cSnow, 1.1]];
-            for (const [ry, rc, rs] of rows) {
-              pts.push(x, Math.min(ry, h), z + Math.sin(i * 0.83 + seed + ry * 0.16) * 2.6 + (ry / Math.max(1,h)) * 3.2); // v6 profondita pieghe stesse mesh
-              const cc = rc.clone().multiplyScalar(shade * rs);
-              cols.push(Math.min(1, cc.r), Math.min(1, cc.g), Math.min(1, cc.b));
+        }
+        const rockTex = new THREE.CanvasTexture(rockCanvas);
+        rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping;
+        rockTex.encoding = THREE.sRGBEncoding;
+        const ridgeLayer = (radius, width, minH, maxH, seed, snowLine, cols) => {
+          const seg = 180, rows = 9, pos = [], col = [], uv = [], idx = [];
+          const cForest = new THREE.Color(cols[0]), cRock = new THREE.Color(cols[1]);
+          const cHigh = new THREE.Color(cols[2]), cSnow = new THREE.Color(0xf4eff4);
+          const tmp = new THREE.Color();
+          for (let i = 0; i <= seg; i++) {
+            const a = Math.PI - 1.28 + (i / seg) * 2.56; // arco nord +-73 gradi
+            const peak = minH + (maxH - minH)
+              * Math.pow(Math.max(0, Math.min(1.15, ridgeNoise(a, seed))), 1.55);
+            for (let j = 0; j < rows; j++) {
+              const t = j / (rows - 1) * 2 - 1, r = radius + t * width / 2;
+              const profile = Math.pow(Math.max(0, 1 - t * t), 1.15);
+              const detail = 1 + 0.05 * Math.sin(a * 37 + seed * 3 + t * 4)
+                + 0.035 * Math.sin(a * 71 - seed + t * 7);
+              const y = -3 + profile * (peak + 3) * detail;
+              pos.push(Math.sin(a) * r, y, 12 + Math.cos(a) * r);
+              const hn = Math.max(0, Math.min(1, y / maxH));
+              const snowAt = snowLine + 0.07 * Math.sin(a * 17 + seed * 2)
+                + 0.04 * Math.sin(a * 43 - seed);
+              if (hn > snowAt) tmp.copy(cSnow).lerp(cHigh, Math.min(1, (snowAt + 0.16 - hn) * 3));
+              else if (hn > 0.42) tmp.copy(cRock).lerp(cHigh, (hn - 0.42) * 1.6);
+              else tmp.copy(cForest).lerp(cRock, hn * 1.7);
+              const shade = hn > snowAt ? 1.02 : 0.82 + 0.2 * Math.sin(a * 53 + j * 2.1 + seed);
+              col.push(tmp.r * shade, tmp.g * shade, tmp.b * shade);
+              uv.push(i / seg * 40, j / (rows - 1) * 2.4);
             }
-            if (i < N) {
-              const a = i * 7;
-              for (let r2 = 0; r2 < 6; r2++) idx.push(a + r2, a + r2 + 1, a + r2 + 7, a + r2 + 1, a + r2 + 8, a + r2 + 7);
-            }
+          }
+          for (let i = 0; i < seg; i++) for (let j = 0; j < rows - 1; j++) {
+            const A = i * rows + j, B = (i + 1) * rows + j;
+            idx.push(A, B, A + 1, B, B + 1, A + 1);
           }
           const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-          geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
           geo.setIndex(idx); geo.computeVertexNormals();
-          const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+          const material = new THREE.MeshBasicMaterial({ map: rockTex,
+            vertexColors: true, fog: false, side: THREE.DoubleSide });
+          dayNight.ridgeMaterials.push(material);
+          const mesh = new THREE.Mesh(geo, material);
           mesh.userData.noMerge = true; scene.add(mesh); return mesh;
         };
-        ridge(-78, 15, 22, 1.3, 0x3d3380, 0x6a54a8, 0xe2d4ff); // v5 strati saturi
-        ridge(-64, 10, 17, 4.1, 0x2a2160, 0x57448f, 0xffcfe8);
-        ridge(-50, 5.5, 13, 7.7, 0x1c1540, 0x46367a, 0xffb9d9);
+        ridgeLayer(104, 28, 18, 38, 3, 0.52, [0x3d4c63, 0x4a4258, 0x655a72]);
+        ridgeLayer(94, 24, 15, 30, 7, 0.6, [0x2a3f34, 0x463a34, 0x5f4c3c]);
+        ridgeLayer(84, 20, 11, 23, 18, 0.74, [0x1e3325, 0x3e3129, 0x554334]);
       }
       /* v5.35 aurora concept: texture procedurale con gradiente verticale
          e striature, blending additivo. Stessi tre nastri/draw call. */
@@ -9563,11 +9627,47 @@ function openWorld3D(mode, focus) {
       }
       // v5.22: nuvole morbide in quota (sprite con alone radiale tinto) e
       // scintillii sulla neve: profondità con due draw call.
-      for (let i = 0; i < 7; i++) {
-        const cloud = glowSprite(-46 + i * 15, 21 + (i % 3) * 3.2, -52 - (i % 2) * 9, 17 + (i % 3) * 5, 0.1);
-        cloud.material.color.set(0xffb3c9); // v5.35 nuvole rosa concept
-        cloud.scale.y = cloud.scale.x * 0.32;
-        animated.push({ obj: cloud, kind: 'cloud', phase: i * 1.7, baseX: cloud.position.x });
+      /* v6.18 nuvole prova2: texture a batuffoli, strati caldi del
+         tramonto ad arco nord/est/ovest, opacita' dal ciclo reale. */
+      {
+        const cloudCanvas = document.createElement('canvas');
+        cloudCanvas.width = 512; cloudCanvas.height = 256;
+        const cx2 = cloudCanvas.getContext('2d');
+        let cs = 1234567;
+        const crnd = () => { cs = (cs * 16807) % 2147483647; return cs / 2147483647; };
+        for (let i = 0; i < 90; i++) {
+          const px = 40 + crnd() * 432, py = 78 + crnd() * 100, pr = 18 + crnd() * 52;
+          const cg = cx2.createRadialGradient(px, py, 1, px, py, pr);
+          const warmC = crnd() > 0.45;
+          cg.addColorStop(0, warmC ? 'rgba(255,224,196,.34)' : 'rgba(226,232,248,.30)');
+          cg.addColorStop(0.6, warmC ? 'rgba(255,190,150,.10)' : 'rgba(190,200,230,.09)');
+          cg.addColorStop(1, 'rgba(255,255,255,0)');
+          cx2.fillStyle = cg;
+          cx2.beginPath(); cx2.ellipse(px, py, pr * 1.7, pr * 0.62, 0, 0, Math.PI * 2); cx2.fill();
+        }
+        const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+        cloudTex.encoding = THREE.sRGBEncoding;
+        const cloudAt = (x, y, z, w, op, tint, phase) => {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex,
+            transparent: true, opacity: op, depthWrite: false, color: tint, fog: false }));
+          sp.position.set(x, y, z); sp.scale.set(w, w * 0.3, 1);
+          sp.userData.noMerge = true; sp.userData.baseOpacity = op;
+          scene.add(sp);
+          animated.push({ obj: sp, kind: 'cloud', phase, baseX: x });
+        };
+        cloudAt(-34, 30, -88, 62, 0.33, 0xffc4a8, 0.4);
+        cloudAt(26, 34, -92, 70, 0.30, 0xe8c8dc, 1.6);
+        cloudAt(-4, 40, -98, 80, 0.24, 0xdccfec, 2.8);
+        cloudAt(-66, 26, -76, 52, 0.28, 0xffb98f, 4.1);
+        cloudAt(64, 28, -78, 54, 0.26, 0xf2c4b8, 5.3);
+        cloudAt(-44, 24, -72, 44, 0.28, 0xffb4a0, 6.2);
+        cloudAt(40, 26, -74, 48, 0.24, 0xe6bcd4, 7.4);
+        cloudAt(0, 32, -84, 56, 0.20, 0xd9c6ec, 8.6);
+        cloudAt(-92, 32, -30, 58, 0.20, 0xffd9bd, 9.8);
+        cloudAt(92, 34, -28, 58, 0.18, 0xf0d6de, 11.0);
+        cloudAt(-96, 36, 22, 62, 0.16, 0xe6d2e8, 12.2);
+        cloudAt(96, 38, 24, 62, 0.16, 0xffd9bd, 13.4);
+        cloudAt(-58, 44, -96, 74, 0.17, 0xd9c6ec, 14.6);
       }
       {
         const n = 260; const pos = new Float32Array(n * 3);
@@ -14316,8 +14416,8 @@ function openWorld3D(mode, focus) {
       }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
       else if (a.kind === 'beam') { a.obj.material.opacity = 0.055 + Math.sin(t * 1.1) * 0.025; a.obj.rotation.y = t * 0.25; } // v5 fascio Torre tenue
-      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.5 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) : 1); }
-      else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = 0.05 + 0.07 * (dayNight.palette ? dayNight.palette.lamp : 1); }
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.5 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) * 0.6 : 0.6) /* v6.18 aurora contenuta col cielo reale */; }
+      else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = (a.obj.userData.baseOpacity || 0.5) * (dayNight.cloudFactor ?? 0.7) * (0.88 + 0.12 * Math.sin(t * 0.05 + a.phase)); } // v6.18
       else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
       else if (a.kind === 'towerClock') {
