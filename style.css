@@ -1493,3 +1493,21 @@ body.agent-text #world3d{display:none!important}
 #agentStatusText{white-space:pre-line;font-weight:600}
 #agentStatusJson{background:#17122e;color:#d8f3dc;border-radius:12px;padding:.8rem;overflow:auto;font-size:.82rem;max-height:46dvh}
 #agentStatus code{background:#efe7ff;border-radius:6px;padding:.05rem .3rem}
+
+/* v6.07 mobile pulito: HUD compatto, Capodanno leggibile senza coprire
+   mezza piazza; pulsanti solo-3D con area tocco comoda. Piazza invariata. */
+@media (max-width:700px){
+  .world3d-hud{top:max(.45rem,env(safe-area-inset-top));left:.45rem;right:.45rem;padding:.45rem .6rem;border-radius:16px;gap:.35rem}
+  .world3d-hud strong{font-size:.9rem}
+  .world3d-hud .world3d-clock{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.24rem .45rem;font-size:.72rem!important}
+  .solo-actions{bottom:max(.55rem,env(safe-area-inset-bottom));gap:.35rem;width:98vw;justify-content:center}
+  .solo-actions button{min-height:44px;padding:.58rem .68rem;font-size:.86rem}
+  .solo-panel{bottom:4.15rem;max-height:76dvh}
+  #capodannoOverlay{top:max(4.35rem,calc(env(safe-area-inset-top) + 3.9rem));left:50%;right:auto;transform:translateX(-50%);width:min(72vw,300px);padding:.45rem .7rem;border-radius:18px;background:rgba(10,12,48,.52)}
+  #capodannoOverlay strong{font-size:clamp(28px,9vw,44px)}
+  #capodannoOverlay small{font-size:13px}
+}
+@media (max-width:380px){
+  .world3d-hud strong{max-width:6.4rem}
+  .solo-actions button{padding-inline:.52rem;font-size:.8rem}
+}

@@ -6337,6 +6337,11 @@ function openWorld3D(mode, focus) {
   const soilWetMat = matericMat(soilTex, 0.72, 0x9a7c66); // v5.57 terra bagnata più scura/lucida, stato vero
   const plasterMat = matericMat(plasterTex, 0.9); // v5.57 intonaco Cucina
   const stoneMat = matericMat(stoneTex, 0.88); // v5.57 pietra forno/piazzetta
+  /* v6.07: sulle superfici grandi la pietra deve restare a scala umana,
+     non diventare ciottoli giganti. Texture clonata più fitta solo per
+     cortili e piattaforme delle espansioni; piazza core invariata. */
+  const stoneFineTex = stoneTex.clone(); stoneFineTex.repeat.set(24, 18); stoneFineTex.needsUpdate = true;
+  const stoneFineMat = new THREE.MeshStandardMaterial({ map: stoneFineTex, bumpMap: detailTex, bumpScale: 0.012, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.32 }); stoneFineMat.userData.sharedMat = true; registerEnvMaterial(stoneFineMat);
   /* v5.58 piazza materica: foglie e tegole procedurali condivise.
      Vegetazione e tetti bancarelle smettono di essere superfici piatte;
      stessi volumi, nessun asset esterno, merge per pochi materiali. */
@@ -8413,7 +8418,7 @@ function openWorld3D(mode, focus) {
       if (zoneId !== weather.zone) return;
       weather.kind = kind; weather.source = source; weather.known = known;
       const kindLabel = kind === 'pioggia' ? '🌧️ pioggia' : kind === 'neve' ? '❄️ neve'
-        : known ? '☀️ asciutto' : 'asciutto (fonte non raggiunta)';
+        : known ? '☀️ asciutto' : 'asciutto';
       weather.label = `${cfg.badge} · ${kindLabel}`;
       weather.targetWet = kind === 'asciutto' ? 0 : 1;
       weather.targetRain = kind === 'pioggia' ? 1 : 0;
@@ -11358,7 +11363,7 @@ function openWorld3D(mode, focus) {
         stone.scale.z = 0.74; stone.rotation.y = (seg * 5 + i) * 0.65; stone.receiveShadow = true;
       }
     }
-    sBox(-1.5, 0.06, 46.9, 50, 0.09, 1.9, 0xb99a6e, stoneMat).receiveShadow = true;
+    sBox(-1.5, 0.06, 46.9, 50, 0.09, 1.9, 0xb99a6e, stoneFineMat).receiveShadow = true;
     for (let i = 0; i < 34; i++) sBox(-25.5 + i * 1.48, 0.115, 46.9, 0.09, 0.02, 1.8, 0x8a6a58);
     for (const [x, z] of [[-32.5, 40.2], [-28.8, 44.2]]) {
       sCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
@@ -11556,8 +11561,8 @@ function openWorld3D(mode, focus) {
 
     // Piccolo approdo est: banchina in pietra, casse, barili, bitte e
     // reti stese. Sosta e ormeggio, niente mercato o prezzi inventati.
-    sBox(5.2, 0.22, 52, 5.6, 0.44, 6.4, 0x8a7a68, stoneMat).receiveShadow = true;
-    sBox(5.2, 0.47, 52, 5.2, 0.08, 6.0, 0xb99a6e, stoneMat);
+    sBox(5.2, 0.22, 52, 5.6, 0.44, 6.4, 0x8a7a68, stoneFineMat).receiveShadow = true;
+    sBox(5.2, 0.47, 52, 5.2, 0.08, 6.0, 0xb99a6e, stoneFineMat);
     for (const [x, z] of [[3.4, 50.2], [4.3, 50.1], [3.85, 49.3], [6.9, 53.8]]) {
       sBox(x, 0.82, z, 0.78, 0.62, 0.78, 0x9a6a44, woodMat);
       sBox(x, 1.16, z, 0.86, 0.09, 0.86, 0x7a4a2f, woodMat);
@@ -11775,16 +11780,24 @@ function openWorld3D(mode, focus) {
        cartello finché non esiste un sistema vero). */
     const deckSeg = (x, z, len, alongX) => {
       const w = alongX ? len : 1.9, d = alongX ? 1.9 : len;
-      const deck = sBox(x, 0.24, z, w, 0.18, d, 0xa06a42, woodMat); deck.receiveShadow = true;
-      const joints = Math.floor(len / 1.2);
+      // v6.07 legno da mare chiaro e a doghe: niente texture arancione
+      // ripetuta su tutta la passerella; toni alternati fusi nel merge.
+      const deck = sBox(x, 0.24, z, w, 0.18, d, 0xa87c58); deck.receiveShadow = true;
+      for (let plank = 0; plank < 5; plank++) {
+        const off = -0.76 + plank * 0.38;
+        const tone = [0x8a5f3f, 0x7a5236, 0x96684a, 0x835a3d, 0x8a5f3f][plank];
+        if (alongX) sBox(x, 0.342, z + off, len, 0.025, 0.34, tone).receiveShadow = true;
+        else sBox(x + off, 0.342, z, 0.34, 0.025, len, tone).receiveShadow = true;
+      }
+      const joints = Math.floor(len / 2.4);
       for (let i = 0; i <= joints; i++) {
-        const t = -len / 2 + i * 1.2;
-        if (alongX) sBox(x + t, 0.345, z, 0.08, 0.03, 1.82, 0x7a4a2f, woodMat);
-        else sBox(x, 0.345, z + t, 1.82, 0.03, 0.08, 0x7a4a2f, woodMat);
+        const t = -len / 2 + i * 2.4;
+        if (alongX) sBox(x + t, 0.358, z, 0.055, 0.018, 1.82, 0x8a6844);
+        else sBox(x, 0.358, z + t, 1.82, 0.018, 0.055, 0x8a6844);
       }
       for (const side of [-0.92, 0.92]) {
-        if (alongX) sBox(x, 0.16, z + side, len, 0.14, 0.14, 0x5d3a2a, woodMat);
-        else sBox(x + side, 0.16, z, 0.14, 0.14, len, 0x5d3a2a, woodMat);
+        if (alongX) sBox(x, 0.16, z + side, len, 0.14, 0.14, 0x6e4f36);
+        else sBox(x + side, 0.16, z, 0.14, 0.14, len, 0x6e4f36);
       }
     };
     const railSeg = (x, z, len, alongX) => {
@@ -11830,8 +11843,8 @@ function openWorld3D(mode, focus) {
     // Ruota delle Stelle: piattaforma, gambe a A, anelli, raggi,
     // 12 cabine colorate che restano dritte mentre la ruota gira piano.
     const FX = 16.5, FZ = 52.6, FR = 6, FY = 7.6;
-    sBox(FX, 0.3, FZ, 9.5, 0.6, 4.6, 0x8a7a68, stoneMat).receiveShadow = true;
-    sBox(FX, 0.64, FZ, 9.1, 0.1, 4.2, 0xb99a6e, stoneMat);
+    sBox(FX, 0.3, FZ, 9.5, 0.6, 4.6, 0x8a7a68, stoneFineMat).receiveShadow = true;
+    sBox(FX, 0.64, FZ, 9.1, 0.1, 4.2, 0xb99a6e, stoneFineMat);
     for (const dz of [-1.35, 1.35]) for (const dx of [-3.4, 3.4]) {
       const leg = sCyl(FX + dx / 2, FY / 2 + 0.3, FZ + dz, 0.14, 0.18, Math.hypot(dx, FY - 0.4), 0x46345e, 9);
       leg.rotation.z = Math.atan2(dx, FY - 0.4); leg.castShadow = true;
@@ -12157,7 +12170,7 @@ function openWorld3D(mode, focus) {
       new THREE.MeshStandardMaterial({ color: 0x41684a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(66, 0.02, -9);
     ground.receiveShadow = true; scene.add(ground);
-    oBox(66, 0.05, -8.5, 20, 0.07, 13, 0xa8916e, stoneMat).receiveShadow = true;
+    oBox(66, 0.05, -8.5, 20, 0.07, 13, 0xa8916e, stoneFineMat).receiveShadow = true;
     // v5.99 strada lastricata chiara e continua Mestieri -> Officina
     oBox(53.6, 0.045, -7, 7.6, 0.07, 4.1, 0x8a6a4a).receiveShadow = true;
     oBox(53.6, 0.085, -7, 7.6, 0.05, 3.4, 0xe2d0a8).receiveShadow = true;
@@ -12176,7 +12189,7 @@ function openWorld3D(mode, focus) {
 
     // Capannone aperto a nord: pareti legno, tetto tegole, pilastri.
     const BX = 66, BZ = -14.5;
-    oBox(BX, 0.16, BZ, 13.4, 0.32, 6.4, 0x8a7a68, stoneMat);
+    oBox(BX, 0.16, BZ, 13.4, 0.32, 6.4, 0x8a7a68, stoneFineMat);
     oBox(BX, 1.95, BZ - 2.9, 13, 3.6, 0.34, 0x8a5a3a, woodMat);
     oBox(BX - 6.35, 1.95, BZ, 0.34, 3.6, 6.1, 0x7a4a2f, woodMat);
     oBox(BX + 6.35, 1.95, BZ, 0.34, 3.6, 6.1, 0x7a4a2f, woodMat);
@@ -12402,7 +12415,13 @@ function openWorld3D(mode, focus) {
     /* v5.97 Officina, dettagli logici: strisce pedonali dipinte dal
        cancello al capannone, cavalletto taglia-legna con tronco nel
        cortile sud, secchio sabbia/acqua vicino all'ingresso forgia. */
-    for (const dz of [-1.15, 1.15]) oBox(61.5, 0.1, -7 + dz, 13, 0.025, 0.16, 0xfff3df);
+    // v6.07 via logica cancello -> capannone: pietre chiare tratteggiate
+    // in diagonale, niente due righe bianche lunghe verso la ruota.
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8, px = 56.2 + t * 7.2, pz = -7 - t * 3.7;
+      const step = oBox(px, 0.1, pz, 0.72, 0.025, 0.42, i % 2 ? 0xe8dcc8 : 0xd8c8ae);
+      step.rotation.y = Math.atan2(3.7, 7.2);
+    }
     for (const side of [-1, 1]) {
       const legA = oBox(59.5 + side * 0.55, 0.5, -0.9, 0.12, 1.15, 0.12, 0x6e4f36, woodMat); legA.rotation.z = side * 0.5;
       const legB = oBox(59.5 + side * 0.55, 0.5, -0.9, 0.12, 1.15, 0.12, 0x6e4f36, woodMat); legB.rotation.x = side * 0.5;
@@ -12571,6 +12590,15 @@ function openWorld3D(mode, focus) {
     for (let i = 0; i < 10; i++) {
       const stripe = aBox(CX - 8.1 + i * 1.8, 5.55, CZ - 12.2, 1.78, 0.12, 4.9, i % 2 ? 0xfff3df : 0x2e7a6b);
       stripe.rotation.x = 0.24; stripe.castShadow = true;
+    }
+    // v6.07 bordo tettoia leggibile dal campo: fascia chiara, travi e
+    // piccole luci, così da sotto non è più una lastra marrone anonima.
+    aBox(CX, 5.42, CZ - 9.82, 18.2, 0.3, 0.18, 0xfff3df);
+    aBox(CX, 5.22, CZ - 9.82, 18.2, 0.1, 0.2, 0x2e7a6b);
+    for (const px of [CX - 7.6, CX - 2.6, CX + 2.6, CX + 7.6]) {
+      const beam = aBox(px, 5.32, CZ - 12.2, 0.18, 0.16, 4.9, 0x6e4f36, woodMat);
+      beam.rotation.x = 0.24;
+      sculptedOrb(px, 4.82, CZ - 9.68, 0.13, 0xffd9a0, 0xffb84d);
     }
     sign(CX, 4.55, CZ - 9.9, 6.4, 1.0, '🏟️ Arena delle Stelle', 'tribune · campo · pista', 0);
     // Tabellone est sopra la tribuna.
