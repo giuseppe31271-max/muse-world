@@ -2116,6 +2116,12 @@ const MUSE_WORLD_MAP = {
   riverDistrict: { minX: -44, maxX: -23, minZ: 26, maxZ: 40, centerX: -33.5, centerZ: 33 },
   mountainCorridor: { ax: -36.5, az: 37.5, bx: -46, bz: 46, halfWidth: 2.7 },
   mountainDistrict: { minX: -60, maxX: -38, minZ: 40, maxZ: 58, centerX: -49, centerZ: 49 },
+  seaCorridor: { ax: -36.5, az: 38.5, bx: -24, bz: 47, halfWidth: 2.7 },
+  seaDistrict: { minX: -28, maxX: 8, minZ: 42, maxZ: 64, centerX: -10, centerZ: 53 },
+  officinaCorridor: { ax: 49, az: -7, bx: 57, bz: -7, halfWidth: 2.7 },
+  officinaDistrict: { minX: 54, maxX: 78, minZ: -20, maxZ: 2, centerX: 66, centerZ: -9 },
+  arenaCorridor: { ax: 49, az: 20, bx: 58, bz: 20, halfWidth: 2.7 },
+  arenaDistrict: { minX: 54, maxX: 80, minZ: 6, maxZ: 34, centerX: 67, centerZ: 20 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2130,7 +2136,7 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict; const sea = MUSE_WORLD_MAP.seaDistrict; const off = MUSE_WORLD_MAP.officinaDistrict; const arena = MUSE_WORLD_MAP.arenaDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
@@ -2138,12 +2144,18 @@ function isMuseWorldWalkable(x, z, mode) {
   if (x >= l.minX + 0.55 && x <= l.maxX - 0.55 && z >= l.minZ + 0.55 && z <= l.maxZ - 0.55) return true;
   if (x >= r.minX + 0.55 && x <= r.maxX - 0.55 && z >= r.minZ + 0.55 && z <= r.maxZ - 0.55) return true;
   if (x >= m.minX + 0.55 && x <= m.maxX - 0.55 && z >= m.minZ + 0.55 && z <= m.maxZ - 0.55) return true;
+  if (x >= sea.minX + 0.55 && x <= sea.maxX - 0.55 && z >= sea.minZ + 0.55 && z <= sea.maxZ - 0.55) return true;
+  if (x >= off.minX + 0.55 && x <= off.maxX - 0.55 && z >= off.minZ + 0.55 && z <= off.maxZ - 0.55) return true;
+  if (x >= arena.minX + 0.55 && x <= arena.maxX - 0.55 && z >= arena.minZ + 0.55 && z <= arena.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.lakeCorridor) <= MUSE_WORLD_MAP.lakeCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.riverCorridor) <= MUSE_WORLD_MAP.riverCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.mountainCorridor) <= MUSE_WORLD_MAP.mountainCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.mountainCorridor) <= MUSE_WORLD_MAP.mountainCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.seaCorridor) <= MUSE_WORLD_MAP.seaCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.officinaCorridor) <= MUSE_WORLD_MAP.officinaCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.arenaCorridor) <= MUSE_WORLD_MAP.arenaCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -3312,7 +3324,7 @@ function applySeason() {
       tree.dataset.lit = '1';
       const box = tree.querySelector('.xmas-lights');
       const colors = ['#ffd93b', '#ff7a6b', '#7ee2a8', '#9fd8ff', '#ffb3d9'];
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 15; i++) {
         const dot = document.createElement('i');
         const t = i / 26;
         dot.style.left = (50 + (Math.random() - 0.5) * (18 + t * 62)) + '%';
@@ -5920,7 +5932,7 @@ function openWorld3D(mode, focus) {
     };
   }
 
-  const blockers = []; const zones = []; const animated = [];
+  const blockers = []; const zones = []; const animated = []; const lodDetailGroups = []; // v5.93 gruppi LOD da fondere internamente
   let gardenDistrictGroup = null; let gardenDynamicGroup = null;
   let gardenPlotCenters = []; let gardenDistrictSignature = '';
   let updateGardenDistrict3D = null;
@@ -9402,7 +9414,7 @@ function openWorld3D(mode, focus) {
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
-      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [18, 52, 17, 8], [-16, 56, 15, 7] /* v5.89 collina sfondo spostata sud, fuori da fiume/approdo */]) {
+      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [34, 73, 13, 6], [-40, 85, 14, 6] /* v5.92 colline sud = isole oltre la baia, fuori da spiaggia/mare */]) {
         const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
         hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
@@ -9536,18 +9548,18 @@ function openWorld3D(mode, focus) {
         fencePost(x, 12);
       }
       for (let z = -12; z <= 12.01; z += 1.5) {
-        fencePost(11, z);
+        if (Math.abs(z) > 2.2) fencePost(11, z); // v5.95 cancello est Arena
         if (z < -2.2 || z > 2.2) fencePost(-11, z);
       }
       dBox(-6.65, 0.86, -12, 8.9, 0.1, 0.1, 0xa67c52);
       dBox(6.65, 0.86, -12, 8.9, 0.1, 0.1, 0xa67c52);
       dBox(0, 0.86, 12, 22.2, 0.1, 0.1, 0xa67c52);
-      dBox(11, 0.86, 0, 0.1, 0.1, 24.2, 0xa67c52);
+      dBox(11, 0.86, -7.1, 0.1, 0.1, 9.8, 0xa67c52); dBox(11, 0.86, 7.1, 0.1, 0.1, 9.8, 0xa67c52); // v5.95 varco est
       dBox(-11, 0.86, -7.1, 0.1, 0.1, 9.8, 0xa67c52);
       dBox(-11, 0.86, 7.1, 0.1, 0.1, 9.8, 0xa67c52);
       block(DX - 6.65, DZ - 12, 4.55, 0.32); block(DX + 6.65, DZ - 12, 4.55, 0.32);
       block(DX, DZ + 12, 11.2, 0.32);
-      block(DX + 11, DZ, 0.32, 12.2);
+      block(DX + 11, DZ - 7.1, 0.32, 4.95); block(DX + 11, DZ + 7.1, 0.32, 4.95); // v5.95 varco est
       block(DX - 11, DZ - 7.1, 0.32, 4.95); block(DX - 11, DZ + 7.1, 0.32, 4.95);
       // Cancello aperto e insegna del quartiere.
       for (const side of [-1, 1]) {
@@ -9860,16 +9872,16 @@ function openWorld3D(mode, focus) {
           if (Math.abs(x) > 2.2) kPost(x, -11); // cancello nord verso Bosco
           if (Math.abs(x) > 2.2) kPost(x, 11);
         }
-        for (let z = -11; z <= 11.01; z += 1.375) { kPost(-11, z); kPost(11, z); }
+        for (let z = -11; z <= 11.01; z += 1.375) { kPost(-11, z); if (Math.abs(z) > 2.2) kPost(11, z); } // v5.94 cancello est Officina
         kBox(-6.65, 0.86, -11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(6.65, 0.86, -11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(-6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(6.65, 0.86, 11, 8.9, 0.1, 0.1, 0xa67c52);
         kBox(-11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
-        kBox(11, 0.86, 0, 0.1, 0.1, 22.2, 0xa67c52);
+        kBox(11, 0.86, -6.65, 0.1, 0.1, 8.9, 0xa67c52); kBox(11, 0.86, 6.65, 0.1, 0.1, 8.9, 0xa67c52); // v5.94 varco est
         block(KX - 6.65, KZ - 11, 4.55, 0.32); block(KX + 6.65, KZ - 11, 4.55, 0.32);
         block(KX - 6.65, KZ + 11, 4.55, 0.32); block(KX + 6.65, KZ + 11, 4.55, 0.32);
-        block(KX - 11, KZ, 0.32, 11.2); block(KX + 11, KZ, 0.32, 11.2);
+        block(KX - 11, KZ, 0.32, 11.2); block(KX + 11, KZ - 6.65, 0.32, 4.55); block(KX + 11, KZ + 6.65, 0.32, 4.55); // v5.94 varco est
         for (const side of [-1, 1]) {
           kBox(side * 2.35, 1.65, 11, 0.55, 3.3, 0.55, 0x8a5a3a);
           kSphere(side * 2.35, 3.55, 11, 0.3, 0xffe9a8, { emissive: 0xffc46b });
@@ -10608,7 +10620,7 @@ function openWorld3D(mode, focus) {
   function buildRiverExpansion() {
     const detail = new THREE.Group();
     detail.userData.noMerge = true;
-    scene.add(detail);
+    scene.add(detail); lodDetailGroups.push(detail);
     const detailMesh = (geo, material, x, y, z, ry = 0) => {
       const m = new THREE.Mesh(geo, material);
       m.position.set(x, y, z); m.rotation.y = ry;
@@ -10768,7 +10780,7 @@ function openWorld3D(mode, focus) {
      originali/materiali condivisi; asset Patch/Kenney CC0 esistenti
      invariati. Budget stimato ~7k triangoli; dettagli LOD entro 38 m. */
   function buildMountainExpansion() {
-    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail);
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
     const detailMesh = (geo, material, x, y, z, ry = 0) => {
       const mesh = new THREE.Mesh(geo, material); mesh.position.set(x, y, z); mesh.rotation.y = ry;
       detail.add(mesh); return mesh;
@@ -11060,7 +11072,7 @@ function openWorld3D(mode, focus) {
     const rockMat = mat(0x46598a, { roughness: 0.96, flatShading: true });
     const rockDarkMat = mat(0x35466e, { roughness: 0.97, flatShading: true });
     const snowMat = mat(0xe6def2, { roughness: 0.92, flatShading: true });
-    for (const [x, z, r, h] of [[-65,42,10,15],[-66,54,12,18],[-61,64,13,16],[-48,67,15,17],[-35,64,11,13],[-68,31,9,12]]) {
+    for (const [x, z, r, h] of [[-65,42,10,15],[-66,54,12,18],[-61,64,13,16],[-48,67,15,17],[-43,69,11,13],[-68,31,9,12]]) {
       const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rockMat);
       peak.position.set(x, h / 2 - 0.4, z); peak.rotation.y = x * 0.13; peak.castShadow = true; scene.add(peak);
       const shoulder = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.68, 7), rockDarkMat);
@@ -11105,7 +11117,1077 @@ function openWorld3D(mode, focus) {
     }
   }
 
-  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); }
+  /* v5.92 espansione mare/spiaggia/porto (Giuseppe: piazza intoccata,
+     espansioni fuori una alla volta con uso vero): il fiume v5.89 scorre
+     verso sud, quindi dall'Approdo del Fiume un sentiero raggiunge la
+     Spiaggia delle Stelle con lungomare, pontile percorribile, piccolo
+     approdo con barche ormeggiate, faro e chiosco di sosta. Uso vero:
+     passeggiata, sosta, incontro e panorama; nessun sistema di pesca o
+     commercio finto (il porto commerciale resta da roadmap, solo con
+     popolazione e scambi veri). Geometrie procedurali originali e
+     materiali condivisi della piazza; nessun asset esterno, nessuna
+     luce nuova. Budget ~14k triangoli; dettagli LOD entro 32 m (spenti da spawn piazza). */
+  function buildSeaExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const mesh = new THREE.Mesh(geo, material); mesh.position.set(x, y, z); mesh.rotation.y = ry;
+      detail.add(mesh); return mesh;
+    };
+    const sBox = (x, y, z, w, h, d, color, material) => {
+      const m = box(x, y, z, w, h, d, color); if (material) m.material = material; return m;
+    };
+    const sCyl = (x, y, z, rT, rB, h, color, seg, material) => {
+      const m = cyl(x, y, z, rT, rB, h, color, seg || 10); if (material) m.material = material; return m;
+    };
+
+    // Terreno: prato di dune a nord, sabbia ampia fino alla battigia.
+    const duneGround = new THREE.Mesh(new THREE.PlaneGeometry(38, 6.5),
+      new THREE.MeshStandardMaterial({ color: 0x3d6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
+    duneGround.rotation.x = -Math.PI / 2; duneGround.position.set(-10, 0.02, 44.6);
+    duneGround.receiveShadow = true; scene.add(duneGround);
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(38, 12.5),
+      new THREE.MeshStandardMaterial({ color: 0xe3c493, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.95 }));
+    sand.rotation.x = -Math.PI / 2; sand.position.set(-10, 0.035, 50.6);
+    sand.receiveShadow = true; scene.add(sand);
+    // Dune morbide sul retro spiaggia, fuori dal lungomare.
+    for (const [x, z, s] of [[-26, 43.6, 2.6], [-19, 43.2, 3.1], [-11, 43.7, 2.7], [-2, 43.3, 3.2], [5.5, 43.8, 2.5]]) {
+      const dune = sphereLow(x, 0.12, z, s, 0xdcc08e); dune.scale.set(1.25, 0.24, 0.62);
+      const grass = sphereLow(x + 0.7, 0.42, z - 0.3, s * 0.42, 0x2e7a4a);
+      grass.material = leafDarkMat; grass.scale.set(1.3, 0.4, 0.7);
+    }
+    // Sentiero dall'approdo e lungomare in pietra/legno.
+    const trailPts = [[-36.5, 38.5], [-33.5, 41], [-30.5, 43.4], [-27.5, 45.6], [-25, 46.9]];
+    for (let seg = 0; seg < trailPts.length - 1; seg++) {
+      const [ax, az] = trailPts[seg]; const [bx, bz] = trailPts[seg + 1];
+      for (let i = 0; i < 5; i++) {
+        const t = i / 5;
+        const stone = cyl(ax + (bx - ax) * t + Math.sin((seg * 5 + i) * 1.9) * 0.24, 0.055,
+          az + (bz - az) * t, 0.86 - ((seg + i) % 3) * 0.07, 0.96 - ((seg + i) % 3) * 0.07, 0.1,
+          (seg + i) % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
+        stone.scale.z = 0.74; stone.rotation.y = (seg * 5 + i) * 0.65; stone.receiveShadow = true;
+      }
+    }
+    sBox(-10, 0.06, 46.9, 33, 0.09, 1.9, 0xb99a6e, stoneMat).receiveShadow = true;
+    for (let i = 0; i < 22; i++) sBox(-25.5 + i * 1.48, 0.115, 46.9, 0.09, 0.02, 1.8, 0x8a6a58);
+    for (const [x, z] of [[-32.5, 40.2], [-28.8, 44.2]]) {
+      sCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
+      sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
+    }
+    sign(-24.6, 1.9, 48.1, 4.1, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
+    sCyl(-24.6, 0.85, 48.1, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(-24.6, 48.1, 0.35, 0.35);
+    zone(-22, 48.5, 5, '🏖️ Spiaggia delle Stelle: lungomare e sabbia a sud del fiume, per passeggiare e incontrarsi.');
+
+    // Mare: acqua fisica con texture procedurale animata come il fiume,
+    // basso fondale turchese e schiuma sulla battigia.
+    const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+    const sg = sc.getContext('2d');
+    const sgrad = sg.createLinearGradient(0, 0, 0, 256);
+    sgrad.addColorStop(0, '#1a7db4'); sgrad.addColorStop(0.55, '#0d5d96'); sgrad.addColorStop(1, '#0a4478');
+    sg.fillStyle = sgrad; sg.fillRect(0, 0, 256, 256);
+    let sseed = 90210; const srnd = () => { sseed = (sseed * 1664525 + 1013904223) >>> 0; return sseed / 4294967296; };
+    for (let i = 0; i < 150; i++) {
+      sg.strokeStyle = `rgba(210,242,255,${0.1 + srnd() * 0.32})`;
+      sg.lineWidth = 1 + srnd() * 2;
+      const x = srnd() * 256, y = srnd() * 256, len = 14 + srnd() * 34;
+      sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + len / 2, y - 3 - srnd() * 4, x + len, y); sg.stroke();
+    }
+    const seaTex = new THREE.CanvasTexture(sc);
+    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(7, 3);
+    seaTex.encoding = THREE.SRGBEncoding;
+    seaTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const seaMat = new THREE.MeshPhysicalMaterial({ map: seaTex, color: 0xffffff,
+      roughness: 0.14, metalness: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.12,
+      emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.85,
+      transparent: true, opacity: 0.97 });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(58, 25, 24, 8), seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(-10, 0.09, 67.4);
+    sea.receiveShadow = true; sea.userData.noMerge = true; scene.add(sea);
+    animated.push({ obj: sea, kind: 'riverFlow', phase: 0, material: seaMat });
+    const shallow = new THREE.Mesh(new THREE.PlaneGeometry(38, 3.4),
+      new THREE.MeshBasicMaterial({ color: 0x5fc4d8, transparent: true, opacity: 0.4, depthWrite: false }));
+    shallow.rotation.x = -Math.PI / 2; shallow.position.set(-10, 0.07, 55.9); shallow.renderOrder = 1; scene.add(shallow);
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(37, 0.55),
+      new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.5, depthWrite: false }));
+    foam.rotation.x = -Math.PI / 2; foam.position.set(-10, 0.105, 54.85); foam.renderOrder = 2; scene.add(foam);
+    // Acqua non attraversabile, varco solo sul pontile (x -15.2..-12.8).
+    block(-21.6, 60, 6.4, 5); block(-2.4, 60, 10.4, 5);
+
+    // Pontile percorribile: tavole, pali in acqua, ringhiere bloccanti.
+    for (let i = 0; i < 16; i++) {
+      const pz = 51.2 + i * 0.58;
+      const plank = sBox(-14, 0.42, pz, 2.3, 0.13, 0.55, i % 2 ? 0x8a5a3a : 0xa06a42, woodMat);
+      plank.receiveShadow = true;
+    }
+    for (const px of [-15.05, -12.95]) {
+      sBox(px, 0.3, 55.6, 0.2, 0.18, 9.4, 0x5d3a2a, woodMat);
+      sculptedTrim(px, 1.28, 55.6, 9.2, Math.PI / 2, 0x5d3a2a, 0.065);
+      sculptedTrim(px, 0.96, 55.6, 9.2, Math.PI / 2, 0xfff3df, 0.04);
+      for (let i = 0; i < 8; i++) sCyl(px, 0.72, 51.6 + i * 1.18, 0.065, 0.085, 1.5, 0x5d3a2a, 8, woodMat);
+      block(px, 55.6, 0.16, 4.7);
+    }
+    for (const pz of [52.2, 55.4, 58.6]) for (const px of [-15.05, -12.95])
+      sCyl(px, 0.05, pz, 0.11, 0.14, 0.95, 0x4a3423, 8, woodMat);
+    sBox(-14, 0.62, 59.85, 2.3, 0.5, 0.16, 0x7a4a2f, woodMat); block(-14, 60.1, 1.25, 0.3);
+    for (const pz of [53.2, 57.8]) {
+      sculptedOrb(-15.05, 1.52, pz, 0.14, 0xffd9a0, 0xffb84d);
+      sculptedOrb(-12.95, 1.52, pz, 0.14, 0xffd9a0, 0xffb84d);
+    }
+    sign(-11.9, 1.85, 51.3, 3.5, 0.95, '⚓ Pontile delle Stelle', 'passeggiata sul mare', Math.PI);
+    sCyl(-11.9, 0.82, 51.3, 0.09, 0.12, 1.65, 0x5d3a2a, 9, woodMat); block(-11.9, 51.3, 0.35, 0.35);
+    zone(-14, 56.5, 4.6, '⚓ Pontile delle Stelle: si cammina sopra l’acqua fino in fondo, tra le barche ormeggiate.');
+
+    // Barche ormeggiate che dondolano piano: scenografia vera, nessun
+    // cittadino simulato a bordo, nessuna rotta o commercio finto.
+    const boat = (x, z, ry, hullColor, sailColor, phase) => {
+      const g = new THREE.Group(); g.position.set(x, 0.16, z); g.rotation.y = ry; scene.add(g);
+      const add = (mesh, px, py, pz) => { mesh.position.set(px, py, pz); g.add(mesh); return mesh; };
+      const hull = add(new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9), mat(hullColor)), 0, 0.12, 0);
+      hull.scale.set(1.75, 0.52, 0.62); hull.castShadow = true;
+      const rim = add(new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 7, 22), mat(0xfff3df)), 0, 0.36, 0);
+      rim.rotation.x = Math.PI / 2; rim.scale.set(1.52, 0.5, 1);
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.12, 0.92), woodMat), -0.1, 0.4, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.8), woodMat), -1.05, 0.68, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.1, 8), woodMat), 0.25, 1.95, 0);
+      const sailGeo = new THREE.BufferGeometry();
+      sailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        0, 0, 0, 0, 2.55, 0, -1.55, 0.28, 0]), 3));
+      sailGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 0]), 2));
+      sailGeo.computeVertexNormals();
+      add(new THREE.Mesh(sailGeo, mat(sailColor, { side: THREE.DoubleSide })), 0.32, 0.62, 0);
+      const flag = add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.3, 0.04), mat(0xc96f4a)), 0.02, 3.42, 0);
+      flag.rotation.z = -0.12;
+      const lamp = add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6),
+        bulbMaterial(0xffd9a0, phase, 0xffb84d)), 1.62, 0.78, 0);
+      lamp.scale.y = 0.85;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 9), woodMat), -0.45, 0.68, 0.22);
+      animated.push({ obj: g, kind: 'boatBob', phase, baseY: 0.16 });
+      return g;
+    };
+    boat(-19.6, 57.6, 0.35, 0x2e7a6b, 0xfff3df, 0);
+    boat(5.6, 57.9, -0.3, 0xc96f4a, 0xf2d8a7, 2);
+    boat(-8.6, 59.2, 0.12, 0x46648f, 0xfff3df, 4);
+
+    // Piccolo approdo est: banchina in pietra, casse, barili, bitte e
+    // reti stese. Sosta e ormeggio, niente mercato o prezzi inventati.
+    sBox(5.2, 0.22, 52, 5.6, 0.44, 6.4, 0x8a7a68, stoneMat).receiveShadow = true;
+    sBox(5.2, 0.47, 52, 5.2, 0.08, 6.0, 0xb99a6e, stoneMat);
+    for (const [x, z] of [[3.4, 50.2], [4.3, 50.1], [3.85, 49.3], [6.9, 53.8]]) {
+      sBox(x, 0.82, z, 0.78, 0.62, 0.78, 0x9a6a44, woodMat);
+      sBox(x, 1.16, z, 0.86, 0.09, 0.86, 0x7a4a2f, woodMat);
+    }
+    block(3.85, 49.8, 0.85, 0.85); block(6.9, 53.8, 0.55, 0.55);
+    for (const [x, z] of [[6.8, 50.3], [7.35, 51.1], [2.9, 53.6]]) {
+      sCyl(x, 0.9, z, 0.32, 0.38, 0.85, 0x7a4a2f, 11, woodMat);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.035, 6, 16), mat(0x46345e));
+      band.rotation.x = Math.PI / 2; band.position.set(x, 1.05, z); scene.add(band);
+      block(x, z, 0.45, 0.45);
+    }
+    for (const bx of [3.2, 5.2, 7.2]) {
+      sCyl(bx, 0.72, 54.9, 0.13, 0.17, 0.55, 0x46598a, 9);
+      sculptedOrb(bx, 1.05, 54.9, 0.15, 0xc9a35c); block(bx, 54.9, 0.3, 0.3);
+    }
+    for (const px of [2.8, 6.4]) sCyl(px, 1.35, 48.9, 0.06, 0.08, 2.3, 0x5d3a2a, 8, woodMat);
+    const net = sBox(4.6, 1.75, 48.9, 3.5, 1.15, 0.05, 0x7ec8e3);
+    net.material = mat(0x7ec8e3, { transparent: true, opacity: 0.38, side: THREE.DoubleSide });
+    for (let i = 0; i < 7; i++) sculptedOrb(3.0 + i * 0.53, 2.36, 48.9, 0.07, 0xffb3d9);
+    block(4.6, 48.9, 1.85, 0.3);
+    sign(5.2, 2.0, 47.9, 3.6, 0.95, '⛵ Approdo delle Stelle', 'barche · sosta · mare', Math.PI);
+    sCyl(5.2, 0.9, 47.9, 0.09, 0.12, 1.8, 0x5d3a2a, 9, woodMat); block(5.2, 47.9, 0.35, 0.35);
+    zone(5.2, 52, 4.8, '⛵ Approdo delle Stelle: banchina e barche ormeggiate, punto di sosta sul mare.');
+
+    // Faro ovest: bande crema/corallo, galleria, lampada emissiva.
+    const LX = -25.2, LZ = 52.6;
+    sCyl(LX, 0.35, LZ, 1.35, 1.55, 0.7, 0x8a7a68, 14, stoneMat);
+    sCyl(LX, 1.7, LZ, 0.92, 1.12, 2.1, 0xfff3df, 14);
+    sCyl(LX, 3.05, LZ, 0.78, 0.92, 0.85, 0xc96f4a, 14);
+    sCyl(LX, 4.15, LZ, 0.66, 0.78, 1.45, 0xfff3df, 14);
+    sCyl(LX, 4.98, LZ, 0.95, 0.95, 0.18, 0x46345e, 14);
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2;
+      sCyl(LX + Math.cos(a) * 0.88, 5.35, LZ + Math.sin(a) * 0.88, 0.03, 0.03, 0.6, 0x46345e, 6);
+    }
+    const lampRoom = sCyl(LX, 5.45, LZ, 0.52, 0.52, 0.75, 0xffd9a0, 12);
+    lampRoom.material = bulbMaterial(0xffd9a0, 1, 0xffb84d);
+    const faroRoof = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.8, 12), mat(0x2e7a6b));
+    faroRoof.position.set(LX, 6.2, LZ); faroRoof.castShadow = true; scene.add(faroRoof);
+    sculptedOrb(LX, 6.72, LZ, 0.13, 0xc9a35c);
+    sBox(LX, 1.05, LZ - 1.06, 0.72, 1.5, 0.12, 0x5d3a2a, woodMat);
+    sBox(LX, 2.9, LZ - 0.86, 0.45, 0.6, 0.1, 0xbfe3ff).material = bulbMaterial(0xd8f2ff, 0, 0x9fd8ff);
+    block(LX, LZ, 1.35, 1.35);
+    zone(LX, LZ, 4.2, '🗼 Faro delle Stelle: segna l’ingresso alla spiaggia e guarda il mare aperto.');
+
+    // Chiosco di sosta sul lungomare: banco, tenda a righe, cassette,
+    // tavolini. Incontro e riposo, nessuna vendita simulata.
+    const KX = -4, KZ = 44.3;
+    sBox(KX, 0.55, KZ, 4.6, 1.1, 2.2, 0x8a5a3a, woodMat);
+    sBox(KX, 1.16, KZ, 4.9, 0.12, 2.5, 0xb08954, woodMat);
+    for (let i = 0; i < 4; i++) sBox(KX - 1.65 + i * 1.1, 0.62, KZ + 1.13, 0.9, 0.85, 0.06, i % 2 ? 0x7a5638 : 0x86603c, woodMat);
+    for (const dx of [-2.2, 2.2]) for (const dz of [-1.05, 1.05])
+      sCyl(KX + dx, 1.65, KZ + dz, 0.07, 0.09, 3.3, 0x5d3a2a, 8, woodMat);
+    for (let i = 0; i < 6; i++) {
+      const stripe = sBox(KX - 2.15 + i * 0.86, 3.42, KZ, 0.84, 0.1, 3.1, i % 2 ? 0xfff3df : 0x2e7a6b);
+      stripe.rotation.x = 0.16; stripe.castShadow = true;
+    }
+    sign(KX, 2.72, KZ + 1.32, 3.8, 0.85, '🍹 Chiosco del Mare', 'sosta · incontro · ombra', 0);
+    stringLights(KX - 2.2, 3.05, KZ + 1.15, KX + 2.2, 3.05, KZ + 1.15, 0.3);
+    for (let i = 0; i < 3; i++) {
+      sBox(KX - 1.5 + i * 1.5, 1.38, KZ + 0.55, 1.15, 0.32, 0.8, 0x9a6a44, woodMat);
+      for (let j = 0; j < 5; j++)
+        sphereLow(KX - 1.85 + i * 1.5 + (j % 3) * 0.34, 1.62, KZ + 0.38 + Math.floor(j / 3) * 0.34,
+          0.15, [0xff9a3d, 0xc96f4a, 0xffe9a8][i]);
+    }
+    sCyl(KX + 1.85, 1.45, KZ - 0.5, 0.24, 0.2, 0.5, 0x7d8499, 11);
+    sculptedOrb(KX - 1.9, 1.5, KZ - 0.55, 0.16, 0xffd9a0, 0xffb84d);
+    block(KX, KZ, 2.5, 1.35);
+    for (const [x, z] of [[-7.6, 46.2], [-0.4, 46.2]]) {
+      sCyl(x, 0.78, z, 0.62, 0.62, 0.09, 0xfff3df, 14);
+      sCyl(x, 0.4, z, 0.07, 0.1, 0.75, 0x46345e, 8);
+      for (const dx of [-0.95, 0.95]) {
+        sBox(x + dx, 0.52, z, 0.55, 0.1, 0.55, 0xc96f4a);
+        sBox(x + dx * 1.18, 0.92, z, 0.1, 0.85, 0.55, 0x7a4a2f, woodMat);
+      }
+      block(x, z, 1.25, 0.62);
+    }
+    zone(KX, KZ + 1.5, 4.6, '🍹 Chiosco del Mare: ombra e tavolini sul lungomare per fermarsi insieme.');
+
+    // Spiaggia vissuta: ombrelloni, asciugamani, sdraio, castello, palme.
+    const umbrella = (x, z, colorA, colorB, ry) => {
+      const pole = sCyl(x, 1.15, z, 0.045, 0.06, 2.3, 0xfff3df, 8);
+      pole.rotation.z = 0.14;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        const seg = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.62, 4, 1, false, a, Math.PI / 4),
+          mat(i % 2 ? colorA : colorB));
+        seg.position.set(x - 0.32, 2.42, z); seg.castShadow = true; scene.add(seg);
+      }
+      sculptedOrb(x - 0.32, 2.82, z, 0.09, 0xc9a35c);
+      const towel = sBox(x + 0.55, 0.07, z + 0.75, 1.05, 0.05, 1.9, colorB);
+      towel.rotation.y = ry;
+      const towelStripe = sBox(x + 0.55, 0.1, z + 0.75, 0.72, 0.03, 1.9, 0xfff3df);
+      towelStripe.rotation.y = ry;
+      block(x, z, 0.32, 0.32);
+    };
+    umbrella(-20.5, 51.3, 0xc96f4a, 0xfff3df, 0.3);
+    umbrella(-8.2, 52.4, 0x2e7a6b, 0xffe9a8, -0.25);
+    umbrella(0.6, 51.0, 0x46648f, 0xffb3d9, 0.45);
+    for (const [x, z, ry, c] of [[-19.2, 53.1, 0.4, 0x2e7a6b], [-6.8, 53.6, -0.3, 0xc96f4a]]) {
+      const seat = sBox(x, 0.42, z, 0.72, 0.09, 1.15, c); seat.rotation.y = ry; seat.rotation.x = -0.18;
+      const back = sBox(x - Math.sin(ry) * 0.62, 0.82, z - Math.cos(ry) * 0.62, 0.72, 0.95, 0.09, c);
+      back.rotation.y = ry; back.rotation.x = 0.5;
+      block(x, z, 0.55, 0.75);
+    }
+    // Castello di sabbia con torri, bandierina e secchiello.
+    const CX = -11.2, CZ = 53.8;
+    sCyl(CX, 0.32, CZ, 0.85, 1.05, 0.62, 0xdcc08e, 12);
+    for (const [dx, dz, h] of [[-0.75, -0.5, 1.05], [0.75, -0.5, 0.85], [0, 0.62, 1.3]]) {
+      sCyl(CX + dx, h / 2, CZ + dz, 0.3, 0.42, h, 0xe3c493, 10);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.42, 10), mat(0xdcc08e));
+      cap.position.set(CX + dx, h + 0.2, CZ + dz); scene.add(cap);
+    }
+    sCyl(CX, 1.85, CZ + 0.62, 0.025, 0.025, 0.75, 0x5d3a2a, 6);
+    sBox(CX + 0.2, 2.08, CZ + 0.62, 0.42, 0.26, 0.04, 0xc96f4a);
+    sCyl(CX + 1.45, 0.24, CZ + 0.5, 0.24, 0.18, 0.42, 0x46648f, 10);
+    const ball = sphereLow(-16.8, 0.34, 54.2, 0.34, 0xc96f4a); ball.scale.y = 0.94;
+    sphereLow(-16.8, 0.52, 54.2, 0.2, 0xfff3df).scale.y = 0.6;
+    block(CX, CZ, 1.05, 1.0);
+    const palm = (x, z, lean) => {
+      const trunk = sCyl(x - Math.sin(lean) * 2.25, Math.cos(lean) * 2.25, z, 0.12, 0.19, 4.6, 0x8a6a44, 9, woodMat);
+      trunk.rotation.z = lean; trunk.castShadow = true;
+      const px = x - Math.sin(lean) * 4.5, py = Math.cos(lean) * 4.5;
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * Math.PI * 2;
+        const frond = sphereLow(px + Math.cos(a) * 1.05, py + 0.42 - Math.abs(Math.sin(a)) * 0.22,
+          z + Math.sin(a) * 1.05, 0.85, 0x2e7a4a);
+        frond.material = leafDarkMat;
+        frond.scale.set(1.5, 0.22, 0.5); frond.rotation.y = -a; frond.rotation.z = Math.cos(a) * 0.38;
+      }
+      sphereLow(px - 0.22, py - 0.05, z + 0.18, 0.17, 0x7a4a2f);
+      sphereLow(px + 0.2, py - 0.1, z - 0.14, 0.15, 0x8a5a3a);
+      block(x, z, 0.42, 0.42);
+    };
+    palm(-22.8, 48.6, 0.16); palm(-17.4, 45.9, -0.12); palm(-1.2, 48.7, 0.13); palm(7.0, 46.3, -0.15);
+    // Panchine e lampioni del lungomare.
+    for (const [x, ry] of [[-19.5, 0], [-10.5, 0], [1.8, 0]]) {
+      for (let i = 0; i < 3; i++) {
+        const slat = sBox(x, 0.58, 48.05 - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f, woodMat);
+        slat.rotation.y = ry;
+      }
+      sBox(x, 0.66, 48.05, 1.85, 0.08, 0.5, 0x2e7a6b);
+      for (const dx of [-0.88, 0.88]) sBox(x + dx, 0.42, 48.05, 0.14, 0.32, 0.52, 0x5d3a2a, woodMat);
+      block(x, 48.05, 0.95, 0.5);
+    }
+    for (const x of [-23.5, -15.5, -6.5, 2.5]) {
+      sCyl(x, 1.65, 45.75, 0.07, 0.1, 3.3, 0x46345e, 8);
+      sculptedOrb(x, 3.45, 45.75, 0.2, 0xffd9a0, 0xffb84d);
+      block(x, 45.75, 0.3, 0.3);
+    }
+    // Rocce ai bordi della baia.
+    for (const [x, z, s] of [[-27.2, 54.2, 1.15], [-26.1, 55.1, 0.8], [7.6, 54.6, 1.0], [6.7, 55.4, 0.7]]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0),
+        mat(0x7d8499, { roughness: 0.88, flatShading: true }));
+      rock.position.set(x, s * 0.42, z); rock.scale.y = 0.68; rock.rotation.y = x; scene.add(rock);
+      block(x, z, s * 0.85, s * 0.7);
+    }
+
+    // Dettagli LOD vicino: conchiglie, stelle marine, ciuffi di dune,
+    // sassolini e schiuma a festoni sulla battigia.
+    const shellMats = [mat(0xfff3df), mat(0xffb3d9), mat(0xf2d8a7)];
+    const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
+    const foamMat = new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.45, depthWrite: false });
+    for (let i = 0; i < 64; i++) {
+      const x = -26.5 + (i * 37 % 33) + Math.sin(i * 2.7) * 0.5;
+      const z = 48.6 + (i * 23 % 58) / 10;
+      if (Math.abs(x + 14) < 1.8 || (x > 2 && z > 48.4)) continue;
+      if (i % 3 === 0) {
+        const shell = detailMesh(new THREE.IcosahedronGeometry(0.13, 0), shellMats[i % 3], x, 0.09, z, i);
+        shell.scale.set(1.25, 0.45, 1);
+      } else if (i % 3 === 1) {
+        const star = detailMesh(new THREE.IcosahedronGeometry(0.16, 0), mat(0xff9a3d), x, 0.09, z, i);
+        star.scale.set(1.35, 0.35, 1.35);
+      } else {
+        if (x > -8.5 && x < 0.5) continue;
+        const tuft = detailMesh(new THREE.ConeGeometry(0.24, 0.55, 6), grassMat, x, 0.28, 43.7 + (i % 4) * 0.3, i);
+        tuft.scale.z = 0.72; tuft.rotation.z = Math.sin(i) * 0.18;
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const ring = detailMesh(new THREE.RingGeometry(0.55, 0.78, 14), foamMat,
+        -26 + i * 2.3, 0.11, 54.55 + Math.sin(i * 1.7) * 0.22);
+      ring.rotation.x = -Math.PI / 2; ring.scale.set(1.25, 0.55, 1); ring.renderOrder = 2;
+    }
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -10, centerZ: 51, radius: 32 });
+    if (typeof window !== 'undefined') {
+      window.__mwSeaExpansion = { district: MUSE_WORLD_MAP.seaDistrict,
+        pier: { x: -14, z: 56.5 }, detailVisible: () => detail.visible,
+        budget: { approxTris: 14000, waterDrawCalls: 3, detailDrawCallsMax: 110, lodRadius: 32, newLights: 0 } };
+    }
+  }
+
+
+  /* v5.93 grafica distretti coerente con la piazza base (Giuseppe:
+     piazza core intoccata, aumentare grafica di tutto Muse World):
+     dettagli curati e con uso leggibile in Orto, Mestieri, Bosco, Lago
+     e lungo le strade fuori dal core — fiori, girasoli, balle di fieno,
+     vasi di erbe, festoni, funghi, felci, ninfee, canne, lanterne.
+     Ogni distretto ha il suo gruppo LOD (visibile entro 30 m, spento
+     da spawn piazza) fuso internamente per materiale: ricchezza vicino,
+     poche draw call da lontano. Nessun blocker nuovo tranne spaventapasseri
+     e balle; nessun asset esterno, nessuna luce nuova, palette e
+     materiali condivisi della piazza. Budget ~6k triangoli totali. */
+  function buildDistrictGraphics() {
+    const flowerMats = [mat(0xffb3d9), mat(0xffe9a8), mat(0xc9b8ff), mat(0xc96f4a), mat(0xfff3df)];
+    const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
+    const leafMat = leafDarkMat;
+    const lodGroup = (cx, cz, radius) => {
+      const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail);
+      lodDetailGroups.push(detail);
+      animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: cx, centerZ: cz, radius });
+      const add = (geo, material, x, y, z, ry = 0) => {
+        const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.rotation.y = ry;
+        detail.add(m); return m;
+      };
+      return {
+        add,
+        box: (x, y, z, w, h, d, color, material, ry = 0) => add(new THREE.BoxGeometry(w, h, d), material || mat(color), x, y, z, ry),
+        cyl: (x, y, z, rT, rB, h, color, seg = 9, material) => add(new THREE.CylinderGeometry(rT, rB, h, seg), material || mat(color), x, y, z),
+        ball: (x, y, z, r, material) => add(new THREE.IcosahedronGeometry(r, 0), material, x, y, z),
+        tuft: (x, z, s = 1) => { const t = add(new THREE.ConeGeometry(0.26 * s, 0.58 * s, 6), grassMat, x, 0.28 * s, z, x * 1.7); t.scale.z = 0.72; return t; },
+        flower: (x, z, i, s = 1) => {
+          add(new THREE.CylinderGeometry(0.025, 0.035, 0.42 * s, 5), grassMat, x, 0.21 * s, z);
+          const head = add(new THREE.IcosahedronGeometry(0.13 * s, 0), flowerMats[i % flowerMats.length], x, 0.48 * s, z);
+          head.scale.y = 0.75; return head;
+        },
+        rock: (x, z, s, i) => {
+          const r = add(new THREE.DodecahedronGeometry(s, 0), mat(0x7d8499, { roughness: 0.88, flatShading: true }), x, s * 0.45, z, i);
+          r.scale.y = 0.68; return r;
+        }
+      };
+    };
+
+    // ORTO (39,20): bordure fiorite alle recinzioni, girasoli a nord,
+    // balle di fieno, annaffiatoi, spaventapasseri nell'angolo sud-ovest.
+    {
+      const g = lodGroup(39, 20, 30);
+      for (let i = 0; i < 26; i++) {
+        const x = 29.6 + i * 0.74;
+        if (Math.abs(x - 39) > 2.4) g.flower(x, 9.7 + Math.sin(i * 2.1) * 0.18, i);
+        g.flower(x, 30.3 + Math.cos(i * 1.9) * 0.18, i + 2);
+        if (i % 2 === 0) g.tuft(x + 0.35, 10.15, 0.9);
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = 30.5 + i * 2.1; if (Math.abs(x - 39) < 2.6) continue;
+        g.cyl(x, 0.85, 8.9, 0.035, 0.05, 1.7, 0x2e7a4a, 6);
+        const disc = g.cyl(x, 1.82, 8.9, 0.34, 0.34, 0.09, 0xffe9a8, 12);
+        disc.rotation.x = Math.PI / 2 - 0.25;
+        const core = g.ball(x, 1.82, 8.82, 0.17, mat(0x6e4f36)); core.scale.z = 0.5;
+        const leaf = g.ball(x + 0.24, 1.05, 8.9, 0.2, leafMat); leaf.scale.set(1.4, 0.35, 0.7);
+      }
+      for (const [x, z, ry] of [[30.8, 28.6, 0.4], [32.3, 29.2, 1.1], [47.2, 28.8, 0.8]]) {
+        const bale = g.cyl(x, 0.62, z, 0.62, 0.62, 0.95, 0xd9b96b, 13);
+        bale.rotation.z = Math.PI / 2; bale.rotation.y = ry;
+        block(x, z, 0.72, 0.72);
+      }
+      for (const [x, z, c] of [[33.8, 10.6, 0x2e7a6b], [34.5, 10.2, 0xc96f4a]]) {
+        g.cyl(x, 0.3, z, 0.26, 0.32, 0.55, c, 10);
+        const spout = g.cyl(x + 0.38, 0.42, z, 0.05, 0.08, 0.62, c, 7); spout.rotation.z = -0.9;
+        g.ball(x, 0.62, z, 0.13, mat(0x9fd8ff)).scale.y = 0.5;
+      }
+      // Spaventapasseri: palo, braccia, testa, cappello, camicia a righe.
+      const SX = 30.6, SZ = 11.4;
+      g.cyl(SX, 1.15, SZ, 0.06, 0.08, 2.3, 0x5d3a2a, 8, woodMat);
+      const arms = g.cyl(SX, 1.78, SZ, 0.045, 0.045, 1.7, 0x5d3a2a, 7, woodMat); arms.rotation.z = Math.PI / 2 - 0.08;
+      g.box(SX, 1.45, SZ, 0.72, 0.95, 0.3, 0xc96f4a);
+      g.box(SX, 1.45, SZ - 0.17, 0.72, 0.95, 0.04, 0xfff3df);
+      g.ball(SX, 2.28, SZ, 0.3, mat(0xf2d8a7));
+      g.cyl(SX, 2.52, SZ, 0.42, 0.46, 0.07, 0xd9b96b, 12);
+      const hat = g.add(new THREE.ConeGeometry(0.3, 0.42, 10), mat(0xd9b96b), SX, 2.74, SZ); hat.rotation.z = 0.12;
+      for (const dx of [-0.8, 0.8]) { const straw = g.ball(SX + dx, 1.72, SZ, 0.18, mat(0xd9b96b)); straw.scale.set(1.3, 0.6, 0.8); }
+      block(SX, SZ, 0.45, 0.45);
+      for (let i = 0; i < 18; i++) g.tuft(29.8 + (i * 41 % 18), 12 + (i * 29 % 16), 0.85);
+    }
+
+    // MESTIERI (39,-7): vasi di erbe sulla piazzetta, festone colorato,
+    // barili/casse e catasta davanti alla Falegnameria, fioriere.
+    {
+      const g = lodGroup(39, -7, 30);
+      for (let i = 0; i < 10; i++) {
+        const x = 30.6 + i * 1.85; if (Math.abs(x - 39) < 1.6) continue;
+        for (const z of [-9.35, -4.65]) {
+          g.cyl(x, 0.26, z, 0.3, 0.24, 0.5, 0xc96f4a, 10);
+          const herb = g.ball(x, 0.66, z, 0.34, leafMat); herb.scale.y = 0.72;
+          g.ball(x + 0.16, 0.82, z + 0.1, 0.1, flowerMats[i % flowerMats.length]);
+        }
+      }
+      for (const [x1, x2] of [[31.5, 39], [39, 46.5]]) {
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12; const x = x1 + (x2 - x1) * t;
+          const y = 3.6 - Math.sin(t * Math.PI) * 0.55;
+          const flag = g.add(new THREE.ConeGeometry(0.17, 0.42, 4), flowerMats[i % flowerMats.length], x, y - 0.2, -7);
+          flag.rotation.x = Math.PI; flag.scale.z = 0.3;
+          if (i % 3 === 0) g.ball(x, y + 0.05, -7, 0.07, bulbMaterial(0xffd9a0, i, 0xffb84d));
+        }
+      }
+      for (const [x, z] of [[43.6, -11.2], [44.4, -11.0], [49.0, -12.4]]) {
+        g.cyl(x, 0.45, z, 0.34, 0.4, 0.9, 0x7a4a2f, 11, woodMat);
+        const band = g.add(new THREE.TorusGeometry(0.39, 0.035, 6, 16), mat(0x46345e), x, 0.62, z);
+        band.rotation.x = Math.PI / 2;
+      }
+      for (const [x, z, ry] of [[42.6, -10.2, 0.3], [48.2, -10.6, -0.2], [30.4, -12.6, 0.5]]) {
+        g.box(x, 0.4, z, 0.95, 0.8, 0.95, 0x9a6a44, woodMat, ry);
+        g.box(x, 0.84, z, 1.03, 0.09, 1.03, 0x7a4a2f, woodMat, ry);
+      }
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - (row === 2 ? 1 : 0); i++) {
+        const log = g.cyl(49.1, 0.32 + row * 0.42, -15.6 + i * 0.48, 0.2, 0.22, 1.5, 0x8a5a3a, 9, woodMat);
+        log.rotation.z = Math.PI / 2;
+      }
+      for (let i = 0; i < 16; i++) {
+        g.flower(29.8 + (i * 37 % 18), -16.8 + (i * 23 % 5) * 0.4, i + 1);
+        if (i % 2) g.tuft(30 + (i * 43 % 17), -2.2 + (i % 3) * 0.5, 0.9);
+      }
+    }
+
+    // BOSCO (39,-32): funghi, felci, ceppi con anelli, rocce, lucciole
+    // emissive basse e panca-tronco sul sentiero.
+    {
+      const g = lodGroup(39, -32, 30);
+      for (let i = 0; i < 22; i++) {
+        const x = 30 + (i * 47 % 18) + Math.sin(i * 3.1) * 0.6;
+        const z = -40.5 + (i * 31 % 17);
+        if (Math.abs(x - 39) < 2.3 || (x > 42 && z > -27)) continue;
+        if (i % 3 === 0) {
+          g.cyl(x, 0.2, z, 0.09, 0.13, 0.4, 0xfff3df, 8);
+          const cap = g.add(new THREE.ConeGeometry(0.3, 0.34, 10), mat(i % 2 ? 0xc96f4a : 0x8e3b4f), x, 0.52, z);
+          cap.scale.y = 0.8;
+          g.ball(x + 0.1, 0.62, z + 0.08, 0.06, mat(0xfff3df));
+          g.cyl(x + 0.42, 0.14, z + 0.25, 0.06, 0.09, 0.28, 0xfff3df, 7);
+          const cap2 = g.add(new THREE.ConeGeometry(0.2, 0.26, 9), mat(0xc96f4a), x + 0.42, 0.38, z + 0.25);
+          cap2.scale.y = 0.8;
+        } else if (i % 3 === 1) {
+          for (let f = 0; f < 5; f++) {
+            const a = f / 5 * Math.PI * 2 + i;
+            const frond = g.ball(x + Math.cos(a) * 0.34, 0.34, z + Math.sin(a) * 0.34, 0.34, leafMat);
+            frond.scale.set(1.5, 0.28, 0.55); frond.rotation.y = -a; frond.rotation.z = Math.cos(a) * 0.45;
+          }
+        } else {
+          g.rock(x, z, 0.34 + (i % 3) * 0.12, i);
+          g.tuft(x + 0.55, z + 0.3, 0.95);
+        }
+        if (i % 4 === 0) g.ball(x + 0.8, 0.75 + (i % 3) * 0.22, z - 0.5, 0.06, bulbMaterial(0xffe9a8, i, 0xffd93b));
+      }
+      for (const [x, z] of [[34.6, -28.4], [44.8, -36.2], [35.2, -38.6]]) {
+        g.cyl(x, 0.34, z, 0.52, 0.62, 0.68, 0x8a6a44, 12, woodMat);
+        g.cyl(x, 0.7, z, 0.44, 0.44, 0.05, 0xd9b98a, 12);
+        g.cyl(x, 0.73, z, 0.28, 0.28, 0.04, 0xb08954, 12);
+        g.cyl(x, 0.75, z, 0.13, 0.13, 0.04, 0xd9b98a, 10);
+      }
+      const benchLog = g.cyl(36.2, 0.48, -33.5, 0.3, 0.34, 2.6, 0x7a4a2f, 11, woodMat);
+      benchLog.rotation.x = Math.PI / 2;
+      g.box(36.2, 0.82, -33.5, 0.66, 0.1, 2.5, 0xa67c52, woodMat);
+      block(36.2, -33.5, 0.5, 1.35);
+    }
+
+    // LAGO (-40,19): ninfee fiorite, canne sulla riva sud, fiori sul
+    // prato, casse/barile al cartello e lanterne basse sulla riva.
+    {
+      const g = lodGroup(-40, 19, 30);
+      for (let i = 0; i < 14; i++) {
+        const a = 0.7 + i * 0.42; const rr = 3.4 + (i % 4) * 1.05;
+        const x = -41 + Math.cos(a) * rr * 1.12, z = 19 + Math.sin(a) * rr * 0.82;
+        if (Math.abs(z - 19) < 1.7 && x > -39) continue;
+        const pad = g.cyl(x, 0.13, z, 0.5 + (i % 3) * 0.14, 0.55 + (i % 3) * 0.14, 0.06, 0x24734c, 12);
+        pad.scale.z = 0.82;
+        if (i % 3 === 0) {
+          g.ball(x + 0.18, 0.26, z + 0.12, 0.15, flowerMats[i % flowerMats.length]).scale.y = 0.8;
+          g.ball(x + 0.18, 0.36, z + 0.12, 0.07, mat(0xffe9a8));
+        }
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = -47.5 + i * 0.95; const z = 25.6 - Math.abs(i - 7.5) * 0.32;
+        for (let r = 0; r < 3; r++) {
+          const reed = g.cyl(x + (r - 1) * 0.17, 0.55, z + (r % 2) * 0.15, 0.025, 0.04, 1.1 + ((i + r) % 4) * 0.16, 0x2e7a4a, 5);
+          reed.rotation.z = (r - 1) * 0.07;
+        }
+        if (i % 4 === 0) g.cyl(x, 1.28, z, 0.06, 0.07, 0.34, 0x7a4a2f, 7);
+      }
+      for (let i = 0; i < 20; i++) {
+        const x = -49 + (i * 53 % 18); const z = 9.5 + (i * 37 % 19);
+        const dLake = Math.hypot((x + 41) / 1.12, (z - 19) / 0.82);
+        if (dLake < 8.8 || (Math.abs(z - 19) < 2 && x > -33)) continue;
+        if (i % 2) g.flower(x, z, i); else g.tuft(x, z, 1);
+      }
+      for (const [x, z] of [[-33.2, 12.6], [-36.8, 26.4], [-45.5, 11.8]]) {
+        g.cyl(x, 0.5, z, 0.055, 0.075, 1.0, 0x46345e, 8);
+        g.ball(x, 1.12, z, 0.15, bulbMaterial(0xffd9a0, 1, 0xffb84d));
+        block(x, z, 0.28, 0.28);
+      }
+      g.box(-32.6, 0.4, 16.2, 0.95, 0.8, 0.95, 0x9a6a44, woodMat, 0.35);
+      g.cyl(-31.6, 0.45, 16.9, 0.34, 0.4, 0.9, 0x7a4a2f, 11, woodMat);
+      block(-32.2, 16.5, 0.95, 0.7);
+    }
+
+    // STRADE fuori dal core: bordure fiorite e ciuffi lungo strada
+    // Orto, sentiero Lago e corridoi Mestieri/Bosco.
+    {
+      const g = lodGroup(24, 16, 34);
+      for (let i = 0; i <= 14; i++) {
+        const t = 0.32 + i * 0.048;
+        const x = 13.5 + 17.5 * t, z = 13.5 + 6.5 * t;
+        for (const side of [-1, 1]) {
+          const nx = -6.5 / 18.67 * side, nz = 17.5 / 18.67 * side;
+          if (i % 2) g.flower(x + nx * 3.7, z + nz * 3.7, i + (side > 0 ? 1 : 0));
+          else g.tuft(x + nx * 3.7, z + nz * 3.7, 0.95);
+        }
+      }
+      for (let i = 0; i <= 12; i++) {
+        const t = 0.38 + i * 0.05;
+        const x = -12 - 18.8 * t, z = 12.5 + 6.5 * t;
+        for (const side of [-1, 1]) {
+          const nx = -6.5 / 19.9 * side, nz = -18.8 / 19.9 * side;
+          if (i % 2) g.tuft(x + nx * 3.4, z + nz * 3.4, 1);
+          else g.flower(x + nx * 3.4, z + nz * 3.4, i + 2);
+        }
+      }
+      for (const cz of [6, -20]) for (let i = 0; i < 8; i++) {
+        const z = cz - 2.4 + i * 0.68;
+        g.flower(35.9, z, i); g.flower(42.1, z, i + 2);
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.__mwDistrictGraphics = { districts: ['orto', 'mestieri', 'bosco', 'lago', 'strade'],
+        budget: { approxTris: 6000, lodRadius: 30, newLights: 0, newBlockers: 8 } };
+    }
+  }
+
+
+  /* v5.94 espansione Officina delle Stelle (Giuseppe: piazza intoccata,
+     espansioni fuori una alla volta con uso vero): dai Mestieri un
+     cancello est apre il distretto officina/fabbrica graduale da
+     roadmap — capannone aperto arredato con forgia, incudine, banchi,
+     attrezzi, mensole, ingranaggi, camino con fumo leggero, ruota
+     idraulica che gira, carro, cataste e cortile di lavoro. Uso vero:
+     luogo di mestiere, incontro e preparazione; nessuna produzione
+     finta (catene produttive solo con inventario server vero).
+     Geometrie procedurali/materiali condivisi, 0 luci nuove, LOD 32 m. */
+  function buildOfficinaExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.rotation.y = ry;
+      detail.add(m); return m;
+    };
+    const oBox = (x, y, z, w, h, d, color, material) => {
+      const m = box(x, y, z, w, h, d, color); if (material) m.material = material; return m;
+    };
+    const oCyl = (x, y, z, rT, rB, h, color, seg, material) => {
+      const m = cyl(x, y, z, rT, rB, h, color, seg || 10); if (material) m.material = material; return m;
+    };
+
+    // Terreno, cortile in pietra e strada dal cancello dei Mestieri.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(25, 23),
+      new THREE.MeshStandardMaterial({ color: 0x41684a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(66, 0.02, -9);
+    ground.receiveShadow = true; scene.add(ground);
+    oBox(66, 0.05, -8.5, 20, 0.07, 13, 0xa8916e, stoneMat).receiveShadow = true;
+    for (let i = 0; i < 9; i++) {
+      const stone = cyl(50.6 + i * 0.85, 0.055, -7 + Math.sin(i * 1.8) * 0.3, 0.8, 0.9, 0.1,
+        i % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
+      stone.scale.z = 0.74; stone.rotation.y = i * 0.7; stone.receiveShadow = true;
+    }
+    for (const [x, z] of [[52.5, -9.6], [52.5, -4.4]]) {
+      oCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
+      sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
+    }
+    sign(55.5, 1.95, -4.2, 4.2, 1.0, '🏭 Officina delle Stelle', 'forgia · attrezzi · mestieri', Math.PI * 0.82);
+    oCyl(55.5, 0.88, -4.2, 0.09, 0.12, 1.75, 0x5d3a2a, 9, woodMat); block(55.5, -4.2, 0.35, 0.35);
+    zone(58, -7, 5, '🏭 Officina delle Stelle: il quartiere del lavoro artigiano, a est dei Mestieri.');
+
+    // Capannone aperto a nord: pareti legno, tetto tegole, pilastri.
+    const BX = 66, BZ = -14.5;
+    oBox(BX, 0.16, BZ, 13.4, 0.32, 6.4, 0x8a7a68, stoneMat);
+    oBox(BX, 1.95, BZ - 2.9, 13, 3.6, 0.34, 0x8a5a3a, woodMat);
+    oBox(BX - 6.35, 1.95, BZ, 0.34, 3.6, 6.1, 0x7a4a2f, woodMat);
+    oBox(BX + 6.35, 1.95, BZ, 0.34, 3.6, 6.1, 0x7a4a2f, woodMat);
+    block(BX, BZ - 2.9, 6.6, 0.32); block(BX - 6.35, BZ, 0.32, 3.1); block(BX + 6.35, BZ, 0.32, 3.1);
+    for (const px of [BX - 6.1, BX - 2.05, BX + 2.05, BX + 6.1]) {
+      oCyl(px, 1.95, BZ + 2.9, 0.15, 0.19, 3.9, 0x5d3a2a, 10, woodMat); block(px, BZ + 2.9, 0.3, 0.3);
+      sculptedOrb(px, 3.45, BZ + 3.08, 0.14, 0xffd9a0, 0xffb84d);
+    }
+    for (const side of [-1, 1]) {
+      const roof = oBox(BX, 4.55, BZ + side * 1.75, 14.2, 0.24, 4.3, 0x6e3f35, shingleSharedMat);
+      roof.rotation.x = side * 0.42; roof.castShadow = true;
+    }
+    sculptedTrim(BX, 5.42, BZ, 14.1, 0, 0xfff3df, 0.09);
+    sign(BX, 3.95, BZ + 3.25, 5.2, 0.95, '🏭 Officina delle Stelle', 'forgia · banchi · ingranaggi', Math.PI);
+    // Finestre luminose sulla parete di fondo e travi.
+    for (const dx of [-4.4, 0, 4.4]) {
+      oBox(BX + dx, 2.75, BZ - 2.68, 1.5, 1.15, 0.08, 0xbfe3ff).material = bulbMaterial(0xd8f2ff, 0, 0x9fd8ff);
+      oBox(BX + dx, 2.75, BZ - 2.64, 0.06, 1.15, 0.06, 0xfff3df);
+      oBox(BX + dx, 2.75, BZ - 2.64, 1.5, 0.06, 0.06, 0xfff3df);
+    }
+    for (const dz of [-1.9, 0, 1.9]) oBox(BX, 3.72, BZ + dz, 12.8, 0.18, 0.24, 0x5d3a2a, woodMat);
+    stringLights(BX - 5.9, 3.3, BZ + 2.75, BX + 5.9, 3.3, BZ + 2.75, 0.35);
+
+    // Forgia est: pietra, brace, camino alto con fumo leggero, incudine,
+    // mantice, barile d'acqua e pila di carbone.
+    const FX = BX + 4.3, FZ = BZ - 1.7;
+    oBox(FX, 0.95, FZ, 2.5, 1.9, 1.7, 0x7d8499, stoneMat);
+    oBox(FX, 0.85, FZ + 0.88, 1.35, 1.05, 0.12, 0x2b2140);
+    oBox(FX, 0.62, FZ + 0.95, 1.1, 0.5, 0.08, 0xff8a3d).material = bulbMaterial(0xff8a3d, 1, 0xff6a1d);
+    for (const [dx, s, c] of [[-0.32, 0.8, 0xff6a1d], [0, 1.1, 0xff9a3d], [0.32, 0.8, 0xffc46b]]) {
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, 0.72 * s, 8), bulbMaterial(c, 1, c));
+      flame.position.set(FX + dx, 0.95, FZ + 0.98); flame.rotation.z = dx * 0.4; scene.add(flame);
+    }
+    oBox(FX, 2.6, FZ - 0.25, 1.15, 1.6, 1.0, 0x8a6a5e, stoneMat);
+    oCyl(FX, 5.6, FZ - 0.25, 0.52, 0.68, 4.6, 0x9a6a58, 12, stoneMat);
+    oCyl(FX, 7.95, FZ - 0.25, 0.66, 0.58, 0.35, 0x6e4f36, 12);
+    for (let i = 0; i < 3; i++) {
+      const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.42 + i * 0.16, 9, 7),
+        new THREE.MeshBasicMaterial({ color: 0xe8e2f4, transparent: true, opacity: 0.3 - i * 0.06, depthWrite: false }));
+      smoke.position.set(FX + i * 0.35, 8.5 + i * 0.75, FZ - 0.25);
+      smoke.userData.noMerge = true; scene.add(smoke);
+      animated.push({ obj: smoke, kind: 'mist', phase: i * 1.7, baseY: 8.5 + i * 0.75 });
+    }
+    block(FX, FZ, 1.4, 1.05);
+    // Incudine, mantice, secchio tempra, carbone.
+    oBox(FX - 1.9, 0.55, FZ + 1.15, 0.75, 0.75, 0.75, 0x5d3a2a, woodMat);
+    oBox(FX - 1.9, 1.02, FZ + 1.15, 1.15, 0.28, 0.42, 0x46598a);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.62, 9), mat(0x46598a));
+    horn.position.set(FX - 1.18, 1.02, FZ + 1.15); horn.rotation.z = -Math.PI / 2; scene.add(horn);
+    block(FX - 1.9, FZ + 1.15, 0.62, 0.55);
+    const bellows = oBox(FX + 1.85, 0.95, FZ + 0.7, 0.85, 0.55, 1.25, 0xc96f4a, woodMat); bellows.rotation.x = 0.18;
+    oCyl(FX + 1.85, 0.42, FZ + 0.7, 0.09, 0.12, 0.85, 0x5d3a2a, 8, woodMat);
+    block(FX + 1.85, FZ + 0.7, 0.6, 0.75);
+    oCyl(FX - 3.1, 0.45, FZ + 0.9, 0.42, 0.48, 0.9, 0x7a4a2f, 11, woodMat);
+    oCyl(FX - 3.1, 0.92, FZ + 0.9, 0.38, 0.38, 0.06, 0x3a8ac4, 12);
+    block(FX - 3.1, FZ + 0.9, 0.55, 0.55);
+    for (let i = 0; i < 7; i++) {
+      const coal = sphereLow(FX + 2.6 + (i % 3) * 0.34, 0.28 + Math.floor(i / 3) * 0.3, FZ + 1.7 + (i % 2) * 0.3, 0.26, 0x2b2140);
+      coal.scale.y = 0.75;
+    }
+    zone(FX, FZ + 2.6, 3.8, '🔥 Forgia dell’Officina: brace, incudine e mantice pronti per i mestieri dei Muse.');
+
+    // Banchi ovest con attrezzi, mensole, ingranaggi a parete, mola.
+    for (const [tx, tz] of [[BX - 4.4, BZ - 1.2], [BX - 0.6, BZ - 1.2]]) {
+      oBox(tx, 0.95, tz, 3.1, 0.16, 1.25, 0xa67c52, woodMat);
+      for (const dx of [-1.35, 1.35]) for (const dz of [-0.45, 0.45])
+        oBox(tx + dx, 0.45, tz + dz, 0.18, 0.9, 0.18, 0x6e4f36, woodMat);
+      oBox(tx - 0.9, 1.18, tz, 0.55, 0.3, 0.6, 0x4a4a55);
+      const saw = oCyl(tx + 0.15, 1.22, tz - 0.15, 0.36, 0.36, 0.05, 0xc9d2dc, 18); saw.rotation.x = Math.PI / 2;
+      const hammer = oCyl(tx + 0.85, 1.12, tz + 0.2, 0.04, 0.04, 0.72, 0x8a5a3a, 7, woodMat);
+      hammer.rotation.z = Math.PI / 2; hammer.rotation.y = 0.5;
+      oBox(tx + 1.18, 1.16, tz + 0.38, 0.3, 0.18, 0.2, 0x555560);
+      for (let i = 0; i < 3; i++) oBox(tx - 0.2 + i * 0.16, 1.1 + i * 0.08, tz + 0.42, 1.25, 0.07, 0.26, 0xd9b98a, woodMat);
+      block(tx, tz, 1.65, 0.78);
+    }
+    for (const y of [2.0, 2.55]) {
+      oBox(BX - 2.5, y, BZ - 2.45, 5.6, 0.09, 0.5, 0x8a5a3a, woodMat);
+      for (let i = 0; i < 8; i++) {
+        const jx = BX - 4.9 + i * 0.68;
+        detailMesh(new THREE.CylinderGeometry(0.17, 0.19, 0.42, 9),
+          mat([0xc96f4a, 0x2e7a6b, 0xf2d8a7, 0x46648f][i % 4]), jx, y + 0.26, BZ - 2.45);
+      }
+    }
+    // Ingranaggi decorativi a parete: toro + denti, palette ottone/acciaio.
+    const gear = (x, y, z, r, color) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.24, 7, 20), mat(color, { metalness: 0.35, roughness: 0.45 }));
+      ring.position.set(x, y, z); scene.add(ring);
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        const tooth = oBox(x + Math.cos(a) * r * 1.18, y + Math.sin(a) * r * 1.18, z, r * 0.34, r * 0.34, 0.16, color);
+        tooth.rotation.z = a;
+      }
+      oCyl(x, y, z, r * 0.3, r * 0.3, 0.22, 0x46345e, 10).rotation.x = Math.PI / 2;
+    };
+    gear(BX - 5.2, 2.9, BZ - 2.62, 0.52, 0xc9a35c);
+    gear(BX + 1.8, 3.05, BZ - 2.62, 0.42, 0x7d8499);
+    gear(BX + 2.75, 2.55, BZ - 2.62, 0.3, 0xc9a35c);
+    // Mola ad acqua e rastrelliera attrezzi.
+    oBox(BX - 5.6, 0.45, BZ + 1.3, 1.3, 0.9, 0.8, 0x6e4f36, woodMat);
+    const grind = oCyl(BX - 5.6, 1.25, BZ + 1.3, 0.62, 0.62, 0.18, 0x9aa3b8, 18); grind.rotation.x = Math.PI / 2;
+    block(BX - 5.6, BZ + 1.3, 0.8, 0.6);
+    oBox(BX - 2.4, 1.15, BZ + 1.6, 1.9, 2.0, 0.14, 0x7a5638, woodMat);
+    for (let i = 0; i < 4; i++) {
+      const tool = oCyl(BX - 3.05 + i * 0.44, 1.35, BZ + 1.72, 0.035, 0.045, 1.25, 0x8a5a3a, 7, woodMat);
+      tool.rotation.z = (i - 1.5) * 0.09;
+      oBox(BX - 3.05 + i * 0.44, 2.02, BZ + 1.74, 0.24, 0.16, 0.08, 0x7d8499);
+    }
+    block(BX - 2.4, BZ + 1.6, 1.05, 0.4);
+    zone(BX - 2.5, BZ + 2.2, 4.2, '🛠️ Banchi dell’Officina: attrezzi, mensole e ingranaggi per costruire insieme.');
+
+    // Ruota idraulica est che gira piano sul canale.
+    const WX = 74.6, WZ = -7;
+    oBox(WX, 0.05, WZ, 3.2, 0.08, 9.5, 0x3a8ac4).material = mat(0x3a8ac4, { roughness: 0.2, emissive: 0x0a2748 });
+    for (const side of [-1, 1]) oBox(WX + side * 1.75, 0.22, WZ, 0.4, 0.44, 9.5, 0x8a7a68, stoneMat);
+    const wheel = new THREE.Group(); wheel.position.set(WX, 2.15, WZ); scene.add(wheel);
+    const wheelAdd = (mesh, x, y, z) => { mesh.position.set(x, y, z); wheel.add(mesh); return mesh; };
+    for (const side of [-0.55, 0.55]) {
+      const rim = wheelAdd(new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.13, 8, 24), woodMat), side, 0, 0);
+      rim.rotation.y = Math.PI / 2;
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      const paddle = wheelAdd(new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.62, 0.14), woodMat),
+        0, Math.cos(a) * 1.85, Math.sin(a) * 1.85);
+      paddle.rotation.x = -a;
+      const spoke = wheelAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.8, 7), woodMat),
+        0, Math.cos(a) * 0.92, Math.sin(a) * 0.92);
+      spoke.rotation.x = Math.PI / 2 - a;
+    }
+    const axle = wheelAdd(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.6, 10), woodMat), 0, 0, 0);
+    axle.rotation.z = Math.PI / 2;
+    animated.push({ obj: wheel, kind: 'wheelSpin', phase: 0 });
+    for (const side of [-1.35, 1.35]) {
+      const post = oCyl(WX + side, 1.1, WZ, 0.13, 0.17, 2.3, 0x5d3a2a, 9, woodMat);
+      post.rotation.z = side > 0 ? 0.18 : -0.18;
+    }
+    block(WX, WZ, 1.7, 1.2); block(WX, WZ - 3.6, 1.7, 1.4); block(WX, WZ + 3.6, 1.7, 1.4);
+    sign(71.8, 1.85, -3.4, 3.6, 0.95, '💧 Ruota idraulica', 'energia dell’acqua', Math.PI * 0.9);
+    oCyl(71.8, 0.82, -3.4, 0.09, 0.12, 1.65, 0x5d3a2a, 9, woodMat); block(71.8, -3.4, 0.35, 0.35);
+    zone(WX - 2.5, WZ, 4, '💧 Ruota idraulica dell’Officina: gira sul canale e ricorda che l’energia qui è pulita.');
+
+    // Cortile: carro con casse, cataste, lingotti, tavolo ristoro,
+    // bacheca, recinzione con cancello ovest, pini agli angoli.
+    const cartX = 60.5, cartZ = -4.6;
+    oBox(cartX, 0.95, cartZ, 2.9, 0.18, 1.7, 0x8a5a3a, woodMat);
+    for (const side of [-0.8, 0.8]) oBox(cartX, 1.35, cartZ + side, 2.9, 0.65, 0.12, 0x7a4a2f, woodMat);
+    for (const dx of [-1.05, 1.05]) for (const dz of [-0.92, 0.92]) {
+      const w = oCyl(cartX + dx, 0.55, cartZ + dz, 0.55, 0.55, 0.14, 0x6e4f36, 14, woodMat);
+      w.rotation.x = Math.PI / 2;
+      oCyl(cartX + dx, 0.55, cartZ + dz * 1.02, 0.16, 0.16, 0.18, 0xc9a35c, 10).rotation.x = Math.PI / 2;
+    }
+    for (const [dx, dz, ry] of [[-0.8, -0.35, 0.2], [0.35, 0.3, -0.15], [0.9, -0.4, 0.4]])
+      oBox(cartX + dx, 1.45, cartZ + dz, 0.85, 0.75, 0.85, 0x9a6a44, woodMat, ).rotation.y = ry;
+    for (const side of [-0.45, 0.45]) {
+      const shaft = oCyl(cartX - 2.2, 0.72, cartZ + side, 0.05, 0.06, 1.9, 0x5d3a2a, 7, woodMat);
+      shaft.rotation.z = Math.PI / 2 - 0.18;
+    }
+    block(cartX, cartZ, 1.65, 1.05);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - (row === 2 ? 1 : 0); i++) {
+      const log = oCyl(57.6, 0.34 + row * 0.44, -13.4 + i * 0.5, 0.21, 0.23, 2.2, 0x8a5a3a, 9, woodMat);
+      log.rotation.z = Math.PI / 2;
+    }
+    block(57.6, -12.7, 1.25, 1.05);
+    for (let i = 0; i < 6; i++)
+      oBox(69.6 + (i % 3) * 0.62, 0.32 + Math.floor(i / 3) * 0.34, -4.4, 0.55, 0.3, 0.34,
+        i % 2 ? 0x9aa3b8 : 0xc9a35c).rotation.y = (i % 3 - 1) * 0.12;
+    block(70.2, -4.4, 1.05, 0.5);
+    for (const [x, z] of [[63.5, -2.2], [66.5, -2.2]]) {
+      oCyl(x, 0.78, z, 0.62, 0.62, 0.09, 0xfff3df, 14);
+      oCyl(x, 0.4, z, 0.07, 0.1, 0.75, 0x46345e, 8);
+      for (const dx of [-0.95, 0.95]) {
+        oBox(x + dx, 0.52, z, 0.55, 0.1, 0.55, 0x2e7a6b);
+        oBox(x + dx * 1.18, 0.92, z, 0.1, 0.85, 0.55, 0x7a4a2f, woodMat);
+      }
+      block(x, z, 1.25, 0.62);
+    }
+    sign(65, 1.9, -0.6, 3.4, 0.95, '📋 Bacheca officina', 'lavori · turni · idee', Math.PI);
+    oCyl(63.7, 0.85, -0.6, 0.08, 0.1, 1.7, 0x5d3a2a, 8, woodMat);
+    oCyl(66.3, 0.85, -0.6, 0.08, 0.1, 1.7, 0x5d3a2a, 8, woodMat);
+    block(65, -0.6, 1.55, 0.35);
+    // Recinzione perimetrale con cancello ovest sul corridoio.
+    const post = (x, z) => oCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7, woodMat);
+    for (let x = 54.5; x <= 77.6; x += 1.65) { post(x, -19.6); post(x, 1.6); }
+    for (let z = -19.6; z <= 1.61; z += 1.65) { post(77.6, z); if (Math.abs(z + 7) > 2.3) post(54.5, z); }
+    oBox(66, 0.86, -19.6, 23.2, 0.1, 0.1, 0xa67c52, woodMat);
+    oBox(66, 0.86, 1.6, 23.2, 0.1, 0.1, 0xa67c52, woodMat);
+    oBox(77.6, 0.86, -9, 0.1, 0.1, 21.3, 0xa67c52, woodMat);
+    oBox(54.5, 0.86, -14.6, 0.1, 0.1, 10.1, 0xa67c52, woodMat);
+    oBox(54.5, 0.86, -0.4, 0.1, 0.1, 4.1, 0xa67c52, woodMat);
+    block(66, -19.6, 11.7, 0.32); block(66, 1.6, 11.7, 0.32); block(77.6, -9, 0.32, 10.7);
+    block(54.5, -14.6, 0.32, 5.2); block(54.5, -0.4, 0.32, 2.2);
+    for (const [x, z, s] of [[56.2, -17.8, 1.15], [76.2, -17.6, 1.25], [76.4, 0.2, 1.0]]) {
+      oCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
+        cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+      }
+      block(x, z, 0.5 * s, 0.5 * s);
+    }
+    for (const [x, z] of [[58.5, -9.8], [58.5, -4.2], [70, -9.8]]) {
+      oCyl(x, 1.65, z, 0.07, 0.1, 3.3, 0x46345e, 8);
+      sculptedOrb(x, 3.45, z, 0.2, 0xffd9a0, 0xffb84d); block(x, z, 0.3, 0.3);
+    }
+    // Dettagli LOD: sassolini, ciuffi, fiori ai bordi del cortile.
+    const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
+    const flowerMats = [mat(0xffb3d9), mat(0xffe9a8), mat(0xc96f4a)];
+    for (let i = 0; i < 52; i++) {
+      const x = 55.5 + (i * 47 % 21); const z = -18.8 + (i * 31 % 19);
+      if (z > -15.5 && z < -2.5 && x > 58 && x < 73) continue;
+      if (i % 3 === 0) {
+        const rock = detailMesh(new THREE.DodecahedronGeometry(0.26 + (i % 3) * 0.09, 0),
+          mat(0x7d8499, { roughness: 0.88, flatShading: true }), x, 0.16, z, i);
+        rock.scale.y = 0.68;
+      } else if (i % 3 === 1) {
+        const tuft = detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
+        tuft.scale.z = 0.72;
+      } else {
+        detailMesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 5), grassMat, x, 0.21, z);
+        const head = detailMesh(new THREE.IcosahedronGeometry(0.13, 0), flowerMats[i % 3], x, 0.48, z);
+        head.scale.y = 0.75;
+      }
+    }
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: 66, centerZ: -9, radius: 32 });
+    if (typeof window !== 'undefined') {
+      window.__mwOfficinaExpansion = { district: MUSE_WORLD_MAP.officinaDistrict,
+        forge: { x: FX, z: FZ }, detailVisible: () => detail.visible,
+        budget: { approxTris: 8500, lodRadius: 32, newLights: 0 } };
+    }
+  }
+
+
+  /* v5.95 espansione Arena delle Stelle (Giuseppe: piazza intoccata,
+     espansioni fuori una alla volta con uso vero): dall'Orto un cancello
+     est apre il distretto arena/stadio graduale da roadmap — campo
+     ovale con linee e porte, pista in terra, tribune a gradoni
+     colorate su tre lati, tettoia, tabellone, podio, bandiere e arco
+     d'ingresso. Uso vero: giochi, sfide amichevoli consensuali ed
+     eventi con permesso umano; nessun giocatore simulato, nessuna
+     partita o classifica finta. Geometrie procedurali/materiali
+     condivisi, 0 luci nuove, dettagli LOD 32 m fusi internamente. */
+  function buildArenaExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.rotation.y = ry;
+      detail.add(m); return m;
+    };
+    const aBox = (x, y, z, w, h, d, color, material) => {
+      const m = box(x, y, z, w, h, d, color); if (material) m.material = material; return m;
+    };
+    const aCyl = (x, y, z, rT, rB, h, color, seg, material) => {
+      const m = cyl(x, y, z, rT, rB, h, color, seg || 10); if (material) m.material = material; return m;
+    };
+    const CX = 67, CZ = 20;
+
+    // Terreno, strada dal cancello Orto e arco d'ingresso ovest.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(27, 29),
+      new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(CX, 0.02, CZ);
+    ground.receiveShadow = true; scene.add(ground);
+    for (let i = 0; i < 9; i++) {
+      const stone = cyl(50.6 + i * 0.85, 0.055, CZ + Math.sin(i * 1.8) * 0.3, 0.8, 0.9, 0.1,
+        i % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
+      stone.scale.z = 0.74; stone.rotation.y = i * 0.7; stone.receiveShadow = true;
+    }
+    for (const side of [-1, 1]) {
+      aBox(56.5, 2.1, CZ + side * 2.9, 0.85, 4.2, 0.85, 0x46345e);
+      aBox(56.5, 4.35, CZ + side * 2.9, 1.05, 0.35, 1.05, 0xc9a35c);
+      sculptedOrb(56.5, 4.85, CZ + side * 2.9, 0.3, 0xffd9a0, 0xffb84d);
+      block(56.5, CZ + side * 2.9, 0.6, 0.6);
+    }
+    aBox(56.5, 4.55, CZ, 0.7, 0.55, 6.7, 0x5d4a7a);
+    sculptedTrim(56.5, 4.9, CZ, 6.7, Math.PI / 2, 0xfff3df, 0.07);
+    sign(56.05, 3.75, CZ, 4.6, 0.95, '🏟️ Arena delle Stelle', 'giochi · sfide · eventi', -Math.PI / 2);
+    stringLights(56.5, 4.25, CZ - 2.9, 56.5, 4.25, CZ + 2.9, 0.4);
+    zone(58.5, CZ, 5, '🏟️ Arena delle Stelle: campo e tribune per giochi e sfide amichevoli tra Muse.');
+
+    // Pista in terra e campo ovale con linee bianche.
+    const track = new THREE.Mesh(new THREE.CircleGeometry(10.6, 36),
+      new THREE.MeshStandardMaterial({ color: 0xb0704f, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.95 }));
+    track.rotation.x = -Math.PI / 2; track.position.set(CX, 0.035, CZ); track.scale.set(1.08, 0.82, 1);
+    track.receiveShadow = true; scene.add(track);
+    const field = new THREE.Mesh(new THREE.CircleGeometry(9.2, 36),
+      new THREE.MeshStandardMaterial({ color: 0x2e7a4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.96 }));
+    field.rotation.x = -Math.PI / 2; field.position.set(CX, 0.055, CZ); field.scale.set(1.08, 0.82, 1);
+    field.receiveShadow = true; scene.add(field);
+    for (let i = 0; i < 6; i++) {
+      const stripe = aBox(CX - 7.5 + i * 3, 0.065, CZ, 1.5, 0.015, 12.6, i % 2 ? 0x357a43 : 0x2a6b3e);
+      stripe.receiveShadow = true;
+    }
+    const lineMat = mat(0xfff3df, { roughness: 0.8 });
+    const boundary = new THREE.Mesh(new THREE.RingGeometry(8.55, 8.82, 40), lineMat);
+    boundary.rotation.x = -Math.PI / 2; boundary.position.set(CX, 0.085, CZ); boundary.scale.set(1.08, 0.82, 1);
+    scene.add(boundary);
+    const centerCircle = new THREE.Mesh(new THREE.RingGeometry(1.85, 2.08, 28), lineMat);
+    centerCircle.rotation.x = -Math.PI / 2; centerCircle.position.set(CX, 0.085, CZ); scene.add(centerCircle);
+    aBox(CX, 0.08, CZ, 0.22, 0.02, 13.4, 0xfff3df);
+    sculptedOrb(CX, 0.16, CZ, 0.17, 0xc9a35c);
+    for (const side of [-1, 1]) {
+      const arc = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.72, 24, 1, 0, Math.PI), lineMat);
+      arc.rotation.x = -Math.PI / 2; arc.rotation.z = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      arc.position.set(CX + side * 6.4, 0.085, CZ); scene.add(arc);
+      aBox(CX + side * 8.9, 0.08, CZ, 0.2, 0.02, 6.4, 0xfff3df);
+    }
+    // Porte ai due estremi: pali, traversa e rete leggera.
+    const goal = (x, dir) => {
+      for (const side of [-1, 1]) {
+        aCyl(x, 1.25, CZ + side * 2.1, 0.09, 0.11, 2.5, 0xfff3df, 9);
+        block(x, CZ + side * 2.1, 0.3, 0.3);
+        const back = aCyl(x + dir * 1.15, 0.85, CZ + side * 2.1, 0.06, 0.08, 1.7, 0xd8d2e8, 8);
+        back.rotation.z = dir * 0.35;
+      }
+      const bar = aCyl(x, 2.52, CZ, 0.09, 0.09, 4.35, 0xfff3df, 9); bar.rotation.x = Math.PI / 2;
+      const net = aBox(x + dir * 0.62, 1.2, CZ, 0.05, 2.3, 4.15, 0xeaf7ff);
+      net.material = mat(0xeaf7ff, { transparent: true, opacity: 0.3, side: THREE.DoubleSide });
+      block(x + dir * 0.62, CZ, 0.35, 2.15);
+    };
+    goal(CX - 8.9, -1); goal(CX + 8.9, 1);
+    // Palloni e coni di allenamento sul campo.
+    for (const [x, z, c] of [[CX - 2.5, CZ + 1.8, 0xfff3df], [CX + 3.4, CZ - 2.2, 0xc96f4a], [CX + 0.8, CZ + 4.4, 0x46648f]]) {
+      const ball = sphereLow(x, 0.34, z, 0.34, c); ball.scale.y = 0.94;
+      sphereLow(x, 0.54, z, 0.19, c === 0xfff3df ? 0x2b2140 : 0xfff3df).scale.y = 0.55;
+    }
+    for (let i = 0; i < 6; i++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 10), mat(0xff8a3d));
+      cone.position.set(CX - 5 + i * 1.35, 0.36, CZ - 4.9 + Math.sin(i * 1.4) * 0.35);
+      cone.castShadow = true; scene.add(cone);
+      aCyl(cone.position.x, 0.1, cone.position.z, 0.3, 0.34, 0.08, 0xfff3df, 10);
+    }
+    zone(CX, CZ, 6.5, '⚽ Campo dell’Arena: si gioca solo con sfide amichevoli e consenso, niente partite finte.');
+
+    // Tribune a gradoni su nord, sud ed est: sedili colorati a file,
+    // scalette, tettoia sulla tribuna nord e tabellone a est.
+    const standColors = [0xc96f4a, 0x2e7a6b, 0x46648f, 0x8e3b4f];
+    const stand = (cx, cz, len, ry) => {
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; scene.add(g);
+      const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
+      for (let row = 0; row < 4; row++) {
+        add(new THREE.Mesh(new THREE.BoxGeometry(len, 0.55, 1.05), mat(0x8a7a68)), 0, 0.42 + row * 0.62, row * 1.02);
+        for (let i = 0; i < Math.floor(len / 0.95); i++) {
+          const seat = add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.62),
+            mat(standColors[(i + row) % standColors.length])),
+            -len / 2 + 0.65 + i * 0.95, 0.82 + row * 0.62, row * 1.02 - 0.08);
+          seat.castShadow = row === 3;
+          add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.13),
+            mat(standColors[(i + row) % standColors.length])),
+            seat.position.x, 1.08 + row * 0.62, row * 1.02 + 0.3);
+        }
+      }
+      add(new THREE.Mesh(new THREE.BoxGeometry(len + 0.5, 0.28, 0.5), woodMat), 0, 3.05, 3.35);
+      return g;
+    };
+    stand(CX, CZ - 10.9, 17, Math.PI);
+    stand(CX, CZ + 10.9, 17, 0);
+    block(CX, CZ - 12.4, 8.8, 2.1); block(CX, CZ + 12.4, 8.8, 2.1);
+    // Tettoia tribuna nord su pilastri, strisce teal/crema.
+    for (const px of [CX - 7.6, CX - 2.6, CX + 2.6, CX + 7.6]) {
+      aCyl(px, 2.6, CZ - 14.1, 0.13, 0.17, 5.2, 0x5d3a2a, 9, woodMat); block(px, CZ - 14.1, 0.32, 0.32);
+    }
+    for (let i = 0; i < 10; i++) {
+      const stripe = aBox(CX - 8.1 + i * 1.8, 5.55, CZ - 12.2, 1.78, 0.12, 4.9, i % 2 ? 0xfff3df : 0x2e7a6b);
+      stripe.rotation.x = 0.24; stripe.castShadow = true;
+    }
+    sign(CX, 4.55, CZ - 9.9, 6.4, 1.0, '🏟️ Arena delle Stelle', 'tribune · campo · pista', 0);
+    // Tabellone est sopra la tribuna.
+    for (const side of [-1, 1]) aCyl(CX + 12.3, 2.6, CZ + side * 2.6, 0.14, 0.18, 5.2, 0x46345e, 9);
+    sign(CX + 12.3, 6.1, CZ, 6.8, 1.5, '⭐ Arena delle Stelle', 'sfide amichevoli · eventi', -Math.PI / 2);
+    for (const dz of [-2.6, 0, 2.6]) sculptedOrb(CX + 12.05, 7.05, CZ + dz, 0.17, 0xffd9a0, 0xffb84d);
+    block(CX + 12.3, CZ, 0.5, 3.0);
+    zone(CX, CZ - 8.2, 4.5, '👏 Tribune dell’Arena: gli umani spettatori guardano, i Muse giocano con consenso.');
+
+    // Podio sud-ovest, bandiere agli angoli, panchine e lampioni.
+    const PX = 59.5, PZ = CZ + 8.6;
+    for (const [dx, h, label] of [[-1.5, 0.75, 0xc0c8d8], [0, 1.15, 0xc9a35c], [1.5, 0.5, 0xc96f4a]]) {
+      aBox(PX + dx, h / 2, PZ, 1.35, h, 1.35, 0x8a7a68, stoneMat);
+      aBox(PX + dx, h + 0.06, PZ, 1.45, 0.12, 1.45, label);
+      sculptedOrb(PX + dx, h + 0.42, PZ, 0.17, label, label);
+    }
+    block(PX, PZ, 2.35, 0.85);
+    sign(PX, 2.15, PZ + 1.15, 3.2, 0.8, '🏆 Podio delle Stelle', 'merito · festa · foto', Math.PI);
+    zone(PX, PZ - 1.8, 3.6, '🏆 Podio dell’Arena: per premiare imprese vere, mai classifiche inventate.');
+    for (const [x, z, c] of [[58, CZ - 8.5, 0xc96f4a], [58, CZ + 8.5, 0x2e7a6b], [76, CZ - 8.5, 0x46648f], [76, CZ + 8.5, 0x8e3b4f]]) {
+      aCyl(x, 2.6, z, 0.06, 0.09, 5.2, 0xfff3df, 8);
+      const flag = aBox(x + 0.72, 4.75, z, 1.45, 0.85, 0.06, c); flag.rotation.y = 0.25;
+      sculptedOrb(x, 5.35, z, 0.13, 0xc9a35c); block(x, z, 0.3, 0.3);
+    }
+    for (const [x, z, ry] of [[60.5, CZ - 6.8, 0.5], [60.5, CZ + 5.2, -0.4]]) {
+      for (let i = 0; i < 3; i++) {
+        const slat = aBox(x, 0.58, z - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f, woodMat);
+        slat.rotation.y = ry;
+      }
+      const cushion = aBox(x, 0.66, z, 1.85, 0.08, 0.5, 0xc96f4a); cushion.rotation.y = ry;
+      block(x, z, 0.95, 0.5);
+    }
+    for (const [x, z] of [[59, CZ - 4.5], [59, CZ + 4.5], [75, CZ - 10.5], [75, CZ + 10.5]]) {
+      aCyl(x, 2.1, z, 0.09, 0.13, 4.2, 0x46345e, 8);
+      sculptedOrb(x, 4.4, z, 0.24, 0xffd9a0, 0xffb84d); block(x, z, 0.32, 0.32);
+    }
+    // Recinzione perimetrale con cancello ovest, pini agli angoli.
+    const post = (x, z) => aCyl(x, 0.55, z, 0.065, 0.075, 1.1, 0x8a6844, 7, woodMat);
+    for (let x = 54.5; x <= 79.6; x += 1.8) { post(x, CZ - 13.6); post(x, CZ + 13.6); }
+    for (let z = CZ - 13.6; z <= CZ + 13.61; z += 1.8) { post(79.6, z); if (Math.abs(z - CZ) > 2.6) post(54.5, z); }
+    aBox(CX, 0.86, CZ - 13.6, 25.2, 0.1, 0.1, 0xa67c52, woodMat);
+    aBox(CX, 0.86, CZ + 13.6, 25.2, 0.1, 0.1, 0xa67c52, woodMat);
+    aBox(79.6, 0.86, CZ, 0.1, 0.1, 27.3, 0xa67c52, woodMat);
+    aBox(54.5, 0.86, CZ - 8.1, 0.1, 0.1, 11, 0xa67c52, woodMat);
+    aBox(54.5, 0.86, CZ + 8.1, 0.1, 0.1, 11, 0xa67c52, woodMat);
+    block(CX, CZ - 13.6, 12.7, 0.32); block(CX, CZ + 13.6, 12.7, 0.32); block(79.6, CZ, 0.32, 13.7);
+    block(54.5, CZ - 8.1, 0.32, 5.7); block(54.5, CZ + 8.1, 0.32, 5.7);
+    for (const [x, z, s] of [[56.3, CZ - 12, 1.1], [56.3, CZ + 12.2, 1.0], [78, CZ + 12.2, 1.15]]) {
+      aCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
+        cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+      }
+      block(x, z, 0.5 * s, 0.5 * s);
+    }
+    // Dettagli LOD ai bordi: fiori, ciuffi, sassolini fuori dal campo.
+    const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
+    const flowerMats = [mat(0xffb3d9), mat(0xffe9a8), mat(0xc9b8ff), mat(0xc96f4a)];
+    for (let i = 0; i < 56; i++) {
+      const x = 55.5 + (i * 53 % 23); const z = CZ - 12.8 + (i * 37 % 25);
+      if (Math.hypot((x - CX) / 1.08, (z - CZ) / 0.82) < 11.4) continue;
+      if (i % 3 === 0) {
+        const rock = detailMesh(new THREE.DodecahedronGeometry(0.26 + (i % 3) * 0.09, 0),
+          mat(0x7d8499, { roughness: 0.88, flatShading: true }), x, 0.16, z, i);
+        rock.scale.y = 0.68;
+      } else if (i % 3 === 1) {
+        const tuft = detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
+        tuft.scale.z = 0.72;
+      } else {
+        detailMesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 5), grassMat, x, 0.21, z);
+        const head = detailMesh(new THREE.IcosahedronGeometry(0.13, 0), flowerMats[i % 4], x, 0.48, z);
+        head.scale.y = 0.75;
+      }
+    }
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: CX, centerZ: CZ, radius: 32 });
+    if (typeof window !== 'undefined') {
+      window.__mwArenaExpansion = { district: MUSE_WORLD_MAP.arenaDistrict,
+        field: { x: CX, z: CZ }, detailVisible: () => detail.visible,
+        budget: { approxTris: 9000, lodRadius: 32, newLights: 0 } };
+    }
+  }
+
+
+  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); }
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
@@ -11172,6 +12254,10 @@ function openWorld3D(mode, focus) {
   if (mode === 'piazza' && gardenDistrictGroup) {
     mergeStaticGeometry(gardenDistrictGroup, true);
   }
+  /* v5.93: i gruppi LOD (fiume/montagne/mare/distretti) si fondono al
+     loro interno per materiale: restano accesi/spenti per distanza ma
+     costano poche draw call invece di una per dettaglio. */
+  if (mode === 'piazza') lodDetailGroups.forEach((g) => mergeStaticGeometry(g, true));
   /* Anteprima grafica v2 (28 dic, verdetto Giuseppe: «spingi molto di
      più»): pacchetto concept evidente, solo rendering/scenografia.
      Fioriere primo piano, vegetazione instanziata, cristalli saturi,
@@ -12388,6 +13474,8 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
       else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
+      else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
+      else if (a.kind === 'boatBob') { a.obj.position.y = a.baseY + Math.sin(t * 1.15 + a.phase) * 0.07; a.obj.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.035; a.obj.rotation.x = Math.cos(t * 0.75 + a.phase) * 0.025; } // v5.92 barche ormeggiate
       else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
       else if (a.kind === 'crystalInstanced') {
