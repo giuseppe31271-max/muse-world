@@ -10647,7 +10647,7 @@ function openWorld3D(mode, focus) {
       /* v5.9.1: spawn arretrato quasi al bordo sud, così arco, viale,
          centro e Torre delle Stelle entrano insieme nella prima vista
          invece di avere le cose troppo vicine. */
-      start = { x: 0, z: 19.6, yaw: 0, pitch: 0.01 };
+      start = { x: -32.5, z: 19, yaw: Math.PI/2, pitch: 0.06 }; // TEST locale screenshot lago
     }
     caption.textContent = '🏮 Benvenuto in piazza: muoviti con calma e scopri gli angoli camminando.';
   } else {
@@ -10840,87 +10840,16 @@ function openWorld3D(mode, focus) {
       sculptedOrb(x, 3.25 * s, z, 0.16 * s, 0xfff3df);
       block(x, z, 0.55 * s, 0.55 * s);
     }
-    // Cascata in fondo al lago (ovest) v5.42: rocce sfaccettate, veli curvi
-    // a nastro che cadono nel lago, schiuma e mist all'impatto. Niente barra.
-    {
-      const rockMat = (c) => mat(c, { roughness: 0.72, flatShading: true });
-      const rocks = [[-50.8,2.0,15.0,2.7,0x333d59],[-51.4,3.2,19,3.4,0x29324a],[-50.8,2.0,23.0,2.7,0x333d59],
-        [-50.0,4.8,16.2,2.0,0x3d4a68],[-50.0,4.8,21.8,2.0,0x3d4a68],[-50.4,6.0,19,2.3,0x323e5c],
-        [-50.1,1.0,16.6,1.5,0x29324a],[-50.1,1.0,21.4,1.5,0x29324a],[-49.7,3.6,14.2,1.7,0x3d4a68],[-49.7,3.6,23.8,1.7,0x3d4a68]];
-      rocks.forEach(([x,y,z,r,col], i) => {
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat(col));
-        rock.position.set(x, y, z);
-        rock.scale.set(0.78, 1.08, 0.95);
-        rock.rotation.set(i * 0.7, i * 1.3, i * 0.4);
-        rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
-        const wet = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.55, 0), rockMat(0x2c3550));
-        wet.position.set(x + r * 0.28, Math.max(0.5, y - r * 0.55), z); // v5.43 roccia dietro velo
-        wet.scale.set(0.6, 0.9, 0.9); wet.rotation.set(i, i * 2.1, 0); scene.add(wet);
-      });
-      for (const [x,y,z] of [[-49.8,7.15,16.2],[-50.2,7.7,19],[-49.8,7.15,21.8]]) {
-        /* v5.43 niente neve/schiuma sopra cascata */
-        const blob = sphereLow(x+0.7,y-0.6,z,0.72,0x2e7a4a); blob.scale.y=0.78;
-      }
-      /* ruscello superiore che alimenta la cascata, tra le rocce */
-      const feed = cyl(-49.55, 6.95, 19, 0.3, 0.4, 2.2, 0x5fa8dd, 12);
-      feed.rotation.z = Math.PI / 2 - 0.22;
-      const fc=document.createElement('canvas'); fc.width=128; fc.height=256; const fg=fc.getContext('2d');
-      fg.clearRect(0,0,128,256);
-      const base=fg.createLinearGradient(0,0,128,0);
-      base.addColorStop(0,'rgba(110,190,245,0)'); base.addColorStop(.18,'rgba(150,215,255,.38)');
-      base.addColorStop(.5,'rgba(225,246,255,.62)'); base.addColorStop(.82,'rgba(150,215,255,.38)');
-      base.addColorStop(1,'rgba(110,190,245,0)');
-      fg.fillStyle=base; fg.fillRect(0,0,128,256);
-      let fseed=19; const frnd=()=>{fseed=(fseed*1664525+1013904223)>>>0;return fseed/4294967296;};
-      for(let i=0;i<220;i++){
-        const x=4+frnd()*120, w=1+frnd()*3.2;
-        const gr=fg.createLinearGradient(x,0,x+w,0);
-        gr.addColorStop(0,'rgba(140,210,255,0)');
-        gr.addColorStop(.5,`rgba(235,250,255,${.35+frnd()*.55})`);
-        gr.addColorStop(1,'rgba(140,210,255,0)');
-        fg.fillStyle=gr;
-        fg.fillRect(x, frnd()*30, w, 210+frnd()*46);
-      }
-      const fallTex=new THREE.CanvasTexture(fc); fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping; fallTex.encoding=THREE.sRGBEncoding;
-      fallTex.anisotropy=Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      /* veli curvi: stretti in alto, si allargano e avanzano verso il lago in basso */
-      for (const [w,x,z,op,curve] of [[3.6,-47.45,19,0.95,1.35],[1.7,-47.25,16.95,0.8,1.15],[1.7,-47.25,21.05,0.8,1.15],[2.4,-47.65,19,0.55,1.0]]) { // v5.43 veli davanti roccia
-        const geo=new THREE.PlaneGeometry(w,7.4,6,14);
-        const pos=geo.attributes.position;
-        for(let i=0;i<pos.count;i++){
-          const px=pos.getX(i), py=pos.getY(i);
-          const t=(3.7-py)/7.4; /* 0 alto, 1 basso */
-          pos.setX(i, px*(0.72+0.5*t));
-          pos.setZ(i, curve*t*t + Math.sin(px*2.1)*0.06*t);
-        }
-        geo.computeVertexNormals();
-        const fall=new THREE.Mesh(geo,
-          new THREE.MeshBasicMaterial({map:fallTex.clone(),color:0xbfe6ff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
-        fall.material.map.wrapS=fall.material.map.wrapT=THREE.RepeatWrapping; fall.material.map.needsUpdate=true;
-        fall.position.set(x,3.68,z); fall.rotation.y=Math.PI/2; fall.userData.noMerge=true; fall.renderOrder=3; scene.add(fall);
-        animated.push({obj:fall,kind:'waterfall',phase:z});
-      }
-      /* v5.43: niente schiuma sopra (sembrava contraria, Giuseppe) */
-      /* impatto nel lago: anello schiuma + bolle + spruzzi */
-      const impact=new THREE.Mesh(new THREE.RingGeometry(1.15,2.5,32), // v5.51
-        new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.5,depthWrite:false}));
-      impact.rotation.x=-Math.PI/2; impact.position.set(-46.55,0.16,19); impact.scale.set(0.72,1.35,1);
-      impact.userData.noMerge=true; impact.renderOrder=2; scene.add(impact);
-      animated.push({obj:impact,kind:'mist',phase:19,baseY:0.16});
-      for (let i=0;i<20;i++) {
-        const a=i/20*Math.PI*2;
-        const foamBall=sphereLow(-46.55+Math.cos(a)*(0.7+(i%4)*0.32),0.2+(i%3)*0.07,19+Math.sin(a)*(1.5+(i%5)*0.34),0.3+(i%4)*0.09,0xeaf7ff,{emissive:0x9fd8ff});
-        foamBall.scale.y=0.4;
-      }
-      for (const [x,z,sc] of [[-46.7,17.2,2.8],[-46.4,19,3.8],[-46.7,20.8,2.8],[-47.1,19,2.2]]) {
-        const mist=glowSprite(x,0.95,z,sc,0.36); mist.material.color.set(0xcfeaff);
-        animated.push({obj:mist,kind:'mist',phase:z,baseY:0.95});
-      }
-      block(-50,19,1.6,4.6);
-      zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
+    // Cascata realistica v6.19 (prova approvata da Giuseppe 31 dic 2026):
+    // scogliera PBR, veli shader, nebbia e spruzzi da cascata-reale.js.
+    // Layout, blocker, pontile e zona invariati rispetto alla v6.18.
+    if (window.__mwRealWaterfall) {
+      window.__mwRealWaterfall({ scene: scene, animated: animated });
     }
+    block(-50,19,1.6,4.6);
+    zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
     // Colline lontane dietro il lago: sagoma riconoscibile all'orizzonte (LOD lontano).
-    for (const [x, z, r, h] of [[-58, 8, 9, 7], [-60, 20, 11, 9], [-57, 31, 8, 6]]) {
+    for (const [x, z, r, h] of [[-70, 8, 9, 7], [-72, 20, 11, 9], [-69, 31, 8, 6]]) { // v6.19 colline dietro la scogliera cascata, non bucano il canale
       const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 9), mat(0x3d4d7d, { roughness: 0.96, flatShading: true })); // v5.56 colline lago profonde/scolpite/leggere
       hill.scale.set(1.25, h / r, 0.9); hill.position.set(x, -0.3, z); scene.add(hill);
       const shoulder=new THREE.Mesh(new THREE.SphereGeometry(r*.58,12,8),mat(0x46598a,{roughness:.96,flatShading:true})); shoulder.scale.set(1.2,h/r*.72,.9); shoulder.position.set(x+r*.55,-.25,z+r*.28); scene.add(shoulder); // v5.56 spalla collina scolpita/leggera
@@ -14388,6 +14317,9 @@ function openWorld3D(mode, focus) {
         a.obj.material.opacity = 0.6 + flicker * 0.06;
       } // v6.12 brace forno tremolante
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
+      else if (a.kind === 'fallShader') { if (a.obj.visible) a.uniforms.forEach((u) => { u.uTime.value = t; }); } // v6.19 veli cascata realistica
+      else if (a.kind === 'fallMist') { a.obj.position.y = a.baseY + Math.sin(t * 0.5 + a.phase) * 0.35; a.obj.material.opacity = a.baseO * (0.75 + 0.25 * Math.sin(t * 0.7 + a.phase)); } // v6.19 nebbia cascata
+      else if (a.kind === 'fallSpray') { const p = a.obj.geometry.attributes.position; a.data.forEach((sp, i) => { sp.t += 0.011; if (sp.t > 1) sp.t = 0; const tt = sp.t * 1.15; p.setXYZ(i, -46.4 + sp.vx * tt, Math.max(0.12, sp.vy * tt - 3.4 * tt * tt), sp.z + Math.sin(i) * tt * 0.3); }); p.needsUpdate = true; } // v6.19 spruzzi cascata
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
       else if (a.kind === 'houseDoor') { const d = a.door;
         const near = Math.hypot(player.x - d.x, player.z - d.z) < 2.6;
