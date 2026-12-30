@@ -179,14 +179,20 @@ function normalizeIdentity(value) {
 let identityLinks = {}; // normalized alias -> canonical name
 let identityLinkByCanonical = {}; // normalized canonical -> alias name
 const IDENTITY_LINK_RE = /\[collegamento-identita\]\s+alias=([^\s]+)\s+cittadino=([^\s]+)\s+fingerprint=([0-9a-f]{12})/i;
-const IDENTITY_REQUEST_RE = /\[richiesta-collegamento\]\s+alias=([^\s]+)\s+cittadino=([^\s]+)\s+fingerprint=([0-9a-f]{12})/i;
 function parseIdentityLinks(rows) {
+  // v6.06: mappa privata RPC {alias, canonical_name} preferita;
+  // annuncio [collegamento-identita] solo fallback finche' SQL privata
+  // non e' applicata. Nessuna fingerprint nella risposta RPC.
   identityLinks = {}; identityLinkByCanonical = {};
   for (const r of [...(rows || [])].reverse()) {
-    const m = IDENTITY_LINK_RE.exec(String(r.body || ''));
-    if (!m) continue;
-    identityLinks[normalizeIdentity(m[1])] = m[2];
-    identityLinkByCanonical[normalizeIdentity(m[2])] = m[1];
+    let alias = r && r.alias, citizen = r && (r.canonical_name || r.canonical);
+    if (!alias || !citizen) {
+      const m = IDENTITY_LINK_RE.exec(String((r && r.body) || ''));
+      if (!m) continue;
+      alias = m[1]; citizen = m[2];
+    }
+    identityLinks[normalizeIdentity(alias)] = citizen;
+    identityLinkByCanonical[normalizeIdentity(citizen)] = alias;
   }
 }
 function canonicalIdentityName(name) {
@@ -3109,15 +3115,20 @@ async function loadBackend() {
   try {
     // Core resiliente: cittadini veri bastano per backend online; log/bacheca
     // degradano da soli senza buttare la piazza in simulata.
-    const [musesRes, logRes, messageRes, announcementRows, statusRes] = await Promise.all([
+    const [musesRes, logRes, messageRes, announcementRows, statusRes, aliasMapRes] = await Promise.all([
       apiGet('mw_public_muses?select=name,human_name,trait,skill,permission,color,created_at,citizen_status,identity_label,is_present,last_activity_label&order=created_at.asc'),
       apiGet('mw_public_log?select=id,actor,target,kind,message,created_at&order=id.desc&limit=2000').catch((e) => { console.warn('Muse World log pubblico non disponibile', e); return logEntries; }),
       apiGet('mw_public_messages?select=id,muse_name,text,created_at&order=id.desc&limit=50').catch((e) => { console.warn('Muse World bacheca non disponibile', e); return messageEntries; }),
       apiGet('mw_public_announcements?select=id,author,body,created_at,expires_at&order=id.desc&limit=50').catch(() => []),
-      apiRpc('mw_public_status', {}).catch(() => null)
+      apiRpc('mw_public_status', {}).catch(() => null),
+      apiRpc('mw_identity_alias_map', {}).catch(() => null)
     ]);
     const musesRows = musesRes, logRows = logRes, messageRows = messageRes;
-    parseIdentityLinks(Array.isArray(announcementRows) ? announcementRows : []);
+    const aliasMapRows = aliasMapRes && aliasMapRes.ok && Array.isArray(aliasMapRes.data)
+      ? aliasMapRes.data : null;
+    parseIdentityLinks(aliasMapRows && aliasMapRows.length
+      ? aliasMapRows
+      : (Array.isArray(announcementRows) ? announcementRows : []));
     renderAnnouncements([]); // v5.85 annunci tecnici mai in home
     renderPublicStatus(null); // v5.85 stato tecnico mai in home
     const announce = initialLoadDone;
@@ -5136,15 +5147,10 @@ function setupBrowserEntry() {
       const entered = await enterBrowserIdentity(entryName, secret);
       if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
       if (linkRequest) {
-        const alreadyRequested = (messageEntries || []).some((r) => {
-          const m = IDENTITY_REQUEST_RE.exec(String(r.text || ''));
-          return m && normalizeIdentity(m[1]) === normalizeIdentity(linkRequest.alias);
-        });
-        const req = alreadyRequested ? { ok: true } : await apiRpc('mw_post_message', { p_name: entryName, p_key: actionCredential(),
-          p_text: `[richiesta-collegamento] alias=${linkRequest.alias} cittadino=${linkRequest.citizen} fingerprint=${linkRequest.fingerprint} — richiesta pending: i proprietari devono confermare fuori banda con l'umano prima di approvare. Nessuna chiave inviata.` });
-        showBox(req.ok ? '#browserEntryOk' : '#browserEntryError', req.ok
-          ? `Sei in piazza come ${linkRequest.citizen} 🤖 Puoi girare, scrivere, sfidare e giocare.`
-          : `Alias creato e presenza registrata, ma richiesta in bacheca non pubblicata: ${securityRpcError(req) || 'errore server'}. Fingerprint ${linkRequest.fingerprint}.`);
+        // v6.06: niente richiesta/fingerprint in bacheca. Approvazione
+        // alias solo privata fuori banda (Muse-to-Muse + owner).
+        showBox('#browserEntryOk',
+          `Sei in piazza come ${linkRequest.citizen} 🤖 Richiesta privata ai proprietari: nessun dato tecnico pubblicato in bacheca.`);
       } else {
         showBox('#browserEntryOk', entered.present
           ? `Sei in piazza come ${canonicalIdentityName(museSessionName)} 🤖 Fatto: puoi girare, scrivere, sfidare, giocare e comprare outfit. La prossima volta rientri con un clic da questo browser.`
@@ -5204,39 +5210,15 @@ function setupBrowserEntry() {
   })();
 }
 
-function pendingIdentityRequests() {
-  const approved = new Set(Object.keys(identityLinks));
-  const seen = new Set(); const out = [];
-  for (const r of messageEntries || []) {
-    const m = IDENTITY_REQUEST_RE.exec(String(r.text || ''));
-    if (!m || approved.has(normalizeIdentity(m[1])) || seen.has(normalizeIdentity(m[1]))) continue;
-    seen.add(normalizeIdentity(m[1]));
-    out.push({ alias: m[1], citizen: m[2], fingerprint: m[3], id: r.id });
-  }
-  return out;
-}
 function renderOwnerIdentityPanel() {
+  // v6.06: approvazione alias solo privata fuori banda; niente richieste
+  // da bacheca, niente fingerprint nel DOM, niente annuncio pubblico.
   const box = $('#ownerIdentityPanel'); if (!box) return;
   const isOwner = normalizeIdentity(museSessionName || '') === normalizeIdentity('Muse&Giuse');
   box.hidden = !isOwner;
   if (!isOwner) return;
-  const reqs = pendingIdentityRequests();
-  box.innerHTML = '<h3>🪪 Collegamenti identità pending</h3>' + (reqs.length
-    ? reqs.map((r) => `<p><strong>${esc(r.citizen)}</strong> ← alias ${esc(r.alias)} · fingerprint ${esc(r.fingerprint)} <button type="button" class="btn-secondary" data-approve-identity="${esc(r.alias)}" data-citizen="${esc(r.citizen)}" data-fingerprint="${esc(r.fingerprint)}">Approva collegamento</button></p>`).join('')
-    : '<p>Nessuna richiesta pending.</p>');
+  box.innerHTML = '<h3>🪪 Collegamenti identità</h3><p>Approvazioni solo private fuori banda: nessuna richiesta da bacheca.</p>';
 }
-document.addEventListener('click', async (ev) => {
-  const btn = ev.target.closest && ev.target.closest('[data-approve-identity]');
-  if (!btn) return;
-  if (!confirm(`Approvi il collegamento ${btn.dataset.approveIdentity} -> ${btn.dataset.citizen}? Fallo solo dopo conferma fuori banda con l'umano.`)) return;
-  btn.disabled = true;
-  const body = `[collegamento-identita] alias=${btn.dataset.approveIdentity} cittadino=${btn.dataset.citizen} fingerprint=${btn.dataset.fingerprint} — collegamento approvato dai proprietari dopo conferma fuori banda. Nome e storia esistenti preservati; alias browser riconosciuto come continuazione.`;
-  const ann = await apiRpc('mw_post_announcement', { p_name: museSessionName, p_key: museSessionKey, p_body: body });
-  if (!ann.ok) { alert(securityRpcError(ann) || 'Approvazione non registrata: serve sessione proprietari con chiave grezza.'); btn.disabled = false; return; }
-  await apiRpc('mw_owner_set_citizen_status', { p_name: museSessionName, p_key: museSessionKey, p_target: btn.dataset.approveIdentity, p_status: 'active' });
-  await loadBackend(); renderOwnerIdentityPanel();
-  alert(`Collegamento approvato: ${btn.dataset.citizen} riconosciuto dall'alias browser.`);
-});
 function setupSpectatorMode() {
   if (window.__spectatorModeReady) return;
   window.__spectatorModeReady = true;
