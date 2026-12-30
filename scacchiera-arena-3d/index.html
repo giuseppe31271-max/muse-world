@@ -39,7 +39,7 @@
   <div id="msg">Tocca la pedina bianca 👆</div>
 </div>
 <div class="hud" id="bottom">
-  <div id="note">Prova ibrida: tabellone 3D giocabile + animazione di cattura cinematografica.<br>Nel gioco finale ogni pedina avrà la sua clip speciale. Trascina per ruotare, pizzica per zoomare.</div>
+  <div id="note">Prova ibrida: tabellone 3D giocabile + animazione di cattura cinematografica.<br>Nel gioco finale ogni pedina avrà la sua clip speciale. Trascina per ruotare, pizzica per zoomare.<br>Personaggi 3D CC0: Female Knight (Grab3D), Black Armored Knight (Mint).</div>
   <button class="btn" id="reset">↺ Ricomincia</button>
 </div>
 <div id="flash"></div>
@@ -52,6 +52,8 @@
 </div>
 
 <script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="meshopt_decoder.js"></script>
 <script>
 (function(){
 'use strict';
@@ -835,6 +837,46 @@ var black=pawn({armor:0x1d1320,armor2:0x0d0a12,trim:0xd7263d,cape:0x120a14,capeI
 white.scale.setScalar(0.94);black.scale.setScalar(0.94);
 scene.add(white);scene.add(black);
 
+/* prova8: personaggi 3D reali riggati (CC BY vinish.dev), corpo procedurale nascosto */
+var charMixers=[];
+function setCharAnim(pn,name){
+  var u=pn.userData;if(!u.actions)return;if(!u.actions[name])name=name.toLowerCase();if(!u.actions[name]||u.currentAnim===name)return;
+  var next=u.actions[name];next.reset().fadeIn(0.18).play();
+  if(u.currentAnim&&u.actions[u.currentAnim])u.actions[u.currentAnim].fadeOut(0.18);
+  u.currentAnim=name;
+}
+function loadRealCharacter(pn,url,recolor){
+  fetch(url).then(function(r){return r.text();}).then(function(txt){var bin=atob(txt.replace(/\s/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(bytes.buffer,'',function(gltf){
+    var model=gltf.scene;
+    if(url.indexOf('black')>=0){
+      var bbox=new THREE.Box3().setFromObject(model),bsize=new THREE.Vector3(),bcenter=new THREE.Vector3();
+      bbox.getSize(bsize);bbox.getCenter(bcenter);
+      var mscale=2.95/Math.max(0.001,bsize.y);
+      model.scale.setScalar(mscale);
+      model.position.set(-bcenter.x*mscale,0.02-bbox.min.y*mscale,-bcenter.z*mscale);
+    }else{model.scale.setScalar(1.68);model.position.y=0.20;}
+    model.userData.baseY=model.position.y;
+    model.traverse(function(o){
+      if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}
+      if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+        m.envMap=window.__ENV_TEX;m.envMapIntensity=0.72;
+        if(recolor[m.name]!==undefined){m.color=new THREE.Color(recolor[m.name]);}else if(url.indexOf('white')>=0){m.color=new THREE.Color(1.38,1.28,1.08);}else{m.color=new THREE.Color(1.12,0.72,0.78);}
+        if(m.name==='Plate'||m.name==='Plate_Black'){m.metalness=0.86;m.roughness=0.30;}
+        if(m.name==='Gilt'){m.metalness=0.92;m.roughness=0.26;}
+        m.needsUpdate=true;
+      });}
+    });
+    pn.userData.body.visible=false;pn.add(model);pn.userData.realModel=model;
+    var mixer=new THREE.AnimationMixer(model);pn.userData.mixer=mixer;pn.userData.actions={};
+    gltf.animations.forEach(function(clip){pn.userData.actions[clip.name]=mixer.clipAction(clip);});
+    charMixers.push(mixer);setCharAnim(pn,pn.userData.actions['Idle']?'Idle':'walk');if(!pn.userData.actions['Idle']&&pn.userData.actions['walk']){pn.userData.actions['walk'].timeScale=0.0;pn.userData.actions['walk'].time=0.35;}
+    pn.userData.partCount=0;pn.traverse(function(o){if(o.isMesh||o.isPoints)pn.userData.partCount++;});
+  },function(e){console.error('character load',e);});}).catch(function(e){console.error('character fetch',e);});
+}
+loadRealCharacter(white,'char-white.txt?v=8',{Plate:0xf6ead0,Gilt:0xd9a441,Plume_Red:0xd9a441,Plume_White:0xfff6dd,Hair_Dark_Brown:0xe8c56a,Mail:0xd8d2c4});
+loadRealCharacter(black,'char-black.txt?v=8',{Plate_Black:0x1a111f,Gilt:0xd7263d,Leather_Brown:0x4a101c,Shield_E:0x8f1626,Mail_Dark:0x2a202c});
+
+
 /* evidenziatori mosse */
 var hlGroup=new THREE.Group();scene.add(hlGroup);
 var camFocus=new THREE.Vector3(0,0.7,0),camTarget=new THREE.Vector3(0,0.7,0);
@@ -897,12 +939,13 @@ function select(){
 var tweens=[];
 function tween(dur,fn,done){tweens.push({t:0,dur:dur,fn:fn,done:done});}
 function hopTo(obj,from,to,dur,done){
+  setCharAnim(obj,dur>0.6?'Run':'Walk');
   tween(dur,function(k){
     var e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
     obj.position.x=from.x+(to.x-from.x)*e;
     obj.position.z=from.z+(to.z-from.z)*e;
     obj.position.y=0.22+Math.sin(k*Math.PI)*1.25;
-  },function(){obj.position.y=0.22;if(done)done();});
+  },function(){obj.position.y=0.22;setCharAnim(obj,'Idle');if(done)done();});
 }
 
 function doMove(m){
@@ -1087,7 +1130,7 @@ window.addEventListener('resize',resize);resize();
 var clock=new THREE.Clock(),t=0;
 function animate(){
   requestAnimationFrame(animate);
-  var dt=Math.min(clock.getDelta(),0.05);t+=dt;
+  var dt=Math.min(clock.getDelta(),0.05);t+=dt;charMixers.forEach(function(m){m.update(dt);});
   if(!interacted)tAz=Math.sin(t*0.14)*0.35;
   az+=(tAz-az)*0.07;pol+=(tPol-pol)*0.07;dist+=(tDist-dist)*0.07;
   shake=Math.max(0,shake-dt*1.4);
@@ -1101,7 +1144,7 @@ function animate(){
   [white,black].forEach(function(pn,i){
     if(!pn.visible)return;
     var u=pn.userData,ph=t*2.05+i*2.4,breath=Math.sin(ph);
-    u.body.position.y=0.2+Math.abs(Math.sin(ph))*0.045;
+    u.body.position.y=0.2+Math.abs(Math.sin(ph))*0.045;if(u.realModel){u.realModel.position.y=u.realModel.userData.baseY+Math.abs(Math.sin(ph))*0.035;u.realModel.rotation.z=Math.sin(ph*0.5)*0.012;}
     u.body.rotation.z=Math.sin(ph*0.5)*0.018;
     u.torso.scale.set(1+breath*0.016,1+breath*0.022,1+breath*0.014);
     u.head.rotation.y=Math.sin(t*0.72+i*2)*0.10;
