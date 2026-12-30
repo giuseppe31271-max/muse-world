@@ -6202,7 +6202,7 @@ function openWorld3D(mode, focus) {
       g.beginPath(); g.moveTo(x + 5, y + 32); g.quadraticCurveTo(x + 25, y + 43, x + 45, y + 32); g.stroke();
     }
   });
-  const leafDarkMat = matericMat(leafTex, 0.88, 0x8fc7a0); leafDarkMat.bumpScale = 0.055; // v5 tinta non slavante // v5.59 foglie piazza più materiche
+  const leafDarkMat = matericMat(leafTex, 0.88, 0x5f9a72) // v5.97 foglie verdi vere, niente effetto menta slavata; leafDarkMat.bumpScale = 0.055; // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
   const leafAutumnMat = matericMat(leafTex, 0.88, 0xefa97e); leafAutumnMat.bumpScale = 0.055; // v5 chiome calde sature // v5.59 chiome calde concept materiche
   const shingleSharedMat = matericMat(shingleTex, 0.88, 0xc4a08e); // v5 tinta tetti non slavante // v5.58 tegole condivise, un bucket
@@ -8839,8 +8839,8 @@ function openWorld3D(mode, focus) {
       box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f).material = woodMat;
       for (let i = 0; i < 3; i++) { // v5.96 fioriere pulite: verde solo nella fioriera
         const fx = px - 0.34 + i * 0.34;
-        const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.75;
-        sphereLow(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
+        const tuft = sphereLow(fx, 0.78, pz, 0.13, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.75;
+        sphereLow(fx, 0.9, pz + 0.08, 0.045, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
       }
       block(px, pz, 0.62, 0.38);
@@ -8877,7 +8877,7 @@ function openWorld3D(mode, focus) {
         const tuft = sphereLow(hx, 0.78, hz - 0.55 + i * 1.1, 0.27, i % 2 ? 0x276b3f : 0x2f7a4a); tuft.material = i % 2 ? leafDarkMat : leafLightMat;
         tuft.scale.y = 0.62;
       }
-      for (let i = 0; i < 2; i++) { const lobe = sphereLow(hx + side * 0.28, 0.58, hz - 0.55 + i * 1.1, 0.22, i % 2 ? 0x2f7a4a : 0x276b3f); lobe.material = i % 2 ? leafLightMat : leafDarkMat; lobe.scale.y = 0.72; }
+      // v5.97 niente lobi tondi sporgenti sul viale: resta la siepe squadrata nella sua aiuola.
       const snowTop = cyl(hx, 0.92, hz, 0.09, 0.09, 2.3, 0xeaf2ff, 8);
       snowTop.rotation.x = Math.PI / 2; snowTop.rotation.z = side * 0.04;
     }
@@ -8911,49 +8911,11 @@ function openWorld3D(mode, focus) {
       crate2.rotation.y = ry - 0.2;
       block(x + 0.35, z + 0.12, 0.85, 0.6);
     }
-    /* v5.34 vegetazione fitta ai bordi concept, corretta in v5.36 su
-       segnalazione di Giuseppe: i grappoli che invadevano la strada
-       sud-est verso il Quartiere Orto sono stati spostati sui bordi
-       (margine libero oltre il corridoio camminabile) o sul perimetro
-       est; anche il vecchio cespuglio a (17,12) è fuori carreggiata.
-       Low-poly statico fuso per materiale; blocker coerenti con le
-       nuove posizioni, solo sui grappoli perimetrali grandi. */
-    const borderClusters = [
-      [-18.6,16.8,1.15],[-15.8,17.6,1.0],[-12.8,17.4,1.1],[-8.6,18.3,0.95],[8.6,18.3,0.95],[12.61,17.92,1.1],[17.11,19.86,1.0],[21.73,11.71,1.15],
-      [-18.6,6.4,1.05],[-18.8,0.2,1.15],[-18.4,-5.8,1.0],[-17.6,-12.4,1.1],[-15.2,-16.8,1.0],[-10.8,-18.4,1.05],
-      [18.6,6.4,1.05],[18.8,0.2,1.15],[18.4,-5.8,1.0],
-      [-5.9,18.1,0.9],[5.9,18.1,0.9],[-12.9,17.9,0.75],[18.9,-12.6,0.85], // v5.54 verde dietro bancarelle, non davanti a base/oggetti
-      [-17.9,5.8,0.9],[17.8,10.2,0.9],[-17.2,-8.8,0.9]
-    ];
-    borderClusters.forEach(([x, z, s], idx) => {
-      const greens = [0x1e5a38, 0x276b3f, 0x2f7a4a, 0x3f9142];
-      for (let i = 0; i < 4; i++) { // v5.96 grappoli bordo radi, solo perimetro
-        const ox = ((i % 2) - 0.5) * 0.62 * s;
-        const oz = (i < 2 ? -0.3 : 0.36) * s;
-        const tuft = sphereLow(x + ox, (0.42 + (i % 3) * 0.13) * s, z + oz,
-          (0.5 - (i % 3) * 0.05) * s, greens[(idx + i) % greens.length]);
-        tuft.scale.y = 0.72;
-      }
-      const snow = sphereLow(x, 0.82 * s, z, 0.42 * s, 0xeaf2ff); snow.scale.y = 0.3;
-      for (let i = 0; i < 3; i++) { // v5.96 fiori bordo radi
-        const a = idx * 1.37 + i * 2.25;
-        sphereLow(x + Math.cos(a) * 0.62 * s, (0.55 + (i % 3) * 0.16) * s,
-          z + Math.sin(a) * 0.55 * s, 0.045 * s,
-          [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][(idx + i) % 4],
-          { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][(idx + i) % 4] });
-      }
-      if (s >= 1) block(x, z, 0.72 * s, 0.62 * s);
-    });
-    // Erba/fiori bassi ai piedi di fioriere e siepi: densità senza ostacoli.
-    for (const side of [-1, 1]) for (const gz of [8.4, 5.0, 1.6, -1.8, -5.2]) { // v5.96 erba solo ai piedi siepi, viale libero
-      for (let i = 0; i < 1; i++) {
-        const gx = side * 5.25;
-        const blade = sphereLow(gx, 0.18, gz + (i - 1) * 0.28, 0.16, i % 2 ? 0x1e5a38 : 0x276b3f);
-        blade.scale.set(0.9, 0.95, 0.9);
-        if (i === 1) sphereLow(gx, 0.48, gz, 0.045, side > 0 ? 0xffb3d9 : 0xffd93b,
-          { emissive: side > 0 ? 0x8f4a6b : 0x8a5a00 });
-      }
-    }
+    /* v5.97 (Giuseppe, screenshot 30 dic: «Togli sti cosi»): rimossi
+       tutti i grappoli tondi tipo cespuglio-menta che stavano su
+       strada/piazza e ai bordi, coi loro blocker. Il verde resta solo
+       dove ha senso: alberi, siepi squadrate, fioriere e aiuole. */
+    // v5.97 niente palline d'erba ai piedi delle siepi sul passaggio.
     dayNight.moonMesh = sphere(-19, 14.5, -27, 1.55, 0xffe9a8,
       { emissive: 0xffe9a8, transparent: true, opacity: 1, fog: false });
     dayNight.moonMesh.userData.noMerge = true;
@@ -11109,6 +11071,22 @@ function openWorld3D(mode, focus) {
         if (i % 4 === 1) detailMesh(new THREE.IcosahedronGeometry(0.11, 0), flowerMats[i % 3], x + 0.18, 0.48, z + 0.12, i);
       }
     }
+    /* v5.97 Rifugio, dettagli logici fuori: legnaia contro la parete
+       ovest, barile d'acqua a est, panca-scarponi sotto il portico.
+       Ingresso e sentiero liberi, blocker solo sugli oggetti solidi. */
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
+      const log = cyl(RX - 4.05, 0.32 + row * 0.42, RZ - 0.9 + i * 0.52, 0.2, 0.22, 1.15, 0x8a5a3a, 9);
+      log.rotation.z = Math.PI / 2; log.material = woodMat;
+    }
+    box(RX - 4.05, 1.62, RZ - 0.12, 1.45, 0.1, 2.5, 0x6e3f35).material = shingleSharedMat;
+    block(RX - 4.05, RZ - 0.12, 0.72, 1.25);
+    cyl(RX + 4.15, 0.46, RZ - 1.7, 0.36, 0.42, 0.92, 0x7a4a2f, 11).material = woodMat;
+    cyl(RX + 4.15, 0.94, RZ - 1.7, 0.34, 0.34, 0.05, 0x3a8ac4, 11);
+    cyl(RX + 4.15, 0.68, RZ - 1.7, 0.44, 0.44, 0.07, 0x3a2a63, 12);
+    block(RX + 4.15, RZ - 1.7, 0.48, 0.48);
+    box(RX - 2.7, 0.42, RZ - 2.95, 1.7, 0.1, 0.42, 0x8a5a3a).material = woodMat;
+    for (const dx of [-0.7, 0.7]) box(RX - 2.7 + dx, 0.2, RZ - 2.95, 0.12, 0.4, 0.38, 0x5d3a2a).material = woodMat;
+    block(RX - 2.7, RZ - 2.95, 0.88, 0.28);
     animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -49, centerZ: 49, radius: 38 });
     if (typeof window !== 'undefined') {
       window.__mwMountainExpansion = { district: MUSE_WORLD_MAP.mountainDistrict,
@@ -11455,6 +11433,27 @@ function openWorld3D(mode, focus) {
         -26 + i * 2.3, 0.11, 54.55 + Math.sin(i * 1.7) * 0.22);
       ring.rotation.x = -Math.PI / 2; ring.scale.set(1.25, 0.55, 1); ring.renderOrder = 2;
     }
+    /* v5.97 Mare, dettagli logici: salvagenti ai pali d'ingresso del
+       pontile, corda bassa a protezione delle dune (con varchi sul
+       lungomare), doccia lava-piedi vicino al chiosco. */
+    for (const px of [-15.75, -12.25]) {
+      sCyl(px, 0.75, 51.6, 0.07, 0.09, 1.5, 0x5d3a2a, 8, woodMat); block(px, 51.6, 0.3, 0.3);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 8, 18), mat(0xfff3df));
+      ring.position.set(px, 1.25, 51.6); scene.add(ring);
+      for (let i = 0; i < 4; i++) {
+        const seg = sBox(px + Math.cos(i * Math.PI / 2 + 0.78) * 0.34, 1.25 + Math.sin(i * Math.PI / 2 + 0.78) * 0.34, 51.6, 0.2, 0.2, 0.24, 0xd63a2f);
+        seg.rotation.z = i * Math.PI / 2 + 0.78;
+      }
+    }
+    for (const [x0, x1] of [[-25, -17], [1.5, 6.5]]) {
+      for (let x = x0; x <= x1; x += 2) { sCyl(x, 0.42, 45.35, 0.055, 0.07, 0.84, 0x8a6844, 7, woodMat); block(x, 45.35, 0.24, 0.24); }
+      const rope = sCyl((x0 + x1) / 2, 0.78, 45.35, 0.035, 0.035, x1 - x0, 0xd9c9a8, 6);
+      rope.rotation.z = Math.PI / 2;
+    }
+    sCyl(0.6, 1.05, 45.9, 0.06, 0.08, 2.1, 0x7d8499, 8);
+    sCyl(0.6, 2.18, 45.9, 0.2, 0.12, 0.14, 0x9aa3b8, 10);
+    sBox(0.6, 0.09, 45.9, 0.95, 0.18, 0.95, 0xb99a6e, stoneMat);
+    block(0.6, 45.9, 0.52, 0.52);
     animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -10, centerZ: 51, radius: 32 });
     if (typeof window !== 'undefined') {
       window.__mwSeaExpansion = { district: MUSE_WORLD_MAP.seaDistrict,
@@ -11965,6 +11964,19 @@ function openWorld3D(mode, focus) {
         head.scale.y = 0.75;
       }
     }
+    /* v5.97 Officina, dettagli logici: strisce pedonali dipinte dal
+       cancello al capannone, cavalletto taglia-legna con tronco nel
+       cortile sud, secchio sabbia/acqua vicino all'ingresso forgia. */
+    for (const dz of [-1.15, 1.15]) oBox(61.5, 0.1, -7 + dz, 13, 0.025, 0.16, 0xfff3df);
+    for (const side of [-1, 1]) {
+      const legA = oBox(59.5 + side * 0.55, 0.5, -0.9, 0.12, 1.15, 0.12, 0x6e4f36, woodMat); legA.rotation.z = side * 0.5;
+      const legB = oBox(59.5 + side * 0.55, 0.5, -0.9, 0.12, 1.15, 0.12, 0x6e4f36, woodMat); legB.rotation.x = side * 0.5;
+    }
+    const sawLog = oCyl(59.5, 0.98, -0.9, 0.24, 0.26, 1.7, 0x8a5a3a, 10, woodMat); sawLog.rotation.z = Math.PI / 2;
+    block(59.5, -0.9, 0.95, 0.55);
+    oCyl(73.6, 0.42, -10.9, 0.34, 0.4, 0.84, 0x8e3b4f, 11);
+    oCyl(73.6, 0.86, -10.9, 0.32, 0.32, 0.05, 0xd9c9a8, 11);
+    block(73.6, -10.9, 0.46, 0.46);
     animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: 66, centerZ: -9, radius: 32 });
     if (typeof window !== 'undefined') {
       window.__mwOfficinaExpansion = { district: MUSE_WORLD_MAP.officinaDistrict,
@@ -12178,6 +12190,18 @@ function openWorld3D(mode, focus) {
         head.scale.y = 0.75;
       }
     }
+    /* v5.97 Arena, dettagli logici: rastrelliera palloni vicino
+       all'ingresso sud, tavolo acqua a bordo campo nord-ovest,
+       linea di partenza a scacchi sulla pista sud. Campo libero. */
+    for (const dx of [-0.85, 0.85]) aCyl(58.6 + dx, 0.65, CZ + 6.1, 0.06, 0.08, 1.3, 0x46345e, 8);
+    for (const y of [0.35, 1.05]) { const bar = aCyl(58.6, y, CZ + 6.1, 0.045, 0.045, 1.85, 0x9aa3b8, 7); bar.rotation.z = Math.PI / 2; }
+    for (let i = 0; i < 3; i++) sphereLow(58.05 + i * 0.55, 0.68, CZ + 6.1, 0.27, [0xfff3df, 0xc96f4a, 0x2e7a6b][i]);
+    block(58.6, CZ + 6.1, 1.0, 0.42);
+    aBox(61.8, 0.82, CZ - 8.9, 1.9, 0.1, 0.7, 0xfff3df);
+    for (const dx of [-0.8, 0.8]) aBox(61.8 + dx, 0.4, CZ - 8.9, 0.12, 0.8, 0.6, 0x7a4a2f, woodMat);
+    for (let i = 0; i < 4; i++) aCyl(61.25 + i * 0.36, 1.02, CZ - 8.9, 0.09, 0.11, 0.3, [0x7dd8ff, 0xffb3d9, 0xffd93b, 0xa8e6c9][i], 8);
+    block(61.8, CZ - 8.9, 1.0, 0.45);
+    for (let i = 0; i < 8; i++) aBox(CX - 1.75 + i * 0.5, 0.09, CZ + 8.55, 0.48, 0.025, 0.5, i % 2 ? 0x2b2140 : 0xfff3df);
     animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: CX, centerZ: CZ, radius: 32 });
     if (typeof window !== 'undefined') {
       window.__mwArenaExpansion = { district: MUSE_WORLD_MAP.arenaDistrict,
@@ -12301,11 +12325,7 @@ function openWorld3D(mode, focus) {
       rimBed.material = stoneMat;
       const soil = box(bx, 0.46, bz, bw - 0.28, 0.1, bd - 0.28, 0x3d2a1a);
       soil.material = soilMat;
-      for (let i = 0; i < 2; i++) { // v5.96 aiuole leggibili, non muri verdi
-        const bush = sphereLow(bx + (v2Rnd() - 0.5) * (bw - 1.2), 0.72, bz + (v2Rnd() - 0.5) * (bd - 1.2),
-          0.42 + v2Rnd() * 0.25, 0x1e5a38);
-        bush.material = leafDarkMat; bush.scale.y = 0.72;
-      }
+      // v5.97 niente sfere-cespuglio nelle aiuole del viale: solo erba e fiori bassi dentro la vasca.
       block(bx, bz, bw / 2, bd / 2);
     }
 
