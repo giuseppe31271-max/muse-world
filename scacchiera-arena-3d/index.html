@@ -28,10 +28,12 @@
   #banner div{font-size:clamp(30px,9vw,58px);font-weight:900;letter-spacing:.1em;text-align:center;color:#ffd76a;text-shadow:0 0 30px rgba(255,120,40,.95),0 3px 8px #000;animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
   @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
   #flash{position:fixed;inset:0;background:#fff;opacity:0;z-index:12;pointer-events:none}
+  #vig{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 52%,rgba(4,1,14,.38) 86%,rgba(2,0,10,.66) 100%)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="vig"></div>
 <div class="hud" id="top">
   <h1>SCACCHIERA <span>ARENA</span></h1><br>
   <div id="msg">Tocca la pedina bianca 👆</div>
@@ -58,34 +60,124 @@ var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.14;
+var MAXANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 var scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x1a0f33,0.011);
+scene.fog=new THREE.FogExp2(0x241238,0.0095);
 var camera=new THREE.PerspectiveCamera(52,1,0.1,300);
 
-/* ---------- texture procedurali originali ---------- */
-function makeTex(base,vein,veinAlpha,n){
-  var cv=document.createElement('canvas');cv.width=cv.height=256;var g=cv.getContext('2d');
-  g.fillStyle=base;g.fillRect(0,0,256,256);
-  for(var i=0;i<n;i++){var x=Math.random()*256,y=Math.random()*256;
-    g.strokeStyle=vein;g.globalAlpha=veinAlpha*(0.4+Math.random()*0.6);g.lineWidth=0.6+Math.random()*1.8;
-    g.beginPath();g.moveTo(x,y);
-    for(var s=0;s<5;s++){x+=(Math.random()-0.5)*90;y+=(Math.random()-0.5)*90;g.lineTo(x,y);}
-    g.stroke();}
-  g.globalAlpha=1;
-  var t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t;
+/* ---------- texture PBR originali generate localmente ----------
+   Marmo, ossidiana e pietra da rumore fbm con seme fisso: mappa colore,
+   bump e roughness coerenti. Nessun asset esterno. */
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function noiseGrid(seed,n){var r=mulberry(seed),g=new Float32Array((n+1)*(n+1));for(var i=0;i<g.length;i++)g[i]=r();return{g:g,n:n};}
+function vnoise(ng,x,y){
+  var n=ng.n,xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  var u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  function at(i,j){return ng.g[((j%(n+1))*(n+1))+(i%(n+1))];}
+  return at(xi,yi)*(1-u)*(1-v)+at(xi+1,yi)*u*(1-v)+at(xi,yi+1)*(1-u)*v+at(xi+1,yi+1)*u*v;
 }
-var marbleTex=makeTex('#e8e2d4','#8a7f68',0.5,26);
-var obsidianTex=makeTex('#17121f','#7a4fd0',0.55,20);
-var stoneTex=makeTex('#5a4f73','#191423',0.6,34);
+function fbm(ng,x,y,oct){var a=0.5,f=1,sum=0,norm=0;for(var o=0;o<oct;o++){sum+=a*vnoise(ng,x*f,y*f);norm+=a;a*=0.55;f*=2.03;}return sum/norm;}
+function clamp255(v){return v<0?0:v>255?255:v;}
+/* painter(u,v) -> [r,g,b,bump,rough] con u,v in 0..1 (tileabile: frequenze intere) */
+function surfaceTex(size,painter){
+  var maps=[document.createElement('canvas'),document.createElement('canvas'),document.createElement('canvas')];
+  var ctxs=maps.map(function(c){c.width=c.height=size;return c.getContext('2d');});
+  var imgs=ctxs.map(function(g){return g.createImageData(size,size);});
+  for(var y=0;y<size;y++)for(var x=0;x<size;x++){
+    var px=painter(x/size,y/size),i=(y*size+x)*4;
+    imgs[0].data[i]=clamp255(px[0]);imgs[0].data[i+1]=clamp255(px[1]);imgs[0].data[i+2]=clamp255(px[2]);imgs[0].data[i+3]=255;
+    var b=clamp255(px[3]);imgs[1].data[i]=imgs[1].data[i+1]=imgs[1].data[i+2]=b;imgs[1].data[i+3]=255;
+    var r=clamp255(px[4]);imgs[2].data[i]=imgs[2].data[i+1]=imgs[2].data[i+2]=r;imgs[2].data[i+3]=255;
+  }
+  return maps.map(function(c,k){
+    ctxs[k].putImageData(imgs[k],0,0);
+    var t=new THREE.CanvasTexture(c);
+    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAXANISO;
+    if(k===0)t.encoding=THREE.sRGBEncoding;
+    return t;
+  });
+}
+var gMarble=noiseGrid(1103,64),gMarble2=noiseGrid(2207,64);
+var marbleSet=surfaceTex(320,function(u,v){
+  var cloud=fbm(gMarble,u*4,v*4,5);
+  var warp=fbm(gMarble2,u*3+7.3,v*3+2.1,4);
+  var vein=Math.abs(Math.sin((u*2.2+v*4.6+warp*5.2+cloud*1.4)*Math.PI));
+  vein=Math.pow(1-vein,11);
+  var vein2=Math.pow(1-Math.abs(Math.sin((u*5.1-v*2.3+warp*7.0)*Math.PI)),26);
+  var grain=fbm(gMarble,u*48,v*48,3);
+  var base=240-(cloud-0.5)*30-(grain-0.5)*12;
+  var r=base-vein*152-vein2*30, g=base-5-vein*146-vein2*14, b=base-18-vein*124+vein2*30;
+  return [r,g,b,168-vein*120-vein2*60+(grain-0.5)*36,64+vein*96+(grain-0.5)*30];
+});
+var gObs=noiseGrid(3301,64),gObs2=noiseGrid(4409,64);
+var obsidianSet=surfaceTex(320,function(u,v){
+  var cloud=fbm(gObs,u*3,v*3,5);
+  var warp=fbm(gObs2,u*4+3.7,v*4+8.2,4);
+  var vein=Math.pow(1-Math.abs(Math.sin((u*3.4+v*2.1+warp*6.4)*Math.PI)),30);
+  var vein2=Math.pow(1-Math.abs(Math.sin((u*1.7-v*4.9+warp*4.2)*Math.PI)),18);
+  var grain=fbm(gObs,u*64,v*64,3);
+  var spark=(grain>0.965)?(grain-0.965)*900:0;
+  var r=8+cloud*13+vein*42+vein2*14+spark;
+  var g=7+cloud*10+vein*24+vein2*7+spark;
+  var b=15+cloud*27+vein*88+vein2*38+spark;
+  return [r,g,b,150-vein*70+(grain-0.5)*44,38+vein*70+(grain-0.5)*26];
+});
+var gStone=noiseGrid(5501,64),gStone2=noiseGrid(6607,64);
+var stoneSet=surfaceTex(384,function(u,v){
+  var rows=4,row=Math.floor(v*rows),off=(row%2)*0.5;
+  var colf=(u*2+off)%1,rowf=(v*rows)%1;
+  var joint=Math.min(Math.min(colf,1-colf)*2,Math.min(rowf,1-rowf)*rows);
+  var jointK=Math.min(1,joint*14);
+  var blockId=Math.floor(u*2+off)+row*7;
+  var tint=0.82+((Math.sin(blockId*127.1)*43758.5)%1+1)%1*0.36;
+  var grain=fbm(gStone,u*36,v*36,4),cloud=fbm(gStone2,u*5,v*5,4);
+  var chip=Math.pow(Math.max(0,fbm(gStone2,u*22+9,v*22+4,3)-0.68),2)*3.2;
+  var base=(142+(cloud-0.5)*44+(grain-0.5)*36)*tint;
+  var k=0.34+0.66*jointK;
+  return [(base+6)*k,(base-1)*k,(base+12)*k,
+          60+jointK*110+(grain-0.5)*70-chip*160,
+          196+(grain-0.5)*44-chip*60];
+});
+var marbleTex=marbleSet[0],obsidianTex=obsidianSet[0],stoneTex=stoneSet[0];
+/* oro spazzolato */
+var goldSet=surfaceTex(192,function(u,v){
+  var brush=fbm(gStone,u*6,v*90,3),cloud=fbm(gStone2,u*4,v*4,3);
+  var l=0.78+brush*0.4+(cloud-0.5)*0.22;
+  return [196*l,146*l,60*l,140+(brush-0.5)*60,112+(brush-0.5)*66];
+});
+/* ambiente per riflessi PBR: equirettangolare tramonto/eclissi originale */
+(function(){
+  var cv=document.createElement('canvas');cv.width=512;cv.height=256;var g=cv.getContext('2d');
+  var grad=g.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0,'#12082e');grad.addColorStop(0.38,'#3a1a63');
+  grad.addColorStop(0.52,'#b04a3a');grad.addColorStop(0.58,'#5a2440');grad.addColorStop(1,'#0a0518');
+  g.fillStyle=grad;g.fillRect(0,0,512,256);
+  var sun=g.createRadialGradient(128,128,2,128,128,90);
+  sun.addColorStop(0,'rgba(255,214,150,1)');sun.addColorStop(0.18,'rgba(255,150,70,.85)');
+  sun.addColorStop(1,'rgba(255,110,50,0)');
+  g.fillStyle=sun;g.fillRect(0,0,512,256);
+  var vio=g.createRadialGradient(400,110,4,400,110,150);
+  vio.addColorStop(0,'rgba(140,90,255,.55)');vio.addColorStop(1,'rgba(140,90,255,0)');
+  g.fillStyle=vio;g.fillRect(0,0,512,256);
+  var envTex=new THREE.CanvasTexture(cv);
+  envTex.mapping=THREE.EquirectangularReflectionMapping;envTex.encoding=THREE.sRGBEncoding;
+  window.__ENV_TEX=envTex;
+})();
 
 /* ---------- cielo, eclissi, stelle ---------- */
 var sky=new THREE.Mesh(new THREE.SphereGeometry(140,24,16),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,
   uniforms:{},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;'+
-    'vec3 top=vec3(0.05,0.02,0.16);vec3 mid=vec3(0.26,0.1,0.44);vec3 hor=vec3(0.58,0.2,0.3);'+
-    'vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.9,h)):mix(hor,mid,smoothstep(-0.32,-0.03,h));'+
+  fragmentShader:'varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;'+
+    'vec3 top=vec3(0.03,0.015,0.11);vec3 mid=vec3(0.13,0.05,0.30);vec3 hor=vec3(0.27,0.10,0.18);'+
+    'vec3 c=h>0.22?mix(mid,top,smoothstep(0.22,0.85,h)):mix(hor,mid,smoothstep(-0.34,0.02,h));'+
+    'float glow=pow(max(0.0,dot(normalize(vec3(d.x,0.0,d.z)),vec3(0.0,0.0,-1.0))),3.0)*exp(-abs(h+0.02)*5.5);'+
+    'c+=vec3(0.95,0.42,0.16)*glow*0.34;'+
+    'float neb=sin(d.x*7.0+d.y*13.0)*sin(d.z*9.0-d.y*7.0);'+
+    'c+=vec3(0.16,0.05,0.30)*smoothstep(0.35,1.0,neb)*smoothstep(0.05,0.5,h)*0.5;'+
     'gl_FragColor=vec4(c,1.0);}'
 }));
 scene.add(sky);
@@ -95,7 +187,7 @@ var disc=new THREE.Mesh(new THREE.CircleGeometry(7,40),new THREE.MeshBasicMateri
 var corona=new THREE.Mesh(new THREE.RingGeometry(7,8.6,48),new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0.9,side:THREE.DoubleSide}));
 var corona2=new THREE.Mesh(new THREE.RingGeometry(8.6,11.5,48),new THREE.MeshBasicMaterial({color:0xff6a2a,transparent:true,opacity:0.28,side:THREE.DoubleSide}));
 eclipse.add(disc);eclipse.add(corona);eclipse.add(corona2);
-eclipse.position.set(0,-0.5,-58);eclipse.scale.setScalar(0.82);scene.add(eclipse);
+eclipse.position.set(-13,10,-58);eclipse.scale.setScalar(0.62);scene.add(eclipse);
 
 function pointsCloud(n,gen,size,color,opacity){
   var pos=new Float32Array(n*3);
@@ -109,74 +201,184 @@ pointsCloud(500,function(){var a=Math.random()*Math.PI*2,e=Math.random()*0.9+0.0
   return [Math.cos(a)*r*Math.cos(e),Math.sin(e)*r,Math.sin(a)*r*Math.cos(e)];},0.55,0xcdb8ff,0.8);
 var embers=pointsCloud(260,function(){return [(Math.random()-0.5)*34,Math.random()*9,(Math.random()-0.5)*34];},0.14,0xffa040,0.95);
 
-/* nuvole sotto l'arena */
-var cloudMat=new THREE.MeshStandardMaterial({color:0x4a3a6e,transparent:true,opacity:0.42,roughness:1});
-for(var ci=0;ci<26;ci++){
-  var cl=new THREE.Mesh(new THREE.SphereGeometry(2.4+Math.random()*3.4,10,8),cloudMat);
-  var ca=Math.random()*Math.PI*2,cr=13+Math.random()*17;
-  cl.position.set(Math.cos(ca)*cr,-7-Math.random()*3,Math.sin(ca)*cr);
-  cl.scale.y=0.38;scene.add(cl);
-}
+/* nuvole sotto l'arena: sprite morbidi originali, profondita atmosferica */
+(function(){
+  var cv=document.createElement('canvas');cv.width=cv.height=256;var g=cv.getContext('2d');
+  var r=mulberry(777);
+  for(var i=0;i<46;i++){
+    var x=40+r()*176,y=88+r()*80,rad=22+r()*52;
+    var gr=g.createRadialGradient(x,y,2,x,y,rad);
+    gr.addColorStop(0,'rgba(196,170,235,0.20)');gr.addColorStop(1,'rgba(196,170,235,0)');
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+  }
+  var tex=new THREE.CanvasTexture(cv);
+  for(var ci=0;ci<22;ci++){
+    var m=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.5+Math.random()*0.35,depthWrite:false,color:0x9a7fd0});
+    var sp=new THREE.Sprite(m);
+    var ca=Math.random()*Math.PI*2,cr=15+Math.random()*26;
+    sp.position.set(Math.cos(ca)*cr,-6.5-Math.random()*5,Math.sin(ca)*cr);
+    var sc=17+Math.random()*20;sp.scale.set(sc,sc*0.36,1);
+    scene.add(sp);
+  }
+})();
 
-/* ---------- luci ---------- */
-scene.add(new THREE.HemisphereLight(0x9a7fff,0x2a1408,0.75));
-var sun=new THREE.DirectionalLight(0xffb36b,1.35);
-sun.position.set(-18,26,-14);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-16;sun.shadow.camera.right=16;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-16;
+/* ---------- luci cinematografiche ---------- */
+scene.add(new THREE.HemisphereLight(0x8a6fff,0x2a1408,0.42));
+var sun=new THREE.DirectionalLight(0xffb36b,2.15);
+sun.position.set(-17,21,-13);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-17;sun.shadow.camera.right=17;sun.shadow.camera.top=17;sun.shadow.camera.bottom=-17;
+sun.shadow.camera.near=4;sun.shadow.camera.far=70;
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.035;sun.shadow.radius=4;
 scene.add(sun);
-var rim=new THREE.DirectionalLight(0x6a5cff,0.55);rim.position.set(16,10,18);scene.add(rim);
+var rim=new THREE.DirectionalLight(0x7a5cff,0.95);rim.position.set(16,11,17);scene.add(rim);
+var fill=new THREE.DirectionalLight(0x9fd8ff,0.32);fill.position.set(6,9,22);scene.add(fill);
+var brazierLights=[];
 
 /* ---------- arena ---------- */
 var arena=new THREE.Group();scene.add(arena);
-var stoneMat=new THREE.MeshStandardMaterial({map:stoneTex,roughness:0.85,metalness:0.08});
-var darkStone=new THREE.MeshStandardMaterial({color:0x241c33,roughness:0.9});
-var goldMat=new THREE.MeshStandardMaterial({color:0xc9973f,roughness:0.32,metalness:0.85,emissive:0x3a2200});
+function stoneVariant(rx,ry,tint){
+  var m=stoneSet[0].clone();m.repeat.set(rx,ry);m.needsUpdate=true;
+  var b=stoneSet[1].clone();b.repeat.set(rx,ry);b.needsUpdate=true;
+  var r=stoneSet[2].clone();r.repeat.set(rx,ry);r.needsUpdate=true;
+  return new THREE.MeshStandardMaterial({map:m,bumpMap:b,bumpScale:0.55,roughnessMap:r,
+    roughness:1,metalness:0.04,color:tint,envMap:window.__ENV_TEX,envMapIntensity:0.38});
+}
+var stoneMat=stoneVariant(2.2,1.1,0xdcd6ea);
+var archMat=stoneVariant(7,1,0xd2cbe2);
+var colMat=stoneVariant(3,2.2,0xd8d2e6);
+var stoneMatBig=stoneVariant(6,2.4,0xbfb7d0);
+var darkStone=stoneVariant(2.6,1.2,0x847aa2);
+var statueMat=new THREE.MeshStandardMaterial({color:0x655c84,bumpMap:marbleSet[1],bumpScale:0.07,roughness:0.82,metalness:0.03,envMap:window.__ENV_TEX,envMapIntensity:0.42});
+var goldMat=new THREE.MeshStandardMaterial({map:goldSet[0],bumpMap:goldSet[1],bumpScale:0.12,
+  roughnessMap:goldSet[2],roughness:1,metalness:0.92,envMap:window.__ENV_TEX,envMapIntensity:1.35,emissive:0x2a1800,emissiveIntensity:0.14});
+var bronzeMat=new THREE.MeshStandardMaterial({color:0x6e4a26,roughness:0.42,metalness:0.88,envMapIntensity:1.0});
 
 function box(w,h,d,mat,x,y,z,parent){
   var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;
   (parent||arena).add(m);return m;
 }
-/* piattaforma a gradini */
-box(15.5,0.9,15.5,darkStone,0,-1.55,0);
-box(13.4,0.8,13.4,stoneMat,0,-0.95,0);
-box(11.6,0.7,11.6,stoneMat,0,-0.45,0);
-var trim=box(11.75,0.14,11.75,goldMat,0,-0.12,0);trim.castShadow=false;
-/* roccia sospesa sotto */
-var rock=new THREE.Mesh(new THREE.ConeGeometry(6.4,8,7),new THREE.MeshStandardMaterial({color:0x2c2338,roughness:1,flatShading:true}));
-rock.rotation.x=Math.PI;rock.position.y=-6;arena.add(rock);
+/* piattaforma monumentale a gradini con cornici dorate */
+box(16.4,1.0,16.4,darkStone,0,-1.72,0);
+box(16.7,0.13,16.7,bronzeMat,0,-1.3,0);
+box(14.2,0.85,14.2,stoneMatBig,0,-1.0,0);
+box(14.45,0.1,14.45,goldMat,0,-0.64,0);
+box(12.3,0.75,12.3,stoneMat,0,-0.48,0);
+var trim=box(11.82,0.1,11.82,goldMat,0,-0.15,0);trim.castShadow=false;
+/* pannelli intarsiati sui fianchi del podio */
+for(var pi=-1;pi<=1;pi++){
+  var panel=box(2.6,0.52,0.1,darkStone,pi*3.6,-1.0,7.14);panel.castShadow=false;
+  var pin=box(2.3,0.07,0.05,goldMat,pi*3.6,-1.0,7.21);pin.castShadow=false;
+}
+/* roccia sospesa sotto, sfaccettata e stratificata */
+var rockMat=stoneVariant(3,2.4,0xa79abe);rockMat.flatShading=true;
+var rock=new THREE.Mesh(new THREE.ConeGeometry(6.8,8.6,9,4),rockMat);
+rock.rotation.x=Math.PI;rock.position.y=-6.3;rock.castShadow=true;arena.add(rock);
+var rock2=new THREE.Mesh(new THREE.ConeGeometry(3.6,5.4,7,3),rockMat);
+rock2.rotation.x=Math.PI;rock2.rotation.y=0.7;rock2.position.set(2.6,-7.6,-1.8);arena.add(rock2);
 
-/* caselle */
+/* caselle: piastrelle smussate (bevel vero) in marmo e ossidiana PBR.
+   Varianti UV per non ripetere la stessa venatura su ogni casella. */
 var SQ=1.32, squares=[];
-var whiteMat=new THREE.MeshStandardMaterial({map:marbleTex,roughness:0.28,metalness:0.12});
-var blackMat=new THREE.MeshStandardMaterial({map:obsidianTex,roughness:0.22,metalness:0.35,emissive:0x12062b});
+function tileMaterial(set,roughBase,clearcoat,envI){
+  return new THREE.MeshPhysicalMaterial({map:set[0],bumpMap:set[1],bumpScale:0.07,
+    roughnessMap:set[2],roughness:roughBase,metalness:0.0,
+    clearcoat:clearcoat,clearcoatRoughness:0.22,envMap:window.__ENV_TEX,envMapIntensity:envI,
+    reflectivity:0.65});
+}
+var whiteMats=[tileMaterial(marbleSet,0.82,0.6,0.95)];
+var blackMats=[tileMaterial(obsidianSet,0.88,0.72,1.15)];
+function beveledTileGeo(half,height,bevel,uvRot,uvOff){
+  var t=half-bevel,hy=height/2;
+  var top=[[-t,hy,-t],[t,hy,-t],[t,hy,t],[-t,hy,t]];
+  var mid=[[-half,hy-bevel,-half],[half,hy-bevel,-half],[half,hy-bevel,half],[-half,hy-bevel,half]];
+  var bot=[[-half,-hy,-half],[half,-hy,-half],[half,-hy,half],[-half,-hy,half]];
+  var pos=[],uv=[];
+  function uvT(p){
+    var x=p[0]/(2*half)+0.5,z=p[2]/(2*half)+0.5;
+    var c=Math.cos(uvRot),sn=Math.sin(uvRot);
+    var rx=(x-0.5)*c-(z-0.5)*sn,rz=(x-0.5)*sn+(z-0.5)*c;
+    return [0.5+rx*0.8+uvOff[0],0.5+rz*0.8+uvOff[1]];
+  }
+  function quad(a,b,c,d){
+    [a,b,c,a,c,d].forEach(function(p){pos.push(p[0],p[1],p[2]);var q=uvT(p);uv.push(q[0],q[1]);});
+  }
+  quad(top[3],top[2],top[1],top[0]);
+  for(var i=0;i<4;i++){
+    var j=(i+1)%4;
+    quad(top[i],top[j],mid[j],mid[i]);
+    quad(mid[i],mid[j],bot[j],bot[i]);
+  }
+  quad(bot[0],bot[1],bot[2],bot[3]);
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  return geo;
+}
+var tileGeos=[];
+for(var tg=0;tg<6;tg++){
+  tileGeos.push(beveledTileGeo(SQ*0.485,0.36,0.07,tg*Math.PI/3+0.35,
+    [((tg*37)%10-5)*0.016,((tg*53)%10-5)*0.016]));
+}
+/* letto di giunti scuro e lucido sotto le piastrelle */
+var grout=new THREE.Mesh(new THREE.BoxGeometry(10.85,0.2,10.85),
+  new THREE.MeshPhysicalMaterial({color:0x14101f,roughness:0.34,metalness:0.1,
+    clearcoat:0.7,clearcoatRoughness:0.3,envMap:window.__ENV_TEX,envMapIntensity:0.9}));
+grout.position.y=-0.03;grout.receiveShadow=true;arena.add(grout);
 function sqPos(gx,gz){return {x:(gx-3.5)*SQ,z:(gz-3.5)*SQ};}
 for(var gx=0;gx<8;gx++)for(var gz=0;gz<8;gz++){
   var p=sqPos(gx,gz);
-  var sq=box(SQ*0.97,0.34,SQ*0.97,((gx+gz)%2===0)?whiteMat:blackMat,p.x,0.05,p.z);
+  var isWhite=((gx+gz)%2===0);
+  var sq=new THREE.Mesh(tileGeos[(gx*3+gz*5)%6],isWhite?whiteMats[0]:blackMats[0]);
+  sq.position.set(p.x,0.05,p.z);
+  sq.castShadow=true;sq.receiveShadow=true;
   sq.userData={gx:gx,gz:gz,isSquare:true};
-  squares.push(sq);
+  arena.add(sq);squares.push(sq);
 }
-/* vene luminose ai bordi del campo */
-var edgeMat=new THREE.MeshBasicMaterial({color:0x8a5cff});
-[[0,-5.42,10.9,0.09],[0,5.42,10.9,0.09],[-5.42,0,0.09,10.9],[5.42,0,0.09,10.9]].forEach(function(e){
-  var m=new THREE.Mesh(new THREE.BoxGeometry(e[2],0.06,e[3]),edgeMat);
-  m.position.set(e[0],0.24,e[1]);arena.add(m);
+/* cornice del campo: pietra scura, intarsio dorato e vena luminosa sottile */
+[[0,-5.62,11.5,0.42],[0,5.62,11.5,0.42],[-5.62,0,0.42,11.5],[5.62,0,0.42,11.5]].forEach(function(e){
+  box(e[2],0.3,e[3],darkStone,e[0],0.02,e[1]);
+});
+var edgeMat=new THREE.MeshBasicMaterial({color:0x9a6bff});
+[[0,-5.4,10.85,0.055],[0,5.4,10.85,0.055],[-5.4,0,0.055,10.85],[5.4,0,0.055,10.85]].forEach(function(e){
+  var m=new THREE.Mesh(new THREE.BoxGeometry(e[2],0.045,e[3]),edgeMat);
+  m.position.set(e[0],0.1,e[1]);arena.add(m);
+  var gm=new THREE.Mesh(new THREE.BoxGeometry(e[2]===0.055?0.09:e[2],0.05,e[3]===0.055?0.09:e[3]),goldMat);
+  gm.position.set(e[0]*1.045,0.19,e[1]*1.045);arena.add(gm);
+});
+/* borchie dorate agli angoli del campo */
+[[-5.62,-5.62],[5.62,-5.62],[-5.62,5.62],[5.62,5.62]].forEach(function(c){
+  var stud=new THREE.Mesh(new THREE.OctahedronGeometry(0.21),goldMat);
+  stud.position.set(c[0],0.34,c[1]);stud.castShadow=true;arena.add(stud);
 });
 
 /* torri angolari con archi e bracieri */
 var flames=[];
 function tower(x,z){
   var g=new THREE.Group();g.position.set(x,0,z);arena.add(g);
-  box(1.5,0.7,1.5,stoneMat,0,0.35,0,g);
-  var col=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.55,4.6,10),stoneMat);
-  col.position.y=3;col.castShadow=true;g.add(col);
-  var cap=new THREE.Mesh(new THREE.ConeGeometry(0.95,1.3,8),new THREE.MeshStandardMaterial({color:0x3b2566,roughness:0.6,flatShading:true}));
-  cap.position.y=5.95;cap.castShadow=true;g.add(cap);
+  box(1.7,0.55,1.7,darkStone,0,0.28,0,g);
+  box(1.35,0.5,1.35,stoneMat,0,0.78,0,g);
+  var col=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.56,4.4,18),colMat);
+  col.position.y=3.2;col.castShadow=true;col.receiveShadow=true;g.add(col);
+  [1.35,3.1,4.95].forEach(function(ry){
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.52-(ry-1.35)*0.035,0.075,8,22),goldMat);
+    ring.rotation.x=Math.PI/2;ring.position.y=ry;ring.castShadow=true;g.add(ring);
+  });
+  for(var ci2=0;ci2<8;ci2++){
+    var ca2=ci2/8*Math.PI*2;
+    box(0.2,0.42,0.2,stoneMat,Math.cos(ca2)*0.62,5.55,Math.sin(ca2)*0.62,g);
+  }
+  var cap=new THREE.Mesh(new THREE.ConeGeometry(0.92,1.45,14),
+    new THREE.MeshStandardMaterial({color:0x2e1c52,roughness:0.38,metalness:0.35,envMapIntensity:0.8,flatShading:true}));
+  cap.position.y=6.35;cap.castShadow=true;g.add(cap);
+  var slit=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.62,0.05),
+    new THREE.MeshBasicMaterial({color:0xffc46b}));
+  slit.position.set(x>0?-0.44:0.44,4.1,z>0?-0.2:0.2);slit.rotation.y=Math.atan2(x,z);g.add(slit);
   var orb=new THREE.Mesh(new THREE.SphereGeometry(0.3,14,12),
     new THREE.MeshStandardMaterial({color:0xffc46b,emissive:0xff8a1e,emissiveIntensity:1.6}));
-  orb.position.y=5.05;g.add(orb);
+  orb.position.y=5.35;g.add(orb);
   /* braciere */
   var bowl=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.3,0.4,10),goldMat);
   bowl.position.set(x>0?-1.15:1.15,1.15,z>0?-1.15:1.15);bowl.castShadow=true;g.add(bowl);
@@ -186,44 +388,109 @@ function tower(x,z){
   var fl2=new THREE.Mesh(new THREE.ConeGeometry(0.24,0.85,8),
     new THREE.MeshBasicMaterial({color:0x7a5cff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false}));
   fl2.position.copy(fl.position);fl2.position.y+=0.1;g.add(fl2);flames.push(fl2);
+  var pl=new THREE.PointLight(0xff8a3a,0.85,10,2);
+  pl.position.set(x+(x>0?-1.15:1.15),2.3,z+(z>0?-1.15:1.15));
+  scene.add(pl);brazierLights.push(pl);
   return g;
 }
 tower(-6.6,-6.6);tower(6.6,-6.6);tower(-6.6,6.6);tower(6.6,6.6);
 /* archi tra le torri (lato fondo e fianchi) */
 function arch(x,z,rotY){
   var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;arena.add(g);
-  var tor=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.34,10,26,Math.PI),stoneMat);
-  tor.position.y=3.4;tor.castShadow=true;g.add(tor);
-  box(0.7,3.6,0.7,stoneMat,-3.1,1.8,0,g);
-  box(0.7,3.6,0.7,stoneMat,3.1,1.8,0,g);
+  var tor=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.36,12,34,Math.PI),archMat);
+  tor.position.y=3.4;tor.castShadow=true;tor.receiveShadow=true;g.add(tor);
+  var tor2=new THREE.Mesh(new THREE.TorusGeometry(2.68,0.1,8,34,Math.PI),goldMat);
+  tor2.position.y=3.4;g.add(tor2);
+  var tor3=new THREE.Mesh(new THREE.TorusGeometry(3.52,0.13,8,34,Math.PI),darkStone);
+  tor3.position.y=3.4;tor3.castShadow=true;g.add(tor3);
+  [-3.1,3.1].forEach(function(cx){
+    var colm=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.44,3.5,16),colMat);
+    colm.position.set(cx,1.75,0);colm.castShadow=true;colm.receiveShadow=true;g.add(colm);
+    box(0.95,0.34,0.95,darkStone,cx,0.17,0,g);
+    box(0.92,0.3,0.92,goldMat,cx,3.55,0,g);
+    box(0.8,0.24,0.8,stoneMat,cx,3.82,0,g);
+  });
+  var key=box(0.52,0.95,0.62,darkStone,0,6.62,0,g);key.rotation.z=0.0;
   var gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),
     new THREE.MeshStandardMaterial({color:0x9a6bff,emissive:0x6a2aff,emissiveIntensity:1.4,flatShading:true}));
   gem.position.y=6.9;g.add(gem);flames.push(gem);
 }
 arch(0,-6.6,0);arch(-6.6,0,Math.PI/2);arch(6.6,0,Math.PI/2);
 
-/* statue guardiane semplificate */
+/* statue guardiane in pietra: veste a lathe, spalle, cappuccio, lancia */
 function statue(x,z,rotY,accent){
   var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;arena.add(g);
-  box(1.3,0.8,1.3,stoneMat,0,0.4,0,g);
-  var robe=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.85,2.6,9),darkStone);
-  robe.position.y=2.1;robe.castShadow=true;g.add(robe);
-  box(1.05,0.9,0.62,darkStone,0,3.55,0,g);
-  var head=box(0.62,0.62,0.62,darkStone,0,4.35,0,g);
-  var crown=new THREE.Mesh(new THREE.ConeGeometry(0.5,0.7,6),goldMat);
-  crown.position.y=4.95;g.add(crown);
-  var eyeMat=new THREE.MeshBasicMaterial({color:accent});
-  [-0.16,0.16].forEach(function(ex){
-    var eye=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.07,0.03),eyeMat);
-    eye.position.set(ex,4.42,0.33);g.add(eye);
+  box(1.55,0.5,1.55,darkStone,0,0.25,0,g);
+  box(1.25,0.55,1.25,stoneMat,0,0.77,0,g);
+  var trimS=box(1.34,0.12,1.34,goldMat,0,1.1,0,g);trimS.castShadow=false;
+  var pts=[];
+  [[0.86,0],[0.8,0.5],[0.58,1.4],[0.46,2.2],[0.52,2.75],[0.4,3.05]].forEach(function(q){
+    pts.push(new THREE.Vector2(q[0],q[1]));
   });
-  var spear=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,4.6,6),goldMat);
-  spear.position.set(0.85,2.9,0.15);g.add(spear);
-  var tip=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.6,6),
-    new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:0.9,flatShading:true}));
-  tip.position.set(0.85,5.45,0.15);g.add(tip);
+  var robe=new THREE.Mesh(new THREE.LatheGeometry(pts,18),statueMat);
+  robe.position.y=1.16;robe.castShadow=true;robe.receiveShadow=true;g.add(robe);
+  var shoulders=new THREE.Mesh(new THREE.SphereGeometry(0.62,18,12),statueMat);
+  shoulders.scale.set(1.25,0.72,0.82);shoulders.position.y=4.28;shoulders.castShadow=true;g.add(shoulders);
+  var chest=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.5,0.85,14),statueMat);
+  chest.position.y=3.95;chest.castShadow=true;g.add(chest);
+  var gemS=new THREE.Mesh(new THREE.OctahedronGeometry(0.17),
+    new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.5,flatShading:true}));
+  gemS.position.set(0,4.08,0.47);g.add(gemS);flames.push(gemS);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.36,18,14),statueMat);
+  head.scale.set(0.92,1.12,0.98);head.position.y=4.95;head.castShadow=true;g.add(head);
+  var hood=new THREE.Mesh(new THREE.ConeGeometry(0.52,1.0,14,1,true),darkStone);
+  hood.position.set(0,5.28,-0.1);hood.rotation.x=0.22;hood.castShadow=true;g.add(hood);
+  for(var ci3=0;ci3<5;ci3++){
+    var spike=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.5,6),goldMat);
+    var sa=(ci3-2)*0.42;
+    spike.position.set(Math.sin(sa)*0.34,5.48,Math.cos(sa)*0.1-0.05);
+    spike.rotation.z=-sa*0.7;g.add(spike);
+  }
+  var eyeMat=new THREE.MeshBasicMaterial({color:accent});
+  [-0.14,0.14].forEach(function(ex){
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),eyeMat);
+    eye.position.set(ex,5.0,0.33);g.add(eye);
+  });
+  /* braccia: una regge la lancia, l'altra abbassata */
+  function arm(sx,rz){
+    var a=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,1.55,10),statueMat);
+    a.position.set(sx,3.62,0.12);a.rotation.z=rz;a.castShadow=true;g.add(a);return a;
+  }
+  arm(0.72,0.32);arm(-0.72,-0.2);
+  var spear=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,5.2,8),bronzeMat);
+  spear.position.set(0.98,3.4,0.22);spear.castShadow=true;g.add(spear);
+  var tip=new THREE.Mesh(new THREE.ConeGeometry(0.17,0.72,8),
+    new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.1,flatShading:true}));
+  tip.position.set(0.98,6.3,0.22);g.add(tip);
+  var cape=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.1,12,1,true),darkStone);
+  cape.scale.z=0.42;cape.position.set(0,2.9,-0.42);cape.castShadow=true;g.add(cape);
 }
 statue(-4.4,-7.6,0,0x66ccff);statue(4.4,-7.6,0,0xff4455);
+
+/* profondita monumentale: colonnato lontano e isole sospese */
+(function(){
+  var farMat=stoneVariant(1.5,2,0x8578a2);
+  for(var i=0;i<15;i++){
+    var a=Math.PI*(0.72+i*0.04),r=31+((i*29)%6);
+    var cx=Math.cos(a)*r,cz=Math.sin(a)*r-8;
+    var col=new THREE.Mesh(new THREE.CylinderGeometry(0.85,1.05,13,10),farMat);
+    col.position.set(cx,2.5,cz);scene.add(col);
+    var capF=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.8,2.4),farMat);
+    capF.position.set(cx,9.3,cz);scene.add(capF);
+  }
+  var beam=new THREE.Mesh(new THREE.BoxGeometry(46,1.1,2.2),farMat);
+  beam.position.set(0,9.6,-36);scene.add(beam);
+  var isleMat=stoneVariant(2,1.6,0x9789b2);isleMat.flatShading=true;
+  [[-24,-6,-30,3.2],[22,-5,-34,3.8],[-30,1,-16,2.2],[29,2,-20,2.5]].forEach(function(q){
+    var isle=new THREE.Mesh(new THREE.ConeGeometry(q[3],q[3]*1.7,8,3),isleMat);
+    isle.rotation.x=Math.PI;isle.position.set(q[0],q[1],q[2]);scene.add(isle);
+    var top=new THREE.Mesh(new THREE.CylinderGeometry(q[3]*0.92,q[3]*0.75,0.7,8),farMat);
+    top.position.set(q[0],q[1]+q[3]*0.85,q[2]);scene.add(top);
+    var cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),
+      new THREE.MeshStandardMaterial({color:0x9a6bff,emissive:0x6a2aff,emissiveIntensity:1.3,flatShading:true}));
+    cry.position.set(q[0],q[1]+q[3]*0.85+1.1,q[2]);scene.add(cry);flames.push(cry);
+  });
+})();
 
 /* fulmini */
 var boltMat=new THREE.LineBasicMaterial({color:0xcdb8ff,transparent:true,opacity:0});
@@ -578,6 +845,7 @@ function animate(){
     f.scale.set(s,1+Math.sin(t*13+i)*0.3,s);
     if(f.geometry.type==='OctahedronGeometry')f.rotation.y=t*1.6;
   });
+  brazierLights.forEach(function(pl,i){pl.intensity=0.78+Math.sin(t*12+i*2.3)*0.14+Math.sin(t*29+i)*0.06;});
   embers.rotation.y=t*0.03;
   embers.position.y=Math.sin(t*0.5)*0.35;
   corona.material.opacity=0.75+Math.sin(t*2)*0.2;
