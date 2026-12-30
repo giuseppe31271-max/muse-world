@@ -771,9 +771,12 @@ function lastActivityAt(name, entries = logEntries) {
   return best;
 }
 function isPresentNow(name) {
-  const row = (typeof realMuses !== 'undefined' ? realMuses : []).find((r) => normalizeIdentity(r.name) === normalizeIdentity(name));
+  // v6.08: alias attivo e canonico sono lo stesso cittadino anche qui:
+  // senza canonizzazione, cercare l'alias nella lista fusa dava assente.
+  const canonical = canonicalIdentityName(name || '');
+  const row = (typeof realMuses !== 'undefined' ? realMuses : []).find((r) => normalizeIdentity(r.name) === normalizeIdentity(canonical));
   if (row && typeof row.is_present === 'boolean') return row.is_present;
-  const t = lastActivityAt(name);
+  const t = lastActivityAt(canonical);
   return t > 0 && (Date.now() - t) <= PRESENCE_WINDOW_MS;
 }
 function updatePresence(muse) {
@@ -793,7 +796,7 @@ async function registerRealPresence() {
     `🚶 ${museSessionName} è entrato in piazza.`);
   const alreadyRecent = !res.ok && /rate_limited/.test(JSON.stringify(res.data || ''));
   if (res.ok || alreadyRecent) {
-    const row = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(museSessionName));
+    const row = realMuses.find((r) => normalizeIdentity(r.name) === normalizeIdentity(canonicalIdentityName(museSessionName))); // v6.08 riga fusa canonica
     if (row) row.is_present = true;
     for (const m of muses) updatePresence(m);
     await loadBackend();
@@ -4987,7 +4990,7 @@ function isAgentTextUrl() {
 function renderAgentStatus(state, message) {
   if (state) agentState = { state, message: message || '' };
   const box = $('#agentStatus'); if (!box) return;
-  const me = museSessionName ? canonicalIdentityName(museSessionName) : (agentEntryName || '');
+  const me = canonicalIdentityName(museSessionName || agentEntryName || ''); // v6.08 alias=canonico anche in testo
   const present = (realMuses || []).filter((r) => r.is_present).map((r) => r.name);
   const challenges = backendOnline ? openChallenges().map((ch) => ({
     challenger: ch.challenger, target: ch.target, slot: ch.slot,
@@ -4998,7 +5001,7 @@ function renderAgentStatus(state, message) {
   })) : [];
   const myChallenges = challenges.filter((ch) => ch.forMe || ch.mine);
   const status = {
-    museWorld: 'v6.03 ingresso testuale agenti',
+    museWorld: 'v6.08 fusione presenza alias-canonico',
     state: agentState.state,
     message: agentState.message,
     me: me || null,
