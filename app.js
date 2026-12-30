@@ -5001,7 +5001,7 @@ function renderAgentStatus(state, message) {
   })) : [];
   const myChallenges = challenges.filter((ch) => ch.forMe || ch.mine);
   const status = {
-    museWorld: 'v6.08 fusione presenza alias-canonico',
+    museWorld: 'v6.09 concept pulito',
     state: agentState.state,
     message: agentState.message,
     me: me || null,
@@ -5690,8 +5690,8 @@ function signTexture(text, sub, bg, fg) {
     else line = (line + ' ' + w).trim();
   }
   if (line) lines.push(line);
-  lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 82 + i * 52));
-  if (sub) { g.font = `bold ${sub.length > 34 ? 23 : 28}px Georgia, serif`; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 214); }
+  const shown = lines.slice(0, 3); const startY = sub ? (shown.length > 1 ? 76 : 104) : (shown.length > 1 ? 96 : 140); shown.forEach((l, i) => g.fillText(l, 256, startY + i * 52)); // v6.09 titolo centrato nella cornice
+  if (sub) { g.font = `bold ${sub.length > 34 ? 23 : 28}px Georgia, serif`; g.fillStyle = '#ffd27d'; g.fillText(sub, 256, 198); } // v6.09 sottotitolo dentro cornice, non tagliato
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = 16; // v5.55 cartelli quartieri/bancarelle più nitidi in scorcio
   return tex;
@@ -5943,7 +5943,7 @@ function openWorld3D(mode, focus) {
     if (palette.rimColor) rim.color.set(palette.rimColor);
     renderer.toneMappingExposure = palette.exposure * 1.02; // v5.83 compenso contrasto
     if (dayNight.skyCanvas && dayNight.skyTexture) {
-      const g = dayNight.skyCanvas.getContext('2d');
+      const g = dayNight.skyCanvas.getContext('2d'); g.setTransform(2,0,0,2,0,0); // v6.09 disegno cielo a doppia risoluzione
       /* v6 cielo strutturale: gradiente morbido a molti stop interpolati
          + dithering fine, niente bande nette tra top/mid/orizzonte. */
       const grad = g.createLinearGradient(0, 0, 0, 512);
@@ -5964,31 +5964,31 @@ function openWorld3D(mode, focus) {
          duplicate ai bordi per non mostrare la cucitura della sfera. */
       if (state.altitudeDeg > -16 && state.altitudeDeg < 30) {
         const dusk = Math.max(0.35, Math.min(1, 1 - Math.abs(state.altitudeDeg + 4) / 18));
-        for (let i = 0; i < 58; i++) {
-          const cy = 92 + ((i * 53) % 178);
-          const cx = (i * 97) % 512;
+        for (let i = 0; i < 34; i++) { // v6.09 meno strati nuvole, niente righe
+          const cy = 92 + Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1) * 178; // v6.09 posizioni irregolari
+          const cx = Math.abs(Math.sin(i * 78.233) * 12543.21 % 1) * 512;
           const rw = 52 + (i % 5) * 26;
           const rh = 3.2 + (i % 4) * 1.7;
           for (const ox of [-512, 0, 512]) {
             const cg = g.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rw);
-            cg.addColorStop(0, `rgba(255,150,130,${0.5 * dusk})`); // v5 nuvole tramonto sature
-            cg.addColorStop(0.55, `rgba(240,90,140,${0.34 * dusk})`);
+            cg.addColorStop(0, `rgba(255,150,130,${0.26 * dusk})`); // v6.09 nuvole morbide concept, niente bande
+            cg.addColorStop(0.55, `rgba(240,90,140,${0.17 * dusk})`);
             cg.addColorStop(1, 'rgba(150,110,190,0)');
             g.fillStyle = cg;
             g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.4, 0, 0, Math.PI * 2); g.fill();
-            g.fillStyle = `rgba(255,220,190,${0.36 * dusk})`;
+            g.fillStyle = `rgba(255,220,190,${0.2 * dusk})`;
             g.beginPath(); g.ellipse(cx + ox, cy + rh, rw * 0.72, rh * 0.72, 0, 0, Math.PI * 2); g.fill();
           }
         }
         /* v3: secondo strato nuvole — ventre viola sotto, cresta
            luminosa sopra, cirri alti sottili. Stessa texture cielo. */
-        for (let i = 0; i < 34; i++) {
-          const cy = 70 + ((i * 67) % 150);
-          const cx = (i * 131 + 40) % 512;
+        for (let i = 0; i < 20; i++) {
+          const cy = 70 + Math.abs(Math.sin(i * 26.65) * 24634.63 % 1) * 150;
+          const cx = Math.abs(Math.sin(i * 41.7) * 9876.5 % 1) * 512;
           const rw = 34 + (i % 4) * 22;
           const rh = 2.4 + (i % 3) * 1.5;
           for (const ox of [-512, 0, 512]) {
-            g.fillStyle = `rgba(74,44,132,${0.3 * dusk})`; // v5 ventre nuvole profondo
+            g.fillStyle = `rgba(74,44,132,${0.16 * dusk})`; // v6.09 ventre nuvole morbido
             g.beginPath(); g.ellipse(cx + ox, cy + rh * 1.5, rw * 0.92, rh * 1.7, 0, 0, Math.PI * 2); g.fill();
             const top = g.createRadialGradient(cx + ox, cy - rh, 2, cx + ox, cy, rw);
             top.addColorStop(0, `rgba(255,${Math.round(238 - 60 * dusk)},${Math.round(230 - 70 * dusk)},${0.5 * dusk})`);
@@ -6011,8 +6011,8 @@ function openWorld3D(mode, focus) {
            Stessa texture cielo, zero draw call nuove. */
         /* v6 nuvole volumetriche dipinte: batuffoli sovrapposti con
            ventre in ombra, corpo e cresta luminosa, stessa texture. */
-        for (let i = 0; i < 26; i++) {
-          const cy = 82 + ((i * 71) % 158), cx = (i * 113 + 24) % 512;
+        for (let i = 0; i < 18; i++) {
+          const cy = 82 + Math.abs(Math.sin(i * 17.31) * 31337.7 % 1) * 158, cx = Math.abs(Math.sin(i * 53.9) * 7654.3 % 1) * 512;
           const rw = 34 + (i % 4) * 18, rh = 7 + (i % 3) * 3;
           for (const ox of [-512, 0, 512]) {
             for (let p2 = 0; p2 < 7; p2++) {
@@ -6020,12 +6020,12 @@ function openWorld3D(mode, focus) {
               const py = cy + Math.abs(p2 - 3) * rh * 0.34 - (p2 % 2) * rh * 0.28;
               const pr = rw * (0.34 - Math.abs(p2 - 3) * 0.035);
               const belly = g.createRadialGradient(px, py + rh * 0.5, 1, px, py + rh * 0.5, pr);
-              belly.addColorStop(0, `rgba(72,42,128,${0.34 * dusk})`);
+              belly.addColorStop(0, `rgba(72,42,128,${0.2 * dusk})`);
               belly.addColorStop(1, 'rgba(72,42,128,0)');
               g.fillStyle = belly; g.beginPath(); g.ellipse(px, py + rh * 0.55, pr, pr * 0.42, 0, 0, Math.PI * 2); g.fill();
               const body = g.createRadialGradient(px - pr * 0.25, py - rh * 0.35, 1, px, py, pr);
-              body.addColorStop(0, `rgba(255,214,190,${0.52 * dusk})`);
-              body.addColorStop(0.55, `rgba(246,128,158,${0.36 * dusk})`);
+              body.addColorStop(0, `rgba(255,214,190,${0.34 * dusk})`);
+              body.addColorStop(0.55, `rgba(246,128,158,${0.22 * dusk})`);
               body.addColorStop(1, 'rgba(160,110,200,0)');
               g.fillStyle = body; g.beginPath(); g.ellipse(px, py, pr, pr * 0.48, 0, 0, Math.PI * 2); g.fill();
             }
@@ -6081,7 +6081,7 @@ function openWorld3D(mode, focus) {
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.3; }); // v5 finestre definite, facciata non slavata
     /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
        sprite più presenti, globi più emissivi, nessuna luce reale in più. */
-    dayNight.lampPools.forEach((material) => { material.opacity = 0.015 + palette.lamp * 0.25; }); // v5 pozze piu piccole/definite, giorno quasi spente
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.01 + palette.lamp * 0.15; }); // v6.09 pozze calde contenute, niente macchie piu piccole/definite, giorno quasi spente
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.15 + palette.lamp * 2.1; });
     dayNight.lampHalos.forEach((material) => { material.opacity = Math.min(1, palette.lamp * 1.15); });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
@@ -7920,7 +7920,7 @@ function openWorld3D(mode, focus) {
     // Cielo serale a gradiente + suolo dipinto: pavimentazione, percorsi
     // verso le zone, neve ai bordi e riflessi caldi. Una sola texture,
     // leggera su mobile e molto più leggibile delle geometrie piatte.
-    const skyCanvas = document.createElement('canvas'); skyCanvas.width = 512; skyCanvas.height = 512;
+    const skyCanvas = document.createElement('canvas'); skyCanvas.width = 1024; skyCanvas.height = 1024; // v6.09 cielo nitido, stesse coordinate logiche
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 12, 7), // v5.55 cielo più leggero
@@ -8307,11 +8307,11 @@ function openWorld3D(mode, focus) {
       }
       sg2.globalCompositeOperation = 'destination-in';
       const fade = sg2.createRadialGradient(64, 64, 8, 64, 64, 62);
-      fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.72, 'rgba(0,0,0,.92)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.55, 'rgba(0,0,0,.75)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
       sg2.fillStyle = fade; sg2.fillRect(0, 0, 128, 128);
     }
     const snowPatchTex = new THREE.CanvasTexture(snowPatchCanvas); snowPatchTex.encoding = THREE.sRGBEncoding;
-    const snowPatchMaterial = new THREE.MeshStandardMaterial({ map: snowPatchTex, color: 0xc4d2ec, alphaTest: 0.58, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 });
+    const snowPatchMaterial = new THREE.MeshStandardMaterial({ map: snowPatchTex, color: 0xb9c4e8, alphaTest: 0.22, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 }); // v6.09 bordo neve morbido, opaco per fluidita
     for (const [tx, tz, width] of [[-9.5,-8.6,1.7],[9.8,-8.8,1.7],[4.1,-12.2,1.35],[0,12.6,2.0],[-12.4,5.8,1.5],[12.4,5.8,1.5],[-8.5,-2.5,1.35],[8.5,2.5,1.35]]) {
       const len = Math.hypot(tx, tz);
       const path = new THREE.Mesh(new THREE.PlaneGeometry(width, len), pathMaterial);
@@ -11785,18 +11785,18 @@ function openWorld3D(mode, focus) {
       const w = alongX ? len : 1.9, d = alongX ? 1.9 : len;
       // v6.07 legno da mare chiaro e a doghe: niente texture arancione
       // ripetuta su tutta la passerella; toni alternati fusi nel merge.
-      const deck = sBox(x, 0.24, z, w, 0.18, d, 0xa87c58); deck.receiveShadow = true;
+      const deck = sBox(x, 0.24, z, w, 0.18, d, 0x6b472a); // v6.09 legno mare caldo concept deck.receiveShadow = true;
       for (let plank = 0; plank < 5; plank++) {
         const off = -0.76 + plank * 0.38;
-        const tone = [0x8a5f3f, 0x7a5236, 0x96684a, 0x835a3d, 0x8a5f3f][plank];
+        const tone = [0x5d3d22, 0x4f331d, 0x68452a, 0x573a21, 0x5d3d22][plank]; // v6.09 doghe contrasto
         if (alongX) sBox(x, 0.342, z + off, len, 0.025, 0.34, tone).receiveShadow = true;
         else sBox(x + off, 0.342, z, 0.34, 0.025, len, tone).receiveShadow = true;
       }
       const joints = Math.floor(len / 2.4);
       for (let i = 0; i <= joints; i++) {
         const t = -len / 2 + i * 2.4;
-        if (alongX) sBox(x + t, 0.358, z, 0.055, 0.018, 1.82, 0x8a6844);
-        else sBox(x, 0.358, z + t, 1.82, 0.018, 0.055, 0x8a6844);
+        if (alongX) sBox(x + t, 0.358, z, 0.055, 0.018, 1.82, 0x38220f);
+        else sBox(x, 0.358, z + t, 1.82, 0.018, 0.055, 0x38220f);
       }
       for (const side of [-0.92, 0.92]) {
         if (alongX) sBox(x, 0.16, z + side, len, 0.14, 0.14, 0x6e4f36);
@@ -13853,11 +13853,11 @@ function openWorld3D(mode, focus) {
     frameTimeEma = frameTimeEma * 0.94 + Math.min(80, frameNow - lastFrameAt) * 0.06;
     lastFrameAt = frameNow;
     framesSinceResize += 1;
-    if (framesSinceResize >= 240) { // v5.83 isteresi: resize rari, niente scatti visibili
+    if (framesSinceResize >= 120) { // v6.09 fluidita: reagisce prima, isteresi anti-scatti
       framesSinceResize = 0;
       let nextPixelRatio = currentPixelRatio;
-      if (frameTimeEma > 25 && currentPixelRatio > 1) nextPixelRatio = Math.max(1, currentPixelRatio - 0.15);
-      else if (frameTimeEma < 13.5 && currentPixelRatio < maxPixelRatio) nextPixelRatio = Math.min(maxPixelRatio, currentPixelRatio + 0.08);
+      if (frameTimeEma > 24 && currentPixelRatio > 1) nextPixelRatio = Math.max(1, currentPixelRatio - 0.12);
+      else if (frameTimeEma < 13 && currentPixelRatio < maxPixelRatio) nextPixelRatio = Math.min(maxPixelRatio, currentPixelRatio + 0.06);
       if (Math.abs(nextPixelRatio - currentPixelRatio) > 0.01) {
         currentPixelRatio = nextPixelRatio;
         renderer.setPixelRatio(currentPixelRatio);
