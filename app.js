@@ -5955,8 +5955,8 @@ function openWorld3D(mode, focus) {
       for (const [pos,col] of skyStops) grad.addColorStop(pos, '#'+col.getHexString());
       g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
       { let dSeed = 424242; const dRnd = () => { dSeed = (dSeed*1664525+1013904223)>>>0; return dSeed/4294967296; };
-        for (let i=0;i<2600;i++){ const y=Math.pow(dRnd(),1.35)*300;
-          g.fillStyle = dRnd()>0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(10,8,40,0.028)';
+        for (let i=0;i<4600;i++){ const y=Math.pow(dRnd(),1.35)*320; // v6.13 dithering cielo più fine, niente bande
+          g.fillStyle = dRnd()>0.5 ? 'rgba(255,255,255,0.02)' : 'rgba(10,8,40,0.02)';
           g.fillRect(dRnd()*512, y, 1.4, 1.4); } }
       /* v5.35 cielo concept: nuvole rosa stratificate dipinte nella stessa
          texture del cielo (una sola draw call, nessuna geometria nuova).
@@ -5964,31 +5964,31 @@ function openWorld3D(mode, focus) {
          duplicate ai bordi per non mostrare la cucitura della sfera. */
       if (state.altitudeDeg > -16 && state.altitudeDeg < 30) {
         const dusk = Math.max(0.35, Math.min(1, 1 - Math.abs(state.altitudeDeg + 4) / 18));
-        for (let i = 0; i < 34; i++) { // v6.09 meno strati nuvole, niente righe
+        for (let i = 0; i < 25; i++) { // v6.13 ancora meno strati nuvole, niente righe/bande
           const cy = 92 + Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1) * 178; // v6.09 posizioni irregolari
           const cx = Math.abs(Math.sin(i * 78.233) * 12543.21 % 1) * 512;
           const rw = 52 + (i % 5) * 26;
           const rh = 3.2 + (i % 4) * 1.7;
           for (const ox of [-512, 0, 512]) {
             const cg = g.createRadialGradient(cx + ox, cy, 2, cx + ox, cy, rw);
-            cg.addColorStop(0, `rgba(255,150,130,${0.26 * dusk})`); // v6.09 nuvole morbide concept, niente bande
-            cg.addColorStop(0.55, `rgba(240,90,140,${0.17 * dusk})`);
+            cg.addColorStop(0, `rgba(255,158,138,${0.19 * dusk})`); // v6.13 nuvole morbide concept
+            cg.addColorStop(0.55, `rgba(238,98,148,${0.12 * dusk})`);
             cg.addColorStop(1, 'rgba(150,110,190,0)');
             g.fillStyle = cg;
             g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.4, 0, 0, Math.PI * 2); g.fill();
-            g.fillStyle = `rgba(255,220,190,${0.2 * dusk})`;
+            g.fillStyle = `rgba(255,224,196,${0.15 * dusk})`; // v6.13 ventre nuvole caldo contenuto
             g.beginPath(); g.ellipse(cx + ox, cy + rh, rw * 0.72, rh * 0.72, 0, 0, Math.PI * 2); g.fill();
           }
         }
         /* v3: secondo strato nuvole — ventre viola sotto, cresta
            luminosa sopra, cirri alti sottili. Stessa texture cielo. */
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 15; i++) { // v6.13 secondo strato più rado
           const cy = 70 + Math.abs(Math.sin(i * 26.65) * 24634.63 % 1) * 150;
           const cx = Math.abs(Math.sin(i * 41.7) * 9876.5 % 1) * 512;
           const rw = 34 + (i % 4) * 22;
           const rh = 2.4 + (i % 3) * 1.5;
           for (const ox of [-512, 0, 512]) {
-            g.fillStyle = `rgba(74,44,132,${0.16 * dusk})`; // v6.09 ventre nuvole morbido
+            g.fillStyle = `rgba(74,44,132,${0.12 * dusk})`; // v6.13 ventre nuvole morbido
             g.beginPath(); g.ellipse(cx + ox, cy + rh * 1.5, rw * 0.92, rh * 1.7, 0, 0, Math.PI * 2); g.fill();
             const top = g.createRadialGradient(cx + ox, cy - rh, 2, cx + ox, cy, rw);
             top.addColorStop(0, `rgba(255,${Math.round(238 - 60 * dusk)},${Math.round(230 - 70 * dusk)},${0.5 * dusk})`);
@@ -5997,10 +5997,10 @@ function openWorld3D(mode, focus) {
             g.beginPath(); g.ellipse(cx + ox, cy, rw, rh * 2.1, 0, 0, Math.PI * 2); g.fill();
           }
         }
-        for (let i = 0; i < 22; i++) {
-          const cy = 34 + ((i * 29) % 62);
+        for (let i = 0; i < 16; i++) { // v6.13 cirri radi irregolari
+          const cy = 30 + Math.abs(Math.sin(i * 19.7) * 24634.63 % 1) * 66;
           const cx = (i * 173) % 512;
-          g.strokeStyle = `rgba(255,225,215,${0.16 * dusk})`; g.lineWidth = 1.6;
+          g.strokeStyle = `rgba(255,228,218,${0.11 * dusk})`; g.lineWidth = 1.3; // v6.13 cirri sottili
           for (const ox of [-512, 0, 512]) {
             g.beginPath(); g.moveTo(cx + ox - 60, cy);
             g.quadraticCurveTo(cx + ox, cy - 5, cx + ox + 64, cy + 2); g.stroke();
@@ -6011,7 +6011,7 @@ function openWorld3D(mode, focus) {
            Stessa texture cielo, zero draw call nuove. */
         /* v6 nuvole volumetriche dipinte: batuffoli sovrapposti con
            ventre in ombra, corpo e cresta luminosa, stessa texture. */
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 13; i++) { // v6.13 cumuli dipinti più radi
           const cy = 82 + Math.abs(Math.sin(i * 17.31) * 31337.7 % 1) * 158, cx = Math.abs(Math.sin(i * 53.9) * 7654.3 % 1) * 512;
           const rw = 34 + (i % 4) * 18, rh = 7 + (i % 3) * 3;
           for (const ox of [-512, 0, 512]) {
@@ -6024,8 +6024,8 @@ function openWorld3D(mode, focus) {
               belly.addColorStop(1, 'rgba(72,42,128,0)');
               g.fillStyle = belly; g.beginPath(); g.ellipse(px, py + rh * 0.55, pr, pr * 0.42, 0, 0, Math.PI * 2); g.fill();
               const body = g.createRadialGradient(px - pr * 0.25, py - rh * 0.35, 1, px, py, pr);
-              body.addColorStop(0, `rgba(255,214,190,${0.34 * dusk})`);
-              body.addColorStop(0.55, `rgba(246,128,158,${0.22 * dusk})`);
+              body.addColorStop(0, `rgba(255,218,196,${0.27 * dusk})`); // v6.13 cresta nuvole calda
+              body.addColorStop(0.55, `rgba(246,132,162,${0.16 * dusk})`);
               body.addColorStop(1, 'rgba(160,110,200,0)');
               g.fillStyle = body; g.beginPath(); g.ellipse(px, py, pr, pr * 0.48, 0, 0, Math.PI * 2); g.fill();
             }
@@ -6070,11 +6070,11 @@ function openWorld3D(mode, focus) {
             if (r > 1.5) { g.fillRect(sx - 4, sy - 0.6, 8, 1.2); g.fillRect(sx - 0.6, sy - 4, 1.2, 8); }
           }
         }
-        const horizonGlow = g.createLinearGradient(0, 205, 0, 285);
+        const horizonGlow = g.createLinearGradient(0, 188, 0, 302); // v6.13 alone orizzonte più ampio/morbido
         horizonGlow.addColorStop(0, 'rgba(255,150,90,0)');
-        horizonGlow.addColorStop(0.72, `rgba(255,140,80,${0.38 * dusk})`);
+        horizonGlow.addColorStop(0.72, `rgba(255,146,86,${0.3 * dusk})`);
         horizonGlow.addColorStop(1, 'rgba(255,150,90,0)');
-        g.fillStyle = horizonGlow; g.fillRect(0, 205, 512, 80);
+        g.fillStyle = horizonGlow; g.fillRect(0, 188, 512, 114);
       }
       dayNight.skyTexture.needsUpdate = true;
     }
@@ -6384,8 +6384,8 @@ function openWorld3D(mode, focus) {
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 50, y); g.lineTo(x + 46, y + 34);
       g.quadraticCurveTo(x + 25, y + 46, x + 4, y + 34); g.closePath(); g.fill();
       g.strokeStyle = 'rgba(35,16,14,0.55)'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = 'rgba(255,220,190,0.22)'; g.fillRect(x + 6, y + 4, 38, 4);
-      g.fillStyle = 'rgba(20,8,8,0.42)'; g.fillRect(x + 3, y + 30, 44, 5);
+      g.fillStyle = 'rgba(255,214,170,0.34)'; g.fillRect(x + 6, y + 4, 38, 4); // v6.13 bordo tegola caldo tramonto
+      g.fillStyle = 'rgba(16,6,10,0.58)'; g.fillRect(x + 3, y + 29, 44, 7); // v6.13 ombra fila tegole profonda
       g.fillStyle = 'rgba(244,248,255,0.5)';
       for (let sn = 0; sn < 5; sn++) g.fillRect(x + 5 + ((sn * 17 + row * 7 + col * 3) % 40), y + 2 + (sn % 2) * 3, 5, 2);
       // v4 tegole: variazione tinta per tegola, muschio e bordo neve
@@ -6403,7 +6403,7 @@ function openWorld3D(mode, focus) {
   const leafDarkMat = matericMat(leafTex, 0.82, 0x74b184); leafDarkMat.bumpScale = 0.07; // v6.10 foglie verdi luminose // v6.10 // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
   const leafAutumnMat = matericMat(leafTex, 0.82, 0xf2b183); leafAutumnMat.bumpScale = 0.07; // v6.10 // v5 chiome calde sature // v5.59 chiome calde concept materiche
-  const shingleSharedMat = matericMat(shingleTex, 0.8, 0xd0aa96); // v5 tinta tetti non slavante // v5.58 tegole condivise, un bucket
+  const shingleSharedMat = matericMat(shingleTex, 0.66, 0xe2b69c); shingleSharedMat.bumpScale = 0.06; shingleSharedMat.flatShading = true; // v6.13 tetti sfaccettati concept, silhouette leggibile, stesso bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
     const curve = new THREE.CatmullRomCurve3(points);
@@ -8824,7 +8824,7 @@ function openWorld3D(mode, focus) {
       b.lookAt(0, h / 2, 0); b.castShadow = true; b.receiveShadow = true;
       const roof = new THREE.Mesh(new THREE.ConeGeometry(3.25, 1.45, 4), shingleMat()); // v5.59 tetti edifici tegole materiche
       roof.position.set(x, h + 0.68, z); roof.rotation.y = Math.PI / 4 - a; roof.castShadow = true; scene.add(roof);
-      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.82, 4), mat(0xd3c6ee)); // v5 neve tetti definita
+      const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.82, 4), mat(0xe7ddf8, { roughness: 0.5 })); // v6.13 neve tetti luminosa non slavata
       snowRoof.position.set(x, h + 1.08, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
       // Cornicione dorato e basamento: profilo leggibile contro il cielo.
       const cornice = box(x, h - 0.12, z, 4.62, 0.2, 3.82, 0xc9a35c, { roughness: 0.45, metalness: 0.35 });
@@ -8958,7 +8958,7 @@ function openWorld3D(mode, focus) {
     box(5.2, 2.15, -15.6, 5.0, 4.3, 0.55, 0x6e4a5e); // v5 facciata casa profonda
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.95, 1.85, 4), mat(0x5d3a2a));
     roof.position.set(5.2, 5.15, -15.6); roof.rotation.y = Math.PI / 4; roof.castShadow = true; scene.add(roof);
-    const houseSnow = new THREE.Mesh(new THREE.ConeGeometry(3.62, 1.45, 4), mat(0xd8cdf0)); // v5
+    const houseSnow = new THREE.Mesh(new THREE.ConeGeometry(3.62, 1.45, 4), mat(0xe7ddf8, { roughness: 0.5 })); // v6.13
     houseSnow.position.set(5.2, 5.34, -15.6); houseSnow.rotation.y = Math.PI / 4; scene.add(houseSnow);
     box(5.2, 1.2, -15.28, 1.15, 2.4, 0.15, 0x3a2a63);
     box(5.2, 1.72, -15.18, 0.72, 0.72, 0.06, 0xffd27d, { emissive: 0xffc46b });
@@ -9267,12 +9267,12 @@ function openWorld3D(mode, focus) {
       gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
       const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x3a4a9e, 4); spire.rotation.y = Math.PI / 4;
       spire.material = shingleMat(); // v4 guglia a tegole esistenti, stesso volume
-      const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xffffff, 4); spireSnow.rotation.y = Math.PI / 4;
+      const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xe9e1fa, 4); // v6.13 neve guglia lavanda luminosa spireSnow.rotation.y = Math.PI / 4;
       // v5.35 torre concept: pilastri angolari, cornici dorate, balconcino
       // sotto l'orologio e finestre incorniciate. Statico fuso per materiale.
       for (const sx of [-1, 1]) for (const sz of [-1, 1])
-        gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x6e4f82); // v5 angoli Torre profondi
-      for (const cy of [1.1, 4.9, 8.15, 10.95]) gBox(tower, 0, cy, 0, 3.72, 0.22, 3.72, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
+        gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x5a3d72); // v6.13 angoli Torre più profondi contro cielo
+      for (const cy of [1.1, 4.9, 8.15, 10.95]) gBox(tower, 0, cy, 0, 3.72, 0.22, 3.72, 0xd9b06a, { roughness: 0.3, metalness: 0.55 }); // v6.13 cornici Torre oro vero
       gBox(tower, 0, 8.32, 1.95, 2.2, 0.16, 0.55, 0xe8dcc8);
       for (let rp = -4; rp <= 4; rp++) gBox(tower, rp * 0.24, 8.62, 2.18, 0.045, 0.48, 0.045, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
       gBox(tower, 0, 8.88, 2.18, 2.2, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
@@ -9280,7 +9280,7 @@ function openWorld3D(mode, focus) {
       gSculptedTrim(tower, 0, 11.14, 1.92, 3.7, 0, 0xfff3df, 0.05); // v5.48 profilo cornice torre
       for (let i = 0; i < 4; i++) {
         gBox(tower, 0, 2.2 + i * 2.4, 1.72, 1.05, 1.45, 0.07, 0xe8dcc8);
-        gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffbe78, { emissive: 0xe89a3d }); // v5 finestre Torre calde non bianche
+        gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffc98a, { emissive: 0xf2a84b }); // v6.13 finestre Torre più calde
         gBox(tower, 0, 2.2 + i * 2.4, 1.81, 0.07, 1.25, 0.04, 0x5d3a2a);
       }
       const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 24); // v5.48
@@ -9315,7 +9315,7 @@ function openWorld3D(mode, focus) {
         const clockTex = new THREE.CanvasTexture(cc); clockTex.encoding = THREE.sRGBEncoding;
         clockTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
         clockFace.material = new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.42, metalness: 0.08,
-          emissive: 0xffe2b2, emissiveMap: clockTex, emissiveIntensity: 0.26 }); // v5
+          emissive: 0xffe2b2, emissiveMap: clockTex, emissiveIntensity: 0.36 }); // v6.13 quadrante leggibile al tramonto
       }
       const clockRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 7, 24), mat(0xffd93b, { emissive: 0xcc8f1a })); // v5.48
       clockRim.position.set(0, 9.6, 1.86); tower.add(clockRim);
