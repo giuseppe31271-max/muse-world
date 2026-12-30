@@ -6078,7 +6078,7 @@ function openWorld3D(mode, focus) {
       }
       dayNight.skyTexture.needsUpdate = true;
     }
-    dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.3; }); // v5 finestre definite, facciata non slavata
+    dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.45; }); // v6.10 finestre calde // v5 finestre definite, facciata non slavata
     /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
        sprite più presenti, globi più emissivi, nessuna luce reale in più. */
     dayNight.lampPools.forEach((material) => { material.opacity = 0.01 + palette.lamp * 0.15; }); // v6.09 pozze calde contenute, niente macchie piu piccole/definite, giorno quasi spente
@@ -6352,9 +6352,9 @@ function openWorld3D(mode, focus) {
     g.fillStyle = '#123a20'; g.fillRect(0, 0, 256, 256); // v5 foglie profonde
     for (let i = 0; i < 980; i++) {
       const x = mRnd() * 256, y = mRnd() * 256, a = mRnd() * Math.PI;
-      g.fillStyle = ['#0c2b18', '#1e5c34', '#277044', '#358550', '#174e2e'][i % 5]; // v5 contrasto foglie
+      g.fillStyle = ['#0a2414', '#1e5c34', '#2b7d4b', '#45a05e', '#174e2e'][i % 5]; // v5 contrasto foglie
       g.beginPath(); g.ellipse(x, y, 5 + mRnd() * 8, 2.2 + mRnd() * 3.4, a, 0, Math.PI * 2); g.fill();
-      if (i % 7 === 0) { g.fillStyle = 'rgba(214,255,190,0.35)'; g.beginPath(); g.ellipse(x, y - 3, 4.5, 1.8, a, 0, Math.PI * 2); g.fill(); }
+      if (i % 7 === 0) { g.fillStyle = 'rgba(255,226,160,0.42)'; g.beginPath(); g.ellipse(x, y - 3, 4.5, 1.8, a, 0, Math.PI * 2); g.fill(); }
       if (i % 11 === 0) { g.fillStyle = 'rgba(6,26,14,0.5)'; g.beginPath(); g.ellipse(x + 4, y + 5, 7, 3.4, a, 0, Math.PI * 2); g.fill(); }
       g.strokeStyle = 'rgba(190,255,205,0.16)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5);
@@ -6400,10 +6400,10 @@ function openWorld3D(mode, focus) {
       g.beginPath(); g.moveTo(x + 5, y + 32); g.quadraticCurveTo(x + 25, y + 43, x + 45, y + 32); g.stroke();
     }
   });
-  const leafDarkMat = matericMat(leafTex, 0.88, 0x5f9a72) // v5.97 foglie verdi vere, niente effetto menta slavata; leafDarkMat.bumpScale = 0.055; // v5 tinta non slavante // v5.59 foglie piazza più materiche
+  const leafDarkMat = matericMat(leafTex, 0.82, 0x74b184); leafDarkMat.bumpScale = 0.07; // v6.10 foglie verdi luminose // v6.10 // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
-  const leafAutumnMat = matericMat(leafTex, 0.88, 0xefa97e); leafAutumnMat.bumpScale = 0.055; // v5 chiome calde sature // v5.59 chiome calde concept materiche
-  const shingleSharedMat = matericMat(shingleTex, 0.88, 0xc4a08e); // v5 tinta tetti non slavante // v5.58 tegole condivise, un bucket
+  const leafAutumnMat = matericMat(leafTex, 0.82, 0xf2b183); leafAutumnMat.bumpScale = 0.07; // v6.10 // v5 chiome calde sature // v5.59 chiome calde concept materiche
+  const shingleSharedMat = matericMat(shingleTex, 0.8, 0xd0aa96); // v5 tinta tetti non slavante // v5.58 tegole condivise, un bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
     const curve = new THREE.CatmullRomCurve3(points);
@@ -6489,7 +6489,7 @@ function openWorld3D(mode, focus) {
     festoonCable(scene, points);
   }
   function xmasTree(x, z, scale) {
-    cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a);
+    cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a).material = woodMat; // v6.10 tronco legno
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 9), // v5.55 albero Natale più leggero
@@ -8102,7 +8102,7 @@ function openWorld3D(mode, focus) {
         const towardCenter = Math.atan2(center - cy, center - cx);
         for (let i = 0; i < 5; i++) {
           const d = 20 + i * 26;
-          gg.fillStyle = `rgba(255,${176 + i * 8},96,${0.07 - i * 0.012})`; // v5 scie suolo tenui
+          gg.fillStyle = `rgba(255,${176 + i * 8},96,${0.115 - i * 0.018})`; // v6.10 scie riflesso suolo // v5 scie suolo tenui
           gg.beginPath();
           gg.ellipse(cx + Math.cos(towardCenter) * d, cy + Math.sin(towardCenter) * d,
             40 - i * 5, 5.5, towardCenter, 0, Math.PI * 2);
@@ -8187,10 +8187,10 @@ function openWorld3D(mode, focus) {
     roughCanvas.width = roughCanvas.height = 1024;
     {
       const rg = roughCanvas.getContext('2d');
-      rg.fillStyle = '#c9c9c9'; rg.fillRect(0, 0, 1024, 1024); // v5.61 pietra asciutta ruvida di default
+      rg.fillStyle = '#b2b2b2'; rg.fillRect(0, 0, 1024, 1024); // v5.61 pietra asciutta ruvida di default
       for (const [px, pz] of paths) {
         const [tx, ty] = worldToCanvas(px, pz);
-        rg.strokeStyle = '#6e6e6e'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
+        rg.strokeStyle = '#525252'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
         rg.beginPath(); rg.moveTo(center, center);
         rg.quadraticCurveTo((center + tx) / 2 + (pz * 1.4), (center + ty) / 2 - (px * 1.1), tx, ty); rg.stroke();
       }
@@ -8198,7 +8198,7 @@ function openWorld3D(mode, focus) {
       for (const [ix, iz, ir] of groundInlays) {
         const [cx, cy] = worldToCanvas(ix, iz);
         const ig = rg.createRadialGradient(cx, cy, 4, cx, cy, ir * 23.2);
-        ig.addColorStop(0, '#1e1e1e'); ig.addColorStop(0.8, '#3d3d3d'); ig.addColorStop(1, '#c9c9c9'); // v5.61 intarsi lucidi di design, non bagnato
+        ig.addColorStop(0, '#101010'); ig.addColorStop(0.8, '#2c2c2c'); ig.addColorStop(1, '#b2b2b2'); // v6.10 intarsi specchianti // v5.61 intarsi lucidi di design, non bagnato
         rg.fillStyle = ig; rg.beginPath(); rg.ellipse(cx, cy, ir * 23.2, ir * 15, 0.4, 0, Math.PI * 2); rg.fill();
       }
       // v5.61 niente roughness da pozze nella base: la lucidità bagnata è dell'overlay meteo.
@@ -8213,9 +8213,13 @@ function openWorld3D(mode, focus) {
       const eg2 = envCanvas.getContext('2d');
       const envGrad = eg2.createLinearGradient(0, 0, 0, 128);
       envGrad.addColorStop(0, '#2b3a7a'); envGrad.addColorStop(0.42, '#7a5aa8');
-      envGrad.addColorStop(0.55, '#ff9d6b'); envGrad.addColorStop(0.66, '#5a3a4a');
+      envGrad.addColorStop(0.55, '#ffb37a'); envGrad.addColorStop(0.66, '#5a3a4a');
       envGrad.addColorStop(1, '#241a38');
       eg2.fillStyle = envGrad; eg2.fillRect(0, 0, 256, 128);
+      const envSun = eg2.createRadialGradient(64, 70, 2, 64, 70, 58); // v6.10 sole tramonto nei riflessi
+      envSun.addColorStop(0, 'rgba(255,226,170,.95)'); envSun.addColorStop(0.35, 'rgba(255,170,100,.45)');
+      envSun.addColorStop(1, 'rgba(255,150,90,0)');
+      eg2.fillStyle = envSun; eg2.fillRect(0, 0, 256, 128);
       const envSrc = new THREE.CanvasTexture(envCanvas);
       envSrc.mapping = THREE.EquirectangularReflectionMapping;
       envSrc.encoding = THREE.sRGBEncoding;
@@ -8231,11 +8235,11 @@ function openWorld3D(mode, focus) {
       for (const material of matCache.values()) registerEnvMaterial(material);
       for (const material of bulbMaterials.values()) registerEnvMaterial(material);
     }
-    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.032, // v5 rilievo giunti
-      roughnessMap: roughTex, roughness: 1, metalness: 0.04,
-      envMap: envTex || undefined, envMapIntensity: 0.88 }); // v5.83 riflesso suolo piu presente, riflesso sale col bagnato vero
+    const groundMaterial = new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: roughTex, bumpScale: 0.04, // v6.10 // v5 rilievo giunti
+      roughnessMap: roughTex, roughness: 1, metalness: 0.05,
+      envMap: envTex || undefined, envMapIntensity: 1.05 }); // v6.10 riflesso suolo concept piu presente, riflesso sale col bagnato vero
     weather.groundMaterial = groundMaterial;
-    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 0.88 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5 // v5.61 scala env guidata dal meteo
+    if (envTex) { weather.groundEnvEntry = { material: groundMaterial, scale: 1.05 }; dayNight.envMaterials.push(weather.groundEnvEntry); } // v5 // v5.61 scala env guidata dal meteo
     const ground = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40), groundMaterial); // v5.60 pavimento leggero
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     const outerSnow = new THREE.Mesh(new THREE.RingGeometry(21.2, 34, 28), // v5.60 neve esterna più leggera
@@ -8289,9 +8293,9 @@ function openWorld3D(mode, focus) {
     const pathTex = new THREE.CanvasTexture(pathCanvas); pathTex.encoding = THREE.sRGBEncoding;
     pathTex.wrapS = pathTex.wrapT = THREE.RepeatWrapping; pathTex.repeat.set(1, 5);
     pathTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
-    const pathMaterial = new THREE.MeshStandardMaterial({ map: pathTex, bumpMap: pathTex, bumpScale: 0.032, roughness: 0.66, metalness: 0.03, envMap: envTex || undefined, envMapIntensity: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); // v5 viale materico // v5.61 percorsi asciutti di default
+    const pathMaterial = new THREE.MeshStandardMaterial({ map: pathTex, bumpMap: pathTex, bumpScale: 0.04, roughness: 0.6, metalness: 0.03, envMap: envTex || undefined, envMapIntensity: 0.58, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); // v5 viale materico // v5.61 percorsi asciutti di default
     weather.pathMaterial = pathMaterial;
-    if (envTex) { weather.pathEnvEntry = { material: pathMaterial, scale: 0.45 }; dayNight.envMaterials.push(weather.pathEnvEntry); } // v5
+    if (envTex) { weather.pathEnvEntry = { material: pathMaterial, scale: 0.58 }; dayNight.envMaterials.push(weather.pathEnvEntry); } // v5
     const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.52, metalness: 0.06, polygonOffset: true, polygonOffsetFactor: -2 });
     const snowPatchCanvas = document.createElement('canvas'); snowPatchCanvas.width = snowPatchCanvas.height = 128;
     {
@@ -8408,9 +8412,9 @@ function openWorld3D(mode, focus) {
       }
       rainPoints.visible = weather.rain > 0.02;
       rainPoints.material.opacity = weather.rain * 0.72;
-      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.6 + weather.wet * 0.85; // v5
-      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.45 + weather.wet * 0.55; // v5
-      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.66 - weather.wet * 0.38; // v5
+      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.8 + weather.wet * 0.9; // v6.10 // v5
+      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.58 + weather.wet * 0.6; // v6.10 // v5
+      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.6 - weather.wet * 0.34; // v6.10 // v5
       if (weather.groundMaterial) weather.groundMaterial.metalness = 0.04 + weather.wet * 0.16;
     };
     const setWeatherKind = (kind, source, instant = false, zoneId = weather.zone) => {
@@ -8798,12 +8802,12 @@ function openWorld3D(mode, focus) {
       emissiveMap.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 finestre facciate più nitide
       const material = new THREE.MeshStandardMaterial({
         map, emissive: 0xffffff, emissiveMap, emissiveIntensity: 0.84,
-        bumpMap: detailTex, bumpScale: 0.045, roughness: 0.58, metalness: 0.05,
+        bumpMap: detailTex, bumpScale: 0.065, roughness: 0.5, metalness: 0.05, // v6.10 facciate materiche
         envMap: dayNight.envTexture || undefined, envMapIntensity: 0.72 // v5.83 facciate materiche, meno velo
       });
       facadeCache.set(key, material);
       dayNight.facadeMaterials.push(material);
-      if (dayNight.envTexture) dayNight.envMaterials.push({ material, scale: 0.3 });
+      if (dayNight.envTexture) dayNight.envMaterials.push({ material, scale: 0.55 }); // v6.10 riflesso facciate
       return material;
     };
     // Palazzi serali più vari: tetti, comignoli, tende e finestre calde.
@@ -9061,7 +9065,7 @@ function openWorld3D(mode, focus) {
        (17,-16.8), non più sulla pedana del palco a (12.6,-11.4). */
     for (const [x, z, s] of [[-10.8, 15.2, 0.85], [10.8, 15.2, 0.82], [-18.5, 6.5, 0.95], [18.5, 6.5, 0.9],
                              [-17.5, -12.5, 0.95], [17.0, -16.8, 1.0], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) { // v5.53 alberi fuori da bancarelle, presepe e cartelli
-      cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9);
+      cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9).material = woodMat; // v6.10 tronco legno
       const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.material = leafLightMat; crown.scale.y = 0.88; // v5.58 chiome foglie
       const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.material = leafAutumnMat; crown2.scale.y = 0.85;
       const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85;
