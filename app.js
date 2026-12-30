@@ -6591,7 +6591,7 @@ function openWorld3D(mode, focus) {
       // v5.51 tessuto robot con sheen fisico: felpa/cappuccio più morbidi alla luce, nessuna mesh nuova.
       const MatClass = (kind === 'fabric' || kind === 'fur' || kind === 'shell' || kind === 'shoe' || kind === 'joint') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial; // v5.54
       robotMatCache.set(key, new MatClass({
-        color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).multiplyScalar(0.55), sheenRoughness: 0.58 } : {}),
+        color, ...params, ...((kind === 'fabric' || kind === 'fur') ? { sheen: new THREE.Color(color).lerp(new THREE.Color(0xffd9b0), 0.45).multiplyScalar(0.85), sheenRoughness: 0.45 } : {}),
         emissive: emissive || 0x000000,
         side: THREE.DoubleSide, // v5.45 niente robot vuoto: interno felpa/cappuccio opaco da vicino
         transparent: opacity != null && opacity < 1,
@@ -6601,8 +6601,8 @@ function openWorld3D(mode, focus) {
     return robotMatCache.get(key);
   }
   const robotVisorMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x02030a, roughness: 0.01, metalness: 0.12, clearcoat:1, clearcoatRoughness:0.01, emissive: 0x010208,
-    envMapIntensity: 2.55
+    color: 0x02030a, roughness: 0.01, metalness: 0.12, clearcoat:1, clearcoatRoughness:0.01, emissive: 0x0a1430,
+    envMapIntensity: 3.1
   });
   const robotShadowTexture = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -7038,7 +7038,7 @@ function openWorld3D(mode, focus) {
     const lg = led.getContext('2d'); lg.fillStyle = '#000'; lg.fillRect(0, 0, 256, 512);
     lg.fillStyle = '#fff';
     for (let y = 4; y < 512; y += 14) for (let x = 4; x < 256; x += 14) { // v5.50 LED nitidi da vicino
-      lg.beginPath(); lg.arc(x + 4, y + 4, 4.8, 0, 7); lg.fill();
+      lg.beginPath(); lg.arc(x + 4, y + 4, 5.6, 0, 7); lg.fill();
     }
     sculptedTex.led = new THREE.CanvasTexture(led);
     sculptedTex.led.encoding = THREE.sRGBEncoding; // v5.49 LED più puliti da vicino
@@ -7092,7 +7092,7 @@ function openWorld3D(mode, focus) {
     const std = (c, rough, metal, extra) => new THREE.MeshStandardMaterial(
       { color: c, roughness: rough, metalness: metal || 0, ...(extra || {}) });
     const roleMat = {
-      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf8fafc, roughness:0.045, metalness:0.02, clearcoat:1, clearcoatRoughness:0.015, envMap: dayNight.envTexture || undefined, envMapIntensity:2.05 })), // v5.59 casco scolpito glossy vicino
+      shell: sculptedMat('shell', () => new THREE.MeshPhysicalMaterial({ color:0xf8fafc, roughness:0.045, metalness:0.02, clearcoat:1, clearcoatRoughness:0.015, envMap: dayNight.envTexture || undefined, envMapIntensity:2.3 })), // v6.11 casco concept // v5.59
       visor: robotVisorMaterial,
       joint: sculptedMat('joint', () => new THREE.MeshPhysicalMaterial({ color:0x14171c, roughness:0.18, metalness:0.62, clearcoat:0.9, clearcoatRoughness:0.08, envMap: dayNight.envTexture || undefined, envMapIntensity:1.45 })),
       metal: sculptedMat('metal', () => std(0xb7c0ca, 0.16, 0.92, { envMap: dayNight.envTexture || undefined, envMapIntensity: 1.55 })),
@@ -7108,7 +7108,7 @@ function openWorld3D(mode, focus) {
       accent: robotMat(accent, 'glow', new THREE.Color(accent).multiplyScalar(0.35).getHex()),
       led: robotMat(eyeColor, 'glow', eyeColor),
       eye: sculptedMat('eye|' + eyeColor, () =>
-        new THREE.MeshBasicMaterial({ color: eyeColor, map: tex.led, toneMapped: false })),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(eyeColor).multiplyScalar(1.6), map: tex.led, toneMapped: false })),
       graffiti: sculptedMat('graffiti', () => new THREE.MeshPhysicalMaterial({
         map: tex.graffiti, transparent: true, alphaTest: 0.05, roughness: 0.78, clearcoat:0.28, clearcoatRoughness:0.38, sheen:0xffffff, sheenRoughness:0.62,
         polygonOffset: true, polygonOffsetFactor: -2 }))
@@ -10623,13 +10623,13 @@ function openWorld3D(mode, focus) {
     shore.rotation.x = -Math.PI / 2; shore.position.set(-41, 0.035, 19); shore.scale.set(1.12, 0.82, 1); scene.add(shore);
     // Acqua v5.40: texture procedurale onde/gradienti, niente cerchi bianchi piatti.
     const wc=document.createElement('canvas'); wc.width=wc.height=512; const wg=wc.getContext('2d');
-    const grad=wg.createRadialGradient(256,256,40,256,256,300); grad.addColorStop(0,'#176b9d'); grad.addColorStop(.48,'#124f82'); grad.addColorStop(.78,'#0d3d6b'); grad.addColorStop(1,'#092f57'); wg.fillStyle=grad; wg.fillRect(0,0,512,512); // v5.56 acqua lago più profonda
+    const grad=wg.createRadialGradient(256,256,40,256,256,300); grad.addColorStop(0,'#125a8a'); grad.addColorStop(.48,'#0e4472'); grad.addColorStop(.78,'#0a335c'); grad.addColorStop(1,'#07264a'); wg.fillStyle=grad; wg.fillRect(0,0,512,512); // v5.56 acqua lago più profonda
     let wseed=7; const wrnd=()=>{wseed=(wseed*1664525+1013904223)>>>0;return wseed/4294967296;};
     for(let i=0;i<340;i++){wg.strokeStyle=`rgba(${150+wrnd()*80|0},${205+wrnd()*40|0},255,${.07+wrnd()*.24})`; wg.lineWidth=1+wrnd()*2.4;const x=wrnd()*512,y=wrnd()*512,l=18+wrnd()*70;wg.beginPath();wg.moveTo(x,y);wg.quadraticCurveTo(x+l/2,y-4-wrnd()*7,x+l,y);wg.stroke();}
     for(let i=0;i<130;i++){wg.fillStyle=`rgba(255,205,145,${.04+wrnd()*.18})`; wg.beginPath();wg.ellipse(wrnd()*512,wrnd()*512,8+wrnd()*28,1.5+wrnd()*3,0,0,7);wg.fill();}
     const waterTex=new THREE.CanvasTexture(wc); waterTex.encoding=THREE.sRGBEncoding; waterTex.anisotropy=Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.56 acqua lago più nitida in scorcio
     const water = new THREE.Mesh(new THREE.CircleGeometry(7.7, 32), // v5.56 acqua più leggera
-      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.14, metalness: 0.02, clearcoat:0.72, clearcoatRoughness:0.12, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.82, transparent: true, opacity: 0.98 })); // v5.56 superficie lago glossy profonda senza lavare il blu
+      new THREE.MeshPhysicalMaterial({ map:waterTex, color: 0xffffff, roughness: 0.09, metalness: 0.02, clearcoat:0.85, clearcoatRoughness:0.08, emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 1.2, transparent: true, opacity: 0.98 })); // v5.56 superficie lago glossy profonda senza lavare il blu
     water.rotation.x = -Math.PI / 2; water.position.set(-41, 0.09, 19); water.scale.set(1.12, 0.82, 1);
     water.userData.noMerge = true; scene.add(water);
     // Bordo schiuma sottile solo riva, non anelli concentrici.
@@ -11389,11 +11389,11 @@ function openWorld3D(mode, focus) {
     const sc = document.createElement('canvas'); sc.width = sc.height = 256;
     const sg = sc.getContext('2d');
     const sgrad = sg.createLinearGradient(0, 0, 0, 256);
-    sgrad.addColorStop(0, '#1a7db4'); sgrad.addColorStop(0.55, '#0d5d96'); sgrad.addColorStop(1, '#0a4478');
+    sgrad.addColorStop(0, '#14679e'); sgrad.addColorStop(0.55, '#0b4f83'); sgrad.addColorStop(1, '#083a68');
     sg.fillStyle = sgrad; sg.fillRect(0, 0, 256, 256);
     let sseed = 90210; const srnd = () => { sseed = (sseed * 1664525 + 1013904223) >>> 0; return sseed / 4294967296; };
     for (let i = 0; i < 150; i++) {
-      sg.strokeStyle = `rgba(210,242,255,${0.1 + srnd() * 0.32})`;
+      sg.strokeStyle = srnd() < 0.35 ? `rgba(255,190,130,${0.12 + srnd() * 0.3})` : `rgba(210,242,255,${0.1 + srnd() * 0.32})`;
       sg.lineWidth = 1 + srnd() * 2;
       const x = srnd() * 256, y = srnd() * 256, len = 14 + srnd() * 34;
       sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + len / 2, y - 3 - srnd() * 4, x + len, y); sg.stroke();
@@ -11402,9 +11402,9 @@ function openWorld3D(mode, focus) {
     seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(1, 1);
     seaTex.encoding = THREE.SRGBEncoding;
     seaTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const seaMat = new THREE.MeshPhysicalMaterial({ map: seaTex, color: 0xffffff,
-      roughness: 0.14, metalness: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.12,
-      emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.85,
+    const seaMat = new THREE.MeshPhysicalMaterial({ map: seaTex, color: 0xa9c4d8,
+      roughness: 0.08, metalness: 0.02, clearcoat: 0.85, clearcoatRoughness: 0.08,
+      emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.75,
       transparent: true, opacity: 0.97 });
     // v6.05 mare unico continuo (Giuseppe: «Mare diviso?»): prima due
     // rettangoli sfalsati (baia ovest + mare sud-est) lasciavano una
@@ -11430,7 +11430,7 @@ function openWorld3D(mode, focus) {
     sea.receiveShadow = true; sea.userData.noMerge = true; scene.add(sea);
     animated.push({ obj: sea, kind: 'riverFlow', phase: 0, material: seaMat });
     const shallow = new THREE.Mesh(new THREE.PlaneGeometry(60, 3.4),
-      new THREE.MeshBasicMaterial({ color: 0x5fc4d8, transparent: true, opacity: 0.4, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ color: 0x3fa8c4, transparent: true, opacity: 0.38, depthWrite: false }));
     shallow.rotation.x = -Math.PI / 2; shallow.position.set(-1, 0.07, 55.9); shallow.renderOrder = 1; scene.add(shallow);
     const foam = new THREE.Mesh(new THREE.PlaneGeometry(59, 0.55),
       new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.5, depthWrite: false }));
