@@ -8837,8 +8837,8 @@ function openWorld3D(mode, focus) {
       const px = side * 4.35;
       box(px, 0.28, pz, 1.15, 0.56, 0.62, 0x5d3a2a).material = woodMat; // v5.58 fioriere legno
       box(px, 0.6, pz, 1.25, 0.1, 0.72, 0x7a4a2f).material = woodMat;
-      for (let i = 0; i < 5; i++) { // v5.60 fioriere più dense
-        const fx = px - 0.46 + i * 0.23;
+      for (let i = 0; i < 3; i++) { // v5.96 fioriere pulite: verde solo nella fioriera
+        const fx = px - 0.34 + i * 0.34;
         const tuft = sphereLow(fx, 0.82, pz, 0.17, i % 2 ? 0x276b3f : 0x1e5a38); tuft.material = i % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.75;
         sphereLow(fx, 0.97, pz + 0.08, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][i],
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][i] });
@@ -8873,11 +8873,11 @@ function openWorld3D(mode, focus) {
     for (const side of [-1, 1]) for (const hz of [5.2, 1.8, -1.6, -5.0]) {
       const hx = side * 5.55;
       box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38).material = leafDarkMat; // v5.58 siepi foglie
-      for (let i = 0; i < 4; i++) {
-        const tuft = sphereLow(hx, 0.78, hz - 0.9 + i * 0.6, 0.3, i % 2 ? 0x276b3f : 0x2f7a4a); tuft.material = i % 2 ? leafDarkMat : leafLightMat;
+      for (let i = 0; i < 2; i++) {
+        const tuft = sphereLow(hx, 0.78, hz - 0.55 + i * 1.1, 0.27, i % 2 ? 0x276b3f : 0x2f7a4a); tuft.material = i % 2 ? leafDarkMat : leafLightMat;
         tuft.scale.y = 0.62;
       }
-      for (let i = 0; i < 4; i++) { const lobe = sphereLow(hx + side * 0.28, 0.58, hz - 0.9 + i * 0.6, 0.24, i % 2 ? 0x2f7a4a : 0x276b3f); lobe.material = i % 2 ? leafLightMat : leafDarkMat; lobe.scale.y = 0.72; }
+      for (let i = 0; i < 2; i++) { const lobe = sphereLow(hx + side * 0.28, 0.58, hz - 0.55 + i * 1.1, 0.22, i % 2 ? 0x2f7a4a : 0x276b3f); lobe.material = i % 2 ? leafLightMat : leafDarkMat; lobe.scale.y = 0.72; }
       const snowTop = cyl(hx, 0.92, hz, 0.09, 0.09, 2.3, 0xeaf2ff, 8);
       snowTop.rotation.x = Math.PI / 2; snowTop.rotation.z = side * 0.04;
     }
@@ -8887,8 +8887,8 @@ function openWorld3D(mode, focus) {
       const bx = Math.cos(a) * 6.35, bz = Math.sin(a) * 6.35;
       const bed = box(bx, 0.16, bz, 1.7, 0.32, 0.62, 0x4a3226); bed.material = woodMat; // v5.58 aiuole legno
       bed.lookAt(0, 0.16, 0);
-      for (let f = 0; f < 5; f++) {
-        const off = -0.64 + f * 0.32;
+      for (let f = 0; f < 3; f++) {
+        const off = -0.48 + f * 0.48;
         const fx = bx - Math.sin(a) * off, fz = bz + Math.cos(a) * off;
         const tuft = sphereLow(fx, 0.42, fz, 0.16, f % 2 ? 0x276b3f : 0x1e5a38); tuft.material = f % 2 ? leafLightMat : leafDarkMat; tuft.scale.y = 0.72;
         sphereLow(fx, 0.56, fz, 0.05, [0xff7a6b, 0xffd93b, 0xffb3d9, 0xfff3df][f % 4],
@@ -8927,15 +8927,15 @@ function openWorld3D(mode, focus) {
     ];
     borderClusters.forEach(([x, z, s], idx) => {
       const greens = [0x1e5a38, 0x276b3f, 0x2f7a4a, 0x3f9142];
-      for (let i = 0; i < 8; i++) { // v5.60 grappoli bordo più densi
-        const ox = ((i % 4) - 1.5) * 0.38 * s;
-        const oz = (i < 4 ? -0.32 : 0.38) * s;
+      for (let i = 0; i < 4; i++) { // v5.96 grappoli bordo radi, solo perimetro
+        const ox = ((i % 2) - 0.5) * 0.62 * s;
+        const oz = (i < 2 ? -0.3 : 0.36) * s;
         const tuft = sphereLow(x + ox, (0.42 + (i % 3) * 0.13) * s, z + oz,
           (0.5 - (i % 3) * 0.05) * s, greens[(idx + i) % greens.length]);
         tuft.scale.y = 0.72;
       }
       const snow = sphereLow(x, 0.82 * s, z, 0.42 * s, 0xeaf2ff); snow.scale.y = 0.3;
-      for (let i = 0; i < 7; i++) { // v5.60 fiori bordo più fitti
+      for (let i = 0; i < 3; i++) { // v5.96 fiori bordo radi
         const a = idx * 1.37 + i * 2.25;
         sphereLow(x + Math.cos(a) * 0.62 * s, (0.55 + (i % 3) * 0.16) * s,
           z + Math.sin(a) * 0.55 * s, 0.045 * s,
@@ -8945,9 +8945,9 @@ function openWorld3D(mode, focus) {
       if (s >= 1) block(x, z, 0.72 * s, 0.62 * s);
     });
     // Erba/fiori bassi ai piedi di fioriere e siepi: densità senza ostacoli.
-    for (const side of [-1, 1]) for (const gz of [8.4, 6.7, 5.0, 3.3, 1.6, -0.1, -1.8, -3.5, -5.2]) { // v5.60 erba/fiori viale più densi
-      for (let i = 0; i < 3; i++) {
-        const gx = side * (4.95 + i * 0.34);
+    for (const side of [-1, 1]) for (const gz of [8.4, 5.0, 1.6, -1.8, -5.2]) { // v5.96 erba solo ai piedi siepi, viale libero
+      for (let i = 0; i < 1; i++) {
+        const gx = side * 5.25;
         const blade = sphereLow(gx, 0.18, gz + (i - 1) * 0.28, 0.16, i % 2 ? 0x1e5a38 : 0x276b3f);
         blade.scale.set(0.9, 0.95, 0.9);
         if (i === 1) sphereLow(gx, 0.48, gz, 0.045, side > 0 ? 0xffb3d9 : 0xffd93b,
@@ -11096,7 +11096,7 @@ function openWorld3D(mode, focus) {
     const detailRockMat = mat(0x7d8499, { roughness: 0.88, flatShading: true });
     const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
     const flowerMats = [mat(0xffb3d9, { roughness: 0.75 }), mat(0xffe9a8, { roughness: 0.75 }), mat(0xc9b8ff, { roughness: 0.75 })];
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 24; i++) { // v5.96 dettagli montagna radi
       const a = i * 2.399963; const rr = 5.5 + (i % 9) * 0.95;
       const x = -49 + Math.cos(a) * rr * 1.08; const z = 49 + Math.sin(a) * rr * 0.78;
       if (Math.abs(x - RX) < 4.6 && Math.abs(z - RZ) < 3.8) continue;
@@ -11543,7 +11543,7 @@ function openWorld3D(mode, focus) {
       const hat = g.add(new THREE.ConeGeometry(0.3, 0.42, 10), mat(0xd9b96b), SX, 2.74, SZ); hat.rotation.z = 0.12;
       for (const dx of [-0.8, 0.8]) { const straw = g.ball(SX + dx, 1.72, SZ, 0.18, mat(0xd9b96b)); straw.scale.set(1.3, 0.6, 0.8); }
       block(SX, SZ, 0.45, 0.45);
-      for (let i = 0; i < 18; i++) g.tuft(29.8 + (i * 41 % 18), 12 + (i * 29 % 16), 0.85);
+      for (let i = 0; i < 7; i++) g.tuft(30.4 + (i * 41 % 17), 12.6 + (i * 29 % 15), 0.8); // v5.96 orto: ciuffi solo bordi colture
     }
 
     // MESTIERI (39,-7): vasi di erbe sulla piazzetta, festone colorato,
@@ -11580,7 +11580,7 @@ function openWorld3D(mode, focus) {
         const log = g.cyl(49.1, 0.32 + row * 0.42, -15.6 + i * 0.48, 0.2, 0.22, 1.5, 0x8a5a3a, 9, woodMat);
         log.rotation.z = Math.PI / 2;
       }
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 8; i++) {
         g.flower(29.8 + (i * 37 % 18), -16.8 + (i * 23 % 5) * 0.4, i + 1);
         if (i % 2) g.tuft(30 + (i * 43 % 17), -2.2 + (i % 3) * 0.5, 0.9);
       }
@@ -11649,7 +11649,7 @@ function openWorld3D(mode, focus) {
         }
         if (i % 4 === 0) g.cyl(x, 1.28, z, 0.06, 0.07, 0.34, 0x7a4a2f, 7);
       }
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 12; i++) {
         const x = -49 + (i * 53 % 18); const z = 9.5 + (i * 37 % 19);
         const dLake = Math.hypot((x + 41) / 1.12, (z - 19) / 0.82);
         if (dLake < 8.8 || (Math.abs(z - 19) < 2 && x > -33)) continue;
@@ -11949,7 +11949,7 @@ function openWorld3D(mode, focus) {
     // Dettagli LOD: sassolini, ciuffi, fiori ai bordi del cortile.
     const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
     const flowerMats = [mat(0xffb3d9), mat(0xffe9a8), mat(0xc96f4a)];
-    for (let i = 0; i < 52; i++) {
+    for (let i = 0; i < 28; i++) { // v5.96 officina pulita
       const x = 55.5 + (i * 47 % 21); const z = -18.8 + (i * 31 % 19);
       if (z > -15.5 && z < -2.5 && x > 58 && x < 73) continue;
       if (i % 3 === 0) {
@@ -12162,7 +12162,7 @@ function openWorld3D(mode, focus) {
     // Dettagli LOD ai bordi: fiori, ciuffi, sassolini fuori dal campo.
     const grassMat = mat(0x2e7a4a, { roughness: 0.92 });
     const flowerMats = [mat(0xffb3d9), mat(0xffe9a8), mat(0xc9b8ff), mat(0xc96f4a)];
-    for (let i = 0; i < 56; i++) {
+    for (let i = 0; i < 30; i++) { // v5.96 arena pulita
       const x = 55.5 + (i * 53 % 23); const z = CZ - 12.8 + (i * 37 % 25);
       if (Math.hypot((x - CX) / 1.08, (z - CZ) / 0.82) < 11.4) continue;
       if (i % 3 === 0) {
@@ -12301,29 +12301,29 @@ function openWorld3D(mode, focus) {
       rimBed.material = stoneMat;
       const soil = box(bx, 0.46, bz, bw - 0.28, 0.1, bd - 0.28, 0x3d2a1a);
       soil.material = soilMat;
-      for (let i = 0; i < 4; i++) {
-        const bush = sphereLow(bx + (v2Rnd() - 0.5) * (bw - 1), 0.78, bz + (v2Rnd() - 0.5) * (bd - 1),
-          0.55 + v2Rnd() * 0.4, 0x1e5a38);
+      for (let i = 0; i < 2; i++) { // v5.96 aiuole leggibili, non muri verdi
+        const bush = sphereLow(bx + (v2Rnd() - 0.5) * (bw - 1.2), 0.72, bz + (v2Rnd() - 0.5) * (bd - 1.2),
+          0.42 + v2Rnd() * 0.25, 0x1e5a38);
         bush.material = leafDarkMat; bush.scale.y = 0.72;
       }
       block(bx, bz, bw / 2, bd / 2);
     }
 
-    // Erba: 950 ciuffi instanziati nelle aiuole e ai bordi piazza.
+    // v5.96 Erba rada: solo dentro aiuole e lontano dai passaggi.
     const grassT = [];
     for (const [bx, bz, bw, bd] of beds) {
-      const n = Math.round(bw * bd * 16);
+      const n = Math.round(bw * bd * 5);
       for (let i = 0; i < n; i++) {
         grassT.push([bx + (v2Rnd() - 0.5) * (bw - 0.5), 0.72, bz + (v2Rnd() - 0.5) * (bd - 0.5),
-          0.7 + v2Rnd() * 0.9, 0.8 + v2Rnd() * 1.1, 0.7 + v2Rnd() * 0.9,
+          0.55 + v2Rnd() * 0.55, 0.6 + v2Rnd() * 0.65, 0.55 + v2Rnd() * 0.55,
           (v2Rnd() - 0.5) * 0.5, v2Rnd() * Math.PI, (v2Rnd() - 0.5) * 0.5]);
       }
     }
-    for (let i = 0; i < 220; i++) {
-      const a = v2Rnd() * Math.PI * 2, r = 17.5 + v2Rnd() * 3.2;
+    for (let i = 0; i < 55; i++) {
+      const a = v2Rnd() * Math.PI * 2, r = 19.6 + v2Rnd() * 1.6;
       const gx = Math.cos(a) * r, gz = Math.sin(a) * r;
-      if (Math.abs(gx) < 3.4 && gz > 6) continue;
-      grassT.push([gx, 0.3, gz, 0.8 + v2Rnd(), 0.9 + v2Rnd() * 1.2, 0.8 + v2Rnd(),
+      if (Math.abs(gx) < 5.5 || Math.abs(gz) < 3.2) continue; // v5.96 mai su viali/passaggi
+      grassT.push([gx, 0.3, gz, 0.6 + v2Rnd() * 0.6, 0.65 + v2Rnd() * 0.7, 0.6 + v2Rnd() * 0.6,
         (v2Rnd() - 0.5) * 0.5, v2Rnd() * Math.PI, (v2Rnd() - 0.5) * 0.5]);
     }
     /* v3: stesso numero/posizioni ciuffi, geometria a due piani
@@ -12372,10 +12372,10 @@ function openWorld3D(mode, focus) {
       new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }),
       grassT, [0x5da86e, 0x74bd7e, 0x4c9a62, 0x86c98c, 0x63b374]); // v5 erba satura
 
-    // Fiori: 420 corolle instanziate, colori concept.
+    // v5.96 Fiori radi solo nelle aiuole.
     const flowerT = [];
     for (const [bx, bz, bw, bd] of beds) {
-      const n = Math.round(bw * bd * 7);
+      const n = Math.round(bw * bd * 3);
       for (let i = 0; i < n; i++) {
         flowerT.push([bx + (v2Rnd() - 0.5) * (bw - 0.6), 0.82 + v2Rnd() * 0.35,
           bz + (v2Rnd() - 0.5) * (bd - 0.6), 1, 0.75, 1, 0, v2Rnd() * Math.PI, 0]);
