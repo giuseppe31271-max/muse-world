@@ -6252,6 +6252,16 @@ function openWorld3D(mode, focus) {
     sculptedOrb(x + sx, y - h / 2, z + sz, 0.045, 0xc9a35c);
     return m;
   }
+  /* v5.98 cartello direzionale pulito: un palo a terra, una sola
+     indicazione leggibile e blocker piccolo sul palo, fuori dai
+     passaggi. Stessa grafica dei cartelli esistenti, nessuna luce. */
+  function directionalSign(x, z, ry, text, sub, w = 3.2, h = 0.85) {
+    const px = x - Math.sin(ry) * 0.09, pz = z - Math.cos(ry) * 0.09;
+    cyl(px, 0.95, pz, 0.07, 0.09, 1.9, 0x5d3a2a, 9);
+    sculptedOrb(px, 1.98, pz, 0.11, 0xc9a35c);
+    sign(x, 1.55, z, w, h, text, sub, ry);
+    block(x, z, 0.32, 0.32);
+  }
   function block(x, z, hw, hd) { blockers.push({ x, z, hw, hd }); }
   function zone(x, z, r, text) { zones.push({ x, z, r, text }); }
   /* v5.39 ambiente scolpito: profili arrotondati condivisi (toro/cilindro)
@@ -9376,7 +9386,10 @@ function openWorld3D(mode, focus) {
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);
-      for (const [hx, hz, hr, hh] of [[62, -2, 13, 7], [66, 24, 16, 9], [52, 48, 14, 7], [34, 73, 13, 6], [-40, 85, 14, 6] /* v5.92 colline sud = isole oltre la baia, fuori da spiaggia/mare */]) {
+      // v5.98 correzione Giuseppe: niente montagne sopra/dietro Arena e
+      // Officina. Le colline est sono solo sfondo lontano oltre i
+      // distretti; restano le isole sud oltre la baia.
+      for (const [hx, hz, hr, hh] of [[110, -38, 16, 8], [102, 62, 15, 7], [34, 73, 13, 6], [-40, 85, 14, 6] /* v5.92 colline sud = isole oltre la baia, fuori da spiaggia/mare */]) {
         const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
         hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
@@ -9421,7 +9434,12 @@ function openWorld3D(mode, focus) {
         block(px, pz, 0.5, 0.5);
       }
       sign(15.2, 2.35, 11.7, 3.4, 1.05, '🌱 Quartiere Orto', 'strada sud-est →', 0.35);
-      zone(15.8, 14.8, 3.6, '🌱 Strada sud-est: da qui si lascia la piazza centrale e si raggiunge il Quartiere Orto.');
+      // v5.98 stessa palina direzionale: Arena oltre l'Orto, senza
+      // aggiungere ingombro in piazza o coprire il varco sud-est.
+      cyl(15.12, 1.45, 11.48, 0.07, 0.09, 2.9, 0x5d3a2a, 9);
+      sign(15.2, 1.28, 11.7, 3.0, 0.78, '🏟️ Arena', 'oltre Orto →', 0.35);
+      block(15.12, 11.48, 0.32, 0.32);
+      zone(15.8, 14.8, 3.6, '🌱 Strada sud-est: da qui si lascia la piazza centrale e si raggiunge il Quartiere Orto. Oltre l’Orto, dal cancello est, c’è l’Arena delle Stelle.');
       zone(22.3, 16.8, 3.8, '🛣️ Strada sud-est di Muse World: collega la piazza al Quartiere Orto, senza ammassare tutto al centro.');
 
       const district = new THREE.Group();
@@ -9533,6 +9551,9 @@ function openWorld3D(mode, focus) {
       gSculptedTrim(district, DX - 11, 3.55, DZ, 5.2, Math.PI / 2, 0xffe9a8, 0.07);
       gSculptedTrim(district, DX + 7, 2.72, DZ - 9.02, 5.2, 0, 0xfff3df, 0.055); // v5.45 doppio profilo Orto
       dSign(-11.35, 4.15, 0, 4.8, 1.0, '🌱 Quartiere Orto', 'sei aiuole · dispensa comune', -Math.PI / 2);
+      // v5.98 sul bordo nord del viale Orto, rivolto a chi arriva da
+      // ovest: Arena dritto fino al cancello est, viale libero.
+      directionalSign(42.8, 17.55, -Math.PI / 2, '🏟️ Arena', 'dritto · cancello est');
       zone(DX - 9.5, DZ, 3.6, '🌱 Quartiere Orto: sei aiuole grandi, acqua, attrezzi e dispensa comune. Lo stato delle colture è quello vero del server.');
       zone(DX, DZ, 4.6, '🌿 Viale dell’Orto Comune: a nord le aiuole 1–3, a sud le aiuole 4–6. Ogni pianta visibile corrisponde a una semina vera.');
       zone(DX + 7, DZ - 7.4, 3.4, '🧺 Dispensa comune: le cassette mostrano le quantità vere raccolte dai Muse.');
@@ -11151,6 +11172,10 @@ function openWorld3D(mode, focus) {
       sCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
       sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
     }
+    // v5.98 al bivio dell'Approdo mancava l'indicazione per il mare:
+    // cartello sul lato sud del sentiero, rivolto a chi arriva dal
+    // ponte. Il Rifugio ha già il suo cartello allo stesso bivio.
+    directionalSign(-34.4, 41.5, -2.2, '🏖️ Spiaggia', 'sentiero a sud-est', 3.1, 0.82);
     sign(-24.6, 1.9, 48.1, 4.1, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
     sCyl(-24.6, 0.85, 48.1, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(-24.6, 48.1, 0.35, 0.35);
     zone(-22, 48.5, 5, '🏖️ Spiaggia delle Stelle: lungomare e sabbia a sud del fiume, per passeggiare e incontrarsi.');
@@ -11735,6 +11760,9 @@ function openWorld3D(mode, focus) {
       oCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
       sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
     }
+    // v5.98 nel viale dei Mestieri, bordo nord prima del cancello est:
+    // l'Officina si trova senza doverla cercare oltre la recinzione.
+    directionalSign(44.8, -9.55, -Math.PI / 2, '🏭 Officina', 'dritto · cancello est');
     sign(55.5, 1.95, -4.2, 4.2, 1.0, '🏭 Officina delle Stelle', 'forgia · attrezzi · mestieri', Math.PI * 0.82);
     oCyl(55.5, 0.88, -4.2, 0.09, 0.12, 1.75, 0x5d3a2a, 9, woodMat); block(55.5, -4.2, 0.35, 0.35);
     zone(58, -7, 5, '🏭 Officina delle Stelle: il quartiere del lavoro artigiano, a est dei Mestieri.');
@@ -12010,20 +12038,39 @@ function openWorld3D(mode, focus) {
     const CX = 67, CZ = 20;
 
     // Terreno, strada dal cancello Orto e arco d'ingresso ovest.
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(27, 29),
-      new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.set(CX, 0.02, CZ);
-    ground.receiveShadow = true; scene.add(ground);
-    for (let i = 0; i < 9; i++) {
-      const stone = cyl(50.6 + i * 0.85, 0.055, CZ + Math.sin(i * 1.8) * 0.3, 0.8, 0.9, 0.1,
-        i % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
-      stone.scale.z = 0.74; stone.rotation.y = i * 0.7; stone.receiveShadow = true;
+    // v5.98 correzione Giuseppe: niente piano azzurro/galleggiante.
+    // Terreno Arena come lastra solida con spessore, piazzale d'ingresso
+    // continuo dal cancello Orto fin sotto l'arco e sentiero lastricato
+    // senza interruzioni; pilastri ancorati su plinti in pietra.
+    const ground = aBox(66, -0.04, CZ, 30, 0.12, 29, 0x3f6b4a);
+    ground.material = new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 });
+    ground.receiveShadow = true;
+    const apron = aBox(53.5, 0.0, CZ, 7.6, 0.14, 7.4, 0x55704f);
+    apron.material = new THREE.MeshStandardMaterial({ color: 0x55704f, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.96 });
+    apron.receiveShadow = true;
+    // Sentiero continuo: base, carreggiata in pietra, giunti e bordi.
+    aBox(53.6, 0.055, CZ, 7.8, 0.07, 3.5, 0x8a6a4a).receiveShadow = true;
+    aBox(53.6, 0.08, CZ, 7.8, 0.05, 2.75, 0xc9a06b).receiveShadow = true;
+    for (let i = 0; i < 10; i++) {
+      aBox(50.05 + i * 0.8, 0.108, CZ, 0.07, 0.012, 2.75, 0x8a6a58);
     }
     for (const side of [-1, 1]) {
+      aBox(53.6, 0.1, CZ + side * 1.62, 7.8, 0.09, 0.24, 0xe8dcc8);
+      for (let i = 0; i < 10; i++) {
+        const edge = aBox(50.05 + i * 0.8, 0.13, CZ + side * 1.9, 0.52, 0.16, 0.3,
+          i % 2 ? 0xe8dcc8 : 0x9a7a5c);
+        edge.receiveShadow = true;
+      }
+    }
+    // Soglia sotto l'arco: l'ingresso è un unico piano solido.
+    aBox(56.5, 0.085, CZ, 1.6, 0.05, 6.9, 0xb99a6e).receiveShadow = true;
+    for (const side of [-1, 1]) {
+      aBox(56.5, 0.2, CZ + side * 2.9, 1.3, 0.4, 1.3, 0x8a7a68, stoneMat);
+      aBox(56.5, 0.45, CZ + side * 2.9, 1.05, 0.14, 1.05, 0xc9a35c);
       aBox(56.5, 2.1, CZ + side * 2.9, 0.85, 4.2, 0.85, 0x46345e);
       aBox(56.5, 4.35, CZ + side * 2.9, 1.05, 0.35, 1.05, 0xc9a35c);
       sculptedOrb(56.5, 4.85, CZ + side * 2.9, 0.3, 0xffd9a0, 0xffb84d);
-      block(56.5, CZ + side * 2.9, 0.6, 0.6);
+      block(56.5, CZ + side * 2.9, 0.65, 0.65);
     }
     aBox(56.5, 4.55, CZ, 0.7, 0.55, 6.7, 0x5d4a7a);
     sculptedTrim(56.5, 4.9, CZ, 6.7, Math.PI / 2, 0xfff3df, 0.07);
