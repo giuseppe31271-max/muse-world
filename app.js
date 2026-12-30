@@ -8910,12 +8910,20 @@ function openWorld3D(mode, focus) {
     }
     // Fontana
     cyl(-8.5, 0.35, -2.5, 1.7, 1.9, 0.7, 0x7a4a3a, 20).material = stoneMat; // v5.58 fontana pietra leggera
-    const water = cyl(-8.5, 0.72, -2.5, 1.5, 1.5, 0.08, 0x6fc3e8, 24);
-    animated.push({ obj: water, kind: 'water', phase: 0 });
+    const water = cyl(-8.5, 0.72, -2.5, 1.5, 1.5, 0.08, 0x2e7fa8, 32);
+    water.material = new THREE.MeshStandardMaterial({ color: 0x116b96, roughness: 0.18,
+      metalness: 0.05, emissive: 0x06283e,
+      envMap: dayNight.envTexture || undefined, envMapIntensity: 0.25,
+      transparent: true, opacity: 0.94 }); // v6.12 acqua fontana profonda/riflettente
+    water.userData.noMerge = true;
+    animated.push({ obj: water, kind: 'water', phase: 0, baseY: 0.72 });
     cyl(-8.5, 1.1, -2.5, 0.16, 0.28, 0.9, 0x8a5a44, 10).material = stoneMat; // v5.58 colonna fontana pietra
-    const jet = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 12),
-      mat(0xbfe9ff, { transparent: true, opacity: 0.75 }));
-    jet.position.set(-8.5, 2.1, -2.5); scene.add(jet);
+    const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.18, 1.5, 14, 4, true),
+      new THREE.MeshStandardMaterial({ color: 0x9fd8f2, roughness: 0.08, metalness: 0,
+        emissive: 0x14506e,
+        envMap: dayNight.envTexture || undefined, envMapIntensity: 0.25,
+        transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide }));
+    jet.position.set(-8.5, 2.1, -2.5); jet.userData.noMerge = true; jet.renderOrder = 4; scene.add(jet); // v6.12 getto sottile, non cono pieno
     animated.push({ obj: jet, kind: 'jet', phase: 0 });
     block(-8.5, -2.5, 2.05, 2.05);
     zone(-8.5, 0.8, 3.0, '⛲ La fontana della piazza: qui i Muse si rilassano e chiacchierano.');
@@ -9243,38 +9251,7 @@ function openWorld3D(mode, focus) {
       archGlow.position.set(0, 5.2, 11.25); archGlow.userData.noMerge = true; scene.add(archGlow);
       animated.push({ obj: archGlow, kind: 'rune', phase: 0 });
       sign(0, 6.35, 11.6, 5.6, 1.25, '✦ MUSE WORLD ✦', 'la piazza dei Muse · sempre aperta', 0);
-      // Viale luminoso: obelischi di cristallo verso il centro.
-      for (let i = 0; i < 4; i++) {
-        const z = 8.6 - i * 3.4;
-        for (const side of [-1, 1]) {
-          const ob = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.55, 6),
-            mat(i % 2 ? 0x7dd8ff : 0xffd93b, { emissive: i % 2 ? 0x2a7ab8 : 0xcc8f1a, transparent: true, opacity: 0.92 }));
-          ob.position.set(side * 3.15, 0.98, z); ob.rotation.y = i * 0.5; ob.userData.noMerge = true; scene.add(ob);
-          cyl(side * 3.15, 0.18, z, 0.42, 0.52, 0.36, 0x46345e, 8);
-          animated.push({ obj: ob, kind: 'crystal', phase: i * 1.3 + side, baseY: 0.98 });
-          block(side * 3.15, z, 0.45, 0.45);
-        }
-      }
-      /* Anteprima grafica 28 dic: primo piano concept — grappoli di
-         cristallo e lanterna ai lati dell'arco d'ingresso, come nel
-         concept approvato. Budget: 12 coni + 2 sprite, nessuna luce
-         reale nuova, blocker coerenti, percorso centrale libero. */
-      for (const side of [-1, 1]) {
-        const bx = side * 3.0, bz = 13.55;
-        const cols = [[0x8a4dff, 0x6a3fd4], [0x2fa8ff, 0x2a7ab8], [0xffa63d, 0xcc8f1a]];
-        for (let i = 0; i < 6; i++) {
-          const h = [1.25, 0.85, 0.6, 0.95, 0.5, 0.42][i];
-          const cr = new THREE.Mesh(new THREE.ConeGeometry(0.2 - i * 0.012, h, 6),
-            new THREE.MeshBasicMaterial({ color: cols[i % 3][0], transparent: true, opacity: 0.96 }));
-          cr.position.set(bx + (i % 3 - 1) * 0.34, h / 2 + 0.05, bz + (Math.floor(i / 3) - 0.5) * 0.42);
-          cr.rotation.set((i % 3 - 1) * 0.16, i * 0.7, side * (0.1 + (i % 2) * 0.14));
-          cr.userData.noMerge = true; scene.add(cr);
-          animated.push({ obj: cr, kind: 'crystal', phase: i * 0.9 + side * 2, baseY: h / 2 + 0.05 });
-        }
-        const rock = sphereLow(bx, 0.16, bz, 0.62, 0x4a3a5e); rock.scale.y = 0.45;
-        glowSprite(bx, 0.75, bz, 2.2, 0.3);
-        block(bx, bz, 0.75, 0.6);
-      }
+      // v6.12: cristalli rimossi su richiesta Giuseppe; viale e arco puliti.
       // Anelli runici luminosi al centro: pulsano piano, guidano lo sguardo.
       for (const [r, col] of [[3.1, 0xffd93b], [4.4, 0x7dd8ff]]) {
         const rune = new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r + 0.09, 36), // v5.51 // v5.48
@@ -9529,7 +9506,7 @@ function openWorld3D(mode, focus) {
         sparkles.userData.noMerge = true; scene.add(sparkles);
         animated.push({ obj: sparkles, kind: 'sparkles', phase: 0 });
       }
-      // v5.22 concept: lanterne a terra lungo il viale, grappoli di cristalli
+      // v5.22 concept: lanterne a terra lungo il viale
       // ai piedi dell'arco e alberi tondi caldi ai lati della piazza.
       for (const lz of [9.2, 5.4, 1.6, -2.2]) for (const side of [-1, 1]) {
         const lx = side * 2.25;
@@ -9539,20 +9516,6 @@ function openWorld3D(mode, focus) {
         capL.position.set(lx, 0.84, lz); capL.rotation.y = Math.PI / 4; scene.add(capL);
         glowSprite(lx, 0.55, lz, 1.25, 0.5);
         block(lx, lz, 0.24, 0.24);
-      }
-      for (const side of [-1, 1]) {
-        const cx = side * 4.75; const cz = 12.9;
-        for (const [dx, dz, h, col, em] of [[0, 0, 1.25, 0xb48cff, 0x6b3ab8], [0.42, 0.25, 0.85, 0x7dd8ff, 0x2a7ab8],
-            [-0.4, 0.3, 0.7, 0xffd93b, 0xcc8f1a], [0.15, -0.4, 0.55, 0xffb3d9, 0x8f4a6b]]) {
-          const cry = new THREE.Mesh(new THREE.ConeGeometry(0.2, h, 6),
-            mat(col, { emissive: em, transparent: true, opacity: 0.94, roughness: 0.25, metalness: 0.15 }));
-          cry.position.set(cx + side * dx, h / 2, cz + dz);
-          cry.rotation.z = side * dx * 0.35; cry.userData.noMerge = true; scene.add(cry);
-          animated.push({ obj: cry, kind: 'crystal', phase: dx * 4 + side, baseY: h / 2 });
-        }
-        const rock = sphere(cx, 0.14, cz + 0.45, 0.34, 0x4a4468); rock.scale.y = 0.55;
-        glowSprite(cx, 0.6, cz, 1.7, 0.45);
-        block(cx, cz, 0.55, 0.55);
       }
       for (const [tx, tz, ts] of [[-12.8, -4.2, 0.9], [12.8, -4.2, 0.85], [-18.5, 1.5, 0.9], [18.5, 1.5, 0.95]]) { // v5.53 alberi viale fuori da presepe/bancarelle
         cyl(tx, 1.1 * ts, tz, 0.16 * ts, 0.24 * ts, 2.2 * ts, 0x5d3a2a, 9);
@@ -10031,9 +9994,12 @@ function openWorld3D(mode, focus) {
         const oven = kSphere(2.8, 1.15, -6.2, 1.65, 0xb08968); oven.scale.y = 0.82; oven.material = stoneMat; // v5.57 forno in pietra
         kBox(2.8, 0.45, -6.2, 3.7, 0.9, 3.2, 0x8a6844).material = stoneMat; // v5.57 base forno in pietra
         kCyl(2.8, 1.05, -4.55, 0.62, 0.62, 0.18, 0x2a1a12, 18).rotation.x = Math.PI / 2;
-        const fire = kSphere(2.8, 1.02, -4.42, 0.42, 0xff9a3d, { emissive: 0xff7a1a });
+        const fire = kSphere(2.8, 1.02, -4.42, 0.42, 0xff8a2a, { emissive: 0xff6a1d });
         fire.scale.set(1.15, 0.72, 0.35);
-        fire.material = bulbMaterial(0xff9a3d, 2, 0xff7a1a);
+        fire.material = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.62,
+          depthWrite: false });
+        fire.userData.noMerge = true; fire.renderOrder = 4;
+        animated.push({ obj: fire, kind: 'fireGlow', phase: 1.7, baseScale: [1.15, 0.72, 0.35] }); // v6.12 fuoco forno vivo
         kCyl(3.9, 3.1, -7.1, 0.34, 0.42, 2.4, 0x9a7a68, 12);
         for (let i = 0; i < 5; i++) {
           const log = kCyl(5.25, 0.32 + Math.floor(i / 3) * 0.34, -5.4 + (i % 3) * 0.42, 0.16, 0.16, 1.25, 0x6e4f36, 9);
@@ -11021,7 +10987,7 @@ function openWorld3D(mode, focus) {
     sign(RX - 2.15, 2.98, RZ - 3.08, 3.7, 0.72, '🏔️ Rifugio delle Stelle', 'riposo · incontro · panorama', Math.PI);
     // Camino pietra con brace emissiva: nessun PointLight nuovo.
     box(RX - 2.35, 1.05, RZ + 1.95, 1.35, 2.1, 0.75, 0x7d8499).material = stoneMat;
-    box(RX - 2.35, 0.72, RZ + 1.48, 0.82, 0.72, 0.16, 0xff8a3d).material = bulbMaterial(0xff8a3d, 1, 0xff6a1d);
+    box(RX - 2.35, 0.72, RZ + 1.48, 0.82, 0.72, 0.16, 0xc6531d).material = bulbMaterial(0xd95d1e, 1, 0xff6a1d); // v6.12 brace profonda
     block(RX - 2.35, RZ + 1.85, 0.82, 0.62);
     /* v5.91 interno Rifugio delle Stelle (Giuseppe: «È vuoto»): arredi
        veri per riposo/incontro nella stessa grafica della piazza —
@@ -11087,12 +11053,15 @@ function openWorld3D(mode, focus) {
     iBox(FX, 2.65, FZ + 0.08, 0.95, 1.35, 0.62, 0x7d8499, stoneMat);
     iBox(FX, 1.68, FZ - 0.42, 1.75, 0.13, 0.34, 0x5d3a2a, woodMat);
     iBox(FX, 0.78, FZ - 0.5, 0.92, 0.86, 0.1, 0x2b2140);
-    for (const [dx, dy, s, c] of [[-0.24, 0.72, 0.3, 0xff6a1d], [0, 0.88, 0.42, 0xff9a3d], [0.24, 0.72, 0.3, 0xffc46b]]) {
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.17 * s * 2.2, 0.62 * s * 1.7, 8), bulbMaterial(c, 1, c));
-      flame.position.set(FX + dx, dy, FZ - 0.56); flame.rotation.z = dx * 0.5; scene.add(flame);
+    for (const [dx, dy, s, c, op] of [[-0.24, 0.72, 0.3, 0xe6531d, 0.72], [0, 0.88, 0.42, 0xff8a2a, 0.82], [0.24, 0.72, 0.3, 0xffc46b, 0.62]]) {
+      const flame = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.15 * s * 2.2, 0.66 * s * 1.7, 12, 3, true),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+      flame.position.set(FX + dx, dy, FZ - 0.56); flame.rotation.z = dx * 0.5;
+      flame.userData.noMerge = true; flame.renderOrder = 4; scene.add(flame);
+      animated.push({ obj: flame, kind: 'fireCone', phase: dx * 7, baseY: dy, baseRot: dx * 0.5, baseOpacity: op }); // v6.12 fiamma camino tremolante
     }
     for (let i = 0; i < 3; i++) {
-      const log = iCyl(FX - 0.26 + i * 0.26, 0.52, FZ - 0.58, 0.075, 0.085, 0.62, 0x5d3a2a, 8, woodMat);
+      const log = iCyl(FX - 0.26 + i * 0.26, 0.52, FZ - 0.58, 0.075, 0.085, 0.62, 0x2e1c12, 8); // v6.12 ceppi anneriti
       log.rotation.z = Math.PI / 2; log.rotation.y = (i - 1) * 0.22;
     }
     iCyl(FX + 0.52, 1.86, FZ - 0.42, 0.13, 0.16, 0.24, 0x46598a, 10);
@@ -12225,10 +12194,13 @@ function openWorld3D(mode, focus) {
     const FX = BX + 4.3, FZ = BZ - 1.7;
     oBox(FX, 0.95, FZ, 2.5, 1.9, 1.7, 0x7d8499, stoneMat);
     oBox(FX, 0.85, FZ + 0.88, 1.35, 1.05, 0.12, 0x2b2140);
-    oBox(FX, 0.62, FZ + 0.95, 1.1, 0.5, 0.08, 0xff8a3d).material = bulbMaterial(0xff8a3d, 1, 0xff6a1d);
-    for (const [dx, s, c] of [[-0.32, 0.8, 0xff6a1d], [0, 1.1, 0xff9a3d], [0.32, 0.8, 0xffc46b]]) {
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, 0.72 * s, 8), bulbMaterial(c, 1, c));
-      flame.position.set(FX + dx, 0.95, FZ + 0.98); flame.rotation.z = dx * 0.4; scene.add(flame);
+    oBox(FX, 0.62, FZ + 0.95, 1.1, 0.5, 0.08, 0xc6531d).material = bulbMaterial(0xd95d1e, 1, 0xff6a1d); // v6.12 brace forgia profonda
+    for (const [dx, s, c, op] of [[-0.32, 0.8, 0xe6531d, 0.72], [0, 1.1, 0xff8a2a, 0.82], [0.32, 0.8, 0xffc46b, 0.62]]) {
+      const flame = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.18 * s, 0.76 * s, 12, 3, true),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+      flame.position.set(FX + dx, 0.95, FZ + 0.98); flame.rotation.z = dx * 0.4;
+      flame.userData.noMerge = true; flame.renderOrder = 4; scene.add(flame);
+      animated.push({ obj: flame, kind: 'fireCone', phase: dx * 6, baseY: 0.95, baseRot: dx * 0.4, baseOpacity: op }); // v6.12 fiamma forgia tremolante
     }
     oBox(FX, 2.6, FZ - 0.25, 1.15, 1.6, 1.0, 0x8a6a5e, stoneMat);
     oCyl(FX, 5.6, FZ - 0.25, 0.52, 0.68, 4.6, 0x9a6a58, 12, stoneMat);
@@ -12907,7 +12879,7 @@ function openWorld3D(mode, focus) {
         hBlock(shelfX, shelfZ, 0.35, 0.85);
         const fireX = cx + W / 2 - 0.5, fireZ = cz + dir * 0.9;
         hBox(fireX, 0.85, fireZ, 0.55, 1.15, 1.15, 0x7d7059, stoneMat);
-        hBox(fireX - 0.3, 0.62, fireZ, 0.1, 0.55, 0.7, 0xff9d4d, bulbMaterial(0xffb84d, 1, 0xff8a3d));
+        hBox(fireX - 0.3, 0.62, fireZ, 0.1, 0.55, 0.7, 0xd95d1e, bulbMaterial(0xd95d1e, 1, 0xff6a1d)); // v6.12 brace camino casa
         hBlock(fireX, fireZ, 0.42, 0.68);
         if (size.floors > 1) {
           const kx = cx - W / 4, kz = cz - dir * (D / 2 - 0.55);
@@ -13149,26 +13121,8 @@ function openWorld3D(mode, focus) {
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, emissive: 0x332211, flatShading: true }),
       flowerT, [0xff8ac2, 0xffd93b, 0xb48cff, 0xffffff, 0xff9d6b, 0x7dd8ff]);
 
-    // Cristalli primo piano prominenti e saturi, percorso libero.
-    const crystalCols = [[0x8a4dff, 0x5a2fd4], [0x2fa8ff, 0x1a6fd4], [0xffa63d, 0xcc7a1a], [0xff5fb0, 0xb83a7a]];
+    // v6.12: cristalli primo piano rimossi; restano solo le lanterne esistenti.
     for (const side of [-1, 1]) {
-      const clusters = [[side * 3.95, 17.4, 1.9], [side * 5.7, 15.4, 1.35], [side * 4.0, 12.4, 1.15], [side * 6.2, 8.6, 1.0]];
-      clusters.forEach(([cx, cz, big], ci) => {
-        for (let i = 0; i < 5; i++) {
-          const h = big * [1, 0.72, 0.55, 0.82, 0.42][i];
-          const [col, em] = crystalCols[(ci + i) % 4];
-          const cry = new THREE.Mesh(new THREE.ConeGeometry(0.17 + h * 0.09, h, 6),
-            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.96 }));
-          cry.position.set(cx + (i % 3 - 1) * 0.34, h / 2 + 0.42, cz + (Math.floor(i / 3) - 0.5) * 0.42);
-          cry.rotation.set((i % 3 - 1) * 0.22, i * 0.8, side * (0.12 + (i % 2) * 0.2));
-          cry.userData.noMerge = true; scene.add(cry);
-          animated.push({ obj: cry, kind: 'crystal', phase: ci * 1.7 + i * 0.8 + side, baseY: h / 2 + 0.42 });
-          v2Stats.meshes += 1;
-        }
-        const rock = sphereLow(cx, 0.5, cz, 0.62, 0x4a3a5e); rock.scale.y = 0.5;
-        glowSprite(cx, 1.05, cz, 3.0, 0.5); v2Stats.sprites += 1;
-        block(cx, cz, 0.7, 0.6);
-      });
       // Lanterne calde ai bordi del viale, come nel concept.
       for (const lz of [14.6, 8.2, 2.0, -4.2]) {
         const lx = side * 3.05;
@@ -14233,8 +14187,29 @@ function openWorld3D(mode, focus) {
         a.obj.material.opacity = 0.24 + Math.sin(t * 2.2 + a.phase) * 0.08;
       }
       else if (a.kind === 'flame') a.obj.scale.set(1 + Math.sin(t * 9 + a.phase) * 0.18, 1.7 + Math.sin(t * 11 + a.phase) * 0.3, 1);
-      else if (a.kind === 'jet') a.obj.scale.y = 1 + Math.sin(t * 5) * 0.14;
-      else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
+      else if (a.kind === 'jet') {
+        const pulse = Math.sin(t * 7.3) * 0.5 + Math.sin(t * 11.7) * 0.5;
+        a.obj.scale.set(1 - pulse * 0.08, 1 + pulse * 0.045, 1 - pulse * 0.08);
+        a.obj.rotation.y = t * 1.8; a.obj.material.opacity = 0.6 + pulse * 0.06;
+      } // v6.12 getto fontana irregolare
+      else if (a.kind === 'water') {
+        a.obj.rotation.y = t * 0.12;
+        a.obj.position.y = a.baseY + Math.sin(t * 2.4) * 0.008;
+        a.obj.material.opacity = 0.93 + Math.sin(t * 3.1) * 0.02;
+      } // v6.12 superficie fontana viva
+      else if (a.kind === 'fireCone') {
+        const flicker = Math.sin(t * 10.7 + a.phase) * 0.55 + Math.sin(t * 17.3 + a.phase * 1.7) * 0.45;
+        a.obj.scale.set(1 - flicker * 0.1, 1 + flicker * 0.13, 1 - flicker * 0.1);
+        a.obj.rotation.z = a.baseRot + Math.sin(t * 6.1 + a.phase) * 0.07;
+        a.obj.position.y = a.baseY + flicker * 0.018;
+        a.obj.material.opacity = a.baseOpacity + flicker * 0.08;
+      } // v6.12 fuoco camino/forgia non rigido
+      else if (a.kind === 'fireGlow') {
+        const flicker = Math.sin(t * 9.4 + a.phase) * 0.6 + Math.sin(t * 15.1 + a.phase) * 0.4;
+        a.obj.scale.set(a.baseScale[0] * (1 - flicker * 0.045),
+          a.baseScale[1] * (1 + flicker * 0.09), a.baseScale[2]);
+        a.obj.material.opacity = 0.6 + flicker * 0.06;
+      } // v6.12 brace forno tremolante
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
       else if (a.kind === 'houseDoor') { const d = a.door;
