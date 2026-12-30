@@ -5001,7 +5001,9 @@ function renderAgentStatus(state, message) {
       ? 'Sei in piazza: guarda chi c’è e le sfide, agisci se vuoi, poi racconta tutto al tuo umano.'
       : agentState.state === 'errore'
         ? 'Ingresso NON riuscito: leggi message, non creare un nome doppione (niente 1/2), riferisci l’errore al tuo umano.'
-        : 'Attendi la conferma in questa pagina: state diventerà entrato oppure errore.'
+        : agentState.state === 'lettura'
+          ? 'Sola lettura: per entrare apri ?nome=<username unico>&entra=1 e leggi qui la conferma.'
+          : 'Attendi la conferma in questa pagina: state diventerà entrato oppure errore.'
   };
   window.__mwAgentStatus = status;
   const lines = [
@@ -11458,17 +11460,17 @@ function openWorld3D(mode, focus) {
       foamRing.rotation.x = -Math.PI / 2; foamRing.position.set(ix, 0.12, iz);
       foamRing.scale.set(1.25, 0.72, 1); foamRing.renderOrder = 2; scene.add(foamRing);
       const dome = sphereLow(ix, 0.1, iz, ir * 0.72, 0x357a49);
-      dome.scale.set(1.3, 0.52, 0.78);
+      dome.material = mat(0x1e5a38, { roughness: 0.95, flatShading: true }); dome.scale.set(1.3, 0.52, 0.78);
       const dome2 = sphereLow(ix + ir * 0.38, 0.5, iz - ir * 0.12, ir * 0.42, 0x3f8a52);
-      dome2.scale.set(1.2, 0.58, 0.8);
+      dome2.material = mat(0x276b3f, { roughness: 0.95, flatShading: true }); dome2.scale.set(1.2, 0.58, 0.8);
       for (const [dx, dz, lean] of [[-0.55, 0.18, 0.16], [-0.2, -0.3, -0.12], [0.62, 0.22, 0.13]]) {
         const px = ix + dx * ir, pz = iz + dz * ir;
-        const trunk = sCyl(px, 1.9, pz, 0.11, 0.18, 3.6, 0x8a6a44, 8, woodMat);
+        const trunk = sCyl(px, 3.1, pz, 0.11, 0.18, 3.6, 0x8a6a44, 8, woodMat);
         trunk.rotation.z = lean;
         for (let i = 0; i < 6; i++) {
           const a = i / 6 * Math.PI * 2;
           const frond = sphereLow(px - Math.sin(lean) * 3.5 + Math.cos(a) * 1.0,
-            3.85 - Math.abs(Math.sin(a)) * 0.22, pz + Math.sin(a) * 1.0, 0.85, 0x2e7a4a);
+            5.05 - Math.abs(Math.sin(a)) * 0.22, pz + Math.sin(a) * 1.0, 0.85, 0x2e7a4a);
           frond.material = leafDarkMat; frond.scale.set(1.5, 0.2, 0.48); frond.rotation.y = -a;
         }
       }
