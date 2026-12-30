@@ -2117,7 +2117,9 @@ const MUSE_WORLD_MAP = {
   mountainCorridor: { ax: -36.5, az: 37.5, bx: -46, bz: 46, halfWidth: 2.7 },
   mountainDistrict: { minX: -60, maxX: -38, minZ: 40, maxZ: 58, centerX: -49, centerZ: 49 },
   seaCorridor: { ax: -36.5, az: 38.5, bx: -24, bz: 47, halfWidth: 2.7 },
-  seaDistrict: { minX: -28, maxX: 8, minZ: 42, maxZ: 64, centerX: -10, centerZ: 53 },
+  seaDistrict: { minX: -28, maxX: 24.5, minZ: 42, maxZ: 72, centerX: -2, centerZ: 54 },
+  boardwalkCorridor: { ax: 23, az: 47, bx: 23, bz: 69.6, halfWidth: 2.3 },
+  southBoardwalkCorridor: { ax: 23, az: 69.6, bx: 71, bz: 69.6, halfWidth: 2.3 },
   officinaCorridor: { ax: 49, az: -7, bx: 57, bz: -7, halfWidth: 2.7 },
   officinaDistrict: { minX: 54, maxX: 78, minZ: -20, maxZ: 2, centerX: 66, centerZ: -9 },
   arenaCorridor: { ax: 49, az: 20, bx: 58, bz: 20, halfWidth: 2.7 },
@@ -2161,7 +2163,9 @@ function isMuseWorldWalkable(x, z, mode) {
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.officinaCorridor) <= MUSE_WORLD_MAP.officinaCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.arenaCorridor) <= MUSE_WORLD_MAP.arenaCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor) <= MUSE_WORLD_MAP.caseCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor2) <= MUSE_WORLD_MAP.caseCorridor2.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor2) <= MUSE_WORLD_MAP.caseCorridor2.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.boardwalkCorridor) <= MUSE_WORLD_MAP.boardwalkCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.southBoardwalkCorridor) <= MUSE_WORLD_MAP.southBoardwalkCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -11233,16 +11237,16 @@ function openWorld3D(mode, focus) {
     };
 
     // Terreno: prato di dune a nord, sabbia ampia fino alla battigia.
-    const duneGround = new THREE.Mesh(new THREE.PlaneGeometry(38, 6.5),
+    const duneGround = new THREE.Mesh(new THREE.PlaneGeometry(60, 6.5),
       new THREE.MeshStandardMaterial({ color: 0x3d6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 }));
-    duneGround.rotation.x = -Math.PI / 2; duneGround.position.set(-10, 0.02, 44.6);
+    duneGround.rotation.x = -Math.PI / 2; duneGround.position.set(-1, 0.02, 44.6);
     duneGround.receiveShadow = true; scene.add(duneGround);
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(38, 12.5),
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(60, 12.5),
       new THREE.MeshStandardMaterial({ color: 0xe3c493, bumpMap: detailTex, bumpScale: 0.02, roughness: 0.95 }));
-    sand.rotation.x = -Math.PI / 2; sand.position.set(-10, 0.035, 50.6);
+    sand.rotation.x = -Math.PI / 2; sand.position.set(-1, 0.035, 50.6);
     sand.receiveShadow = true; scene.add(sand);
     // Dune morbide sul retro spiaggia, fuori dal lungomare.
-    for (const [x, z, s] of [[-26, 43.6, 2.6], [-19, 43.2, 3.1], [-11, 43.7, 2.7], [-2, 43.3, 3.2], [5.5, 43.8, 2.5]]) {
+    for (const [x, z, s] of [[-26, 43.6, 2.6], [-19, 43.2, 3.1], [-11, 43.7, 2.7], [-2, 43.3, 3.2], [5.5, 43.8, 2.5], [12.5, 43.5, 2.7], [20, 43.8, 2.4]]) {
       const dune = sphereLow(x, 0.12, z, s, 0xdcc08e); dune.scale.set(1.25, 0.24, 0.62);
       const grass = sphereLow(x + 0.7, 0.42, z - 0.3, s * 0.42, 0x2e7a4a);
       grass.material = leafDarkMat; grass.scale.set(1.3, 0.4, 0.7);
@@ -11259,8 +11263,8 @@ function openWorld3D(mode, focus) {
         stone.scale.z = 0.74; stone.rotation.y = (seg * 5 + i) * 0.65; stone.receiveShadow = true;
       }
     }
-    sBox(-10, 0.06, 46.9, 33, 0.09, 1.9, 0xb99a6e, stoneMat).receiveShadow = true;
-    for (let i = 0; i < 22; i++) sBox(-25.5 + i * 1.48, 0.115, 46.9, 0.09, 0.02, 1.8, 0x8a6a58);
+    sBox(-1.5, 0.06, 46.9, 50, 0.09, 1.9, 0xb99a6e, stoneMat).receiveShadow = true;
+    for (let i = 0; i < 34; i++) sBox(-25.5 + i * 1.48, 0.115, 46.9, 0.09, 0.02, 1.8, 0x8a6a58);
     for (const [x, z] of [[-32.5, 40.2], [-28.8, 44.2]]) {
       sCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
       sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
@@ -11288,25 +11292,35 @@ function openWorld3D(mode, focus) {
       sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + len / 2, y - 3 - srnd() * 4, x + len, y); sg.stroke();
     }
     const seaTex = new THREE.CanvasTexture(sc);
-    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(7, 3);
+    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(11, 5);
     seaTex.encoding = THREE.SRGBEncoding;
     seaTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const seaMat = new THREE.MeshPhysicalMaterial({ map: seaTex, color: 0xffffff,
       roughness: 0.14, metalness: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.12,
       emissive: 0x0a2748, envMap: dayNight.envTexture || undefined, envMapIntensity: 0.85,
       transparent: true, opacity: 0.97 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(58, 25, 24, 8), seaMat);
-    sea.rotation.x = -Math.PI / 2; sea.position.set(-10, 0.09, 67.4);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(88, 44, 24, 8), seaMat);
+    sea.rotation.x = -Math.PI / 2; sea.position.set(-18, 0.09, 76.9);
     sea.receiveShadow = true; sea.userData.noMerge = true; scene.add(sea);
     animated.push({ obj: sea, kind: 'riverFlow', phase: 0, material: seaMat });
-    const shallow = new THREE.Mesh(new THREE.PlaneGeometry(38, 3.4),
+    // v6.01 mare aperto anche a sud del Quartiere delle Stelle: la
+    // costa gira a est e le case guardano l'acqua, senza allagare lotti.
+    const seaEast = new THREE.Mesh(new THREE.PlaneGeometry(64, 42, 18, 8), seaMat);
+    seaEast.rotation.x = -Math.PI / 2; seaEast.position.set(58, 0.085, 92);
+    seaEast.receiveShadow = true; seaEast.userData.noMerge = true; scene.add(seaEast);
+    const shallow = new THREE.Mesh(new THREE.PlaneGeometry(60, 3.4),
       new THREE.MeshBasicMaterial({ color: 0x5fc4d8, transparent: true, opacity: 0.4, depthWrite: false }));
-    shallow.rotation.x = -Math.PI / 2; shallow.position.set(-10, 0.07, 55.9); shallow.renderOrder = 1; scene.add(shallow);
-    const foam = new THREE.Mesh(new THREE.PlaneGeometry(37, 0.55),
+    shallow.rotation.x = -Math.PI / 2; shallow.position.set(-1, 0.07, 55.9); shallow.renderOrder = 1; scene.add(shallow);
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(59, 0.55),
       new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.5, depthWrite: false }));
-    foam.rotation.x = -Math.PI / 2; foam.position.set(-10, 0.105, 54.85); foam.renderOrder = 2; scene.add(foam);
+    foam.rotation.x = -Math.PI / 2; foam.position.set(-1, 0.105, 54.85); foam.renderOrder = 2; scene.add(foam);
+    const foamSouth = new THREE.Mesh(new THREE.PlaneGeometry(50, 0.55), foam.material);
+    foamSouth.rotation.x = -Math.PI / 2; foamSouth.position.set(48, 0.1, 71.35); foamSouth.renderOrder = 2; scene.add(foamSouth);
+    const sandSouth = new THREE.Mesh(new THREE.PlaneGeometry(52, 3.8), sand.material);
+    sandSouth.rotation.x = -Math.PI / 2; sandSouth.position.set(48, 0.035, 72.2);
+    sandSouth.receiveShadow = true; scene.add(sandSouth);
     // Acqua non attraversabile, varco solo sul pontile (x -15.2..-12.8).
-    block(-21.6, 60, 6.4, 5); block(-2.4, 60, 10.4, 5);
+    block(-21.6, 60, 6.4, 5); block(-2.4, 60, 10.4, 5); block(15, 60, 7, 5);
 
     // Pontile percorribile: tavole, pali in acqua, ringhiere bloccanti.
     for (let i = 0; i < 16; i++) {
@@ -11362,6 +11376,10 @@ function openWorld3D(mode, focus) {
     boat(-19.6, 57.6, 0.35, 0x2e7a6b, 0xfff3df, 0);
     boat(5.6, 57.9, -0.3, 0xc96f4a, 0xf2d8a7, 2);
     boat(-8.6, 59.2, 0.12, 0x46648f, 0xfff3df, 4);
+    boat(-30, 65, 0.5, 0x46648f, 0xffe9a8, 1);
+    boat(15.5, 64, -0.45, 0x2e7a6b, 0xfff3df, 3);
+    boat(47, 79, 0.25, 0xc96f4a, 0xfff3df, 5);
+    boat(63, 84, -0.35, 0x46648f, 0xf2d8a7, 2);
 
     // Piccolo approdo est: banchina in pietra, casse, barili, bitte e
     // reti stese. Sosta e ormeggio, niente mercato o prezzi inventati.
@@ -11572,11 +11590,134 @@ function openWorld3D(mode, focus) {
     sCyl(0.6, 2.18, 45.9, 0.2, 0.12, 0.14, 0x9aa3b8, 10);
     sBox(0.6, 0.09, 45.9, 0.95, 0.18, 0.95, 0xb99a6e, stoneMat);
     block(0.6, 45.9, 0.52, 0.52);
-    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: -10, centerZ: 51, radius: 32 });
+
+    /* v6.01 (Giuseppe: allarga mare, tutto più bello, passerella lungo
+       mare, ruota panoramica): passerella in legno continua sulla
+       battigia ovest, collegamento a est della baia e lungomare sud
+       davanti al Quartiere delle Stelle; Ruota delle Stelle rotante
+       con cabine colorate sempre dritte. Dettagli logici e puliti:
+       ringhiere solo lato acqua con varchi a pontile/approdo/scale,
+       lampioni e panchine sul lato terra, niente vegetazione in mezzo
+       al percorso, nessuna vendita o salita finta (ingresso chiuso con
+       cartello finché non esiste un sistema vero). */
+    const deckSeg = (x, z, len, alongX) => {
+      const w = alongX ? len : 1.9, d = alongX ? 1.9 : len;
+      const deck = sBox(x, 0.24, z, w, 0.18, d, 0xa06a42, woodMat); deck.receiveShadow = true;
+      const joints = Math.floor(len / 1.2);
+      for (let i = 0; i <= joints; i++) {
+        const t = -len / 2 + i * 1.2;
+        if (alongX) sBox(x + t, 0.345, z, 0.08, 0.03, 1.82, 0x7a4a2f, woodMat);
+        else sBox(x, 0.345, z + t, 1.82, 0.03, 0.08, 0x7a4a2f, woodMat);
+      }
+      for (const side of [-0.92, 0.92]) {
+        if (alongX) sBox(x, 0.16, z + side, len, 0.14, 0.14, 0x5d3a2a, woodMat);
+        else sBox(x + side, 0.16, z, 0.14, 0.14, len, 0x5d3a2a, woodMat);
+      }
+    };
+    const railSeg = (x, z, len, alongX) => {
+      const posts = Math.max(2, Math.round(len / 1.6));
+      for (let i = 0; i <= posts; i++) {
+        const t = -len / 2 + (i / posts) * len;
+        sCyl(alongX ? x + t : x, 0.72, alongX ? z : z + t, 0.05, 0.065, 0.85, 0x5d3a2a, 7, woodMat);
+      }
+      const top = alongX ? sBox(x, 1.16, z, len, 0.09, 0.12, 0x7a4a2f, woodMat)
+                         : sBox(x, 1.16, z, 0.12, 0.09, len, 0x7a4a2f, woodMat);
+      top.castShadow = true;
+      if (alongX) block(x, z, len / 2, 0.18); else block(x, z, 0.18, len / 2);
+    };
+    // Battigia ovest: due tratti, in mezzo la banchina dell'approdo.
+    deckSeg(-11.9, 50, 28.2, true); deckSeg(15.35, 50, 14.3, true);
+    railSeg(-21, 50.92, 10, true); railSeg(-5.2, 50.92, 13.6, true);
+    railSeg(10.6, 50.92, 4.8, true); railSeg(21.2, 50.92, 2.6, true);
+    // Collegamento est e lungomare sud davanti alle case.
+    deckSeg(23, 59.8, 19.6, false); railSeg(22.02, 61, 14, false);
+    deckSeg(47, 69.6, 48, true);
+    railSeg(29, 70.55, 11.4, true); railSeg(42.5, 70.55, 12.4, true);
+    railSeg(57.5, 70.55, 12.4, true); railSeg(68.5, 70.55, 5, true);
+    for (const sx of [35.8, 50.8, 65.3]) { // scale passerella -> sabbia
+      for (let i = 0; i < 3; i++) sBox(sx, 0.3 - i * 0.1, 70.75 + i * 0.42, 1.5, 0.12, 0.44, 0x8a5a3a, woodMat);
+    }
+    for (const lx of [27, 39, 51, 63]) {
+      sCyl(lx, 1.65, 68.55, 0.07, 0.1, 3.3, 0x46345e, 8);
+      sculptedOrb(lx, 3.45, 68.55, 0.2, 0xffd9a0, 0xffb84d); block(lx, 68.55, 0.3, 0.3);
+    }
+    for (const bx of [33, 45, 57]) {
+      for (let i = 0; i < 3; i++) sBox(bx, 0.58, 68.75 - 0.2 + i * 0.2, 2.15, 0.09, 0.16, i % 2 ? 0x8a5a3a : 0x7a4a2f, woodMat);
+      sBox(bx, 0.66, 68.75, 1.85, 0.08, 0.5, 0x2e7a6b);
+      for (const dx of [-0.88, 0.88]) sBox(bx + dx, 0.42, 68.75, 0.14, 0.32, 0.52, 0x5d3a2a, woodMat);
+      block(bx, 68.75, 0.95, 0.5);
+    }
+    palm(18.6, 45.9, -0.12); palm(24.8, 66.8, 0.14); palm(59.5, 67.2, -0.13);
+    directionalSign(9.6, 45.6, Math.PI, '🎡 Ruota · passerella', 'lungomare a est', 3.4, 0.82);
+    sign(23.6, 1.9, 67.6, 4.2, 1.0, '🌅 Lungomare delle Stelle', 'passerella · case · mare aperto', Math.PI);
+    sCyl(23.6, 0.85, 67.6, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(23.6, 67.6, 0.35, 0.35);
+    zone(47, 69.6, 6, '🌅 Lungomare delle Stelle: passerella in legno davanti alle case, panchine e mare aperto a sud.');
+    zone(15.3, 50, 5, '🪵 Passerella sul mare: legno continuo dalla spiaggia alla Ruota, ringhiera lato acqua.');
+
+    // Ruota delle Stelle: piattaforma, gambe a A, anelli, raggi,
+    // 12 cabine colorate che restano dritte mentre la ruota gira piano.
+    const FX = 16.5, FZ = 52.6, FR = 6, FY = 7.6;
+    sBox(FX, 0.3, FZ, 9.5, 0.6, 4.6, 0x8a7a68, stoneMat).receiveShadow = true;
+    sBox(FX, 0.64, FZ, 9.1, 0.1, 4.2, 0xb99a6e, stoneMat);
+    for (const dz of [-1.35, 1.35]) for (const dx of [-3.4, 3.4]) {
+      const leg = sCyl(FX + dx / 2, FY / 2 + 0.3, FZ + dz, 0.14, 0.18, Math.hypot(dx, FY - 0.4), 0x46345e, 9);
+      leg.rotation.z = Math.atan2(dx, FY - 0.4); leg.castShadow = true;
+      sCyl(FX + dx, 0.75, FZ + dz, 0.34, 0.42, 0.3, 0x7d8499, 10);
+    }
+    sCyl(FX, FY, FZ, 0.3, 0.3, 3.4, 0xc9a35c, 12).rotation.x = Math.PI / 2;
+    const ferris = new THREE.Group(); ferris.position.set(FX, FY, FZ);
+    ferris.userData.noMerge = true; scene.add(ferris);
+    const rimMat = mat(0xfff3df, { roughness: 0.45 });
+    for (const dz of [-1.05, 1.05]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(FR, 0.11, 8, 44), rimMat);
+      rim.position.z = dz; rim.castShadow = true; ferris.add(rim);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(FR * 0.62, 0.07, 7, 36), mat(0xc9a35c, { roughness: 0.5 }));
+      inner.position.z = dz; ferris.add(inner);
+    }
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(0xc96f4a));
+    hub.scale.z = 2.2; ferris.add(hub);
+    const cabinColors = [0xc96f4a, 0x2e7a6b, 0x46648f, 0xffb3d9, 0xffe9a8, 0x9a7bc8];
+    const cabins = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, cx = Math.cos(a) * FR, cy = Math.sin(a) * FR;
+      for (const dz of [-1.05, 1.05]) {
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, FR, 6), rimMat);
+        spoke.position.set(cx / 2, cy / 2, dz); spoke.rotation.z = a - Math.PI / 2; ferris.add(spoke);
+      }
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 7), mat(0x46345e));
+      bar.rotation.x = Math.PI / 2; bar.position.set(cx, cy, 0); ferris.add(bar);
+      const cabin = new THREE.Group(); cabin.position.set(cx, cy, 0); ferris.add(cabin); cabins.push(cabin);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.05, 1.5), mat(cabinColors[i % 6]));
+      body.position.y = -0.95; body.castShadow = true; cabin.add(body);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.42, 1.55),
+        bulbMaterial(0xd8f2ff, i, 0x9fd8ff));
+      glass.position.y = -0.72; cabin.add(glass);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.5, 4), mat(0xfff3df));
+      roof.position.y = -0.18; roof.rotation.y = Math.PI / 4; roof.scale.z = 1.25; cabin.add(roof);
+      const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), mat(0x46345e));
+      hanger.position.y = -0.25; cabin.add(hanger);
+      for (let j = 0; j < 4; j++) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 5),
+          bulbMaterial(0xffd9a0, i + j, 0xffb84d));
+        const ba = a + (j - 1.5) * 0.09;
+        bulb.position.set(Math.cos(ba) * FR, Math.sin(ba) * FR, j % 2 ? 1.22 : -1.22);
+        ferris.add(bulb);
+      }
+    }
+    animated.push({ obj: ferris, kind: 'ferrisSpin', phase: 0, cabins });
+    // Ingresso chiuso e leggibile: cancello, cartello, niente salita finta.
+    for (const dx of [-1.1, 1.1]) sCyl(FX + dx, 1.15, FZ - 2.45, 0.06, 0.08, 1.7, 0x46345e, 8);
+    sBox(FX, 1.55, FZ - 2.45, 2.2, 0.1, 0.08, 0x46345e);
+    sBox(FX, 0.95, FZ - 2.45, 2.2, 0.1, 0.08, 0x46345e);
+    sign(FX - 3.9, 2.45, FZ - 2.6, 3.8, 0.95, '🎡 Ruota delle Stelle', 'panorama sul mare · ingresso in arrivo', Math.PI);
+    block(FX, FZ, 4.6, 2.2);
+    zone(FX, FZ - 3.4, 5, '🎡 Ruota delle Stelle: gira piano sopra la passerella, cabine colorate sul mare. La salita arriverà solo con un sistema vero.');
+
+    animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: 2, centerZ: 52, radius: 34 });
     if (typeof window !== 'undefined') {
       window.__mwSeaExpansion = { district: MUSE_WORLD_MAP.seaDistrict,
-        pier: { x: -14, z: 56.5 }, detailVisible: () => detail.visible,
-        budget: { approxTris: 14000, waterDrawCalls: 3, detailDrawCallsMax: 110, lodRadius: 32, newLights: 0 } };
+        pier: { x: -14, z: 56.5 }, ferris: { x: 16.5, z: 52.6, radius: 6, cabins: 12 }, boardwalk: { southZ: 69.6, eastX: 71 }, detailVisible: () => detail.visible,
+        budget: { approxTris: 22000, waterDrawCalls: 5, detailDrawCallsMax: 110, lodRadius: 34, newLights: 0 } };
     }
   }
 
@@ -13899,6 +14040,7 @@ function openWorld3D(mode, focus) {
       }
       else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
       else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
+      else if (a.kind === 'ferrisSpin') { a.obj.rotation.z = t * 0.12; a.cabins.forEach((c) => { c.rotation.z = -t * 0.12; }); } // v6.01 ruota panoramica, cabine dritte
       else if (a.kind === 'boatBob') { a.obj.position.y = a.baseY + Math.sin(t * 1.15 + a.phase) * 0.07; a.obj.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.035; a.obj.rotation.x = Math.cos(t * 0.75 + a.phase) * 0.025; } // v5.92 barche ormeggiate
       else if (a.kind === 'mist') { a.obj.position.y = a.baseY + Math.sin(t * 0.7 + a.phase) * 0.16; a.obj.material.opacity = 0.26 + Math.sin(t * 0.9 + a.phase) * 0.08; }
       else if (a.kind === 'crystal') { a.obj.position.y = a.baseY + Math.sin(t * 1.6 + a.phase) * 0.14; a.obj.rotation.y = t * 0.7 + a.phase; }
