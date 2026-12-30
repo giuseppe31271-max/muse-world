@@ -6349,22 +6349,22 @@ function openWorld3D(mode, focus) {
      Vegetazione e tetti bancarelle smettono di essere superfici piatte;
      stessi volumi, nessun asset esterno, merge per pochi materiali. */
   const leafTex = matericTex((g) => {
-    g.fillStyle = '#123a20'; g.fillRect(0, 0, 256, 256); // v5 foglie profonde
-    for (let i = 0; i < 980; i++) {
+    g.fillStyle = '#0d2f1c'; g.fillRect(0, 0, 256, 256); // v6.14 foglie profonde concept
+    for (let i = 0; i < 1450; i++) { // v6.14 foglie più piccole/fitte, stessa texture
       const x = mRnd() * 256, y = mRnd() * 256, a = mRnd() * Math.PI;
-      g.fillStyle = ['#0a2414', '#1e5c34', '#2b7d4b', '#45a05e', '#174e2e'][i % 5]; // v5 contrasto foglie
-      g.beginPath(); g.ellipse(x, y, 5 + mRnd() * 8, 2.2 + mRnd() * 3.4, a, 0, Math.PI * 2); g.fill();
-      if (i % 7 === 0) { g.fillStyle = 'rgba(255,226,160,0.42)'; g.beginPath(); g.ellipse(x, y - 3, 4.5, 1.8, a, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = ['#082114', '#174d2b', '#22663c', '#358550', '#123f27'][i % 5]; // v6.14 verde profondo, niente menta slavata
+      g.beginPath(); g.ellipse(x, y, 3.6 + mRnd() * 5.8, 1.5 + mRnd() * 2.5, a, 0, Math.PI * 2); g.fill(); // v6.14 foglioline
+      if (i % 13 === 0) { g.fillStyle = 'rgba(255,190,120,0.30)'; g.beginPath(); g.ellipse(x, y - 2, 3.2, 1.2, a, 0, Math.PI * 2); g.fill(); } // v6.14 rim tramonto rado
       if (i % 11 === 0) { g.fillStyle = 'rgba(6,26,14,0.5)'; g.beginPath(); g.ellipse(x + 4, y + 5, 7, 3.4, a, 0, Math.PI * 2); g.fill(); }
-      g.strokeStyle = 'rgba(190,255,205,0.16)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(170,235,185,0.10)'; g.lineWidth = 0.8; // v6.14 nervature tenui
       g.beginPath(); g.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5);
       g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke();
     }
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 54; i++) { // v6.14 bacche/fiorellini radi, non puntini bianchi
       const x = mRnd() * 256, y = mRnd() * 256;
       g.fillStyle = i % 3 ? 'rgba(255,122,107,.85)' : 'rgba(255,217,59,.9)';
-      g.beginPath(); g.arc(x, y, 1.6 + mRnd() * 1.8, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.beginPath(); g.arc(x, y, 1.1 + mRnd() * 1.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,240,210,.32)';
       g.beginPath(); g.arc(x - 0.8, y - 0.8, 0.8, 0, Math.PI * 2); g.fill();
     }
     for (let i = 0; i < 46; i++) {
@@ -6400,9 +6400,9 @@ function openWorld3D(mode, focus) {
       g.beginPath(); g.moveTo(x + 5, y + 32); g.quadraticCurveTo(x + 25, y + 43, x + 45, y + 32); g.stroke();
     }
   });
-  const leafDarkMat = matericMat(leafTex, 0.82, 0x74b184); leafDarkMat.bumpScale = 0.07; // v6.10 foglie verdi luminose // v6.10 // v5 tinta non slavante // v5.59 foglie piazza più materiche
+  const leafDarkMat = matericMat(leafTex, 0.74, 0x68a878); leafDarkMat.bumpScale = 0.09; leafDarkMat.envMapIntensity = 0.55; // v6.10 foglie verdi luminose // v6.10 // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
-  const leafAutumnMat = matericMat(leafTex, 0.82, 0xf2b183); leafAutumnMat.bumpScale = 0.07; // v6.10 // v5 chiome calde sature // v5.59 chiome calde concept materiche
+  const leafAutumnMat = matericMat(leafTex, 0.76, 0xe8a678); leafAutumnMat.bumpScale = 0.09; leafAutumnMat.envMapIntensity = 0.5; // v6.10 // v5 chiome calde sature // v5.59 chiome calde concept materiche
   const shingleSharedMat = matericMat(shingleTex, 0.66, 0xe2b69c); shingleSharedMat.bumpScale = 0.06; shingleSharedMat.flatShading = true; // v6.13 tetti sfaccettati concept, silhouette leggibile, stesso bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
@@ -8001,18 +8001,18 @@ function openWorld3D(mode, focus) {
     for (const [ix, iz, ir] of groundPuddles) {
       const [cx, cy] = worldToCanvas(ix, iz);
       const pg = wg.createRadialGradient(cx, cy, 3, cx, cy, ir * 23.2);
-      pg.addColorStop(0, 'rgba(112,154,238,.72)'); pg.addColorStop(0.72, 'rgba(70,92,190,.5)');
+      pg.addColorStop(0, 'rgba(86,112,196,.52)'); pg.addColorStop(0.72, 'rgba(58,72,150,.34)'); // v6.14 pozze indaco naturali
       pg.addColorStop(1, 'rgba(64,82,170,0)');
       wg.fillStyle = pg; wg.beginPath();
       wg.ellipse(cx, cy, ir * 23.2, ir * 12.5, ix * 0.08, 0, Math.PI * 2); wg.fill();
-      wg.strokeStyle = 'rgba(255,214,160,.34)'; wg.lineWidth = 2;
+      wg.strokeStyle = 'rgba(255,205,150,.20)'; wg.lineWidth = 1.4; // v6.14 bordo pozza morbido
       wg.beginPath(); wg.ellipse(cx, cy, ir * 19, ir * 10, ix * 0.08, 0.25, Math.PI * 1.25); wg.stroke();
       const skyRef = wg.createLinearGradient(cx, cy - ir * 12, cx, cy + ir * 12);
-      skyRef.addColorStop(0, 'rgba(190,222,255,.5)'); skyRef.addColorStop(0.55, 'rgba(140,150,235,.18)');
-      skyRef.addColorStop(1, 'rgba(255,170,100,.30)');
+      skyRef.addColorStop(0, 'rgba(170,205,245,.34)'); skyRef.addColorStop(0.55, 'rgba(120,130,210,.12)');
+      skyRef.addColorStop(1, 'rgba(255,165,95,.22)');
       wg.fillStyle = skyRef;
       wg.beginPath(); wg.ellipse(cx, cy, ir * 17, ir * 9.5, ix * 0.08, 0, Math.PI * 2); wg.fill();
-      wg.strokeStyle = 'rgba(230,244,255,.4)'; wg.lineWidth = 1.6;
+      wg.strokeStyle = 'rgba(220,238,255,.16)'; wg.lineWidth = 1.1; // v6.14 increspature appena accennate
       for (const rr of [0.42, 0.66]) {
         wg.beginPath(); wg.ellipse(cx, cy, ir * 19 * rr, ir * 10 * rr, ix * 0.08, 0, Math.PI * 2); wg.stroke();
       }
@@ -8025,7 +8025,7 @@ function openWorld3D(mode, focus) {
         const d = 16 + i * 21;
         const px = cx + Math.cos(towardCenter) * d;
         const py = cy + Math.sin(towardCenter) * d;
-        wg.fillStyle = `rgba(255,${166 + i * 7},82,${0.46 - i * 0.052})`;
+        wg.fillStyle = `rgba(255,${166 + i * 7},82,${0.34 - i * 0.038})`; // v6.14 scie bagnate contenute
         wg.beginPath();
         wg.ellipse(px, py, 46 - i * 4.5, 6.5, towardCenter, 0, Math.PI * 2);
         wg.fill();
@@ -8187,10 +8187,10 @@ function openWorld3D(mode, focus) {
     roughCanvas.width = roughCanvas.height = 1024;
     {
       const rg = roughCanvas.getContext('2d');
-      rg.fillStyle = '#b2b2b2'; rg.fillRect(0, 0, 1024, 1024); // v5.61 pietra asciutta ruvida di default
+      rg.fillStyle = '#a6a6a6'; rg.fillRect(0, 0, 1024, 1024); // v6.14 pietra levigata concept
       for (const [px, pz] of paths) {
         const [tx, ty] = worldToCanvas(px, pz);
-        rg.strokeStyle = '#525252'; rg.lineWidth = 42; // v5.61 percorsi asciutti rg.lineCap = 'round';
+        rg.strokeStyle = '#454545'; rg.lineWidth = 42; // v6.14 percorsi più riflettenti // v5.61 percorsi asciutti rg.lineCap = 'round';
         rg.beginPath(); rg.moveTo(center, center);
         rg.quadraticCurveTo((center + tx) / 2 + (pz * 1.4), (center + ty) / 2 - (px * 1.1), tx, ty); rg.stroke();
       }
@@ -8348,7 +8348,7 @@ function openWorld3D(mode, focus) {
     wetTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
     const wetOverlay = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40),
       new THREE.MeshStandardMaterial({ map: wetTex, transparent: true, opacity: 0,
-        roughness: 0.06, metalness: 0.08, envMap: envTex || undefined, envMapIntensity: 1.7,
+        roughness: 0.04, metalness: 0.03, envMap: envTex || undefined, envMapIntensity: 1.9, // v6.14 velo acqua vero
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     wetOverlay.rotation.x = -Math.PI / 2; wetOverlay.position.y = 0.012;
     wetOverlay.renderOrder = 2; wetOverlay.userData.noMerge = true;
@@ -8412,10 +8412,10 @@ function openWorld3D(mode, focus) {
       }
       rainPoints.visible = weather.rain > 0.02;
       rainPoints.material.opacity = weather.rain * 0.72;
-      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.8 + weather.wet * 0.9; // v6.10 // v5
-      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.58 + weather.wet * 0.6; // v6.10 // v5
-      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.6 - weather.wet * 0.34; // v6.10 // v5
-      if (weather.groundMaterial) weather.groundMaterial.metalness = 0.04 + weather.wet * 0.16;
+      if (weather.groundEnvEntry) weather.groundEnvEntry.scale = 0.9 + weather.wet * 1.15; // v6.14 riflesso sale col bagnato // v6.10 // v5
+      if (weather.pathEnvEntry) weather.pathEnvEntry.scale = 0.5 + weather.wet * 0.85; // v6.14 viale bagnato // v6.10 // v5
+      if (weather.pathMaterial) weather.pathMaterial.roughness = 0.58 - weather.wet * 0.4; // v6.14 // v6.10 // v5
+      if (weather.groundMaterial) { weather.groundMaterial.metalness = 0.03 + weather.wet * 0.05; weather.groundMaterial.roughness = 1 - weather.wet * 0.38; } // v6.14 pietra bagnata scura/lucida, non metallo
     };
     const setWeatherKind = (kind, source, instant = false, zoneId = weather.zone) => {
       const cfg = WEATHER_ZONES[zoneId];
@@ -13069,17 +13069,17 @@ function openWorld3D(mode, focus) {
       const gg3 = grassCanvas.getContext('2d');
       let grSeed = 60606;
       const grRnd = () => { grSeed = (grSeed * 1664525 + 1013904223) >>> 0; return grSeed / 4294967296; };
-      for (let i = 0; i < 78; i++) { // v4 fili erba piu fitti dipinti, stessa impronta
+      for (let i = 0; i < 112; i++) { // v6.14 fili erba fini/fitti, stessa impronta
         const bx = 8 + grRnd() * 112;
         const tipX = bx + (grRnd() - 0.5) * 44;
         const tipY = 6 + grRnd() * 46;
         const bladeGrad = gg3.createLinearGradient(0, 128, 0, tipY);
-        bladeGrad.addColorStop(0, '#14502c'); bladeGrad.addColorStop(0.6, '#2f8a44'); bladeGrad.addColorStop(1, '#8fe08a');
-        gg3.strokeStyle = bladeGrad; gg3.lineWidth = 3.4; gg3.lineCap = 'round';
+        bladeGrad.addColorStop(0, '#0e3d24'); bladeGrad.addColorStop(0.62, '#247040'); bladeGrad.addColorStop(1, '#79c47e'); // v6.14 erba profonda
+        gg3.strokeStyle = bladeGrad; gg3.lineWidth = 2.5; // v6.14 fili sottili gg3.lineCap = 'round';
         gg3.beginPath(); gg3.moveTo(bx, 128);
         gg3.quadraticCurveTo(bx + (tipX - bx) * 0.3, 74, tipX, tipY); gg3.stroke();
       }
-      for (let i = 0; i < 16; i++) { // v4 fiorellini nel ciuffo
+      for (let i = 0; i < 7; i++) { // v6.14 fiorellini radi
         gg3.fillStyle = ['#ffd93b', '#ffb3d9', '#ffffff'][i % 3];
         gg3.beginPath(); gg3.arc(10 + grRnd() * 108, 34 + grRnd() * 60, 2.6, 0, Math.PI * 2); gg3.fill();
       }
@@ -13105,8 +13105,8 @@ function openWorld3D(mode, focus) {
       grassGeo.setIndex(idx);
     }
     addInstanced(grassGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }),
-      grassT, [0x5da86e, 0x74bd7e, 0x4c9a62, 0x86c98c, 0x63b374]); // v5 erba satura
+      new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82 }), // v6.14 erba con sheen leggero
+      grassT, [0x4f9862, 0x65ad70, 0x3f8754, 0x74b87c, 0x579f66]); // v6.14 erba non menta
 
     // v5.96 Fiori radi solo nelle aiuole.
     const flowerT = [];
@@ -13145,7 +13145,7 @@ function openWorld3D(mode, focus) {
         -Math.PI / 2, 0, (v2Rnd() - 0.5) * 0.7]);
     }
     const streaks = addInstanced(new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTex, transparent: true, opacity: 0.1, // v5 niente pozza foreground slavata
+      new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTex, transparent: true, opacity: 0.07, // v6.14 scie asciutte appena accennate
         depthWrite: false, blending: THREE.AdditiveBlending }),
       streakT, [0xffb84d, 0xff9d6b, 0x7dd8ff, 0xb48cff, 0xffe2b2]);
     streaks.renderOrder = 3;
@@ -13172,14 +13172,15 @@ function openWorld3D(mode, focus) {
     {
       const pp = pineGeo.attributes.position; const pCols = [];
       for (let i = 0; i < pp.count; i++) {
-        const f = 0.34 + ((pp.getY(i) + 1.8) / 3.6) * 0.78; // v5 pini contrasto base/punta
-        pCols.push(f * 0.82, f, f * 0.86);
+        const f = 0.30 + ((pp.getY(i) + 1.8) / 3.6) * 0.72; // v6.14 pini profondi base/punta
+        const warmSide = 0.88 + Math.max(0, -pp.getX(i)) * 0.10; // v6.14 lato tramonto caldo, lato opposto freddo
+        pCols.push(f * 0.78 * warmSide, f, f * 0.84);
       }
       pineGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCols, 3));
     }
     addInstanced(pineGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, flatShading: true }),
-      pineT, [0x155c33, 0x1d6b3a, 0x0f4426, 0x237a42]); // v5 pini profondi
+      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.86, flatShading: true }), // v6.14 pini materici
+      pineT, [0x124f2d, 0x185e34, 0x0c3a21, 0x1d6b3a]); // v6.14 pini concept
     addInstanced(new THREE.ConeGeometry(0.8, 1.5, 7),
       new THREE.MeshStandardMaterial({ color: 0xc9d9f2, roughness: 0.9, flatShading: true }), snowT); // v5
 
