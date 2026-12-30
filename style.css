@@ -1484,3 +1484,12 @@ body.solo3d #world3dClose{display:none}
 .solo-panel section:not([hidden]){display:block!important}
 .solo-panel #negozioSection:not([hidden]),.solo-panel #giocoSection:not([hidden]),
 .solo-panel #browserEntrySection:not([hidden]),.solo-panel #capodannoSection:not([hidden]){display:block!important}
+
+/* v6.03 vista testuale agenti: niente 3D sopra, stato leggibile */
+body.solo3d>#agentStatus{display:none}
+body.solo3d.agent-text{background:#fff8ee}
+body.solo3d.agent-text>#agentStatus{display:block;max-width:760px;margin:1rem auto;padding:1rem 1.1rem;background:#fff;border:2px solid #e8dcc8;border-radius:18px;color:#2b2140;font-size:1rem;line-height:1.5}
+body.agent-text #world3d{display:none!important}
+#agentStatusText{white-space:pre-line;font-weight:600}
+#agentStatusJson{background:#17122e;color:#d8f3dc;border-radius:12px;padding:.8rem;overflow:auto;font-size:.82rem;max-height:46dvh}
+#agentStatus code{background:#efe7ff;border-radius:6px;padding:.05rem .3rem}
