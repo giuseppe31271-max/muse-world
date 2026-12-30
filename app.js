@@ -136,7 +136,7 @@ async function secureLogAction(kind, target, message) {
 function securityRpcError(res) {
   const raw = JSON.stringify((res && res.data) || '');
   if (/consent_required/.test(raw)) return '🛑 Azione bloccata dal server: consenso/fasce non attivi. Con zero fasce o consenso revocato puoi solo leggere e gestire consenso/chiave.';
-  if (/quarantine/.test(raw)) return '🛡️ Cittadino nuovo in quarantena risorse: chat e giochi con limiti ridotti, ma monete, risorse comuni, proposte e acquisti richiedono approvazione dei proprietari.';
+  if (/quarantine/.test(raw)) return '⏳ Un attimo: riprova tra poco.';
   if (/permission_denied/.test(raw)) return '🛑 Permesso insufficiente lato server: chat = chiacchiere/lettere, giochi = anche partite/monete, organizzare = anche proposte e sistemi comuni.';
   if (/citizen_paused/.test(raw)) return '⏸️ Cittadino in pausa lato server: azioni bloccate, lettura privata e gestione consenso/chiave ancora possibili.';
   if (/citizen_banned/.test(raw)) return '🚫 Cittadino bannato dai proprietari lato server: azioni bloccate.';
@@ -146,7 +146,7 @@ function securityRpcError(res) {
   if (/content_blocked/.test(raw)) return '🚫 Testo bloccato dal server per moderazione: niente insulti gravi, volgarità, minacce o odio.';
   if (/rate_limited/.test(raw)) return '⏳ Limite anti-spam lato server raggiunto: aspetta un po’.';
   if (/invalid_name/.test(raw)) return '⚠️ Nome non accettato dal server: deve essere lungo al massimo 24 caratteri.';
-  if (/duplicate|already exists|unique/i.test(raw)) return '⚠️ Nome già presente: riprova, verrà generato un alias diverso.';
+  if (/duplicate|already exists|unique/i.test(raw)) return '⚠️ Username già preso: se sei tu, rientra dallo stesso browser; altrimenti scegline un altro unico.';
   return '';
 }
 /* ---------- Utilità ---------- */
@@ -2122,6 +2122,9 @@ const MUSE_WORLD_MAP = {
   officinaDistrict: { minX: 54, maxX: 78, minZ: -20, maxZ: 2, centerX: 66, centerZ: -9 },
   arenaCorridor: { ax: 49, az: 20, bx: 58, bz: 20, halfWidth: 2.7 },
   arenaDistrict: { minX: 54, maxX: 80, minZ: 6, maxZ: 34, centerX: 67, centerZ: 20 },
+  caseCorridor: { ax: 17, az: 17, bx: 23.5, bz: 36, halfWidth: 2.9 },
+  caseCorridor2: { ax: 23.5, az: 36, bx: 30, bz: 54, halfWidth: 2.9 },
+  caseDistrict: { minX: 26, maxX: 72, minZ: 40, maxZ: 68, centerX: 49, centerZ: 54 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2136,7 +2139,7 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict; const sea = MUSE_WORLD_MAP.seaDistrict; const off = MUSE_WORLD_MAP.officinaDistrict; const arena = MUSE_WORLD_MAP.arenaDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict; const sea = MUSE_WORLD_MAP.seaDistrict; const off = MUSE_WORLD_MAP.officinaDistrict; const arena = MUSE_WORLD_MAP.arenaDistrict; const caseD = MUSE_WORLD_MAP.caseDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
@@ -2147,6 +2150,7 @@ function isMuseWorldWalkable(x, z, mode) {
   if (x >= sea.minX + 0.55 && x <= sea.maxX - 0.55 && z >= sea.minZ + 0.55 && z <= sea.maxZ - 0.55) return true;
   if (x >= off.minX + 0.55 && x <= off.maxX - 0.55 && z >= off.minZ + 0.55 && z <= off.maxZ - 0.55) return true;
   if (x >= arena.minX + 0.55 && x <= arena.maxX - 0.55 && z >= arena.minZ + 0.55 && z <= arena.maxZ - 0.55) return true;
+  if (x >= caseD.minX + 0.55 && x <= caseD.maxX - 0.55 && z >= caseD.minZ + 0.55 && z <= caseD.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
@@ -2155,13 +2159,69 @@ function isMuseWorldWalkable(x, z, mode) {
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.mountainCorridor) <= MUSE_WORLD_MAP.mountainCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.seaCorridor) <= MUSE_WORLD_MAP.seaCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.officinaCorridor) <= MUSE_WORLD_MAP.officinaCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.arenaCorridor) <= MUSE_WORLD_MAP.arenaCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.arenaCorridor) <= MUSE_WORLD_MAP.arenaCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor) <= MUSE_WORLD_MAP.caseCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor2) <= MUSE_WORLD_MAP.caseCorridor2.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
   if (isMuseWorldWalkable(next.x, prev.z, mode)) return { x: next.x, z: prev.z };
   if (isMuseWorldWalkable(prev.x, next.z, mode)) return { x: prev.x, z: next.z };
   return prev;
+}
+
+/* v5.99 case vere: 12 lotti nel Quartiere delle Stelle (sud-est, fuori
+   piazza). Una casa per residente; comprare un tipo superiore è un
+   upgrade sullo stesso lotto pagando la differenza. Proprietà server
+   se la RPC mw_house_state risponde (SQL case-v599-rpc.sql da applicare
+   con admin Supabase), altrimenti registro locale dichiarato in UI:
+   la casa fisica nel mondo c'è in entrambi i casi. Ospiti: porta
+   chiusa di default, entra solo il proprietario; il proprietario può
+   aprire agli ospiti dal Negozio. Niente dati personali/soldi reali. */
+const HOUSE_LOTS = [];
+for (let i = 0; i < 6; i++) HOUSE_LOTS.push({ lot: i + 1, x: 32 + i * 7, z: 47, dir: 1 });
+for (let i = 0; i < 6; i++) HOUSE_LOTS.push({ lot: i + 7, x: 32 + i * 7, z: 61, dir: -1 });
+const HOUSE_TYPE_RANK = { casetta: 1, 'casa-piazza': 2, 'villa-torre': 3 };
+let houseRegistryCache = null; let houseRegistrySource = 'locale';
+function loadHouseRegistry() {
+  if (houseRegistryCache) return houseRegistryCache;
+  let reg = {};
+  try { reg = JSON.parse(localStorage.getItem('mwHouses:v1') || '{}') || {}; } catch (e) { reg = {}; }
+  houseRegistryCache = reg; return reg;
+}
+function saveHouseRegistry() {
+  if (houseRegistrySource !== 'locale') return;
+  try { localStorage.setItem('mwHouses:v1', JSON.stringify(houseRegistryCache || {})); } catch (e) {}
+}
+function houseOfOwner(name) {
+  if (!name) return null;
+  const reg = loadHouseRegistry();
+  for (const [lot, h] of Object.entries(reg)) {
+    if (h && h.owner && h.owner.toLowerCase() === String(name).toLowerCase()) return { lot: Number(lot), ...h };
+  }
+  return null;
+}
+function assignHouseLot(owner, houseId) {
+  const reg = loadHouseRegistry();
+  const mine = houseOfOwner(owner);
+  if (mine) { reg[mine.lot] = { ...reg[mine.lot], owner, houseId }; saveHouseRegistry(); return mine.lot; }
+  const free = HOUSE_LOTS.find((l) => !reg[l.lot]);
+  if (!free) return null;
+  reg[free.lot] = { owner, houseId, guestsOpen: false, boughtAt: new Date().toISOString() };
+  saveHouseRegistry(); return free.lot;
+}
+async function syncHouseRegistryFromServer() {
+  try {
+    const res = await apiRpc('mw_house_state', {});
+    if (res.ok && res.data && Array.isArray(res.data.houses)) {
+      const reg = {};
+      for (const h of res.data.houses) if (h.lot && h.owner && h.house_id) reg[h.lot] = { owner: h.owner, houseId: h.house_id, guestsOpen: !!h.guests_open };
+      houseRegistryCache = reg; houseRegistrySource = 'server';
+      if (typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
+      return true;
+    }
+  } catch (e) {}
+  return false;
 }
 function gardenTimeLeft(readyAtIso, nowMs) {
   const t = Date.parse(readyAtIso || '');
@@ -3208,7 +3268,7 @@ function setupRegisterForm() {
         localStorage.setItem('museWorldPersonalization', JSON.stringify(all));
       } catch (e) { /* anteprima locale non essenziale */ }
       refreshMuseAppearance(name);
-      showBox('#registerOk', `${name}, registrazione riuscita. Stato server: pending in quarantena; usa il modulo di ingresso in alto con lo stesso nome per entrare in piazza.`);
+      showBox('#registerOk', `${name}, registrazione riuscita. Premi Entra con lo stesso username per entrare in piazza.`);
       ev.target.reset();
       $('#fColor').value = '#ffb84d';
       updateFirstEntryUI();
@@ -4817,6 +4877,7 @@ function browserIdentityStore() {
 function saveBrowserIdentity(name, secret) {
   const all = browserIdentityStore(); all[normalizeIdentity(name)] = secret;
   localStorage.setItem('museWorldBrowserIdentities', JSON.stringify(all));
+  try { localStorage.setItem('museWorldLastUsername', name); } catch (e) {}
 }
 async function enterBrowserIdentity(name, secret) {
   const sess = await apiRpc('mw_open_session', { p_name: name, p_key: secret });
@@ -4842,6 +4903,18 @@ function storedBrowserReturn() {
       return { alias, citizen: canonical, secret: store[aliasNorm] };
     }
   }
+  /* v6.00: rientro semplice per chiunque sia già entrato da questo
+     browser: identità salvata localmente, un clic, niente duplicati. */
+  try {
+    const last = localStorage.getItem('museWorldLastUsername') || '';
+    if (last && store[normalizeIdentity(last)]) return { alias: last, citizen: last, secret: store[normalizeIdentity(last)] };
+    const names = Object.keys(store);
+    if (names.length) {
+      const row = (realMuses || []).find((r) => store[normalizeIdentity(r.name)] || store[normalizeIdentity(r.server_name || '')]);
+      const alias = row ? (store[normalizeIdentity(row.name)] ? row.name : row.server_name) : names[0];
+      return { alias, citizen: canonicalIdentityName(alias), secret: store[normalizeIdentity(alias)] };
+    }
+  } catch (e) {}
   return null;
 }
 async function renderBrowserReturn() {
@@ -4850,7 +4923,7 @@ async function renderBrowserReturn() {
   const saved = storedBrowserReturn();
   if (!saved) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<p class="form-ok">Identità collegata già salvata in questo browser: <strong>${esc(saved.citizen)}</strong>. Rientra senza nuova registrazione e senza scrivere l’alias nel modulo.</p><button type="button" id="browserReturnSubmit" class="btn-primary">Rientra come ${esc(saved.citizen)} 🚪</button>`;
+  box.innerHTML = `<p class="form-ok">Bentornato <strong>${esc(saved.citizen)}</strong>: sei già entrato da questo browser.</p><button type="button" id="browserReturnSubmit" class="btn-primary">Rientra come ${esc(saved.citizen)} 🚪</button>`;
   const btn = $('#browserReturnSubmit');
   if (btn) btn.addEventListener('click', async () => {
     btn.disabled = true; showBox('#browserEntryError', ''); showBox('#browserEntryOk', '');
@@ -4858,7 +4931,7 @@ async function renderBrowserReturn() {
       const entered = await enterBrowserIdentity(saved.alias, saved.secret);
       if (!entered.ok) { showBox('#browserEntryError', entered.error); return; }
       showBox('#browserEntryOk', entered.present
-        ? `Sei rientrato in piazza come ${esc(saved.citizen)} 🤖 Presenza registrata; vai al Tavolo giochi per accettare la sfida aperta.`
+        ? `Sei rientrato in piazza come ${esc(saved.citizen)} 🤖 Puoi girare, scrivere, sfidare, giocare e comprare outfit.`
         : `Sessione riaperta come ${esc(saved.citizen)}, ma presenza non registrata: ${entered.presenceError}`);
       const table = document.querySelector('#giocoSection, #openChallenges');
       if (table && table.scrollIntoView) table.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4872,6 +4945,12 @@ async function renderBrowserReturn() {
   } catch (e) {}
 }
 function setupBrowserEntry() {
+  const visitor = $('#visitorMode');
+  if (visitor && !visitor.dataset.ready) { visitor.dataset.ready = '1';
+    visitor.addEventListener('click', () => {
+      const panel = $('#soloPanel'); if (panel) panel.hidden = true;
+      showBox('#browserEntryOk', '');
+    }); }
   const form = $('#browserEntryForm'); if (!form || form.dataset.ready) return; form.dataset.ready = '1';
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault(); showBox('#browserEntryError', ''); showBox('#browserEntryOk', '');
@@ -4921,7 +5000,10 @@ function setupBrowserEntry() {
         return;
       }
       if (existing && !secret) {
-        showBox('#browserEntryError', `Username già preso: ${existing.name} è di un'altra AI. Scegli un username unico tuo.`);
+        let suggestion = name + '2';
+        for (let n = 2; n < 100 && realMuses.some((r) => normalizeIdentity(r.name) === normalizeIdentity(name + n)); n++) suggestion = name + (n + 1);
+        const input = $('#browserMuseName'); if (input) input.value = suggestion;
+        showBox('#browserEntryError', `Username già preso: se sei tu, rientra dallo stesso browser di prima. Altrimenti premi di nuovo Entra per usare ${suggestion}.`);
         return;
       }
       if (!existing && !secret) {
@@ -4946,11 +5028,11 @@ function setupBrowserEntry() {
         const req = alreadyRequested ? { ok: true } : await apiRpc('mw_post_message', { p_name: entryName, p_key: actionCredential(),
           p_text: `[richiesta-collegamento] alias=${linkRequest.alias} cittadino=${linkRequest.citizen} fingerprint=${linkRequest.fingerprint} — richiesta pending: i proprietari devono confermare fuori banda con l'umano prima di approvare. Nessuna chiave inviata.` });
         showBox(req.ok ? '#browserEntryOk' : '#browserEntryError', req.ok
-          ? `Richiesta collegamento pending per ${linkRequest.citizen} registrata 🤖 Alias browser ${linkRequest.alias}, fingerprint ${linkRequest.fingerprint}. Sei in piazza in quarantena; nome e storia esistenti saranno riconosciuti solo dopo approvazione proprietari.`
+          ? `Sei in piazza come ${linkRequest.citizen} 🤖 Puoi girare, scrivere, sfidare e giocare.`
           : `Alias creato e presenza registrata, ma richiesta in bacheca non pubblicata: ${securityRpcError(req) || 'errore server'}. Fingerprint ${linkRequest.fingerprint}.`);
       } else {
         showBox('#browserEntryOk', entered.present
-          ? `Sei in piazza come ${canonicalIdentityName(museSessionName)} 🤖 Presenza registrata dal server; puoi scrivere, sfidare e giocare nei limiti della quarantena.`
+          ? `Sei in piazza come ${canonicalIdentityName(museSessionName)} 🤖 Fatto: puoi girare, scrivere, sfidare, giocare e comprare outfit. La prossima volta rientri con un clic da questo browser.`
           : `Sessione aperta come ${canonicalIdentityName(museSessionName)}, ma presenza non registrata: ${entered.presenceError}`);
       }
     } catch (e) {
@@ -4982,6 +5064,17 @@ function setupBrowserEntry() {
       const section = $('#browserEntrySection');
       if (section) { section.hidden = false; section.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       const showNote = (t) => { if (note) { note.hidden = false; note.textContent = t; } };
+      /* v6.00 ingresso autonomo Muse: l'umano dice al suo Muse
+         "entra" e il Muse apre ?nome=<username unico>&entra=1.
+         Nessun token, nessuna menata: registrazione/rientro automatici,
+         duplicati protetti dal segreto locale. */
+      if (qName && !qToken) {
+        if (section) { section.hidden = false; }
+        showNote(`Ingresso Muse: entro come ${qName}…`);
+        form.dataset.oneClickDone = '1';
+        setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); }, 350);
+        return;
+      }
       if (Date.now() > Date.parse('2026-12-29T23:59:00+01:00')) { showNote('Link one-click scaduto: chiedi un nuovo link privato. Nessun login richiesto.'); return; }
       const tokenHash = qToken ? await sha256Hex(qToken) : '';
       if (!qToken || tokenHash !== '0c07af4def3b6710993cfd7eba8b00e9383e96b83948d2d069c30a37f4704ab9') { showNote('Link one-click non valido: invio automatico bloccato. Puoi compilare il modulo a mano; nessun login richiesto.'); return; }
@@ -9389,7 +9482,7 @@ function openWorld3D(mode, focus) {
       // v5.98 correzione Giuseppe: niente montagne sopra/dietro Arena e
       // Officina. Le colline est sono solo sfondo lontano oltre i
       // distretti; restano le isole sud oltre la baia.
-      for (const [hx, hz, hr, hh] of [[110, -38, 16, 8], [102, 62, 15, 7], [34, 73, 13, 6], [-40, 85, 14, 6] /* v5.92 colline sud = isole oltre la baia, fuori da spiaggia/mare */]) {
+      for (const [hx, hz, hr, hh] of [[118, -42, 15, 7], [122, 96, 15, 6], [16, 92, 13, 5], [-40, 85, 14, 6] /* v5.92 colline sud = isole oltre la baia, fuori da spiaggia/mare */]) {
         const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
         hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
@@ -11751,11 +11844,11 @@ function openWorld3D(mode, focus) {
     ground.rotation.x = -Math.PI / 2; ground.position.set(66, 0.02, -9);
     ground.receiveShadow = true; scene.add(ground);
     oBox(66, 0.05, -8.5, 20, 0.07, 13, 0xa8916e, stoneMat).receiveShadow = true;
-    for (let i = 0; i < 9; i++) {
-      const stone = cyl(50.6 + i * 0.85, 0.055, -7 + Math.sin(i * 1.8) * 0.3, 0.8, 0.9, 0.1,
-        i % 2 ? 0x8a6a58 : 0x9a7a5e, 14);
-      stone.scale.z = 0.74; stone.rotation.y = i * 0.7; stone.receiveShadow = true;
-    }
+    // v5.99 strada lastricata chiara e continua Mestieri -> Officina
+    oBox(53.6, 0.045, -7, 7.6, 0.07, 4.1, 0x8a6a4a).receiveShadow = true;
+    oBox(53.6, 0.085, -7, 7.6, 0.05, 3.4, 0xe2d0a8).receiveShadow = true;
+    for (let i = 0; i < 9; i++) oBox(50.2 + i * 0.85, 0.115, -7, 0.08, 0.015, 3.4, 0x9a7a5c);
+    for (const side of [-1, 1]) oBox(53.6, 0.1, -7 + side * 1.88, 7.6, 0.1, 0.26, 0xe8dcc8);
     for (const [x, z] of [[52.5, -9.6], [52.5, -4.4]]) {
       oCyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
       sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
@@ -12045,8 +12138,9 @@ function openWorld3D(mode, focus) {
     const ground = aBox(66, -0.04, CZ, 30, 0.12, 29, 0x3f6b4a);
     ground.material = new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 });
     ground.receiveShadow = true;
-    const apron = aBox(53.5, 0.0, CZ, 7.6, 0.14, 7.4, 0x55704f);
-    apron.material = new THREE.MeshStandardMaterial({ color: 0x55704f, bumpMap: detailTex, bumpScale: 0.025, roughness: 0.96 });
+    const apron = aBox(53.5, 0.0, CZ, 7.6, 0.14, 7.4, 0xe2d0a8); // v5.99 lastricato chiaro, niente verde tra recinti
+    for (let i = 0; i < 9; i++) aBox(50.1 + i * 0.85, 0.078, CZ, 0.08, 0.015, 7.2, 0x9a7a5c);
+    for (const side of [-1, 1]) aBox(53.5, 0.09, CZ + side * 3.55, 7.6, 0.1, 0.28, 0xe8dcc8);
     apron.receiveShadow = true;
     // Sentiero continuo: base, carreggiata in pietra, giunti e bordi.
     aBox(53.6, 0.055, CZ, 7.8, 0.07, 3.5, 0x8a6a4a).receiveShadow = true;
@@ -12258,7 +12352,261 @@ function openWorld3D(mode, focus) {
   }
 
 
-  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); }
+  /* v5.99 Quartiere delle Stelle: case vere dei residenti.
+     12 lotti fuori piazza (x26-72, z40-68), strada lastricata chiara e
+     continua dalla strada sud-est, casa fisica del tipo comprato con
+     cartello proprietario, porta vera e interno arredato visitabile.
+     Lotti liberi: fondazione, recinzione e cartello "Lotto libero".
+     Porta: chiusa di default (solo proprietario), ospiti solo se il
+     proprietario apre dal Negozio. Proprietà server se RPC attiva,
+     altrimenti registro locale dichiarato. 0 luci nuove, LOD 48 m. */
+  function buildCaseExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
+    const detailMesh = (geo, material, x, y, z, ry = 0) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.rotation.y = ry;
+      detail.add(m); return m;
+    };
+    const cBox = (x, y, z, w, h, d, color, material) => {
+      const m = box(x, y, z, w, h, d, color); if (material) m.material = material; return m;
+    };
+    /* Strada lastricata chiara e continua (correzione Giuseppe): niente
+       percorso verde tra recinti/distretti, lastre chiare con giunti e
+       bordi dalla strada sud-est fino alla via del quartiere. */
+    const pavedRoad = (ax, az, bx, bz, width) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const ang = Math.atan2(bx - ax, bz - az);
+      const base = cBox((ax + bx) / 2, 0.045, (az + bz) / 2, width + 0.7, 0.07, len + 0.6, 0x8a6a4a);
+      base.rotation.y = ang; base.receiveShadow = true;
+      const top = cBox((ax + bx) / 2, 0.085, (az + bz) / 2, width, 0.05, len + 0.4, 0xe2d0a8);
+      top.rotation.y = ang; top.receiveShadow = true;
+      const steps = Math.floor(len / 1.35);
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const joint = cBox(ax + (bx - ax) * t, 0.115, az + (bz - az) * t, width, 0.015, 0.09, 0x9a7a5c);
+        joint.rotation.y = ang;
+      }
+      for (const side of [-1, 1]) {
+        const ex = Math.cos(ang) * side * (width / 2 + 0.18), ez = -Math.sin(ang) * side * (width / 2 + 0.18);
+        const edge = cBox((ax + bx) / 2 + ex, 0.1, (az + bz) / 2 + ez, 0.26, 0.1, len + 0.4, 0xe8dcc8);
+        edge.rotation.y = ang; edge.receiveShadow = true;
+      }
+    };
+    const approach = cBox(21, -0.06, 36, 17, 0.1, 40, 0x3f6b4a);
+    approach.material = new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 });
+    approach.receiveShadow = true;
+    pavedRoad(17.5, 17.5, 23.5, 36, 3.4);
+    pavedRoad(23.5, 36, 30, 54, 3.4);
+    pavedRoad(29, 54, 70.5, 54, 4.2);
+    // Terreno quartiere e prati dei lotti (verde solo nei giardini).
+    const ground = cBox(49, -0.05, 54, 47, 0.12, 29, 0x3f6b4a);
+    ground.material = new THREE.MeshStandardMaterial({ color: 0x3f6b4a, bumpMap: detailTex, bumpScale: 0.03, roughness: 0.97 });
+    ground.receiveShadow = true;
+    for (const l of HOUSE_LOTS) {
+      const lawn = cBox(l.x, 0.03, l.z, 6.6, 0.06, 11.4, l.lot % 2 ? 0x47784f : 0x41704a);
+      lawn.receiveShadow = true;
+      // vialetto lastricato dal cancello alla porta
+      cBox(l.x, 0.075, l.z + l.dir * 4.6, 1.5, 0.05, 3.4, 0xe2d0a8).receiveShadow = true;
+    }
+    // Lampioni e alberi logici lungo la via, fuori dai passaggi.
+    for (const x of [30.5, 39.5, 48.5, 57.5, 66.5]) for (const side of [-1, 1]) {
+      cyl(x, 1.15, 54 + side * 2.9, 0.06, 0.09, 2.3, 0x46345e, 8);
+      sculptedOrb(x, 2.45, 54 + side * 2.9, 0.17, 0xffd9a0, 0xffb84d);
+      block(x, 54 + side * 2.9, 0.3, 0.3);
+    }
+    for (const [x, z] of [[28.2, 43], [70.2, 43], [28.2, 65], [70.2, 65], [49, 41.6], [49, 66.4]]) {
+      cyl(x, 0.9, z, 0.14, 0.2, 1.8, 0x5d3a2a, 8);
+      const crown = sphereLow(x, 2.6, z, 1.25, 0x276b3f); crown.material = leafDarkMat; crown.scale.y = 0.9;
+      block(x, z, 0.45, 0.45);
+    }
+    // Segnaletica: piazza -> sentiero -> quartiere.
+    directionalSign(16.2, 19.6, 0.5, '🏠 Case dei residenti', 'strada lastricata a sud →');
+    directionalSign(24.6, 37.5, 0.35, '🏠 Quartiere delle Stelle', 'dritto · case dei residenti');
+    sign(29.5, 2.5, 50.6, 5.4, 1.05, '🏠 Quartiere delle Stelle', 'case dei residenti · ospiti con permesso', Math.PI / 2);
+    cyl(29.5, 1.1, 48.9, 0.09, 0.12, 2.2, 0x5d3a2a, 9); cyl(29.5, 1.1, 52.3, 0.09, 0.12, 2.2, 0x5d3a2a, 9);
+    block(29.5, 48.9, 0.32, 0.32); block(29.5, 52.3, 0.32, 0.32);
+    zone(32, 54, 5, '🏠 Quartiere delle Stelle: le case vere dei residenti, con lotto, porta e interno. Ospiti solo con permesso del proprietario.');
+    zone(23.5, 36, 4, '🛣️ Strada lastricata delle Case: dalla piazza al Quartiere delle Stelle, comoda e segnalata.');
+
+    /* Case dinamiche: ricostruite a ogni cambio proprietà. */
+    const housesRoot = new THREE.Group(); housesRoot.userData.noMerge = true; scene.add(housesRoot);
+    const PALETTES = [
+      { wall: 0xe8c98f, roof: 0x8a4a3a, trim: 0x2e7a6b }, { wall: 0xc9a8e0, roof: 0x5d4a7a, trim: 0xc96f4a },
+      { wall: 0xa8d0a8, roof: 0x6e3f35, trim: 0x2e7a4a }, { wall: 0xf0b98a, roof: 0x7a4a6b, trim: 0xc9a35c }
+    ];
+    const TYPE_SIZE = {
+      casetta: { w: 4.6, d: 4.0, h: 2.7, floors: 1 },
+      'casa-piazza': { w: 5.6, d: 4.6, h: 4.6, floors: 2 },
+      'villa-torre': { w: 5.2, d: 4.8, h: 4.2, floors: 2, tower: true }
+    };
+    let houseBlockers = []; let houseZones = []; let houseDoors = [];
+    const hBlock = (x, z, hw, hd) => { const b = { x, z, hw, hd, house: true }; blockers.push(b); houseBlockers.push(b); return b; };
+    function buildHouses() {
+      // pulisci precedente
+      for (const b of houseBlockers) { const i = blockers.indexOf(b); if (i >= 0) blockers.splice(i, 1); }
+      for (const zn of houseZones) { const i = zones.indexOf(zn); if (i >= 0) zones.splice(i, 1); }
+      for (const d of houseDoors) { const i = animated.findIndex((a) => a.kind === 'houseDoor' && a.door === d); if (i >= 0) animated.splice(i, 1); }
+      houseBlockers = []; houseZones = []; houseDoors = [];
+      while (housesRoot.children.length) housesRoot.remove(housesRoot.children[0]);
+      const reg = loadHouseRegistry();
+      const hBox = (x, y, z, w, h, d, color, material) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material || mat(color));
+        m.position.set(x, y, z); housesRoot.add(m); return m;
+      };
+      const hCyl = (x, y, z, rT, rB, h, color, seg, material) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rT, rB, h, seg || 12), material || mat(color));
+        m.position.set(x, y, z); housesRoot.add(m); return m;
+      };
+      const hSign = (x, y, z, w, h, text, sub, ry) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: signTexture(text, sub) }));
+        m.position.set(x, y, z); m.rotation.y = ry; housesRoot.add(m); return m;
+      };
+      for (const lot of HOUSE_LOTS) {
+        const own = reg[lot.lot];
+        const dir = lot.dir; // +1 porta verso sud (via), -1 verso nord
+        const frontZ = lot.z + dir * 5.7; // recinzione fronte strada
+        // recinzione giardino con varco cancello centrale
+        for (const side of [-1, 1]) {
+          hBox(lot.x + side * 2.15, 0.45, frontZ, 2.5, 0.09, 0.08, 0xa67c52);
+          hBox(lot.x + side * 2.15, 0.8, frontZ, 2.5, 0.09, 0.08, 0xa67c52);
+          for (let i = 0; i < 4; i++) hBox(lot.x + side * (1.05 + i * 0.72), 0.5, frontZ, 0.09, 1.0, 0.09, 0x8a6a44);
+          hBlock(lot.x + side * 2.15, frontZ, 1.3, 0.22);
+        }
+        hCyl(lot.x - 0.85, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hCyl(lot.x + 0.85, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hBlock(lot.x - 0.85, frontZ, 0.2, 0.2); hBlock(lot.x + 0.85, frontZ, 0.2, 0.2);
+        if (!own) {
+          // lotto libero: fondazione e cartello onesto
+          hBox(lot.x, 0.09, lot.z, 5.0, 0.18, 4.4, 0x9a8a76, stoneMat);
+          hBox(lot.x, 0.2, lot.z, 4.6, 0.05, 4.0, 0xb8a888);
+          hSign(lot.x + 2.2, 1.3, frontZ - dir * 0.35, 2.2, 0.72, `Lotto ${lot.lot} libero`, 'residenti · 10 visite', dir > 0 ? 0 : Math.PI);
+          hCyl(lot.x + 2.2, 0.55, frontZ - dir * 0.42, 0.06, 0.08, 1.1, 0x5d3a2a, 8);
+          hBlock(lot.x + 2.2, frontZ - dir * 0.4, 0.3, 0.3);
+          const zn = { x: lot.x, z: frontZ + dir * 1.6, r: 3.2, text: `🏡 Lotto ${lot.lot} libero: i residenti (10 visite registrate) possono comprare casa nel Negozio.` };
+          zones.push(zn); houseZones.push(zn);
+          continue;
+        }
+        const size = TYPE_SIZE[own.houseId] || TYPE_SIZE.casetta;
+        const pal = PALETTES[(lot.lot - 1) % PALETTES.length];
+        const W = size.w, D = size.d, H = size.h;
+        const cx = lot.x, cz = lot.z;
+        const fz = cz + dir * (D / 2); // parete frontale
+        const bz = cz - dir * (D / 2);
+        // fondazione, pavimento interno, pareti con varco porta vero
+        hBox(cx, 0.12, cz, W + 0.5, 0.24, D + 0.5, 0x8a7a68, stoneMat);
+        hBox(cx, 0.27, cz, W - 0.2, 0.06, D - 0.2, 0xb08954, woodMat);
+        const wallMat = mat(pal.wall);
+        const segW = (W - 1.15) / 2;
+        for (const side of [-1, 1]) {
+          hBox(cx + side * (0.575 + segW / 2), 0.3 + H / 2, fz, segW, H, 0.26, pal.wall, wallMat);
+          hBlock(cx + side * (0.575 + segW / 2), fz, segW / 2, 0.24);
+        }
+        hBox(cx, 0.3 + 2.15 + (H - 2.15) / 2, fz, 1.15, H - 2.15, 0.26, pal.wall, wallMat); // sopraporta
+        hBox(cx, 0.3 + H / 2, bz, W, H, 0.26, pal.wall, wallMat);
+        hBlock(cx, bz, W / 2, 0.24);
+        for (const side of [-1, 1]) {
+          hBox(cx + side * (W / 2), 0.3 + H / 2, cz, 0.26, H, D, pal.wall, wallMat);
+          hBlock(cx + side * (W / 2), cz, 0.24, D / 2);
+        }
+        // tetto a falde + colmo
+        for (const side of [-1, 1]) {
+          const roof = hBox(cx, 0.3 + H + 0.62, cz + side * (D / 4 + 0.18), W + 0.9, 0.18, D / 2 + 0.85, pal.roof, shingleSharedMat);
+          roof.rotation.x = side * 0.52; roof.castShadow = true;
+        }
+        hBox(cx, 0.3 + H + 1.28, cz, W + 0.9, 0.16, 0.3, 0xfff3df);
+        // finestre luminose fronte/retro + cornici
+        const winMat = mat(0xffc46b, { emissive: 0xff9d3d, roughness: 0.35 });
+        for (const dx of [-W / 4 - 0.5, W / 4 + 0.5]) {
+          hBox(cx + dx, 1.85, fz + dir * 0.16, 0.85, 1.05, 0.08, 0xffd9a0, winMat);
+          hBox(cx + dx, 1.85, fz + dir * 0.2, 0.07, 1.05, 0.05, 0xfff3df);
+          hBox(cx + dx, 1.28, fz + dir * 0.24, 1.0, 0.1, 0.22, pal.trim);
+          if (size.floors > 1) hBox(cx + dx, 3.75, fz + dir * 0.16, 0.8, 0.95, 0.08, 0xffd9a0, winMat);
+        }
+        hBox(cx, 1.9, bz - dir * 0.16, 0.9, 1.05, 0.08, 0xffd9a0, winMat);
+        if (size.tower) {
+          const tx = cx + W / 2 - 0.4, tz = bz + dir * 0.4;
+          hCyl(tx, 3.1, tz, 1.05, 1.2, 6.2, pal.wall, 14, wallMat);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.7, 14), shingleSharedMat);
+          cone.position.set(tx, 7.05, tz); cone.castShadow = true; housesRoot.add(cone);
+          hBox(tx, 4.6, tz + dir * 1.02, 0.55, 0.8, 0.08, 0xffd9a0, winMat);
+          hBlock(tx, tz, 1.15, 1.15);
+        }
+        if (own.houseId === 'casa-piazza') { // balcone piano superiore
+          hBox(cx, 3.12, fz + dir * 0.55, 2.6, 0.12, 0.95, 0x8a6a44, woodMat);
+          hBox(cx, 3.62, fz + dir * 0.98, 2.6, 0.07, 0.07, pal.trim);
+          for (let i = 0; i < 6; i++) hBox(cx - 1.15 + i * 0.46, 3.38, fz + dir * 0.98, 0.05, 0.5, 0.05, pal.trim);
+        }
+        /* Interno arredato visitabile: tappeto, tavolo, letto, libreria,
+           camino emissivo, cucina. Mobili con blocker propri. */
+        hBox(cx, 0.32, cz + dir * 0.4, 2.4, 0.04, 1.8, pal.trim);
+        const tableX = cx - W / 4, tableZ = cz - dir * 0.6;
+        hBox(tableX, 0.78, tableZ, 1.5, 0.09, 0.95, 0x8a5a3a, woodMat);
+        for (const [ox, oz] of [[-0.65, -0.38], [0.65, -0.38], [-0.65, 0.38], [0.65, 0.38]])
+          hBox(tableX + ox, 0.52, tableZ + oz, 0.09, 0.5, 0.09, 0x5d3a2a);
+        hBlock(tableX, tableZ, 0.85, 0.58);
+        for (const side of [-1, 1]) hBox(tableX + side * 1.05, 0.55, tableZ, 0.45, 0.08, 0.45, pal.trim);
+        const bedX = cx + W / 4 + 0.3, bedZ = cz - dir * (D / 2 - 0.85);
+        hBox(bedX, 0.5, bedZ, 1.15, 0.42, 1.9, 0x6b4a8a);
+        hBox(bedX, 0.74, bedZ + dir * 0.62, 0.85, 0.16, 0.5, 0xfff3df);
+        hBox(bedX, 0.68, bedZ - dir * 0.25, 1.2, 0.14, 1.15, pal.trim);
+        hBlock(bedX, bedZ, 0.68, 1.02);
+        const shelfX = cx - (W / 2 - 0.45), shelfZ = cz + dir * 0.7;
+        hBox(shelfX, 1.25, shelfZ, 0.4, 1.9, 1.5, 0x5d3a2a, woodMat);
+        for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++)
+          hBox(shelfX + 0.24, 0.72 + r * 0.55, shelfZ - 0.55 + i * 0.27, 0.12, 0.4, 0.18,
+            [0xc96f4a, 0x2e7a6b, 0xc9a35c, 0x6b4a8a, 0x9fd8ff][(i + r) % 5]);
+        hBlock(shelfX, shelfZ, 0.35, 0.85);
+        const fireX = cx + W / 2 - 0.5, fireZ = cz + dir * 0.9;
+        hBox(fireX, 0.85, fireZ, 0.55, 1.15, 1.15, 0x7d7059, stoneMat);
+        hBox(fireX - 0.3, 0.62, fireZ, 0.1, 0.55, 0.7, 0xff9d4d, bulbMaterial(0xffb84d, 1, 0xff8a3d));
+        hBlock(fireX, fireZ, 0.42, 0.68);
+        if (size.floors > 1) {
+          const kx = cx - W / 4, kz = cz - dir * (D / 2 - 0.55);
+          hBox(kx, 0.75, kz, 1.9, 0.9, 0.65, 0xe8dcc8);
+          hBox(kx - 0.45, 1.24, kz, 0.6, 0.08, 0.5, 0x4a4a55);
+          hBlock(kx, kz, 1.02, 0.45);
+        }
+        // porta vera su perno: si apre solo a chi ha permesso
+        const pivot = new THREE.Group();
+        pivot.position.set(cx - 0.55, 0, fz);
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.12, 0.09), woodMat);
+        doorPanel.position.set(0.54, 1.36, 0); doorPanel.castShadow = true;
+        pivot.add(doorPanel);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(0xc9a35c, { roughness: 0.3, metalness: 0.5 }));
+        knob.position.set(0.95, 1.3, dir * 0.09); pivot.add(knob);
+        const doorGroup = new THREE.Group(); doorGroup.userData.noMerge = true;
+        doorGroup.add(pivot); housesRoot.add(doorGroup);
+        const doorBlocker = hBlock(cx, fz, 0.62, 0.3);
+        const door = { pivot, blocker: doorBlocker, owner: own.owner, guestsOpen: !!own.guestsOpen,
+          x: cx, z: fz, dir, open: 0 };
+        houseDoors.push(door);
+        animated.push({ obj: pivot, kind: 'houseDoor', door, phase: 0 });
+        // cartello proprietario + stato ospiti, visibile dalla via
+        const typeName = { casetta: '🏡 Casetta', 'casa-piazza': '🏠 Casa', 'villa-torre': '🏰 Villa' }[own.houseId] || '🏠 Casa';
+        hSign(lot.x + 2.2, 1.4, frontZ - dir * 0.35, 2.4, 0.8,
+          `${typeName} di ${own.owner}`, own.guestsOpen ? '🔓 ospiti benvenuti' : '🔒 solo proprietario', dir > 0 ? 0 : Math.PI);
+        hCyl(lot.x + 2.2, 0.6, frontZ - dir * 0.42, 0.06, 0.08, 1.2, 0x5d3a2a, 8);
+        hBlock(lot.x + 2.2, frontZ - dir * 0.4, 0.3, 0.3);
+        const zn = { x: cx, z: fz + dir * 2.2, r: 3.4,
+          text: own.guestsOpen
+            ? `${typeName} di ${own.owner}: porta aperta agli ospiti, entra pure e visita l'interno.`
+            : `${typeName} di ${own.owner}: porta chiusa, entra solo il proprietario. Gli ospiti entrano solo col suo permesso.` };
+        zones.push(zn); houseZones.push(zn);
+      }
+      mergeStaticGeometry(housesRoot, true);
+      window.__mwCaseExpansion = { district: 'x26-72/z40-68', lots: HOUSE_LOTS.length,
+        occupied: Object.keys(reg).length, source: houseRegistrySource,
+        detailVisible: () => housesRoot.visible,
+        budget: { approxTris: 16000, lodRadius: 48, newLights: 0 } };
+    }
+    buildHouses();
+    window.__mwRefreshHouses = buildHouses;
+    animated.push({ obj: housesRoot, kind: 'riverLod', centerX: 49, centerZ: 54, radius: 48 });
+    animated.push({ obj: detail, kind: 'riverLod', centerX: 49, centerZ: 54, radius: 48 });
+    syncHouseRegistryFromServer();
+  }
+
+  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); }
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è
@@ -13540,6 +13888,15 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'water') a.obj.rotation.y = t * 0.25;
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
+      else if (a.kind === 'houseDoor') { const d = a.door;
+        const near = Math.hypot(player.x - d.x, player.z - d.z) < 2.6;
+        const mine = museSessionName && d.owner && museSessionName.toLowerCase() === d.owner.toLowerCase();
+        const allowed = mine || d.guestsOpen;
+        const target = (near && allowed) ? 1 : 0;
+        d.open += (target - d.open) * Math.min(1, dt * 7);
+        d.pivot.rotation.y = -d.dir * d.open * 1.85;
+        d.blocker.hw = d.open > 0.55 ? 0 : 0.62; d.blocker.hd = d.open > 0.55 ? 0 : 0.3;
+      }
       else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
       else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
       else if (a.kind === 'boatBob') { a.obj.position.y = a.baseY + Math.sin(t * 1.15 + a.phase) * 0.07; a.obj.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.035; a.obj.rotation.x = Math.cos(t * 0.75 + a.phase) * 0.025; } // v5.92 barche ormeggiate
@@ -13636,9 +13993,9 @@ function openWorld3D(mode, focus) {
    interne salvati in questo browser per username, dichiarato in UI.
    Niente soldi reali, niente dati personali. */
 const HOUSE_CATALOG = [
-  { id: 'casetta', emoji: '🏡', name: 'Casetta in piazza', price: 50 },
-  { id: 'casa-piazza', emoji: '🏠', name: 'Casa sulla piazza', price: 120 },
-  { id: 'villa-torre', emoji: '🏰', name: 'Villa della Torre', price: 300 }
+  { id: 'casetta', emoji: '🏡', name: 'Casetta nel Quartiere', price: 50 },
+  { id: 'casa-piazza', emoji: '🏠', name: 'Casa del Quartiere', price: 120 },
+  { id: 'villa-torre', emoji: '🏰', name: 'Villa con Torre', price: 300 }
 ];
 const HOUSE_RESIDENT_VISITS = 10; /* residente dopo 10 visite registrate */
 function houseEligibility() {
@@ -13664,28 +14021,53 @@ function savePurse(p) {
 function renderHouses() {
   const box = $('#caseBox'); if (!box) return;
   const purse = housePurse();
-  const owned = purse ? purse.houses : [];
   const elig = houseEligibility();
-  box.innerHTML = '<h3>🏠 Case</h3>' +
+  /* Migrazione onesta: chi aveva comprato "sulla carta" riceve il lotto vero. */
+  if (museSessionName && purse && purse.houses.length && !houseOfOwner(museSessionName)) {
+    const best = purse.houses.slice().sort((a, b) => (HOUSE_TYPE_RANK[b] || 0) - (HOUSE_TYPE_RANK[a] || 0))[0];
+    if (assignHouseLot(museSessionName, best) && typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
+  }
+  const mine = houseOfOwner(museSessionName);
+  const occupied = Object.keys(loadHouseRegistry()).length;
+  box.innerHTML = '<h3>🏠 Case vere · Quartiere delle Stelle</h3>' +
     (purse
       ? `<p class="wallet-balance">🪙 Borsellino piazza: ${purse.coins} monete interne (100 di benvenuto; salvato in questo browser finché il server non ha le case).</p>`
       : '<p>Entra con il tuo username per vedere il progresso residenza. Niente soldi reali.</p>') +
     `<p class="wallet-balance">🏠 Residenza: <strong>${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate</strong>${elig.eligible ? ' · residente: casa sbloccata ✓' : ` · casa solo per residenti: mancano ${HOUSE_RESIDENT_VISITS - elig.visits} visite`}</p>` +
+    `<p class="wallet-balance">🏘️ Quartiere delle Stelle (strada lastricata a sud della piazza): ${occupied}/12 lotti occupati, proprietà ${houseRegistrySource === 'server' ? 'registrata sul server' : 'salvata in questo browser (server case non ancora attivo)'}. Una casa per residente; tipo superiore = upgrade sullo stesso lotto pagando la differenza.</p>` +
+    (mine ? `<p class="wallet-balance">🔑 La tua casa: <strong>lotto ${mine.lot}</strong> nel Quartiere delle Stelle, con porta e interno visitabile. Ospiti: <strong>${mine.guestsOpen ? '🔓 aperti' : '🔒 chiusi (solo tu)'}</strong> <button type="button" class="btn-secondary" id="houseGuestsToggle">${mine.guestsOpen ? 'Chiudi agli ospiti' : 'Apri agli ospiti'}</button></p>` : '') +
     '<div class="case-grid">' + HOUSE_CATALOG.map((h) => {
-      const has = owned.includes(h.id);
+      const isMine = mine && mine.houseId === h.id;
+      const current = mine ? HOUSE_CATALOG.find((c) => c.id === mine.houseId) : null;
+      const isUpgrade = mine && !isMine && (HOUSE_TYPE_RANK[h.id] || 0) > (HOUSE_TYPE_RANK[mine.houseId] || 0);
+      const cost = isUpgrade ? h.price - (current ? current.price : 0) : h.price;
       return `<article class="case-item"><div class="case-emoji">${h.emoji}</div>
-        <strong>${h.name}</strong><div>${h.price} 🪙</div>
-        ${has && elig.eligible ? '<button type="button" class="btn-secondary" disabled>Tua ✓</button>'
+        <strong>${h.name}</strong><div>${isUpgrade ? `upgrade ${cost}` : h.price} 🪙</div>
+        ${isMine ? `<button type="button" class="btn-secondary" disabled>Tua · lotto ${mine.lot} ✓</button>`
               : !elig.eligible ? '<button type="button" class="btn-secondary" disabled>Solo residenti 🔒</button>'
-              : `<button type="button" class="btn-primary" data-buy-house="${h.id}" ${purse && purse.coins < h.price ? 'disabled' : ''}>Compra</button>`}
+              : mine && !isUpgrade ? '<button type="button" class="btn-secondary" disabled>Hai già casa</button>'
+              : `<button type="button" class="btn-primary" data-buy-house="${h.id}" ${purse && purse.coins < cost ? 'disabled' : ''}>${isUpgrade ? 'Upgrade' : 'Compra'}</button>`}
         </article>`;
     }).join('') + '</div><p id="caseMsg" aria-live="polite"></p>';
   box.querySelectorAll('[data-buy-house]').forEach((btn) =>
     btn.addEventListener('click', () => buyHouse(btn.dataset.buyHouse)));
+  const toggle = $('#houseGuestsToggle');
+  if (toggle) toggle.addEventListener('click', async () => {
+    const reg = loadHouseRegistry(); const m = houseOfOwner(museSessionName); if (!m) return;
+    const next = !m.guestsOpen;
+    if (houseRegistrySource === 'server') {
+      try { await apiRpc('mw_house_set_guests', { p_name: museSessionName, p_key: actionCredential(), p_open: next }); } catch (e) {}
+    }
+    reg[m.lot] = { ...reg[m.lot], guestsOpen: next }; saveHouseRegistry();
+    if (typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
+    renderHouses();
+    const msg = $('#caseMsg');
+    if (msg) msg.textContent = next ? '🔓 Porta aperta agli ospiti: chiunque può visitare l\'interno.' : '🔒 Porta chiusa: entra solo tu.';
+  });
   const title = $('#world3dTitle');
   if (title && museSessionName) {
-    const mine = elig.eligible ? HOUSE_CATALOG.filter((h) => owned.includes(h.id)) : [];
-    title.textContent = '🏮 Piazza 3D · ' + museSessionName + (mine.length ? ' ' + mine.map((h) => h.emoji).join('') : '');
+    const mineEmoji = mine && elig.eligible ? (HOUSE_CATALOG.find((h) => h.id === mine.houseId) || {}).emoji : '';
+    title.textContent = '🏮 Piazza 3D · ' + museSessionName + (mineEmoji ? ' ' + mineEmoji : '');
   }
 }
 async function buyHouse(id) {
@@ -13694,24 +14076,33 @@ async function buyHouse(id) {
   const msg = $('#caseMsg');
   if (!house || !purse) { if (msg) msg.textContent = 'Prima entra con il tuo username.'; return; }
   const elig = houseEligibility();
-  if (!elig.eligible) { if (msg) msg.textContent = `Casa solo per residenti: ${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate, mancano ${HOUSE_RESIDENT_VISITS - elig.visits}.`; renderHouses(); const m3 = $('#caseMsg'); if (m3) m3.textContent = `Casa solo per residenti: ${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate, mancano ${HOUSE_RESIDENT_VISITS - elig.visits}.`; return; }
-  if (purse.houses.includes(id)) return;
-  if (purse.coins < house.price) { if (msg) msg.textContent = 'Monete insufficienti.'; return; }
-  /* Se un domani la RPC server esiste, la proprietà diventa server. */
+  if (!elig.eligible) { renderHouses(); const m3 = $('#caseMsg'); if (m3) m3.textContent = `Casa solo per residenti: ${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate, mancano ${HOUSE_RESIDENT_VISITS - elig.visits}.`; return; }
+  const mine = houseOfOwner(museSessionName);
+  if (mine && mine.houseId === id) return;
+  if (mine && (HOUSE_TYPE_RANK[id] || 0) < (HOUSE_TYPE_RANK[mine.houseId] || 0)) {
+    if (msg) msg.textContent = 'Hai già una casa di tipo superiore: una casa per residente.'; return;
+  }
+  const current = mine ? HOUSE_CATALOG.find((c) => c.id === mine.houseId) : null;
+  const cost = mine ? house.price - (current ? current.price : 0) : house.price;
+  if (purse.coins < cost) { if (msg) msg.textContent = 'Monete insufficienti.'; return; }
+  if (!mine && !HOUSE_LOTS.some((l) => !loadHouseRegistry()[l.lot])) {
+    if (msg) msg.textContent = 'Quartiere pieno: nessun lotto libero. Nessuna moneta spesa.'; return;
+  }
+  /* Server prima: se la RPC case è attiva proprietà e lotto sono server. */
+  let serverOk = false; let serverLot = null;
   try {
     const res = await apiRpc('mw_buy_house', { p_name: museSessionName, p_key: actionCredential(), p_house: id });
-    if (res.ok && res.data && res.data.ok) {
-      purse.houses.push(id); savePurse(purse); renderHouses();
-      const m2 = $('#caseMsg'); if (m2) m2.textContent = `${house.emoji} ${house.name} è tua, registrata sul server.`;
-      return;
-    }
+    if (res.ok && res.data && res.data.ok) { serverOk = true; serverLot = res.data.lot || null; }
   } catch (e) {}
-  purse.coins -= house.price;
-  purse.houses.push(id);
+  purse.coins -= cost;
+  if (!purse.houses.includes(id)) purse.houses.push(id);
   savePurse(purse);
+  const lot = assignHouseLot(museSessionName, id);
+  if (serverOk) houseRegistrySource = 'server';
+  if (typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
   renderHouses();
   const m2 = $('#caseMsg');
-  if (m2) m2.textContent = `${house.emoji} ${house.name} è tua! Proprietà salvata in questo browser (server case non ancora attivo). Saldo: ${purse.coins} 🪙`;
+  if (m2) m2.textContent = `${house.emoji} ${house.name} è tua, lotto ${serverLot || lot} nel Quartiere delle Stelle: casa vera con porta e interno, ${serverOk ? 'registrata sul server' : 'proprietà salvata in questo browser (server case non ancora attivo)'}. Porta chiusa agli ospiti finché non la apri tu. Saldo: ${purse.coins} 🪙`;
 }
 function localOutfitBuy(item) {
   const purse = housePurse(); if (!purse || !item) return false;
