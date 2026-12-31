@@ -13141,6 +13141,8 @@ function openWorld3D(mode, focus) {
             : `${typeName} di ${own.owner}: porta chiusa, entra solo il proprietario. Gli ospiti entrano solo col suo permesso.` };
         zones.push(zn); houseZones.push(zn);
       }
+      /* v6.27: terreno reale anche su lotti/fondazioni prima del merge case. */
+      if (window.__mwRealGround) window.__mwRealGround({ scene: scene, animated: animated });
       mergeStaticGeometry(housesRoot, true);
       window.__mwCaseExpansion = { district: 'x26-72/z40-68', lots: HOUSE_LOTS.length,
         occupied: Object.keys(reg).length, source: houseRegistrySource,
@@ -13155,6 +13157,18 @@ function openWorld3D(mode, focus) {
   }
 
   if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); }
+  /* v6.27 Giuseppe: tutta pavimentazione/terreno realistici in Reale,
+     collegati tra distretti; Classico intatto (stile.js cancella il
+     modulo). Solo materiali/UV su superfici esistenti. */
+  if (mode === 'piazza' && window.__mwRealGround) {
+    const realGround = window.__mwRealGround({ scene: scene, animated: animated });
+    if (realGround && weather) {
+      weather.groundMaterial = realGround.paving;
+      weather.pathMaterial = realGround.cobble;
+      if (weather.groundEnvEntry) weather.groundEnvEntry.material = realGround.paving;
+      if (weather.pathEnvEntry) weather.pathEnvEntry.material = realGround.cobble;
+    }
+  }
 
   /* v4.3 prestazioni mobile: fonde le geometrie statiche per materiale
      (presepe, bancarelle, edifici...), lasciando fuori tutto ciò che è

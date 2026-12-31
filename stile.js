@@ -1,4 +1,4 @@
-/* v6.26 scelta Classico/Reale (Giuseppe): stessi layout, percorsi,
+/* v6.27 terreno reale + v6.26 scelta Classico/Reale (Giuseppe): stessi layout, percorsi,
    funzioni e robot; classico = aspetto precedente dei distretti
    convertiti (fallback in app.js), reale = moduli realistici.
    Scelta salvata sul dispositivo, ?stile=classico|reale la forza.
@@ -14,6 +14,7 @@ window.__mwStyle = (function () {
     delete window.__mwRealLake;
     delete window.__mwRealRiver;
     delete window.__mwRealSea;
+    delete window.__mwRealGround;
   }
   var btn = document.getElementById('styleToggle');
   if (btn) {
@@ -25,7 +26,7 @@ window.__mwStyle = (function () {
       try { localStorage.setItem('mw-stile', next); } catch (e) {}
       var url = new URL(location.href);
       url.searchParams.set('stile', next);
-      url.searchParams.set('v', '626cascata');
+      url.searchParams.set('v', '627terreno');
       location.href = url.toString();
     });
   }
