@@ -6179,7 +6179,7 @@ function openWorld3D(mode, focus) {
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.45; }); // v6.10 finestre calde // v5 finestre definite, facciata non slavata
     /* v5.27 alone selettivo senza bloom a schermo intero: pozze e aloni
        sprite più presenti, globi più emissivi, nessuna luce reale in più. */
-    dayNight.lampPools.forEach((material) => { material.opacity = 0.01 + palette.lamp * 0.15; }); // v6.09 pozze calde contenute, niente macchie piu piccole/definite, giorno quasi spente
+    dayNight.lampPools.forEach((material) => { material.opacity = 0.01 + palette.lamp * (window.__mwStyle === 'reale' ? 0.07 : 0.15); }); // v6.28 Reale: pozze luce a terra dimezzate, solo ai lampioni; v6.09 contenute
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.15 + palette.lamp * 2.1; });
     dayNight.lampHalos.forEach((material) => { material.opacity = Math.min(1, palette.lamp * 1.15); });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
@@ -8454,7 +8454,18 @@ function openWorld3D(mode, focus) {
         stone.receiveShadow = true; scene.add(stone);
       }
     }
-    for (let i = 0; i < 34; i++) {
+    /* v6.28 Giuseppe: luci/chiazze a terra belle ma troppe a caso in
+       Reale -> solo 6 chiazze ordinate ai bordi piazza; Classico
+       invariato con le 34 casuali di prima. */
+    if (window.__mwStyle === 'reale') {
+      for (const [a, r] of [[0.4, 18.6], [1.5, 19.2], [2.6, 18.4], [3.7, 19.0], [4.8, 18.7], [5.9, 19.3]]) {
+        const patch = new THREE.Mesh(new THREE.CircleGeometry(0.42, 10), snowPatchMaterial);
+        patch.rotation.x = -Math.PI / 2;
+        patch.position.set(Math.cos(a) * r, 0.014, Math.sin(a) * r);
+        patch.scale.y = 0.65;
+        patch.receiveShadow = true; scene.add(patch);
+      }
+    } else for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2; const r = 5 + Math.random() * 14.5;
       const patch = new THREE.Mesh(new THREE.CircleGeometry(0.26 + Math.random() * 0.52, 8), snowPatchMaterial); // v5.60 chiazze neve leggere
       patch.rotation.x = -Math.PI / 2;
@@ -11471,7 +11482,7 @@ function openWorld3D(mode, focus) {
         const rock = detailMesh(new THREE.DodecahedronGeometry(0.32 + (i % 4) * 0.09, 0), detailRockMat, x, 0.22, z, i);
         rock.scale.y = 0.66;
       } else {
-        const tuft = detailMesh(new THREE.ConeGeometry(0.28, 0.62, 6), grassMat, x, 0.3, z, i);
+        const tuft = window.__mwStyle === 'reale' ? { scale: {}, rotation: {} } : detailMesh(new THREE.ConeGeometry(0.28, 0.62, 6), grassMat, x, 0.3, z, i);
         tuft.scale.z = 0.72;
         if (i % 4 === 1) detailMesh(new THREE.IcosahedronGeometry(0.11, 0), flowerMats[i % 3], x + 0.18, 0.48, z + 0.12, i);
       }
@@ -11939,7 +11950,7 @@ function openWorld3D(mode, focus) {
         star.scale.set(1.35, 0.35, 1.35);
       } else {
         if (x > -8.5 && x < 0.5) continue;
-        const tuft = detailMesh(new THREE.ConeGeometry(0.24, 0.55, 6), grassMat, x, 0.28, 43.7 + (i % 4) * 0.3, i);
+        const tuft = window.__mwStyle === 'reale' ? { scale: {}, rotation: {} } : detailMesh(new THREE.ConeGeometry(0.24, 0.55, 6), grassMat, x, 0.28, 43.7 + (i % 4) * 0.3, i);
         tuft.scale.z = 0.72; tuft.rotation.z = Math.sin(i) * 0.18;
       }
     }
@@ -12136,7 +12147,8 @@ function openWorld3D(mode, focus) {
         box: (x, y, z, w, h, d, color, material, ry = 0) => add(new THREE.BoxGeometry(w, h, d), material || mat(color), x, y, z, ry),
         cyl: (x, y, z, rT, rB, h, color, seg = 9, material) => add(new THREE.CylinderGeometry(rT, rB, h, seg), material || mat(color), x, y, z),
         ball: (x, y, z, r, material) => add(new THREE.IcosahedronGeometry(r, 0), material, x, y, z),
-        tuft: (x, z, s = 1) => { const t = add(new THREE.ConeGeometry(0.26 * s, 0.58 * s, 6), grassMat, x, 0.28 * s, z, x * 1.7); t.scale.z = 0.72; return t; },
+        tuft: (x, z, s = 1) => { if (window.__mwStyle === 'reale') return null; // v6.28 Giuseppe: niente coni verdi in Reale
+          const t = add(new THREE.ConeGeometry(0.26 * s, 0.58 * s, 6), grassMat, x, 0.28 * s, z, x * 1.7); t.scale.z = 0.72; return t; },
         flower: (x, z, i, s = 1) => {
           add(new THREE.CylinderGeometry(0.025, 0.035, 0.42 * s, 5), grassMat, x, 0.21 * s, z);
           const head = add(new THREE.IcosahedronGeometry(0.13 * s, 0), flowerMats[i % flowerMats.length], x, 0.48 * s, z);
@@ -12610,7 +12622,7 @@ function openWorld3D(mode, focus) {
           mat(0x7d8499, { roughness: 0.88, flatShading: true }), x, 0.16, z, i);
         rock.scale.y = 0.68;
       } else if (i % 3 === 1) {
-        const tuft = detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
+        const tuft = window.__mwStyle === 'reale' ? { scale: {}, rotation: {} } : detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
         tuft.scale.z = 0.72;
       } else {
         detailMesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 5), grassMat, x, 0.21, z);
@@ -12871,7 +12883,7 @@ function openWorld3D(mode, focus) {
           mat(0x7d8499, { roughness: 0.88, flatShading: true }), x, 0.16, z, i);
         rock.scale.y = 0.68;
       } else if (i % 3 === 1) {
-        const tuft = detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
+        const tuft = window.__mwStyle === 'reale' ? { scale: {}, rotation: {} } : detailMesh(new THREE.ConeGeometry(0.25, 0.56, 6), grassMat, x, 0.27, z, i);
         tuft.scale.z = 0.72;
       } else {
         detailMesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 5), grassMat, x, 0.21, z);

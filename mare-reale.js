@@ -238,14 +238,10 @@ window.__mwRealSea = function (ctx) {
       cols.push(s, s * 0.98, s * 0.92); }
     duneGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     duneGeo.computeVertexNormals(); }
-  const dunes = [], duneGrass = [];
-  for (const [x, z, s] of [[-26, 43.6, 2.6], [-19, 43.2, 3.1], [-11, 43.7, 2.7], [-2, 43.3, 3.2], [5.5, 43.8, 2.5], [12.5, 43.5, 2.7], [20, 43.8, 2.4]]) {
-    dunes.push({ x, y: 0.12, z, sx: s * 1.25, sy: s * 0.24, sz: s * 0.62, ry: x * 0.13 });
-    duneGrass.push({ x: x + 0.7, y: 0.42, z: z - 0.3, sx: s * 0.42 * 1.3, sy: s * 0.42 * 0.4, sz: s * 0.42 * 0.7, ry: x * 0.21,
-      color: [0x6a8a58, 0x5a7a4c, 0x74945e][Math.abs(x | 0) % 3] }); // v6.25 dune erbose profonde, niente banda menta
-  }
-  instanced(duneGeo, sandInstMat, dunes);
-  instanced(duneGeo, leafMat, duneGrass);
+  /* v6.28 Giuseppe: niente zolle di sabbia ovali in Reale (screenshot
+     Motorola: dune fuori posto vicino a lungomare/edifici). Restano
+     prato dune e sabbia piani collegati; dune classiche intatte in
+     app.js per la modalità Classico. duneGeo resta per le isole. */
 
   /* Sentiero dall'approdo e lungomare: stesse pietre/posizioni,
      lastre di roccia vera; le pietre sul varco foce restano il
