@@ -1,4 +1,4 @@
-/* v6.21 Fiume, Ponte del Fiume, Approdo e sentieri realistici
+/* v6.22 Fiume (fix visibilita nastro/sponde) — v6.21 Fiume, Ponte del Fiume, Approdo e sentieri realistici
    (Giuseppe: lago v6.20 approvato, procedi una cosa alla volta).
    Sostituisce SOLO la scenografia di buildRiverExpansion: layout,
    blocker, zone, percorso, ponte camminabile, robot, ingresso, backend,
@@ -180,11 +180,12 @@ window.__mwRealRiver = function (ctx) {
     geo.setIndex(idx); geo.computeVertexNormals();
     return geo;
   }
-  const banks = mesh(ribbon(3.9, 0.045, 72, true), sandMat, 0, 0, 0);
+  const bankMat = sandMat.clone(); bankMat.side = THREE.DoubleSide;
+  const banks = mesh(ribbon(3.9, 0.055, 72, true), bankMat, 0, 0, 0);
   banks.castShadow = false;
   const riverUniforms = { uTime: { value: 0 } };
-  const river = new THREE.Mesh(ribbon(2.75, 0.085, 72, false),
-    new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: riverUniforms,
+  const river = new THREE.Mesh(ribbon(2.85, 0.105, 72, false),
+    new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: riverUniforms,
       vertexShader: `varying vec2 vUv; varying vec3 vWorld;
         void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.);
           vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
@@ -200,7 +201,7 @@ window.__mwRealRiver = function (ctx) {
           vec3 normal = normalize(vec3((n1-.5)*.6, 1., (n2-.5)*.6));
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = pow(1. - max(dot(viewDir, normal), 0.), 3.);
-          vec3 deep = vec3(.04,.19,.28), shallow = vec3(.13,.42,.50);
+          vec3 deep = vec3(.03,.22,.34), shallow = vec3(.10,.48,.58);
           vec3 col = mix(deep, shallow, edge * .55 + n1 * .25);
           col = mix(col, vec3(.55,.66,.78), fresnel * .36);
           vec3 sunDir = normalize(vec3(-.82,.34,.12));
@@ -211,7 +212,7 @@ window.__mwRealRiver = function (ctx) {
           float foam = smoothstep(.78,.98,edge) * smoothstep(.4,.8, fbm(vec2(vUv.x * 6., vUv.y * 4. - uTime * 1.2)));
           float rapids = smoothstep(.68,.95, fbm(vec2(vUv.x * 5., vUv.y * 2.2 - uTime * 1.4))) * .35;
           col = mix(col, vec3(.93,.97,1.), clamp(foam + rapids, 0., .8));
-          gl_FragColor = vec4(col, .95);
+          gl_FragColor = vec4(col, .97);
         }` }));
   river.renderOrder = 2; group.add(river);
   animated.push({ obj: river, kind: 'lakeShader', uniforms: [riverUniforms] });
@@ -425,6 +426,6 @@ window.__mwRealRiver = function (ctx) {
   instanced(new THREE.ConeGeometry(1, 1, 10), ironMat, lampCaps);
 
   animated.push({ obj: detail, kind: 'riverLod', centerX: -32, centerZ: 33, radius: 50 });
-  window.__mwFiume = { version: 'v6.21', group: group, detail: detail, uniforms: [riverUniforms] };
+  window.__mwFiume = { version: 'v6.22', group: group, detail: detail, river: river, banks: banks, uniforms: [riverUniforms] };
   return group;
 };
