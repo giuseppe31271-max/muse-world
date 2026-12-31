@@ -10647,7 +10647,7 @@ function openWorld3D(mode, focus) {
       /* v5.9.1: spawn arretrato quasi al bordo sud, così arco, viale,
          centro e Torre delle Stelle entrano insieme nella prima vista
          invece di avere le cose troppo vicine. */
-      start = { x: -32.5, z: 19, yaw: Math.PI/2, pitch: 0.06 }; // TEST locale screenshot lago
+      start = { x: 0, z: 19.6, yaw: 0, pitch: 0.01 }; // v6.20 spawn piazza ripristinato (v6.19 aveva spawn test lago)
     }
     caption.textContent = '🏮 Benvenuto in piazza: muoviti con calma e scopri gli angoli camminando.';
   } else {
@@ -10742,6 +10742,18 @@ function openWorld3D(mode, focus) {
      sistema finto (pesca arriverà solo con backend vero). Tutto statico fuso
      per materiale tranne acqua animata; nessuna luce nuova. */
   function buildLakeDistrict() {
+    /* v6.20 lago realistico coerente con cascata approvata: scenografia in
+       lago-reale.js, layout/blocker/zone/percorso identici. Cascata v6.19
+       chiamata sotto, non alterata. Fallback: codice stilizzato seguente. */
+    if (window.__mwRealLake) {
+      window.__mwRealLake({ scene: scene, animated: animated, block: block, zone: zone });
+      if (window.__mwRealWaterfall) {
+        window.__mwRealWaterfall({ scene: scene, animated: animated });
+      }
+      block(-50,19,1.6,4.6);
+      zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
+      return;
+    }
     // Sentiero di pietre scolpite dal varco ovest al lago.
     for (let i = 0; i <= 22; i++) {
       const t = i / 22;
@@ -12153,7 +12165,9 @@ function openWorld3D(mode, focus) {
 
     // LAGO (-40,19): ninfee fiorite, canne sulla riva sud, fiori sul
     // prato, casse/barile al cartello e lanterne basse sulla riva.
-    {
+    // v6.20: con lago realistico questi dettagli sono in lago-reale.js
+    // (stessi blocker), qui si salta il blocco stilizzato.
+    if (!window.__mwRealLake) {
       const g = lodGroup(-40, 19, 30);
       for (let i = 0; i < 14; i++) {
         const a = 0.7 + i * 0.42; const rr = 3.4 + (i % 4) * 1.05;
@@ -14318,6 +14332,7 @@ function openWorld3D(mode, focus) {
       } // v6.12 brace forno tremolante
       else if (a.kind === 'waterfall') { a.obj.material.map.offset.y = (t * 0.55 + a.phase * 0.03) % 1; } // v5.44 scorrimento alto->basso (critica Giuseppe)
       else if (a.kind === 'fallShader') { if (a.obj.visible) a.uniforms.forEach((u) => { u.uTime.value = t; }); } // v6.19 veli cascata realistica
+      else if (a.kind === 'lakeShader') { a.uniforms.forEach((u) => { u.uTime.value = t; }); } // v6.20 acqua lago realistica
       else if (a.kind === 'fallMist') { a.obj.position.y = a.baseY + Math.sin(t * 0.5 + a.phase) * 0.35; a.obj.material.opacity = a.baseO * (0.75 + 0.25 * Math.sin(t * 0.7 + a.phase)); } // v6.19 nebbia cascata
       else if (a.kind === 'fallSpray') { const p = a.obj.geometry.attributes.position; a.data.forEach((sp, i) => { sp.t += 0.011; if (sp.t > 1) sp.t = 0; const tt = sp.t * 1.15; p.setXYZ(i, -46.4 + sp.vx * tt, Math.max(0.12, sp.vy * tt - 3.4 * tt * tt), sp.z + Math.sin(i) * tt * 0.3); }); p.needsUpdate = true; } // v6.19 spruzzi cascata
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
