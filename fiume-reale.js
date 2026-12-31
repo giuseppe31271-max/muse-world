@@ -74,6 +74,32 @@ window.__mwRealRiver = function (ctx) {
     }
   }, 1, 1);
 
+  /* v6.31 chiome latifoglie: grappoli foglie originali, niente erba
+     stirata sulle sfere; neve rada invernale. */
+  const broadleafTex = canvasTex(512, (g, s) => {
+    g.fillStyle = '#1d4227'; g.fillRect(0, 0, s, s);
+    for (let c = 0; c < 300; c++) {
+      const cx = rnd() * s, cy = rnd() * s, cr = 12 + rnd() * 26;
+      const sh = g.createRadialGradient(cx, cy, 1, cx, cy, cr * 1.7);
+      sh.addColorStop(0, 'rgba(5,18,9,.42)'); sh.addColorStop(1, 'rgba(5,18,9,0)');
+      g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, cr * 1.7, 0, 7); g.fill();
+      for (let i = 0; i < 22; i++) {
+        const a = rnd() * Math.PI * 2, d = rnd() * cr;
+        const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8;
+        g.fillStyle = ['#2a5c34', '#357544', '#448c56', '#245231', '#559e64'][(rnd() * 5) | 0];
+        g.beginPath(); g.ellipse(x, y, 4.5 + rnd() * 7.5, 2.4 + rnd() * 4, rnd() * 3, 0, 7); g.fill();
+        if (rnd() > 0.82) {
+          g.fillStyle = 'rgba(255,196,128,.30)';
+          g.beginPath(); g.ellipse(x - 2, y - 2, 3.4, 1.5, rnd() * 3, 0, 7); g.fill();
+        }
+      }
+    }
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = 'rgba(240,248,255,.26)';
+      g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 2.5 + rnd() * 6, 1.4 + rnd() * 2.6, rnd() * 3, 0, 7); g.fill();
+    }
+  }, 2.5, 2.5);
+
   const groundMat = new THREE.MeshStandardMaterial({ map: tex('forest', 9, 9, true),
     normalMap: tex('forestN', 9, 9), roughness: 1, vertexColors: true, color: 0x86b878 });
   const sandMat = new THREE.MeshStandardMaterial({ map: sandTex,
@@ -86,8 +112,8 @@ window.__mwRealRiver = function (ctx) {
   const woodDarkMat = new THREE.MeshStandardMaterial({ map: tex('wood', 1, 1, true),
     normalMap: tex('woodN', 1, 1), roughness: 0.9, color: 0x9a7d68 });
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ map: tex('grass', 3, 3, true),
-    color: 0x6d8a58, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ map: broadleafTex,
+    bumpMap: broadleafTex, bumpScale: 0.1, roughness: 1 }); // v6.31 foglie vere
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x2e3138, roughness: 0.55, metalness: 0.72 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0,
     emissive: 0xffb84d, emissiveIntensity: 0.85, roughness: 0.25 });

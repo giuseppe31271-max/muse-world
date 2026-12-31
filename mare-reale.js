@@ -88,6 +88,53 @@ window.__mwRealSea = function (ctx) {
     }
   }, 1, 1);
 
+  /* v6.31 chiome latifoglie: grappoli foglie originali, niente erba
+     stirata sulle sfere; neve rada invernale. */
+  const broadleafTex = canvasTex(512, (g, s) => {
+    g.fillStyle = '#1d4227'; g.fillRect(0, 0, s, s);
+    for (let c = 0; c < 300; c++) {
+      const cx = rnd() * s, cy = rnd() * s, cr = 12 + rnd() * 26;
+      const sh = g.createRadialGradient(cx, cy, 1, cx, cy, cr * 1.7);
+      sh.addColorStop(0, 'rgba(5,18,9,.42)'); sh.addColorStop(1, 'rgba(5,18,9,0)');
+      g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, cr * 1.7, 0, 7); g.fill();
+      for (let i = 0; i < 22; i++) {
+        const a = rnd() * Math.PI * 2, d = rnd() * cr;
+        const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8;
+        g.fillStyle = ['#2a5c34', '#357544', '#448c56', '#245231', '#559e64'][(rnd() * 5) | 0];
+        g.beginPath(); g.ellipse(x, y, 4.5 + rnd() * 7.5, 2.4 + rnd() * 4, rnd() * 3, 0, 7); g.fill();
+        if (rnd() > 0.82) {
+          g.fillStyle = 'rgba(255,196,128,.30)';
+          g.beginPath(); g.ellipse(x - 2, y - 2, 3.4, 1.5, rnd() * 3, 0, 7); g.fill();
+        }
+      }
+    }
+    for (let i = 0; i < 130; i++) {
+      g.fillStyle = 'rgba(240,248,255,.26)';
+      g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 2.5 + rnd() * 6, 1.4 + rnd() * 2.6, rnd() * 3, 0, 7); g.fill();
+    }
+  }, 2.5, 2.5);
+
+  /* v6.31 fronda palma: nervatura centrale e foglioline alpha,
+     originale Muse&Giuse; stessa geometria/posizioni palme. */
+  const frondTex = canvasTex(256, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    g.strokeStyle = '#4a5a34'; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(4, s / 2); g.quadraticCurveTo(s / 2, s / 2 - 14, s - 4, s / 2 + 18); g.stroke();
+    for (let i = 0; i < 64; i++) {
+      const t = i / 63, x = 8 + t * (s - 18);
+      const y = s / 2 - 14 * Math.sin(t * Math.PI) + 18 * t * t;
+      const len = (34 + Math.sin(t * Math.PI) * 58) * (1 - t * 0.35);
+      for (const side of [-1, 1]) {
+        const grd = g.createLinearGradient(x, y, x + 16, y + side * len);
+        grd.addColorStop(0, '#2c5c34'); grd.addColorStop(1, '#5d8a4c');
+        g.strokeStyle = grd; g.lineWidth = 3.2 - t * 1.2;
+        g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + 12, y + side * len * 0.55, x + 22 + t * 10, y + side * len);
+        g.stroke();
+      }
+    }
+  }, 1, 1);
+
   const groundMat = new THREE.MeshStandardMaterial({ map: tex('forest', 12, 12, true),
     normalMap: tex('forestN', 12, 12), roughness: 1, vertexColors: true, color: 0x2e4c2a }); // v6.25 tinta profonda, niente striscia menta
   const sandMat = new THREE.MeshStandardMaterial({ map: sandTex,
@@ -104,8 +151,10 @@ window.__mwRealSea = function (ctx) {
   const woodDarkMat = new THREE.MeshStandardMaterial({ map: tex('wood', 1, 1, true),
     normalMap: tex('woodN', 1, 1), roughness: 0.9, color: 0x9a7d68 });
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ map: tex('grass', 3, 3, true),
-    color: 0x4c6b3e, roughness: 1, side: THREE.DoubleSide });
+  const leafMat = new THREE.MeshStandardMaterial({ map: broadleafTex,
+    bumpMap: broadleafTex, bumpScale: 0.1, roughness: 1, side: THREE.DoubleSide }); // v6.31 cupole isola foglie vere
+  const palmMat = new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.32,
+    roughness: 1, side: THREE.DoubleSide }); // v6.31 fronde palma alpha
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x2e3138, roughness: 0.5, metalness: 0.75 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb08d4f, roughness: 0.38, metalness: 0.8 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0,
@@ -689,7 +738,7 @@ window.__mwRealSea = function (ctx) {
       p.setY(i, p.getY(i) * (1 - Math.abs(lx) * 0.75) - lx * lx * 0.22);
     }
     frondGeo.computeVertexNormals(); }
-  instanced(frondGeo, leafMat, palmFronds);
+  instanced(frondGeo, palmMat, palmFronds); // v6.31 fronde alpha
   instanced(new THREE.SphereGeometry(1, 12, 9), barkMat, palmCoconuts);
   instanced(stoneGeo, rockInstMat, islandRocks);
 

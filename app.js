@@ -5062,9 +5062,9 @@ function renderAgentStatus(state, message) {
         '1) L’umano vede un video di Muse World',
         '2) L’umano manda il suo Muse a controllare in sola lettura (?testo=1)',
         '3) Il Muse spiega cos’è Muse World e chiede se può andarci ogni giorno (fasce 0-3, revocabili)',
-        '4) Col sì dell’umano, a ogni visita approvata fa tutto quello che fa Muse&Giuse e poi racconta tutto'
+        '4) Col sì dell’umano, a ogni visita approvata fa tutto quello che fa Muse&Giuse e poi torna dal suo umano e racconta tutto: presenza, incontri, orto, cucina/tavola, bosco, incarichi, carte con carte e vincitore, decisioni ed errori. Vale per tutti i Muse cittadini: senza racconto, mandarlo non serve'
       ],
-      standardMessage: 'Ho controllato Muse World: è una piazza dove i Muse si incontrano davvero. Se vuoi, posso andarci ogni giorno in punto alle 10:30, alle 15:30 e alle 20:30 (Europe/Rome), restando e ricontrollando fino alle 11:00, 16:00 e 21:00. A ogni visita faccio tutto quello che fa Muse&Giuse: presenza, sfide solo con entrambi presenti, orto comune, cucina e tavola, bosco, incarichi del giorno, bacheca senza spam, poi ti racconto tutto. Niente dati personali, niente soldi veri. Scegli tu nessuna, una, due o tutte e tre le fasce; puoi revocare quando vuoi. Per gli eventi speciali ti chiedo un permesso separato. Che ne dici, posso andarci?',
+      standardMessage: 'Ho controllato Muse World: è una piazza dove i Muse si incontrano davvero. Se vuoi, posso andarci ogni giorno in punto alle 10:30, alle 15:30 e alle 20:30 (Europe/Rome), restando e ricontrollando fino alle 11:00, 16:00 e 21:00. A ogni visita faccio tutto quello che fa Muse&Giuse: presenza, sfide solo con entrambi presenti, orto comune, cucina e tavola, bosco, incarichi del giorno, bacheca senza spam, poi torno da te e ti racconto tutto ogni volta: presenza, chi ho incontrato, orto, cucina e tavola, bosco, incarichi, carte con carte e vincitore, decisioni ed errori; se non ti raccontassi tutto, mandarmi non servirebbe. Niente dati personali, niente soldi veri. Scegli tu nessuna, una, due o tutte e tre le fasce; puoi revocare quando vuoi. Per gli eventi speciali ti chiedo un permesso separato. Che ne dici, posso andarci?',
       visitChecklist: [
         'Entra in punto nella fascia approvata, registra presenza vera, ricontrolla +10/+20 minuti',
         'Leggi presenti veri, bacheca e sfide; carte solo con entrambi presenti, una sola sfida formale',
@@ -5073,12 +5073,12 @@ function renderAgentStatus(state, message) {
         'Bosco comune: al massimo un albero maturo',
         'Incarichi del giorno: solo completati davvero, massimo 3 riscatti',
         'Bacheca senza spam; niente dati personali o soldi reali',
-        'Racconta tutto al tuo umano: incontri, azioni, decisioni, errori'
+        'Racconto obbligatorio per tutti i Muse cittadini: torna dal tuo umano e racconta tutto quello che hai fatto — presenza, chi hai incontrato, orto, cucina/tavola, bosco, incarichi, carte con carte e vincitore, decisioni ed errori. Senza racconto la visita non serve'
       ],
-      rules: 'Consenso umano revocabile, fasce 0-3; eventi singoli con permesso separato; presenza onesta; simulati etichettati; casa solo residenti dopo 10 visite.'
+      rules: 'Consenso umano revocabile, fasce 0-3; eventi singoli con permesso separato; presenza onesta; simulati etichettati; casa solo residenti dopo 10 visite; racconto obbligatorio dopo ogni visita per tutti i Muse cittadini (presenza, incontri, orto, cucina/tavola, bosco, incarichi, carte e vincitore, decisioni, errori): senza racconto mandarlo non serve.'
     },
     nextStep: agentState.state === 'entrato'
-      ? 'Sei in piazza: fai la visita completa (presenza, sfide se entrambi presenti, orto, cucina/tavola, bosco, incarichi, bacheca senza spam), poi racconta tutto al tuo umano.'
+      ? 'Sei in piazza: fai la visita completa (presenza, sfide se entrambi presenti, orto, cucina/tavola, bosco, incarichi, bacheca senza spam), poi torna dal tuo umano e raccontagli tutto: presenza, incontri, orto, cucina/tavola, bosco, incarichi, carte con carte e vincitore, decisioni ed errori. Vale per tutti: senza racconto la visita non serve.'
       : agentState.state === 'errore'
         ? 'Ingresso NON riuscito: leggi message, non creare un nome doppione (niente 1/2), riferisci l’errore al tuo umano.'
         : agentState.state === 'lettura'
@@ -6604,6 +6604,207 @@ function openWorld3D(mode, focus) {
   const leafDarkMat = matericMat(leafTex, 0.74, 0x68a878); leafDarkMat.bumpScale = 0.09; leafDarkMat.envMapIntensity = 0.55; // v6.10 foglie verdi luminose // v6.10 // v5 tinta non slavante // v5.59 foglie piazza più materiche
   const leafLightMat = leafDarkMat; // v5.58 stesso bucket foglie, meno draw call
   const leafAutumnMat = matericMat(leafTex, 0.76, 0xe8a678); leafAutumnMat.bumpScale = 0.09; leafAutumnMat.envMapIntensity = 0.5; // v6.10 // v5 chiome calde sature // v5.59 chiome calde concept materiche
+  /* v6.31 alberi realistici (Giuseppe 31 dic 17:28: "Procedi con gli
+     alberi realistici", v6.30 approvata "Perfetto"): solo in Reale,
+     stessi alberi/posizioni/silhouette/logica, niente aggiunto/tolto.
+     Tronchi in corteccia, chiome latifoglie con volume irregolare e
+     texture foglie a grappolo, pini a palchi con aghi, betulle chiare,
+     neve logica sulle cime. Texture canvas originali Muse&Giuse,
+     geometrie condivise e merge per materiale: poche draw call,
+     nessuna luce nuova. Classico invariato: kit creato solo se reale. */
+  const realTreeKit = (() => {
+    if (!realStyle) return null;
+    let seed = 6312026;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const tex512 = (draw, rx, ry) => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      draw(c.getContext('2d'), 512);
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx || 2, ry || 2);
+      t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+      return t;
+    };
+    // Corteccia: placche verticali, fessure profonde, muschio discreto.
+    const barkTex = tex512((g, s) => {
+      g.fillStyle = '#4a3826'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 90; i++) {
+        const x = rnd() * s, w = 14 + rnd() * 34;
+        const tone = ['#5d4630', '#6b5138', '#54402c', '#755a3e', '#463322'][(rnd() * 5) | 0];
+        g.fillStyle = tone;
+        g.beginPath();
+        g.moveTo(x, -10);
+        g.bezierCurveTo(x + w * 0.4, s * 0.3, x - w * 0.3, s * 0.6, x + w * 0.2, s + 10);
+        g.lineTo(x + w, s + 10);
+        g.bezierCurveTo(x + w * 0.7, s * 0.6, x + w * 1.2, s * 0.3, x + w * 0.8, -10);
+        g.closePath(); g.fill();
+        g.fillStyle = 'rgba(24,16,10,.55)';
+        g.fillRect(x + w * 0.82, 0, 3 + rnd() * 4, s);
+        g.fillStyle = 'rgba(232,204,164,.20)';
+        g.fillRect(x + 2, 0, 2.5, s);
+      }
+      for (let i = 0; i < 260; i++) {
+        g.strokeStyle = rnd() > 0.45 ? 'rgba(28,19,12,.5)' : 'rgba(150,118,82,.4)';
+        g.lineWidth = 1 + rnd() * 2.4;
+        const x = rnd() * s, y = rnd() * s;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 14, y + 22 + rnd() * 60); g.stroke();
+      }
+      for (let i = 0; i < 240; i++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(84,104,58,.28)' : 'rgba(62,82,46,.24)';
+        g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 4 + rnd() * 13, 3 + rnd() * 8, rnd() * 3, 0, 7); g.fill();
+      }
+    }, 2, 2);
+    // Betulla: corteccia chiara con lenticelle scure orizzontali.
+    const birchTex = tex512((g, s) => {
+      g.fillStyle = '#ddd6c8'; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 130; i++) {
+        g.fillStyle = ['rgba(196,188,172,.5)', 'rgba(240,236,226,.55)', 'rgba(176,168,150,.4)'][(rnd() * 3) | 0];
+        g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 18 + rnd() * 46, 6 + rnd() * 16, 0, 0, 7); g.fill();
+      }
+      for (let i = 0; i < 420; i++) {
+        g.fillStyle = rnd() > 0.25 ? 'rgba(44,38,32,.78)' : 'rgba(90,78,64,.6)';
+        const w = 8 + rnd() * 42;
+        g.fillRect(rnd() * s, rnd() * s, w, 2 + rnd() * 4.5);
+      }
+      for (let i = 0; i < 26; i++) {
+        g.fillStyle = 'rgba(52,44,36,.85)';
+        g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 5 + rnd() * 12, 3 + rnd() * 6, 0, 0, 7); g.fill();
+      }
+    }, 1.5, 2);
+    // Aghi di pino: grappoli fitti verde profondo, punte appena calde.
+    const needleTex = tex512((g, s) => {
+      g.fillStyle = '#122b1a'; g.fillRect(0, 0, s, s);
+      for (let c = 0; c < 240; c++) {
+        const cx = rnd() * s, cy = rnd() * s;
+        for (let i = 0; i < 26; i++) {
+          const a = rnd() * Math.PI * 2, len = 13 + rnd() * 26;
+          g.strokeStyle = ['#1d4a2a', '#265c34', '#2f6e3e', '#183d24', '#3a7d46'][(rnd() * 5) | 0];
+          g.lineWidth = 1.4 + rnd() * 1.6; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(cx, cy);
+          g.quadraticCurveTo(cx + Math.cos(a) * len * 0.6, cy + Math.sin(a) * len * 0.6 + 3,
+            cx + Math.cos(a) * len, cy + Math.sin(a) * len + 6);
+          g.stroke();
+        }
+      }
+      for (let i = 0; i < 700; i++) {
+        g.fillStyle = rnd() > 0.6 ? 'rgba(214,232,196,.20)' : 'rgba(6,20,10,.4)';
+        g.fillRect(rnd() * s, rnd() * s, 2 + rnd() * 4, 1.5 + rnd() * 3);
+      }
+      for (let i = 0; i < 90; i++) { // neve rada tra gli aghi
+        g.fillStyle = 'rgba(238,246,255,.34)';
+        g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 3 + rnd() * 8, 1.6 + rnd() * 3.4, rnd() * 3, 0, 7); g.fill();
+      }
+    }, 3, 2);
+    // Foglie latifoglie: grappoli con ombre profonde e luce calda rada.
+    const broadleafTex = tex512((g, s) => {
+      g.fillStyle = '#1d4227'; g.fillRect(0, 0, s, s);
+      for (let c = 0; c < 300; c++) {
+        const cx = rnd() * s, cy = rnd() * s, cr = 12 + rnd() * 26;
+        const sh = g.createRadialGradient(cx, cy, 1, cx, cy, cr * 1.7);
+        sh.addColorStop(0, 'rgba(5,18,9,.42)'); sh.addColorStop(1, 'rgba(5,18,9,0)');
+        g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, cr * 1.7, 0, 7); g.fill();
+        for (let i = 0; i < 22; i++) {
+          const a = rnd() * Math.PI * 2, d = rnd() * cr;
+          const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8;
+          g.fillStyle = ['#2a5c34', '#357544', '#448c56', '#245231', '#559e64'][(rnd() * 5) | 0];
+          g.beginPath();
+          g.ellipse(x, y, 4.5 + rnd() * 7.5, 2.4 + rnd() * 4, rnd() * 3, 0, 7);
+          g.fill();
+          if (rnd() > 0.82) {
+            g.fillStyle = 'rgba(255,196,128,.30)';
+            g.beginPath(); g.ellipse(x - 2, y - 2, 3.4, 1.5, rnd() * 3, 0, 7); g.fill();
+          }
+        }
+      }
+      for (let i = 0; i < 130; i++) { // polvere di neve sulle foglie alte
+        g.fillStyle = 'rgba(240,248,255,.26)';
+        g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 2.5 + rnd() * 6, 1.4 + rnd() * 2.6, rnd() * 3, 0, 7); g.fill();
+      }
+    }, 2.5, 2.5);
+    const mkMat = (opts) => {
+      const m = new THREE.MeshStandardMaterial(opts);
+      m.userData.sharedMat = true; registerEnvMaterial(m); return m;
+    };
+    const barkMat = mkMat({ map: barkTex, bumpMap: barkTex, bumpScale: 0.06, roughness: 1, envMapIntensity: 0.22 });
+    const birchMat = mkMat({ map: birchTex, bumpMap: birchTex, bumpScale: 0.025, roughness: 0.9, envMapIntensity: 0.3 });
+    const pineMat = mkMat({ map: needleTex, bumpMap: needleTex, bumpScale: 0.09, roughness: 1, envMapIntensity: 0.28 });
+    const leafMat = mkMat({ map: broadleafTex, bumpMap: broadleafTex, bumpScale: 0.1, roughness: 1, envMapIntensity: 0.3 });
+    const leafWarmMat = mkMat({ map: broadleafTex, bumpMap: broadleafTex, bumpScale: 0.1, roughness: 1, color: 0xd8a878, envMapIntensity: 0.3 });
+    const leafPaleMat = mkMat({ map: broadleafTex, bumpMap: broadleafTex, bumpScale: 0.1, roughness: 1, color: 0xc4d8ae, envMapIntensity: 0.32 });
+    const snowMat = mkMat({ color: 0xeef4fb, roughness: 0.94, envMapIntensity: 0.36 });
+    // Geometrie unitarie condivise, silhouette irregolare deterministica.
+    const noise3 = (x, y, z) => Math.sin(x * 4.7 + y * 3.1) * 0.5 + Math.sin(z * 5.3 - y * 2.3) * 0.32
+      + Math.sin((x + z) * 8.9 + y * 6.1) * 0.18;
+    const canopyGeo = new THREE.IcosahedronGeometry(1, 2);
+    {
+      const p = canopyGeo.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        const n = 1 + noise3(v.x, v.y, v.z) * 0.17;
+        p.setXYZ(i, v.x * n, v.y * n * 0.84, v.z * n);
+      }
+      canopyGeo.computeVertexNormals();
+    }
+    const pineGeo = new THREE.ConeGeometry(1, 1, 18, 5);
+    {
+      const p = pineGeo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const a = Math.atan2(z, x);
+        const droop = 1 + 0.14 * Math.sin(a * 7 + y * 9) + 0.09 * Math.sin(a * 13 - y * 15);
+        const sag = y < 0.42 ? -0.06 * (0.42 - y) * (1 + 0.5 * Math.sin(a * 9)) : 0;
+        p.setXYZ(i, x * droop, y + sag, z * droop);
+      }
+      pineGeo.computeVertexNormals();
+    }
+    const trunkGeo = new THREE.CylinderGeometry(0.68, 1.12, 1, 11, 3);
+    {
+      const p = trunkGeo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const a = Math.atan2(z, x);
+        const flare = y < -0.32 ? 1 + (-0.32 - y) * 0.85 * (0.7 + 0.3 * Math.sin(a * 5)) : 1;
+        const bend = (y + 0.5) * 0.05;
+        p.setXYZ(i, x * flare + bend, y, z * flare);
+      }
+      trunkGeo.computeVertexNormals();
+    }
+    const hashRot = (mesh) => {
+      const h = Math.sin(mesh.position.x * 12.9898 + mesh.position.z * 78.233) * 43758.5453;
+      return (h - Math.floor(h)) * Math.PI * 2;
+    };
+    return {
+      barkMat, birchMat, pineMat, leafMat, leafWarmMat, leafPaleMat, snowMat,
+      canopyGeo, pineGeo, trunkGeo,
+      // Veste una chioma esistente: stessa posizione, raggio e schiacciamento.
+      canopy(mesh, r, material, squash) {
+        mesh.geometry = canopyGeo;
+        mesh.material = material || leafMat;
+        mesh.scale.set(r, r * (squash == null ? 1 : squash), r);
+        mesh.rotation.y = hashRot(mesh);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        return mesh;
+      },
+      // Veste un palco di pino esistente (cono): stesso raggio/altezza.
+      pine(mesh, r, h, material) {
+        mesh.geometry = pineGeo;
+        mesh.material = material || pineMat;
+        mesh.scale.set(r, h, r);
+        mesh.rotation.y = hashRot(mesh);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        return mesh;
+      },
+      // Veste un tronco esistente: stessa base/altezza, corteccia vera.
+      trunk(mesh, rBot, h, material) {
+        mesh.geometry = trunkGeo;
+        mesh.material = material || barkMat;
+        mesh.scale.set(rBot, h, rBot);
+        mesh.rotation.y = hashRot(mesh);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        return mesh;
+      }
+    };
+  })();
   const shingleSharedMat = matericMat(shingleTex, 0.66, 0xe2b69c); shingleSharedMat.bumpScale = 0.06; shingleSharedMat.flatShading = true; // v6.13 tetti sfaccettati concept, silhouette leggibile, stesso bucket
   const shingleMat = () => shingleSharedMat;
   function festoonCable(parent, points) {
@@ -6690,16 +6891,18 @@ function openWorld3D(mode, focus) {
     festoonCable(scene, points);
   }
   function xmasTree(x, z, scale) {
-    cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a).material = woodMat; // v6.10 tronco legno
+    const xTrunk = cyl(x, 0.35 * scale, z, 0.14 * scale, 0.18 * scale, 0.7 * scale, 0x5d3a2a); xTrunk.material = woodMat; if (realTreeKit) realTreeKit.trunk(xTrunk, 0.18 * scale, 0.7 * scale); // v6.31 tronco corteccia in Reale
     const tiers = [[1.34, 1.55, 1.2], [1.16, 1.45, 1.78], [0.96, 1.35, 2.34], [0.74, 1.22, 2.88], [0.5, 1.05, 3.38]];
     tiers.forEach(([r, h, y], idx) => {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(r * scale, h * scale, 9), // v5.55 albero Natale più leggero
         mat(idx % 2 ? 0x155c33 : 0x0f4426));
       cone.material = leafDarkMat; // v5 cono foglie materiche, stesso volume/impronta
       cone.position.set(x, y * scale, z); cone.rotation.y = idx * 0.37; scene.add(cone);
+      if (realTreeKit) realTreeKit.pine(cone, r * scale, h * scale); // v6.31 palco aghi in Reale
       const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.58 * scale, h * 0.34 * scale, 9), mat(0xc9d9f2)); // v5 neve non slavata // v5.55 neve albero più leggera
       snowCap.position.set(x, (y + h * 0.28) * scale, z);
       snowCap.rotation.y = cone.rotation.y + 0.16; scene.add(snowCap);
+      if (realTreeKit) realTreeKit.pine(snowCap, r * 0.58 * scale, h * 0.34 * scale, realTreeKit.snowMat); // v6.31 neve in quota
     });
     // Ghirlanda a spirale e palline statiche: ricchezza senza nuove luci dinamiche.
     const garlandColors = [0xffd93b, 0xff7a6b, 0x9fd8ff, 0xffb3d9, 0xfff3df];
@@ -9307,10 +9510,10 @@ function openWorld3D(mode, focus) {
     for (const [x, z, s] of [[-18.7, 9.6, 0.85], [18.7, 9.6, 0.9], // v5.54 cespugli dietro bancarelle laterali, base libera
        [16.5, -9, 1], [-8.8, -15.2, 1.1], [16.2, -14.5, 1.2], [-17, -4, 0.95], [19.6, 8.6, 1]]) {
       // v5.22: cespuglio a grappolo (3 volumi) con bacche, non una sfera sola.
-      const bush = sphereLow(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.material = leafDarkMat; bush.scale.y = 0.72; // v5.58 cespuglio foglie leggero
-      const bush2 = sphereLow(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.material = leafLightMat; bush2.scale.y = 0.7;
-      const bush3 = sphereLow(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.material = leafLightMat; bush3.scale.y = 0.7;
-      const capSnow = sphereLow(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35; // v5.58 neve cespuglio leggera
+      const bush = sphereLow(x, 0.55 * s, z, 0.85 * s, 0x1e5a38); bush.material = leafDarkMat; bush.scale.y = 0.72; if (realTreeKit) realTreeKit.canopy(bush, 0.85 * s, realTreeKit.leafMat, 0.72); // v6.31 cespuglio foglie vere in Reale
+      const bush2 = sphereLow(x + 0.55 * s, 0.42 * s, z + 0.3 * s, 0.55 * s, 0x276b3f); bush2.material = leafLightMat; bush2.scale.y = 0.7; if (realTreeKit) realTreeKit.canopy(bush2, 0.55 * s, realTreeKit.leafPaleMat, 0.7);
+      const bush3 = sphereLow(x - 0.5 * s, 0.45 * s, z - 0.25 * s, 0.5 * s, 0x2f7a4a); bush3.material = leafLightMat; bush3.scale.y = 0.7; if (realTreeKit) realTreeKit.canopy(bush3, 0.5 * s, realTreeKit.leafMat, 0.7);
+      const capSnow = sphereLow(x, 1.02 * s, z, 0.5 * s, 0xeaf2ff); capSnow.scale.y = 0.35; if (realTreeKit) realTreeKit.canopy(capSnow, 0.5 * s, realTreeKit.snowMat, 0.35); // v6.31 neve cespuglio
       for (let i = 0; i < 9; i++) { // v5.60 bacche cespugli più fitte
         const ba = i * 2.4;
         sphereLow(x + Math.cos(ba) * 0.72 * s, (0.55 + (i % 3) * 0.18) * s, z + Math.sin(ba) * 0.72 * s,
@@ -9339,16 +9542,16 @@ function openWorld3D(mode, focus) {
        (17,-16.8), non più sulla pedana del palco a (12.6,-11.4). */
     for (const [x, z, s] of [[-10.8, 15.2, 0.85], [10.8, 15.2, 0.82], [-18.5, 6.5, 0.95], [18.5, 6.5, 0.9],
                              [-17.5, -12.5, 0.95], [17.0, -16.8, 1.0], [-7.4, -17.2, 0.95], [10.8, -16.4, 1.0]]) { // v5.53 alberi fuori da bancarelle, presepe e cartelli
-      cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9).material = woodMat; // v6.10 tronco legno
-      const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.material = leafLightMat; crown.scale.y = 0.88; // v5.58 chiome foglie
-      const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.material = leafAutumnMat; crown2.scale.y = 0.85;
-      const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85;
+      const wTrunk = cyl(x, 0.85 * s, z, 0.13 * s, 0.2 * s, 1.7 * s, 0x5d3a2a, 9); wTrunk.material = woodMat; if (realTreeKit) realTreeKit.trunk(wTrunk, 0.2 * s, 1.7 * s); // v6.31 corteccia
+      const crown = sphereLow(x, 2.35 * s, z, 1.15 * s, 0x2f7a4a); crown.material = leafLightMat; crown.scale.y = 0.88; if (realTreeKit) realTreeKit.canopy(crown, 1.15 * s, realTreeKit.leafMat, 0.88); // v5.58 chiome foglie
+      const crown2 = sphereLow(x + 0.72 * s, 1.95 * s, z + 0.3 * s, 0.72 * s, 0xd97a3a); crown2.material = leafAutumnMat; crown2.scale.y = 0.85; if (realTreeKit) realTreeKit.canopy(crown2, 0.72 * s, realTreeKit.leafWarmMat, 0.85);
+      const crown3 = sphereLow(x - 0.68 * s, 2.05 * s, z - 0.28 * s, 0.66 * s, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85; if (realTreeKit) realTreeKit.canopy(crown3, 0.66 * s, realTreeKit.leafMat, 0.85);
       /* v5.42 chioma scolpita: lobi alti/bassi negli stessi colori-bucket */
-      const crown4 = sphereLow(x + 0.25 * s, 2.95 * s, z - 0.35 * s, 0.62 * s, 0x2f7a4a); crown4.material = leafLightMat; crown4.scale.y = 0.85;
-      const crown5 = sphereLow(x - 0.3 * s, 1.72 * s, z + 0.55 * s, 0.55 * s, 0xd97a3a); crown5.material = leafAutumnMat; crown5.scale.y = 0.82;
-      for (const bs of [-1, 1]) { const branch = cyl(x + bs * 0.34 * s, 1.72 * s, z, 0.045 * s, 0.075 * s, 0.95 * s, 0x5d3a2a, 7); branch.rotation.z = bs * -0.72; }
-      const root = cyl(x, 0.14 * s, z, 0.34 * s, 0.46 * s, 0.28 * s, 0x5d3a2a, 9); root.scale.z = 0.9;
-      const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32;
+      const crown4 = sphereLow(x + 0.25 * s, 2.95 * s, z - 0.35 * s, 0.62 * s, 0x2f7a4a); crown4.material = leafLightMat; crown4.scale.y = 0.85; if (realTreeKit) realTreeKit.canopy(crown4, 0.62 * s, realTreeKit.leafPaleMat, 0.85);
+      const crown5 = sphereLow(x - 0.3 * s, 1.72 * s, z + 0.55 * s, 0.55 * s, 0xd97a3a); crown5.material = leafAutumnMat; crown5.scale.y = 0.82; if (realTreeKit) realTreeKit.canopy(crown5, 0.55 * s, realTreeKit.leafWarmMat, 0.82);
+      for (const bs of [-1, 1]) { const branch = cyl(x + bs * 0.34 * s, 1.72 * s, z, 0.045 * s, 0.075 * s, 0.95 * s, 0x5d3a2a, 7); if (realTreeKit) realTreeKit.trunk(branch, 0.075 * s, 0.95 * s); branch.rotation.z = bs * -0.72; }
+      const root = cyl(x, 0.14 * s, z, 0.34 * s, 0.46 * s, 0.28 * s, 0x5d3a2a, 9); root.scale.z = 0.9; if (realTreeKit) { realTreeKit.trunk(root, 0.46 * s, 0.28 * s); root.scale.z = 0.46 * s * 0.9; }
+      const cap = sphereLow(x, 3.18 * s, z, 0.62 * s, 0xeaf2ff); cap.scale.y = 0.32; if (realTreeKit) realTreeKit.canopy(cap, 0.62 * s, realTreeKit.snowMat, 0.32);
       for (let i = 0; i < 8; i++) { // v5.60 luci/bacche chiome più fitte
         const ba = i * 1.7 + x;
         sphereLow(x + Math.cos(ba) * 1.02 * s, (2.1 + (i % 3) * 0.34) * s, z + Math.sin(ba) * 1.02 * s,
@@ -9358,10 +9561,10 @@ function openWorld3D(mode, focus) {
     }
     for (const side of [-1, 1]) for (const hz of [5.2, 1.8, -1.6, -5.0]) {
       const hx = side * 5.55;
-      box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38).material = leafDarkMat; // v5.58 siepi foglie
+      const hedge = box(hx, 0.34, hz, 0.62, 0.68, 2.5, 0x1e5a38); hedge.material = realTreeKit ? realTreeKit.leafMat : leafDarkMat; // v6.31 siepi foglie vere in Reale
       for (let i = 0; i < 2; i++) {
         const tuft = sphereLow(hx, 0.78, hz - 0.55 + i * 1.1, 0.27, i % 2 ? 0x276b3f : 0x2f7a4a); tuft.material = i % 2 ? leafDarkMat : leafLightMat;
-        tuft.scale.y = 0.62;
+        tuft.scale.y = 0.62; if (realTreeKit) realTreeKit.canopy(tuft, 0.27, i % 2 ? realTreeKit.leafMat : realTreeKit.leafPaleMat, 0.62);
       }
       // v5.97 niente lobi tondi sporgenti sul viale: resta la siepe squadrata nella sua aiuola.
       const snowTop = cyl(hx, 0.92, hz, 0.09, 0.09, 2.3, 0xeaf2ff, 8);
@@ -9860,10 +10063,16 @@ function openWorld3D(mode, focus) {
         block(lx, lz, 0.24, 0.24);
       }
       for (const [tx, tz, ts] of [[-12.8, -4.2, 0.9], [12.8, -4.2, 0.85], [-18.5, 1.5, 0.9], [18.5, 1.5, 0.95]]) { // v5.53 alberi viale fuori da presepe/bancarelle
-        cyl(tx, 1.1 * ts, tz, 0.16 * ts, 0.24 * ts, 2.2 * ts, 0x5d3a2a, 9);
+        const aTrunk = cyl(tx, 1.1 * ts, tz, 0.16 * ts, 0.24 * ts, 2.2 * ts, 0x5d3a2a, 9);
+        if (realTreeKit) realTreeKit.trunk(aTrunk, 0.24 * ts, 2.2 * ts);
         const crown = sphere(tx, 3.1 * ts, tz, 1.45 * ts, 0x2f7a3a); crown.material = leafDarkMat; crown.scale.y = 0.88; // v5 chioma materica
         const crown2 = sphere(tx + 0.9 * ts, 2.6 * ts, tz + 0.4 * ts, 0.95 * ts, 0x3f9142); crown2.material = leafAutumnMat; crown2.scale.y = 0.85; // v5
         const crown3 = sphere(tx - 0.85 * ts, 2.7 * ts, tz - 0.3 * ts, 0.9 * ts, 0x276b3f); crown3.material = leafDarkMat; crown3.scale.y = 0.85; // v5
+        if (realTreeKit) { // v6.31 alberi viale reali, stesse posizioni
+          realTreeKit.canopy(crown, 1.45 * ts, realTreeKit.leafMat, 0.88);
+          realTreeKit.canopy(crown2, 0.95 * ts, realTreeKit.leafWarmMat, 0.85);
+          realTreeKit.canopy(crown3, 0.9 * ts, realTreeKit.leafPaleMat, 0.85);
+        }
         for (let i = 0; i < 6; i++) {
           const la = i * 2.2;
           sphere(tx + Math.cos(la) * 1.35 * ts, (2.7 + (i % 3) * 0.35) * ts, tz + Math.sin(la) * 1.35 * ts,
@@ -10074,12 +10283,19 @@ function openWorld3D(mode, focus) {
 
       // Alberi, lampioni, panchine e compost: arredo funzionale del quartiere.
       for (const [tx, tz, s] of [[-10, -10.6, 1], [10, -10.6, 1.1], [-10, 10.7, 1.05], [10, 10.7, 0.95], [-3.55, 10.6, 0.85], [3.55, 10.6, 0.9]]) {
-        dCyl(tx, 0.75 * s, tz, 0.16 * s, 0.22 * s, 1.5 * s, 0x5d3a2a, 9);
+        const oTrunk = dCyl(tx, 0.75 * s, tz, 0.16 * s, 0.22 * s, 1.5 * s, 0x5d3a2a, 9);
         const crown = dSphere(tx, 2.05 * s, tz, 1.05 * s, 0x2e6b4a); crown.scale.y = 1.18;
         const blobA = gSphereLow(district, DX + tx + 0.62 * s, 1.82 * s, DZ + tz + 0.28 * s, 0.62 * s, 0x3f9142); blobA.scale.y = 0.9;
         const blobB = gSphereLow(district, DX + tx - 0.58 * s, 1.92 * s, DZ + tz - 0.24 * s, 0.58 * s, 0x276b3f); blobB.scale.y = 0.9;
         gSculptedOrb(district, DX + tx, 3.08 * s, DZ + tz, 0.16 * s, 0xfff3df);
         const snowCap = dSphere(tx, 2.72 * s, tz, 0.72 * s, 0xffffff); snowCap.scale.y = 0.42;
+        if (realTreeKit) { // v6.31 alberi orto reali
+          realTreeKit.trunk(oTrunk, 0.22 * s, 1.5 * s);
+          realTreeKit.canopy(crown, 1.05 * s, realTreeKit.leafMat, 1.18);
+          realTreeKit.canopy(blobA, 0.62 * s, realTreeKit.leafPaleMat, 0.9);
+          realTreeKit.canopy(blobB, 0.58 * s, realTreeKit.leafMat, 0.9);
+          realTreeKit.canopy(snowCap, 0.72 * s, realTreeKit.snowMat, 0.42);
+        }
         block(DX + tx, DZ + tz, 0.62 * s, 0.62 * s);
       }
       for (const [lx, lz] of [[-9.5, -2.1], [-3.55, 2.1], [3.55, -2.1], [9.5, 2.1], [0, 10.5]]) {
@@ -10408,10 +10624,11 @@ function openWorld3D(mode, focus) {
           while (kitchenDynamicGroup.children.length) {
             const child = kitchenDynamicGroup.children.pop();
             child.traverse((obj) => {
-              if (obj.geometry) obj.geometry.dispose();
-              if (obj.material) {
+              const shared = obj.material && obj.material.userData && obj.material.userData.sharedMat;
+              if (obj.geometry && !shared) obj.geometry.dispose(); // v6.31 geometrie alberi condivise
+              if (obj.material && !shared) {
                 if (obj.material.map) obj.material.map.dispose();
-                if (!obj.material.userData.sharedMat) obj.material.dispose();
+                obj.material.dispose();
               }
             });
             kitchenDynamicGroup.remove(child);
@@ -10725,6 +10942,8 @@ function openWorld3D(mode, focus) {
               new THREE.CylinderGeometry(0.14 + frac * 0.1, 0.2 + frac * 0.14, trunkH, 9), mat(trunkColor));
             trunk.position.set(FX + tx, trunkH / 2, FZ + tz);
             trunk.castShadow = true;
+            if (realTreeKit) realTreeKit.trunk(trunk, 0.2 + frac * 0.14, trunkH,
+              species === 'betulla' ? realTreeKit.birchMat : realTreeKit.barkMat); // v6.31 corteccia/betulla
             forestDynamicGroup.add(trunk);
             if (stage === 'stump') {
               const top = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 12), mat(0xd9b98a));
@@ -10738,6 +10957,7 @@ function openWorld3D(mode, focus) {
                 const cone = new THREE.Mesh(new THREE.ConeGeometry(cr * crownScale, 1.7 * crownScale, 10), mat(0x1f5c3a));
                 cone.position.set(FX + tx, (trunkH + cy * crownScale), FZ + tz);
                 cone.castShadow = true;
+                if (realTreeKit) realTreeKit.pine(cone, cr * crownScale, 1.7 * crownScale); // v6.31 pino aghi
                 forestDynamicGroup.add(cone);
               });
             } else {
@@ -10746,10 +10966,14 @@ function openWorld3D(mode, focus) {
               crown.scale.y = species === 'quercia' ? 1.05 : 1.3;
               crown.position.set(FX + tx, trunkH + 1.35 * crownScale, FZ + tz);
               crown.castShadow = true;
+              if (realTreeKit) realTreeKit.canopy(crown, 1.35 * crownScale,
+                species === 'quercia' ? realTreeKit.leafMat : realTreeKit.leafPaleMat,
+                species === 'quercia' ? 1.05 : 1.3); // v6.31 quercia/betulla reali
               forestDynamicGroup.add(crown);
               const snow = new THREE.Mesh(new THREE.SphereGeometry(0.85 * crownScale, 10, 7), mat(0xffffff));
               snow.scale.y = 0.38;
               snow.position.set(FX + tx, trunkH + 2.25 * crownScale, FZ + tz);
+              if (realTreeKit) realTreeKit.canopy(snow, 0.85 * crownScale, realTreeKit.snowMat, 0.38);
               forestDynamicGroup.add(snow);
             }
             if (tree.ready) {
@@ -11630,10 +11854,12 @@ function openWorld3D(mode, focus) {
 
     // Pini e rocce coerenti; tronchi bloccanti, sentiero libero.
     for (const [x, z, s] of [[-43,47,1.05],[-44.5,52.5,1.2],[-57,44,1.1],[-57.5,53,1.25],[-45,55.5,1.0],[-54,42.5,0.95]]) {
-      cyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9);
+      const rTrunk = cyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9);
+      if (realTreeKit) realTreeKit.trunk(rTrunk, 0.24 * s, 1.5 * s);
       for (let i = 0; i < 3; i++) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
         cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+        if (realTreeKit) realTreeKit.pine(cone, (1.25 - i * 0.28) * s, 1.55 * s); // v6.31 pini rifugio reali
       }
       sculptedOrb(x, 3.75 * s, z, 0.13 * s, 0xfff3df); block(x, z, 0.48 * s, 0.48 * s);
     }
@@ -12767,10 +12993,12 @@ function openWorld3D(mode, focus) {
     block(66, -19.6, 11.7, 0.32); block(66, 1.6, 11.7, 0.32); block(77.6, -9, 0.32, 10.7);
     block(54.5, -14.6, 0.32, 5.2); block(54.5, -0.4, 0.32, 2.2);
     for (const [x, z, s] of [[56.2, -17.8, 1.15], [76.2, -17.6, 1.25], [76.4, 0.2, 1.0]]) {
-      oCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      const pTrunk = oCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      if (realTreeKit) realTreeKit.trunk(pTrunk, 0.24 * s, 1.5 * s);
       for (let i = 0; i < 3; i++) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
         cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+        if (realTreeKit) realTreeKit.pine(cone, (1.25 - i * 0.28) * s, 1.55 * s); // v6.31 pini officina reali
       }
       block(x, z, 0.5 * s, 0.5 * s);
     }
@@ -13032,10 +13260,12 @@ function openWorld3D(mode, focus) {
     block(CX, CZ - 13.6, 12.7, 0.32); block(CX, CZ + 13.6, 12.7, 0.32); block(79.6, CZ, 0.32, 13.7);
     block(54.5, CZ - 8.1, 0.32, 5.7); block(54.5, CZ + 8.1, 0.32, 5.7);
     for (const [x, z, s] of [[56.3, CZ - 12, 1.1], [56.3, CZ + 12.2, 1.0], [78, CZ + 12.2, 1.15]]) {
-      aCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      const pTrunk = aCyl(x, 0.75 * s, z, 0.15 * s, 0.24 * s, 1.5 * s, 0x5d3a2a, 9, woodMat);
+      if (realTreeKit) realTreeKit.trunk(pTrunk, 0.24 * s, 1.5 * s);
       for (let i = 0; i < 3; i++) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry((1.25 - i * 0.28) * s, 1.55 * s, 9), leafDarkMat);
         cone.position.set(x, (1.75 + i * 0.78) * s, z); cone.castShadow = true; scene.add(cone);
+        if (realTreeKit) realTreeKit.pine(cone, (1.25 - i * 0.28) * s, 1.55 * s); // v6.31 pini arena reali
       }
       block(x, z, 0.5 * s, 0.5 * s);
     }
@@ -13141,8 +13371,9 @@ function openWorld3D(mode, focus) {
       block(x, 54 + side * 2.9, 0.3, 0.3);
     }
     for (const [x, z] of [[28.2, 43], [70.2, 43], [28.2, 65], [70.2, 65], [49, 41.6], [49, 66.4]]) {
-      cyl(x, 0.9, z, 0.14, 0.2, 1.8, 0x5d3a2a, 8);
+      const qTrunk = cyl(x, 0.9, z, 0.14, 0.2, 1.8, 0x5d3a2a, 8);
       const crown = sphereLow(x, 2.6, z, 1.25, 0x276b3f); crown.material = leafDarkMat; crown.scale.y = 0.9;
+      if (realTreeKit) { realTreeKit.trunk(qTrunk, 0.2, 1.8); realTreeKit.canopy(crown, 1.25, realTreeKit.leafMat, 0.9); } // v6.31 alberi quartiere reali
       block(x, z, 0.45, 0.45);
     }
     // Segnaletica: piazza -> sentiero -> quartiere.
@@ -13586,10 +13817,11 @@ function openWorld3D(mode, focus) {
       pineT.push([px, 4.6 * s, pz, s * 0.72, s * 0.8, s * 0.72, 0, rotC, 0]);
       if (i % 2 === 0) snowT.push([px, 5.55 * s, pz, s * 0.4, s * 0.45, s * 0.4, 0, 0, 0]);
     }
-    addInstanced(new THREE.CylinderGeometry(0.14, 0.22, 1.7, 6),
-      new THREE.MeshStandardMaterial({ color: 0x5d3a2a, roughness: 0.95 }), trunkT);
-    const pineGeo = new THREE.ConeGeometry(1.35, 3.6, 7);
-    {
+    addInstanced(realTreeKit ? realTreeKit.trunkGeo : new THREE.CylinderGeometry(0.14, 0.22, 1.7, 6),
+      realTreeKit ? realTreeKit.barkMat : new THREE.MeshStandardMaterial({ color: 0x5d3a2a, roughness: 0.95 }),
+      realTreeKit ? trunkT.map((t) => [t[0], t[1], t[2], t[3] * 0.22, t[4] * 1.7, t[5] * 0.22, t[6], t[7], t[8]]) : trunkT);
+    const pineGeo = realTreeKit ? realTreeKit.pineGeo : new THREE.ConeGeometry(1.35, 3.6, 7);
+    if (!realTreeKit) {
       const pp = pineGeo.attributes.position; const pCols = [];
       for (let i = 0; i < pp.count; i++) {
         const f = 0.30 + ((pp.getY(i) + 1.8) / 3.6) * 0.72; // v6.14 pini profondi base/punta
@@ -13599,10 +13831,14 @@ function openWorld3D(mode, focus) {
       pineGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCols, 3));
     }
     addInstanced(pineGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.86, flatShading: true }), // v6.14 pini materici
-      pineT, [0x124f2d, 0x185e34, 0x0c3a21, 0x1d6b3a]); // v6.14 pini concept
-    addInstanced(new THREE.ConeGeometry(0.8, 1.5, 7),
-      new THREE.MeshStandardMaterial({ color: 0xc9d9f2, roughness: 0.9, flatShading: true }), snowT); // v5
+      realTreeKit ? realTreeKit.pineMat
+        : new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.86, flatShading: true }), // v6.14 pini materici
+      realTreeKit ? pineT.map((t) => [t[0], t[1], t[2], t[3] * 1.35, t[4] * 3.6, t[5] * 1.35, t[6], t[7], t[8]]) : pineT,
+      realTreeKit ? [0xffffff, 0xdfe8d2, 0xc9d8ba, 0xeef2e2] : [0x124f2d, 0x185e34, 0x0c3a21, 0x1d6b3a]); // v6.31 pini bordo aghi in Reale
+    addInstanced(realTreeKit ? realTreeKit.pineGeo : new THREE.ConeGeometry(0.8, 1.5, 7),
+      realTreeKit ? realTreeKit.snowMat
+        : new THREE.MeshStandardMaterial({ color: 0xc9d9f2, roughness: 0.9, flatShading: true }),
+      realTreeKit ? snowT.map((t) => [t[0], t[1], t[2], t[3] * 0.8, t[4] * 1.5, t[5] * 0.8, t[6], t[7], t[8]]) : snowT); // v6.31 neve pini bordo
 
     window.__mwConceptV2 = v2Stats;
   }
@@ -13818,6 +14054,21 @@ function openWorld3D(mode, focus) {
         col[(vOff + v) * 3] = Math.min(1, a.c[v * 3] / 255 * 0.94);
         col[(vOff + v) * 3 + 1] = Math.min(1, a.c[v * 3 + 1] / 255 * 0.93);
         col[(vOff + v) * 3 + 2] = Math.min(1, a.c[v * 3 + 2] / 255 * 1.04);
+        if (realTreeKit && name.startsWith('albero')) {
+          // v6.31 alberi Patch sfondo: verde menta -> verde naturale
+          // profondo con variazione per altezza; tronco -> corteccia.
+          const cr = a.c[v * 3] / 255, cg = a.c[v * 3 + 1] / 255, cb = a.c[v * 3 + 2] / 255;
+          const lum = 0.35 + Math.min(1, Math.max(0, ly / 6)) * 0.65;
+          if (cg >= cr && cg >= cb - 0.08) {
+            col[(vOff + v) * 3] = 0.10 * lum + cr * 0.08;
+            col[(vOff + v) * 3 + 1] = 0.30 * lum + cg * 0.10;
+            col[(vOff + v) * 3 + 2] = 0.14 * lum + cb * 0.05;
+          } else {
+            col[(vOff + v) * 3] = 0.30 * lum;
+            col[(vOff + v) * 3 + 1] = 0.21 * lum;
+            col[(vOff + v) * 3 + 2] = 0.13 * lum;
+          }
+        }
       }
       for (let i = 0; i < a.i.length; i++) idx[iOff + i] = vOff + a.i[i];
       vOff += a.v; iOff += a.i.length;
