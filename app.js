@@ -8472,7 +8472,7 @@ function openWorld3D(mode, focus) {
     const wetOverlay = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40),
       new THREE.MeshStandardMaterial({ map: wetTex, transparent: true, opacity: 0,
         roughness: 0.04, metalness: 0.03, envMap: envTex || undefined, envMapIntensity: 1.9, // v6.14 velo acqua vero
-        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+        depthWrite: false, alphaTest: 0.04, polygonOffset: true, polygonOffsetFactor: -2 })); // v6.25 niente velo discale bagnato sulla foce
     wetOverlay.rotation.x = -Math.PI / 2; wetOverlay.position.y = 0.012;
     wetOverlay.renderOrder = 2; wetOverlay.userData.noMerge = true;
     wetOverlay.visible = false; scene.add(wetOverlay);
@@ -8491,13 +8491,13 @@ function openWorld3D(mode, focus) {
         sg.fill();
       }
       const edge = sg.createRadialGradient(center, center, 360, center, center, 512);
-      edge.addColorStop(0, 'rgba(238,246,255,0)'); edge.addColorStop(1, 'rgba(238,246,255,.55)');
+      edge.addColorStop(0, 'rgba(238,246,255,0)'); edge.addColorStop(0.55, 'rgba(238,246,255,.35)'); edge.addColorStop(1, 'rgba(238,246,255,0)'); // v6.25 neve sfuma al bordo, niente striscia
       sg.fillStyle = edge; sg.beginPath(); sg.arc(center, center, 512, 0, Math.PI * 2); sg.fill();
     }
     const snowTex = new THREE.CanvasTexture(snowCanvas); snowTex.encoding = THREE.sRGBEncoding;
     const snowOverlay = new THREE.Mesh(new THREE.CircleGeometry(21.5, 40),
       new THREE.MeshStandardMaterial({ map: snowTex, transparent: true, opacity: 0,
-        roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+        roughness: 0.95, depthWrite: false, alphaTest: 0.06, polygonOffset: true, polygonOffsetFactor: -2 })); // v6.25 niente bordo neve discale
     snowOverlay.rotation.x = -Math.PI / 2; snowOverlay.position.y = 0.02;
     snowOverlay.renderOrder = 3; snowOverlay.userData.noMerge = true;
     snowOverlay.visible = false; scene.add(snowOverlay);
@@ -9723,7 +9723,7 @@ function openWorld3D(mode, focus) {
       const roadNormal = { x: -roadDz / roadLen, z: roadDx / roadLen };
       // Terreno esterno continuo: strada e quartiere non galleggiano nel vuoto.
       const outerTerrain = new THREE.Mesh(new THREE.PlaneGeometry(190, 150),
-        new THREE.MeshStandardMaterial({ color: 0x4f6b58, bumpMap: detailTex, bumpScale: 0.035, roughness: 0.98 })); // v5 terreno esterno profondo
+        new THREE.MeshStandardMaterial({ color: 0x33473a, bumpMap: detailTex, bumpScale: 0.035, roughness: 0.98 })); // v6.25 terreno esterno profondo, niente fascia pallida alla foce
       outerTerrain.rotation.x = -Math.PI / 2;
       outerTerrain.position.set(16, -0.075, 8);
       outerTerrain.receiveShadow = true; scene.add(outerTerrain);

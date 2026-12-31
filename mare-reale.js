@@ -89,9 +89,9 @@ window.__mwRealSea = function (ctx) {
   }, 1, 1);
 
   const groundMat = new THREE.MeshStandardMaterial({ map: tex('forest', 12, 12, true),
-    normalMap: tex('forestN', 12, 12), roughness: 1, vertexColors: true, color: 0x86b878 });
+    normalMap: tex('forestN', 12, 12), roughness: 1, vertexColors: true, color: 0x2e4c2a }); // v6.25 tinta profonda, niente striscia menta
   const sandMat = new THREE.MeshStandardMaterial({ map: sandTex,
-    normalMap: tex('rockN', 14, 14), roughness: 0.94, vertexColors: true });
+    normalMap: tex('rockN', 14, 14), roughness: 0.94, vertexColors: true, color: 0xc7ab7f });
   const rockMat = new THREE.MeshStandardMaterial({ map: tex('rock', 2, 2, true),
     normalMap: tex('rockN', 2, 2), roughnessMap: tex('rockR', 2, 2),
     roughness: 0.92, vertexColors: true });
@@ -105,7 +105,7 @@ window.__mwRealSea = function (ctx) {
     normalMap: tex('woodN', 1, 1), roughness: 0.9, color: 0x9a7d68 });
   const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1 });
   const leafMat = new THREE.MeshStandardMaterial({ map: tex('grass', 3, 3, true),
-    color: 0x6d8a58, roughness: 1, side: THREE.DoubleSide });
+    color: 0x4c6b3e, roughness: 1, side: THREE.DoubleSide });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x2e3138, roughness: 0.5, metalness: 0.75 });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb08d4f, roughness: 0.38, metalness: 0.8 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0,
@@ -196,13 +196,24 @@ window.__mwRealSea = function (ctx) {
   /* Terreno esistente: prato dune nord, sabbia ampia, dune morbide.
      Stesse posizioni/scale, superfici PBR con variazione e bagnato
      verso la battigia. */
-  function groundPlane(w, d, seg, mat, x, y, z, wetDir) {
+  function groundPlane(w, d, seg, mat, x, y, z, wetDir, northBlend) {
     const geo = new THREE.PlaneGeometry(w, d, seg, Math.max(4, Math.round(seg * d / w)));
     const p = geo.attributes.position, cols = [];
     for (let i = 0; i < p.count; i++) {
-      const lx = p.getX(i), ly = p.getY(i);
+      let lx = p.getX(i), ly = p.getY(i);
+      // v6.25: bordo nord irregolare e scurito verso prato/fiume,
+      // niente taglio diritto pallido attraverso foce e sentiero.
+      let edgeK = 1;
+      if (northBlend) {
+        const nk = THREE.MathUtils.clamp((ly - (d / 2 - 1.9)) / 1.9, 0, 1);
+        const wk = THREE.MathUtils.clamp((-lx - (w / 2 - 3.2)) / 3.2, 0, 1);
+        ly += (fbm(lx * 0.22 + x, z) - 0.5) * 2.2 * nk * nk;
+        lx += (fbm(ly * 0.3, x) - 0.5) * 1.6 * wk * wk;
+        p.setX(i, lx); p.setY(i, ly);
+        edgeK = 1 - Math.max(nk, wk) * 0.68;
+      }
       p.setZ(i, (fbm(lx * 0.35 + x, ly * 0.35 + z) - 0.5) * 0.06);
-      let s = 0.82 + fbm(lx * 0.5 + x, ly * 0.5 + z) * 0.34;
+      let s = (0.58 + fbm(lx * 0.5 + x, ly * 0.5 + z) * 0.26) * edgeK;
       if (wetDir) { // ly negativo = lato mare (z crescente dopo rotazione)
         const wet = THREE.MathUtils.clamp((-ly / d + 0.5 - 0.55) * 2.4, 0, 1);
         s *= 1 - wet * 0.34;
@@ -214,8 +225,8 @@ window.__mwRealSea = function (ctx) {
     const m = mesh(geo, mat, x, y, z);
     m.rotation.x = -Math.PI / 2; m.castShadow = false; return m;
   }
-  groundPlane(60, 6.5, 40, groundMat, -1, 0.02, 44.6, false);
-  groundPlane(60, 12.5, 44, sandMat, -1, 0.035, 50.6, true);
+  groundPlane(68, 6.5, 44, groundMat, -5, 0.02, 44.6, false, true); // v6.25 copre fascia ovest foce
+  groundPlane(68, 12.5, 48, sandMat, -5, 0.035, 50.6, true, true);
   groundPlane(54, 5.6, 36, sandMat, 48, 0.035, 72.6, true);
   const sandEast = groundPlane(4.4, 26, 10, sandMat, 22.7, 0.04, 62, false);
   sandEast.rotation.z = 0;
@@ -231,7 +242,7 @@ window.__mwRealSea = function (ctx) {
   for (const [x, z, s] of [[-26, 43.6, 2.6], [-19, 43.2, 3.1], [-11, 43.7, 2.7], [-2, 43.3, 3.2], [5.5, 43.8, 2.5], [12.5, 43.5, 2.7], [20, 43.8, 2.4]]) {
     dunes.push({ x, y: 0.12, z, sx: s * 1.25, sy: s * 0.24, sz: s * 0.62, ry: x * 0.13 });
     duneGrass.push({ x: x + 0.7, y: 0.42, z: z - 0.3, sx: s * 0.42 * 1.3, sy: s * 0.42 * 0.4, sz: s * 0.42 * 0.7, ry: x * 0.21,
-      color: [0xffffff, 0xdfe8d2, 0xc9d8ba][Math.abs(x | 0) % 3] });
+      color: [0x6a8a58, 0x5a7a4c, 0x74945e][Math.abs(x | 0) % 3] }); // v6.25 dune erbose profonde, niente banda menta
   }
   instanced(duneGeo, sandInstMat, dunes);
   instanced(duneGeo, leafMat, duneGrass);
@@ -862,7 +873,7 @@ window.__mwRealSea = function (ctx) {
   instanced(new THREE.SphereGeometry(1, 12, 9), glassMat, lampGlass, group, false);
   instanced(new THREE.ConeGeometry(1, 1, 12), ironMat, lampCaps);
   animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: 2, centerZ: 52, radius: 46 });
-  window.__mwMare = { version: 'v6.24', group: group, detail: detail, sea: sea, mouth: mouth,
+  window.__mwMare = { version: 'v6.25', group: group, detail: detail, sea: sea, mouth: mouth,
     ferris: ferris, cabins: cabins, uniforms: [seaUniforms, mouthUniforms] };
   return group;
 };
