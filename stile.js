@@ -26,7 +26,7 @@ window.__mwStyle = (function () {
       try { localStorage.setItem('mw-stile', next); } catch (e) {}
       var url = new URL(location.href);
       url.searchParams.set('stile', next);
-      url.searchParams.set('v', '631alberi');
+      url.searchParams.set('v', '632cartelli');
       location.href = url.toString();
     });
   }

@@ -303,10 +303,10 @@ window.__mwRealLake = function (ctx) {
   }
   const signTex = new THREE.CanvasTexture(signCanvas);
   signTex.encoding = THREE.sRGBEncoding; signTex.anisotropy = 8;
-  const signBack = mesh(new THREE.BoxGeometry(3.6, 1.05, 0.09), woodDarkMat, -31.6, 2.0, 14.6);
+  const signBack = mesh(new THREE.BoxGeometry(3.2, 1.05, 0.09), woodDarkMat, -30.9, 2.0, 13.7);
   signBack.rotation.y = Math.PI / 2;
-  const signBoard = mesh(new THREE.PlaneGeometry(3.6, 1.05),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 }), -31.54, 2.0, 14.6);
+  const signBoard = mesh(new THREE.PlaneGeometry(3.2, 1.05),
+    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 }), -30.84, 2.0, 13.7);
   signBoard.rotation.y = Math.PI / 2; signBoard.castShadow = false;
   instanced(unitCyl, barkMat, [{ x: -31.6, y: 0.9, z: 14.6, sx: 0.1, sy: 1.8, sz: 0.1 }]);
   block(-31.6, 14.6, 0.35, 0.35);

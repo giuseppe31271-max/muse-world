@@ -10156,12 +10156,12 @@ function openWorld3D(mode, focus) {
         sphere(px, 3.55, pz, 0.3, 0xffe9a8, { emissive: 0xffc46b });
         block(px, pz, 0.5, 0.5);
       }
-      sign(15.2, 2.35, 11.7, 3.4, 1.05, '🌱 Quartiere Orto', 'strada sud-est →', 0.35);
+      sign(18.6, 2.35, 9.6, 3.0, 0.95, '🌱 Quartiere Orto', 'strada sud-est →', 0.35);
       // v5.98 stessa palina direzionale: Arena oltre l'Orto, senza
       // aggiungere ingombro in piazza o coprire il varco sud-est.
-      cyl(15.12, 1.45, 11.48, 0.07, 0.09, 2.9, 0x5d3a2a, 9);
-      sign(15.2, 1.28, 11.7, 3.0, 0.78, '🏟️ Arena', 'oltre Orto →', 0.35);
-      block(15.12, 11.48, 0.32, 0.32);
+      cyl(18.52, 1.45, 9.38, 0.07, 0.09, 2.9, 0x5d3a2a, 9);
+      sign(18.6, 1.28, 9.6, 2.7, 0.72, '🏟️ Arena', 'oltre Orto →', 0.35);
+      block(18.52, 9.38, 0.32, 0.32);
       zone(15.8, 14.8, 3.6, '🌱 Strada sud-est: da qui si lascia la piazza centrale e si raggiunge il Quartiere Orto. Oltre l’Orto, dal cancello est, c’è l’Arena delle Stelle.');
       zone(22.3, 16.8, 3.8, '🛣️ Strada sud-est di Muse World: collega la piazza al Quartiere Orto, senza ammassare tutto al centro.');
 
@@ -10276,7 +10276,7 @@ function openWorld3D(mode, focus) {
       dSign(-11.35, 4.15, 0, 4.8, 1.0, '🌱 Quartiere Orto', 'sei aiuole · dispensa comune', -Math.PI / 2);
       // v5.98 sul bordo nord del viale Orto, rivolto a chi arriva da
       // ovest: Arena dritto fino al cancello est, viale libero.
-      directionalSign(42.8, 17.55, -Math.PI / 2, '🏟️ Arena', 'dritto · cancello est');
+      directionalSign(42.8, 16.9, -Math.PI / 2, '🏟️ Arena', 'dritto · cancello est');
       zone(DX - 9.5, DZ, 3.6, '🌱 Quartiere Orto: sei aiuole grandi, acqua, attrezzi e dispensa comune. Lo stato delle colture è quello vero del server.');
       zone(DX, DZ, 4.6, '🌿 Viale dell’Orto Comune: a nord le aiuole 1–3, a sud le aiuole 4–6. Ogni pianta visibile corrisponde a una semina vera.');
       zone(DX + 7, DZ - 7.4, 3.4, '🧺 Dispensa comune: le cassette mostrano le quantità vere raccolte dai Muse.');
@@ -11222,7 +11222,7 @@ function openWorld3D(mode, focus) {
     sculptedOrb(-38.1, 1.05, 18.05, 0.17, 0xffd9a0, 0xffb84d);
     sculptedOrb(-38.1, 1.05, 19.95, 0.17, 0xffd9a0, 0xffb84d);
     zone(-35.5, 19, 4.2, '🌊 Lago delle Stelle: riva e pontile veri da esplorare. La pesca arriverà solo con un sistema vero, niente pesci finti.');
-    sign(-31.6, 2.0, 14.6, 3.6, 1.05, '🌊 Lago delle Stelle', 'riva · pontile · ruscello', Math.PI / 2);
+    sign(-30.9, 2.0, 13.7, 3.2, 1.05, '🌊 Lago delle Stelle', 'riva · pontile · ruscello', Math.PI / 2);
     cyl(-31.6, 0.9, 14.6, 0.09, 0.12, 1.8, 0x5d3a2a, 9); block(-31.6, 14.6, 0.35, 0.35);
     // Canne, ninfee, rocce e alberi caldi scolpiti intorno alla riva.
     for (let i = 0; i < 42; i++) {
@@ -11481,9 +11481,9 @@ function openWorld3D(mode, focus) {
       }
       block(x, z, 0.78, 0.48);
     }
-    sign(-33.8, 1.9, 37.8, 3.4, 1.0, '🌉 Approdo del Fiume', 'ponte · sponda · lago', Math.PI / 3);
-    cyl(-33.8, 0.85, 37.8, 0.09, 0.12, 1.7, 0x5d3a2a, 9);
-    block(-33.8, 37.8, 0.35, 0.35);
+    sign(-36.4, 1.9, 36.2, 3.0, 1.0, '🌉 Approdo del Fiume', 'ponte · sponda · lago', Math.PI / 3);
+    cyl(-36.4, 0.85, 36.2, 0.09, 0.12, 1.7, 0x5d3a2a, 9);
+    block(-36.4, 36.2, 0.35, 0.35);
     zone(-36.5, 35.8, 4.6, '🌉 Approdo del Fiume: piccola sosta fuori piazza, collegata al Lago delle Stelle dal ponte.');
 
     // Dettagli LOD vicino: canne, rocce, schiuma leggera, fiori di sponda.
@@ -11568,8 +11568,8 @@ function openWorld3D(mode, focus) {
       cyl(x, 0.55, z, 0.055, 0.075, 1.1, 0x46345e, 8);
       sculptedOrb(x, 1.22, z, 0.15, 0xffd9a0, 0xffb84d); block(x, z, 0.28, 0.28);
     }
-    sign(-37.8, 1.85, 38.8, 3.7, 1.0, '🏔️ Rifugio delle Stelle', 'sentiero · riposo · incontro', Math.PI / 4);
-    cyl(-37.8, 0.82, 38.8, 0.09, 0.12, 1.65, 0x5d3a2a, 9); block(-37.8, 38.8, 0.35, 0.35);
+    sign(-40.1, 1.85, 40.7, 3.2, 1.0, '🏔️ Rifugio delle Stelle', 'sentiero · riposo · incontro', Math.PI / 4);
+    cyl(-40.1, 0.82, 40.7, 0.09, 0.12, 1.65, 0x5d3a2a, 9); block(-40.1, 40.7, 0.35, 0.35);
     zone(-42, 42, 4.8, '🏔️ Sentiero delle Montagne: dall’Approdo del Fiume verso il Rifugio delle Stelle.');
 
     // Rifugio aperto: base pietra, pareti legno, tetto a falde, portico.
@@ -11977,9 +11977,9 @@ function openWorld3D(mode, focus) {
     // v5.98 al bivio dell'Approdo mancava l'indicazione per il mare:
     // cartello sul lato sud del sentiero, rivolto a chi arriva dal
     // ponte. Il Rifugio ha già il suo cartello allo stesso bivio.
-    directionalSign(-34.4, 41.5, -2.2, '🏖️ Spiaggia', 'sentiero a sud-est', 3.1, 0.82);
-    sign(-24.6, 1.9, 48.1, 4.1, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
-    sCyl(-24.6, 0.85, 48.1, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(-24.6, 48.1, 0.35, 0.35);
+    directionalSign(-35.7, 42.9, -2.2, '🏖️ Spiaggia', 'sentiero a sud-est', 2.6, 0.75);
+    sign(-26.8, 1.9, 45.3, 3.4, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
+    sCyl(-26.8, 0.85, 45.3, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(-26.8, 45.3, 0.35, 0.35);
     zone(-22, 48.5, 5, '🏖️ Spiaggia delle Stelle: lungomare e sabbia a sud del fiume, per passeggiare e incontrarsi.');
 
     // Mare: acqua fisica con texture procedurale animata come il fiume,
@@ -12125,8 +12125,8 @@ function openWorld3D(mode, focus) {
       sculptedOrb(-15.05, 1.52, pz, 0.14, 0xffd9a0, 0xffb84d);
       sculptedOrb(-12.95, 1.52, pz, 0.14, 0xffd9a0, 0xffb84d);
     }
-    sign(-11.9, 1.85, 51.3, 3.5, 0.95, '⚓ Pontile delle Stelle', 'passeggiata sul mare', Math.PI);
-    sCyl(-11.9, 0.82, 51.3, 0.09, 0.12, 1.65, 0x5d3a2a, 9, woodMat); block(-11.9, 51.3, 0.35, 0.35);
+    sign(-10.6, 1.85, 50.1, 3.0, 0.95, '⚓ Pontile delle Stelle', 'passeggiata sul mare', Math.PI);
+    sCyl(-10.6, 0.82, 50.1, 0.09, 0.12, 1.65, 0x5d3a2a, 9, woodMat); block(-10.6, 50.1, 0.35, 0.35);
     zone(-14, 56.5, 4.6, '⚓ Pontile delle Stelle: si cammina sopra l’acqua fino in fondo, tra le barche ormeggiate.');
 
     // Barche ormeggiate che dondolano piano: scenografia vera, nessun
@@ -12188,8 +12188,8 @@ function openWorld3D(mode, focus) {
     net.material = mat(0x7ec8e3, { transparent: true, opacity: 0.38, side: THREE.DoubleSide });
     for (let i = 0; i < 7; i++) sculptedOrb(3.0 + i * 0.53, 2.36, 48.9, 0.07, 0xffb3d9);
     block(4.6, 48.9, 1.85, 0.3);
-    sign(5.2, 2.0, 47.9, 3.6, 0.95, '⛵ Approdo delle Stelle', 'barche · sosta · mare', Math.PI);
-    sCyl(5.2, 0.9, 47.9, 0.09, 0.12, 1.8, 0x5d3a2a, 9, woodMat); block(5.2, 47.9, 0.35, 0.35);
+    sign(8.7, 2.0, 48.5, 3.2, 0.9, '⛵ Approdo delle Stelle', 'barche · sosta · mare', Math.PI - 0.35);
+    sCyl(8.7, 0.9, 48.5, 0.09, 0.12, 1.8, 0x5d3a2a, 9, woodMat); block(8.7, 48.5, 0.35, 0.35);
     zone(5.2, 52, 4.8, '⛵ Approdo delle Stelle: banchina e barche ormeggiate, punto di sosta sul mare.');
 
     // Faro ovest: bande crema/corallo, galleria, lampada emissiva.
@@ -12439,9 +12439,9 @@ function openWorld3D(mode, focus) {
       block(bx, 68.75, 0.95, 0.5);
     }
     palm(18.6, 45.9, -0.12); palm(24.8, 66.8, 0.14); palm(59.5, 67.2, -0.13);
-    directionalSign(9.6, 45.6, Math.PI, '🎡 Ruota · passerella', 'lungomare a est', 3.4, 0.82);
-    sign(23.6, 1.9, 67.6, 4.2, 1.0, '🌅 Lungomare delle Stelle', 'passerella · case · mare aperto', Math.PI);
-    sCyl(23.6, 0.85, 67.6, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(23.6, 67.6, 0.35, 0.35);
+    directionalSign(10.9, 44.8, Math.PI, '🎡 Ruota · passerella', 'lungomare a est', 3.0, 0.78);
+    sign(21.7, 1.9, 67.1, 3.6, 1.0, '🌅 Lungomare delle Stelle', 'passerella · case · mare aperto', Math.PI);
+    sCyl(21.7, 0.85, 67.1, 0.09, 0.12, 1.7, 0x5d3a2a, 9, woodMat); block(21.7, 67.1, 0.35, 0.35);
     zone(47, 69.6, 6, '🌅 Lungomare delle Stelle: passerella in legno davanti alle case, panchine e mare aperto a sud.');
     zone(15.3, 50, 5, '🪵 Passerella sul mare: legno continuo dalla spiaggia alla Ruota, ringhiera lato acqua.');
 
@@ -12790,9 +12790,9 @@ function openWorld3D(mode, focus) {
     }
     // v5.98 nel viale dei Mestieri, bordo nord prima del cancello est:
     // l'Officina si trova senza doverla cercare oltre la recinzione.
-    directionalSign(44.8, -9.55, -Math.PI / 2, '🏭 Officina', 'dritto · cancello est');
-    sign(55.5, 1.95, -4.2, 4.2, 1.0, '🏭 Officina delle Stelle', 'forgia · attrezzi · mestieri', Math.PI * 0.82);
-    oCyl(55.5, 0.88, -4.2, 0.09, 0.12, 1.75, 0x5d3a2a, 9, woodMat); block(55.5, -4.2, 0.35, 0.35);
+    directionalSign(44.8, -11.3, -Math.PI / 2, '🏭 Officina', 'dritto · cancello est');
+    sign(57.2, 1.95, -2.4, 3.6, 1.0, '🏭 Officina delle Stelle', 'forgia · attrezzi · mestieri', Math.PI * 0.82);
+    oCyl(57.2, 0.88, -2.4, 0.09, 0.12, 1.75, 0x5d3a2a, 9, woodMat); block(57.2, -2.4, 0.35, 0.35);
     zone(58, -7, 5, '🏭 Officina delle Stelle: il quartiere del lavoro artigiano, a est dei Mestieri.');
 
     // Capannone aperto a nord: pareti legno, tetto tegole, pilastri.
@@ -13377,8 +13377,8 @@ function openWorld3D(mode, focus) {
       block(x, z, 0.45, 0.45);
     }
     // Segnaletica: piazza -> sentiero -> quartiere.
-    directionalSign(16.2, 19.6, 0.5, '🏠 Case dei residenti', 'strada lastricata a sud →');
-    directionalSign(24.6, 37.5, 0.35, '🏠 Quartiere delle Stelle', 'dritto · case dei residenti');
+    directionalSign(18.4, 17.7, 0.5, '🏠 Case dei residenti', 'strada lastricata a sud →');
+    directionalSign(22.7, 39.4, 0.35, '🏠 Quartiere delle Stelle', 'dritto · case dei residenti');
     sign(29.5, 2.5, 50.6, 5.4, 1.05, '🏠 Quartiere delle Stelle', 'case dei residenti · ospiti con permesso', Math.PI / 2);
     cyl(29.5, 1.1, 48.9, 0.09, 0.12, 2.2, 0x5d3a2a, 9); cyl(29.5, 1.1, 52.3, 0.09, 0.12, 2.2, 0x5d3a2a, 9);
     block(29.5, 48.9, 0.32, 0.32); block(29.5, 52.3, 0.32, 0.32);

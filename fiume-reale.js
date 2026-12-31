@@ -335,11 +335,11 @@ window.__mwRealRiver = function (ctx) {
   const signTex = new THREE.CanvasTexture(signCanvas);
   signTex.encoding = THREE.sRGBEncoding; signTex.anisotropy = 8;
   const signRy = Math.PI / 3;
-  const signBack = mesh(new THREE.BoxGeometry(3.4, 1.0, 0.09), woodDarkMat, -33.8, 1.9, 37.8);
+  const signBack = mesh(new THREE.BoxGeometry(3.0, 1.0, 0.09), woodDarkMat, -36.4, 1.9, 36.2);
   signBack.rotation.y = signRy;
-  const signBoard = mesh(new THREE.PlaneGeometry(3.4, 1.0),
+  const signBoard = mesh(new THREE.PlaneGeometry(3.0, 1.0),
     new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 }),
-    -33.8 + Math.sin(signRy) * 0.06, 1.9, 37.8 + Math.cos(signRy) * 0.06);
+    -36.4 + Math.sin(signRy) * 0.06, 1.9, 36.2 + Math.cos(signRy) * 0.06);
   signBoard.rotation.y = signRy; signBoard.castShadow = false;
   instanced(unitCyl, barkMat, [{ x: -33.8, y: 0.85, z: 37.8, sx: 0.1, sy: 1.7, sz: 0.1 }]);
   block(-33.8, 37.8, 0.35, 0.35);

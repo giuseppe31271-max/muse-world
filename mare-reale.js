@@ -313,9 +313,9 @@ window.__mwRealSea = function (ctx) {
   for (let i = 0; i < 34; i++) joints.push({ x: -25.5 + i * 1.48, y: 0.115, z: 46.9, sx: 0.09, sy: 0.02, sz: 1.8, color: 0x8a7a66 });
   instanced(unitBox, stoneMat, joints, group, false);
   for (const [x, z] of [[-32.5, 40.2], [-28.8, 44.2]]) lamp(x, z, 1.1);
-  directionalReal(-34.4, 41.5, -2.2, '🏖️ Spiaggia', 'sentiero a sud-est', 3.1, 0.82);
-  signReal(-24.6, 1.9, 48.1, 4.1, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
-  cyl(-24.6, 0.85, 48.1, 0.09, 0.12, 1.7, barkMat, 10); block(-24.6, 48.1, 0.35, 0.35);
+  directionalReal(-35.7, 42.9, -2.2, '🏖️ Spiaggia', 'sentiero a sud-est', 2.6, 0.75);
+  signReal(-26.8, 1.9, 45.3, 3.4, 1.05, '🏖️ Spiaggia delle Stelle', 'lungomare · pontile · approdo', -2.35);
+  cyl(-26.8, 0.85, 45.3, 0.09, 0.12, 1.7, barkMat, 10); block(-26.8, 45.3, 0.35, 0.35);
   zone(-22, 48.5, 5, '🏖️ Spiaggia delle Stelle: lungomare e sabbia a sud del fiume, per passeggiare e incontrarsi.');
 
   /* Mare unico a L esistente, shader onde/schiuma/riflessi con
@@ -519,8 +519,8 @@ window.__mwRealSea = function (ctx) {
   box(-14, 0.62, 59.85, 2.3, 0.5, 0.16, woodDarkMat); block(-14, 60.1, 1.25, 0.3);
   for (const pz of [53.2, 57.8]) for (const px of [-15.05, -12.95])
     lampGlass.push({ x: px, y: 1.52, z: pz, s: 0.14 });
-  signReal(-11.9, 1.85, 51.3, 3.5, 0.95, '⚓ Pontile delle Stelle', 'passeggiata sul mare', Math.PI);
-  cyl(-11.9, 0.82, 51.3, 0.09, 0.12, 1.65, barkMat, 10); block(-11.9, 51.3, 0.35, 0.35);
+  signReal(-10.6, 1.85, 50.1, 3.0, 0.95, '⚓ Pontile delle Stelle', 'passeggiata sul mare', Math.PI);
+  cyl(-10.6, 0.82, 50.1, 0.09, 0.12, 1.65, barkMat, 10); block(-10.6, 50.1, 0.35, 0.35);
   zone(-14, 56.5, 4.6, '⚓ Pontile delle Stelle: si cammina sopra l’acqua fino in fondo, tra le barche ormeggiate.');
 
   /* Barche esistenti, stesse posizioni/colori/dondolio: scafo
@@ -614,8 +614,8 @@ window.__mwRealSea = function (ctx) {
   for (let i = 0; i < 7; i++)
     mesh(new THREE.SphereGeometry(0.07, 10, 8), painted(0xd98aa8, 0.6), 3.0 + i * 0.53, 2.36, 48.9);
   block(4.6, 48.9, 1.85, 0.3);
-  signReal(5.2, 2.0, 47.9, 3.6, 0.95, '⛵ Approdo delle Stelle', 'barche · sosta · mare', Math.PI);
-  cyl(5.2, 0.9, 47.9, 0.09, 0.12, 1.8, barkMat, 10); block(5.2, 47.9, 0.35, 0.35);
+  signReal(8.7, 2.0, 48.5, 3.2, 0.9, '⛵ Approdo delle Stelle', 'barche · sosta · mare', Math.PI - 0.35);
+  cyl(8.7, 0.9, 48.5, 0.09, 0.12, 1.8, barkMat, 10); block(8.7, 48.5, 0.35, 0.35);
   zone(5.2, 52, 4.8, '⛵ Approdo delle Stelle: banchina e barche ormeggiate, punto di sosta sul mare.');
 
   /* Faro ovest esistente: base roccia, intonaco vero, banda corallo,
@@ -850,9 +850,9 @@ window.__mwRealSea = function (ctx) {
   instanced(unitBox, woodDarkMat, deckBeams);
   instanced(unitCyl, barkMat, railPosts);
   instanced(unitBox, woodDarkMat, railTops);
-  directionalReal(9.6, 45.6, Math.PI, '🎡 Ruota · passerella', 'lungomare a est', 3.4, 0.82);
-  signReal(23.6, 1.9, 67.6, 4.2, 1.0, '🌅 Lungomare delle Stelle', 'passerella · case · mare aperto', Math.PI);
-  cyl(23.6, 0.85, 67.6, 0.09, 0.12, 1.7, barkMat, 10); block(23.6, 67.6, 0.35, 0.35);
+  directionalReal(10.9, 44.8, Math.PI, '🎡 Ruota · passerella', 'lungomare a est', 3.0, 0.78);
+  signReal(21.7, 1.9, 67.1, 3.6, 1.0, '🌅 Lungomare delle Stelle', 'passerella · case · mare aperto', Math.PI);
+  cyl(21.7, 0.85, 67.1, 0.09, 0.12, 1.7, barkMat, 10); block(21.7, 67.1, 0.35, 0.35);
   zone(47, 69.6, 6, '🌅 Lungomare delle Stelle: passerella in legno davanti alle case, panchine e mare aperto a sud.');
   zone(15.3, 50, 5, '🪵 Passerella sul mare: legno continuo dalla spiaggia alla Ruota, ringhiera lato acqua.');
 
