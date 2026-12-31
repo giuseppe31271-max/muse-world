@@ -6010,14 +6010,30 @@ function openWorld3D(mode, focus) {
       const photoOpacity = altDeg < -8 ? 0.5 + clamp01((altDeg + 18) / 10) * 0.28
         : altDeg < 0 ? 0.78 + (altDeg + 8) / 8 * 0.19
         : 0.97 - Math.min(altDeg, 30) / 30 * 0.13;
+      const realeSky = typeof window === 'undefined' || window.__mwStyle !== 'classico'; // v6.33
       if (dayNight.skyPhotoMesh) {
-        dayNight.skyPhotoMesh.material.opacity = photoOpacity;
-        dayNight.skyPhotoMesh.material.color.setRGB(
-          0.42 + 0.58 * duskT, 0.48 + 0.46 * duskT, 0.72 + 0.18 * duskT);
+        if (realeSky) {
+          /* v6.33: la foto tramonto non deve diventare una cupola viola
+             di notte: svanisce sotto il crepuscolo e lascia il cielo
+             notturno blu dipinto sotto. Giorno/tramonto fotografici. */
+          const nightFade = clamp01((altDeg + 10) / 8);
+          dayNight.skyPhotoMesh.material.opacity = altDeg < 0
+            ? 0.92 * nightFade : 0.94 - Math.min(altDeg, 30) / 30 * 0.1;
+          dayNight.skyPhotoMesh.material.color.setRGB(
+            0.62 + 0.38 * duskT, 0.66 + 0.34 * duskT, 0.82 + 0.18 * duskT);
+        } else {
+          dayNight.skyPhotoMesh.material.opacity = photoOpacity;
+          dayNight.skyPhotoMesh.material.color.setRGB(
+            0.42 + 0.58 * duskT, 0.48 + 0.46 * duskT, 0.72 + 0.18 * duskT);
+        }
       }
-      dayNight.ridgeMaterials.forEach((m) => m.color.setRGB(
-        0.45 + 0.55 * duskT, 0.5 + 0.45 * duskT, 0.75 + 0.17 * duskT));
-      dayNight.cloudFactor = 0.35 + 0.65 * duskT - clamp01((altDeg - 8) / 22) * 0.2;
+      dayNight.ridgeMaterials.forEach((m) => {
+        if (realeSky) m.color.setRGB(0.3 + 0.62 * duskT, 0.36 + 0.58 * duskT, 0.52 + 0.42 * duskT); // v6.33 montagne blu-grigie, niente rosa
+        else m.color.setRGB(0.45 + 0.55 * duskT, 0.5 + 0.45 * duskT, 0.75 + 0.17 * duskT);
+      });
+      dayNight.cloudFactor = realeSky
+        ? (altDeg < -6 ? 0.12 : 0.3 + 0.55 * duskT - clamp01((altDeg - 8) / 22) * 0.15)
+        : 0.35 + 0.65 * duskT - clamp01((altDeg - 8) / 22) * 0.2;
     }
     hemiLight.color.set(palette.hemiSky);
     hemiLight.groundColor.set(palette.hemiGround);
@@ -6042,6 +6058,86 @@ function openWorld3D(mode, focus) {
     renderer.toneMappingExposure = palette.exposure * 1.02; // v5.83 compenso contrasto
     if (dayNight.skyCanvas && dayNight.skyTexture) {
       const g = dayNight.skyCanvas.getContext('2d'); g.setTransform(2,0,0,2,0,0); // v6.09 disegno cielo a doppia risoluzione
+
+      const realeSkyPaint = typeof window === 'undefined' || window.__mwStyle !== 'classico';
+      if (realeSkyPaint) {
+        /* v6.33 cielo Reale (Giuseppe screenshot 18:26: bande viola,
+           stelle a macchia/croce, cupola evidente): gradiente naturale
+           continuo con dithering, notte blu profondo, stelle piccole
+           puntiformi senza croci, Via Lattea tenue, nuvole neutre
+           morbide, caldo solo basso all'orizzonte al tramonto.
+           Texture procedurale originale Muse&Giuse, stessa cupola. */
+        const alt = state.altitudeDeg;
+        const skyKeys = [
+          [-18, '#03102a', '#081f42', '#14304f', '#10243c'],
+          [-10, '#04142f', '#0a2547', '#183856', '#142a44'],
+          [-5,  '#071a3a', '#17345c', '#4c4a4c', '#26384c'],
+          [0,   '#1d4e89', '#5b7fa6', '#e88a4e', '#8a6a58'],
+          [8,   '#2a6db4', '#6fa8d8', '#d9e6ec', '#a9bfca'],
+          [30,  '#2568ad', '#5f9fd2', '#cfe3ee', '#b3c9d4']
+        ];
+        let ki = 0; while (ki < skyKeys.length - 2 && alt > skyKeys[ki + 1][0]) ki++;
+        const ka = skyKeys[ki], kb = skyKeys[ki + 1];
+        const kt = Math.max(0, Math.min(1, (alt - ka[0]) / (kb[0] - ka[0])));
+        const mixHex = (h1, h2) => { const c1 = new THREE.Color(h1), c2 = new THREE.Color(h2);
+          return '#' + c1.lerp(c2, kt * kt * (3 - 2 * kt)).getHexString(); };
+        const top = mixHex(ka[1], kb[1]), mid = mixHex(ka[2], kb[2]);
+        const hor = mixHex(ka[3], kb[3]), fogC = mixHex(ka[4], kb[4]);
+        const grad = g.createLinearGradient(0, 0, 0, 512);
+        const cTop = new THREE.Color(top), cMid = new THREE.Color(mid);
+        const cHor = new THREE.Color(hor), cFog = new THREE.Color(fogC);
+        const stops = [[0,cTop],[0.22,cTop.clone().lerp(cMid,0.6)],[0.38,cMid],
+          [0.46,cMid.clone().lerp(cHor,0.55)],[0.495,cHor],
+          [0.52,cHor.clone().lerp(cFog,0.6)],[0.58,cFog],[1,cFog]];
+        for (const [pos,col] of stops) grad.addColorStop(pos, '#'+col.getHexString());
+        g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+        let seed = 6332026;
+        const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        const nightF = Math.max(0, Math.min(1, (2 - alt) / 12));
+        if (nightF > 0.02) {
+          g.save(); g.translate(256, 104); g.rotate(-0.38);
+          const mw = g.createLinearGradient(0, -34, 0, 34);
+          mw.addColorStop(0, 'rgba(190,205,235,0)');
+          mw.addColorStop(0.5, `rgba(200,214,240,${0.07 * nightF})`);
+          mw.addColorStop(1, 'rgba(190,205,235,0)');
+          g.fillStyle = mw; g.fillRect(-360, -34, 720, 68); g.restore();
+          for (let i = 0; i < 1150; i++) {
+            const sx = rnd() * 512, sy = Math.pow(rnd(), 1.35) * 242;
+            const bright = Math.pow(rnd(), 2.6);
+            const r = 0.26 + bright * 0.46;
+            const a = (0.18 + bright * 0.82) * nightF * (1 - sy / 330);
+            g.fillStyle = rnd() > 0.82 ? `rgba(205,222,255,${a})` : `rgba(255,252,244,${a})`;
+            g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill();
+          }
+        }
+        const cloudA = alt < -4 ? 0 : alt < 2 ? 0.07 : 0.13; // v6.33 niente nuvole ad arco di notte
+        for (let i = 0; i < (cloudA ? 42 : 0); i++) {
+          const cx = rnd() * 512, cy = 56 + rnd() * 178;
+          const rw = 34 + rnd() * 74, rh = 4 + rnd() * 9;
+          for (const ox of [-512, 0, 512]) {
+            const cg = g.createRadialGradient(cx + ox, cy, 1, cx + ox, cy, rw);
+            const warmCloud = alt > -7 && alt < 3 && cy > 168;
+            cg.addColorStop(0, warmCloud ? `rgba(255,190,150,${cloudA})` : `rgba(235,242,248,${cloudA})`);
+            cg.addColorStop(0.6, `rgba(190,205,220,${cloudA * 0.45})`);
+            cg.addColorStop(1, 'rgba(180,200,220,0)');
+            g.fillStyle = cg;
+            g.beginPath(); g.ellipse(cx + ox, cy, rw, rh, 0, 0, Math.PI * 2); g.fill();
+          }
+        }
+        if (alt > -9 && alt < 5) {
+          const glowF = Math.max(0, 1 - Math.abs(alt + 1) / 8);
+          const hg = g.createLinearGradient(0, 206, 0, 262);
+          hg.addColorStop(0, 'rgba(255,150,85,0)');
+          hg.addColorStop(0.78, `rgba(255,145,80,${0.24 * glowF})`);
+          hg.addColorStop(1, 'rgba(255,150,85,0)');
+          g.fillStyle = hg; g.fillRect(0, 206, 512, 56);
+        }
+        for (let i = 0; i < 16000; i++) {
+          const y = Math.pow(rnd(), 1.2) * 300;
+          g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,10,0.028)';
+          g.fillRect(rnd() * 512, y, 1, 1);
+        }
+      } else {
       /* v6 cielo strutturale: gradiente morbido a molti stop interpolati
          + dithering fine, niente bande nette tra top/mid/orizzonte. */
       const grad = g.createLinearGradient(0, 0, 0, 512);
@@ -6174,6 +6270,7 @@ function openWorld3D(mode, focus) {
         horizonGlow.addColorStop(1, 'rgba(255,150,90,0)');
         g.fillStyle = horizonGlow; g.fillRect(0, 188, 512, 114);
       }
+      } // v6.33 fine cielo Classico invariato
       dayNight.skyTexture.needsUpdate = true;
     }
     dayNight.facadeMaterials.forEach((material) => { material.emissiveIntensity = palette.facade * 1.45; }); // v6.10 finestre calde // v5 finestre definite, facciata non slavata
@@ -6183,9 +6280,14 @@ function openWorld3D(mode, focus) {
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.15 + palette.lamp * 2.1; });
     dayNight.lampHalos.forEach((material) => { material.opacity = Math.min(1, palette.lamp * 1.15); });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
-    if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = palette.stars;
+    if (dayNight.starsMaterial) { dayNight.starsMaterial.opacity = palette.stars * ((typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.75 : 1); dayNight.starsMaterial.size = (typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.055 : 0.09; } // v6.33 stelle puntiformi
     if (dayNight.moonMesh) {
       dayNight.moonMesh.material.opacity = palette.moon;
+      if (typeof window === 'undefined' || window.__mwStyle !== 'classico') { // v6.33 luna pallida credibile
+        dayNight.moonMesh.material.color.set(0xe9eef6);
+        if (dayNight.moonMesh.material.emissive) dayNight.moonMesh.material.emissive.set(0xb9c6da);
+        dayNight.moonMesh.scale.setScalar(0.72);
+      }
       dayNight.moonMesh.visible = palette.moon > 0.02;
       dayNight.moonOffset = { x: -Math.sin(az) * 62, y: 24 + Math.max(0, -state.altitudeDeg) * 0.35, z: Math.cos(az) * 62 };
       dayNight.moonMesh.position.set(dayNight.shadowCenter.x + dayNight.moonOffset.x,
@@ -6472,7 +6574,7 @@ function openWorld3D(mode, focus) {
         x += w;
       }
     }
-    for (let i = 0; i < 9000; i++) {
+    for (let i = 0; i < 16000; i++) {
       g.fillStyle = rnd() > 0.5 ? 'rgba(58,44,30,.20)' : 'rgba(242,230,205,.16)';
       g.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 2);
     }
@@ -8327,7 +8429,7 @@ function openWorld3D(mode, focus) {
     const skyCanvas = document.createElement('canvas'); skyCanvas.width = 1024; skyCanvas.height = 1024; // v6.09 cielo nitido, stesse coordinate logiche
     const skyTexture = new THREE.CanvasTexture(skyCanvas); skyTexture.encoding = THREE.sRGBEncoding;
     dayNight.skyCanvas = skyCanvas; dayNight.skyTexture = skyTexture;
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 12, 7), // v5.55 cielo più leggero
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(125, 48, 28) /* v6.33 cupola liscia, niente sfaccettature */, // v5.55 cielo più leggero
       new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false,
         depthWrite: false })); // v6.18 gradiente dietro la foto cielo
     sky.renderOrder = -2; // v6.18
@@ -8343,7 +8445,7 @@ function openWorld3D(mode, focus) {
       skyImg.onload = () => {
         const photoTex = new THREE.CanvasTexture(skyImg);
         photoTex.encoding = THREE.sRGBEncoding;
-        const photo = new THREE.Mesh(new THREE.SphereGeometry(124, 24, 14),
+        const photo = new THREE.Mesh(new THREE.SphereGeometry(124, 64, 32) /* v6.33 */,
           new THREE.MeshBasicMaterial({ map: photoTex, side: THREE.BackSide,
             fog: false, transparent: true, opacity: 0.9, depthWrite: false }));
         photo.rotation.y = Math.PI; // v6.18 tramonto dietro la Torre
@@ -14915,7 +15017,7 @@ function openWorld3D(mode, focus) {
       }
       else if (a.kind === 'rune') a.obj.material.opacity = 0.42 + Math.sin(t * 1.8 + a.phase) * 0.2;
       else if (a.kind === 'beam') { a.obj.material.opacity = 0.055 + Math.sin(t * 1.1) * 0.025; a.obj.rotation.y = t * 0.25; } // v5 fascio Torre tenue
-      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.5 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) * 0.6 : 0.6) /* v6.18 aurora contenuta col cielo reale */; }
+      else if (a.kind === 'aurora') { a.obj.position.y = a.baseY + Math.sin(t * 0.32 + a.phase) * 0.9; a.obj.position.x = Math.sin(t * 0.18 + a.phase) * 2.2; a.obj.material.opacity = (0.5 - a.phase * 0.05) * (0.75 + Math.sin(t * 0.5 + a.phase) * 0.25) * (dayNight.palette ? (dayNight.palette.aurora ?? dayNight.palette.stars) * 0.6 : 0.6) * ((typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.1 : 1) /* v6.33 aurora Reale solo tenue, niente effetto finto */; }
       else if (a.kind === 'cloud') { a.obj.position.x = a.baseX + Math.sin(t * 0.016 + a.phase) * 3.2; a.obj.material.opacity = (a.obj.userData.baseOpacity || 0.5) * (dayNight.cloudFactor ?? 0.7) * (0.88 + 0.12 * Math.sin(t * 0.05 + a.phase)); } // v6.18
       else if (a.kind === 'sparkles') { a.obj.material.opacity = 0.35 + 0.4 * Math.abs(Math.sin(t * 1.4)); }
       else if (a.kind === 'lanterns') { a.obj.position.y = Math.sin(t * 0.22) * 0.55; a.obj.rotation.y = t * 0.014; a.obj.material.opacity = 0.35 + 0.5 * (dayNight.palette ? dayNight.palette.lamp : 1); }
