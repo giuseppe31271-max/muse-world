@@ -26,7 +26,7 @@ window.__mwStyle = (function () {
       try { localStorage.setItem('mw-stile', next); } catch (e) {}
       var url = new URL(location.href);
       url.searchParams.set('stile', next);
-      url.searchParams.set('v', '628pulizia');
+      url.searchParams.set('v', '629lucine');
       location.href = url.toString();
     });
   }

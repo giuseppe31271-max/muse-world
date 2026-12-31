@@ -6443,6 +6443,49 @@ function openWorld3D(mode, focus) {
      cortili e piattaforme delle espansioni; piazza core invariata. */
   const stoneFineTex = stoneTex.clone(); stoneFineTex.repeat.set(24, 18); stoneFineTex.needsUpdate = true;
   const stoneFineMat = new THREE.MeshStandardMaterial({ map: stoneFineTex, bumpMap: detailTex, bumpScale: 0.012, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.32 }); stoneFineMat.userData.sharedMat = true; registerEnvMaterial(stoneFineMat);
+  /* v6.29 (Giuseppe): montagne cono lavanda del rifugio trasformate
+     solo in Reale come le catene realistiche di sfondo: stessa
+     silhouette/posizione, creste irregolari, versanti bosco/roccia,
+     neve logica in quota. Classico invariato. */
+  const realMountainMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  realMountainMat.userData.sharedMat = true; dayNight.ridgeMaterials.push(realMountainMat);
+  const realMountainMesh = (r, h, seed, dark) => {
+    const seg = 56, rows = 14, pos = [], col = [], uv = [], idx = [];
+    const cForest = new THREE.Color(dark ? 0x1e3325 : 0x2a3f34);
+    const cRock = new THREE.Color(dark ? 0x3e3129 : 0x463a34);
+    const cHigh = new THREE.Color(dark ? 0x554334 : 0x5f4c3c);
+    const cSnow = new THREE.Color(0xf4eff4); const tmp = new THREE.Color();
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows; // 0 base, 1 cima
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        const ridge = 1 + 0.16 * Math.sin(a * 5 + seed) + 0.11 * Math.sin(a * 9 - seed * 1.7)
+          + 0.07 * Math.sin(a * 17 + seed * 2.3 + t * 5) + 0.05 * Math.sin(a * 29 - t * 8);
+        const rad = r * Math.pow(1 - t, 0.92) * ridge;
+        const y = -h / 2 + t * h + (t > 0.02 && t < 0.98 ? 0.18 * Math.sin(a * 13 + seed + t * 9) * (1 - t) : 0);
+        pos.push(Math.cos(a) * rad, y, Math.sin(a) * rad);
+        const snowAt = 0.78 + 0.06 * Math.sin(a * 7 + seed) + 0.03 * Math.sin(a * 19 - seed);
+        if (t > snowAt) tmp.copy(cSnow).lerp(cHigh, Math.min(1, (snowAt + 0.14 - t) * 4));
+        else if (t > 0.32) tmp.copy(cRock).lerp(cHigh, (t - 0.32) * 1.4);
+        else tmp.copy(cForest).lerp(cRock, t * 1.8);
+        const shade = t > snowAt ? 1.02 : 0.92 + 0.16 * Math.sin(a * 23 + j * 1.7 + seed);
+        col.push(tmp.r * shade, tmp.g * shade, tmp.b * shade);
+        uv.push(i / seg * 8, t * 3);
+      }
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
+      const A = j * (seg + 1) + i, B = A + seg + 1;
+      idx.push(A, B, A + 1, B, B + 1, A + 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, realMountainMat);
+    mesh.userData.noMerge = true; // vertexColors: niente merge statico
+    return mesh;
+  };
   /* v5.58 piazza materica: foglie e tegole procedurali condivise.
      Vegetazione e tetti bancarelle smettono di essere superfici piatte;
      stessi volumi, nessun asset esterno, merge per pochi materiali. */
@@ -9249,7 +9292,11 @@ function openWorld3D(mode, focus) {
           { emissive: [0x8f2a1d, 0x8a5a00, 0x8f4a6b, 0x6b5a3a][f % 4] });
       }
     }
+    // v6.29 Giuseppe: lucine viola ok ma troppe/in disordine; in Reale
+    // resta una sola fila ordinata ai bordi viale (concept +-3.05),
+    // via le file duplicate in mezzo al passaggio. Classico invariato.
     for (const side of [-1, 1]) for (const lz of [7.6, 4.2, 0.8, -2.6]) {
+      if (window.__mwStyle === 'reale') continue;
       const lx = side * 3.85;
       cyl(lx, 0.16, lz, 0.17, 0.21, 0.32, 0x46345e, 8);
       sphereLow(lx, 0.48, lz, 0.14, 0xffd9a0, { emissive: 0xffb84d });
@@ -9696,6 +9743,7 @@ function openWorld3D(mode, focus) {
       // v5.22 concept: lanterne a terra lungo il viale
       // ai piedi dell'arco e alberi tondi caldi ai lati della piazza.
       for (const lz of [9.2, 5.4, 1.6, -2.2]) for (const side of [-1, 1]) {
+        if (window.__mwStyle === 'reale') continue; // v6.29 fila duplicata via in Reale
         const lx = side * 2.25;
         box(lx, 0.16, lz, 0.34, 0.32, 0.34, 0x2c2145);
         box(lx, 0.52, lz, 0.26, 0.4, 0.26, 0xffd9a0, { emissive: 0xffb84d }).material = bulbMaterial(0xffd9a0, lz + 1, 0xffb84d);
@@ -9744,10 +9792,15 @@ function openWorld3D(mode, focus) {
       // v6.02 (Giuseppe): niente montagne-cono in mare a sud; in
       // lontananza sul mare c'è un'isola vera (buildSeaExpansion).
       for (const [hx, hz, hr, hh] of [[118, -42, 15, 7]]) {
-        const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true })); // v5.56 colline distretti più scolpite
-        hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true })); // v5.56 neve colline meno piatta
-        cap.position.set(hx, hh * 0.82, hz); cap.rotation.y = hill.rotation.y; scene.add(cap);
+        if (window.__mwStyle === 'reale') { // v6.29 collina come montagne realistiche
+          const hill = realMountainMesh(hr, hh, 4.2, false);
+          hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
+        } else {
+          const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 7), mat(0x3f5a63, { roughness: 0.94, flatShading: true }));
+          hill.position.set(hx, hh / 2 - 0.4, hz); hill.rotation.y = hx * 0.13; scene.add(hill);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(hr * 0.42, hh * 0.42, 7), mat(0xe8e2f4, { roughness: 0.9, flatShading: true }));
+          cap.position.set(hx, hh * 0.82, hz); cap.rotation.y = hill.rotation.y; scene.add(cap);
+        }
       }
       // Fondo stradale, carreggiata in ciottoli e bordi leggibili.
       for (const [width, y, color, opacity] of [[7.4, 0.018, 0x3d4a43, 1], [6.2, 0.032, 0x8a6a4a, 1], [5.2, 0.044, 0xc9a06b, 1]]) {
@@ -11451,12 +11504,19 @@ function openWorld3D(mode, focus) {
     const rockDarkMat = mat(0x35466e, { roughness: 0.97, flatShading: true });
     const snowMat = mat(0xe6def2, { roughness: 0.92, flatShading: true });
     for (const [x, z, r, h] of [[-65,42,10,15],[-66,54,12,18],[-61,64,13,16],[-48,67,15,17],[-43,69,11,13],[-68,31,9,12]]) {
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rockMat);
-      peak.position.set(x, h / 2 - 0.4, z); peak.rotation.y = x * 0.13; peak.castShadow = true; scene.add(peak);
-      const shoulder = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.68, 7), rockDarkMat);
-      shoulder.position.set(x + r * 0.48, h * 0.34 - 0.35, z + r * 0.22); shoulder.rotation.y = z * 0.11; scene.add(shoulder);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), snowMat);
-      cap.position.set(x, h * 0.83 - 0.4, z); cap.rotation.y = peak.rotation.y; scene.add(cap);
+      if (window.__mwStyle === 'reale') { // v6.29 montagne come le altre realistiche, stessa silhouette
+        const peak = realMountainMesh(r, h, x * 0.37 + z * 0.11, false);
+        peak.position.set(x, h / 2 - 0.4, z); peak.rotation.y = x * 0.13; scene.add(peak);
+        const shoulder = realMountainMesh(r * 0.62, h * 0.68, z * 0.29 - x * 0.07, true);
+        shoulder.position.set(x + r * 0.48, h * 0.34 - 0.35, z + r * 0.22); shoulder.rotation.y = z * 0.11; scene.add(shoulder);
+      } else {
+        const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), rockMat);
+        peak.position.set(x, h / 2 - 0.4, z); peak.rotation.y = x * 0.13; peak.castShadow = true; scene.add(peak);
+        const shoulder = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.68, 7), rockDarkMat);
+        shoulder.position.set(x + r * 0.48, h * 0.34 - 0.35, z + r * 0.22); shoulder.rotation.y = z * 0.11; scene.add(shoulder);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), snowMat);
+        cap.position.set(x, h * 0.83 - 0.4, z); cap.rotation.y = peak.rotation.y; scene.add(cap);
+      }
     }
     // Base montana non attraversabile ai bordi sud/ovest del distretto.
     block(-59.4, 49, 0.65, 9.2); block(-49, 57.4, 11.2, 0.65);
