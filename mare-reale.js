@@ -245,9 +245,9 @@ window.__mwRealSea = function (ctx) {
     const [ax, az] = trailPts[seg]; const [bx, bz] = trailPts[seg + 1];
     for (let i = 0; i < 5; i++) {
       const t = i / 5;
-      trailStones.push({ x: ax + (bx - ax) * t + Math.sin((seg * 5 + i) * 1.9) * 0.24, y: 0.055,
+      trailStones.push({ x: ax + (bx - ax) * t + Math.sin((seg * 5 + i) * 1.9) * 0.24, y: 0.03,
         z: az + (bz - az) * t, ry: (seg * 5 + i) * 0.65,
-        sx: 0.86 - ((seg + i) % 3) * 0.07, sy: 0.16, sz: (0.96 - ((seg + i) % 3) * 0.07) * 0.74,
+        sx: 1.0 - ((seg + i) % 3) * 0.07, sy: 0.085, sz: (1.05 - ((seg + i) % 3) * 0.07) * 0.78,
         color: (seg + i) % 2 ? 0xb8a894 : 0xa89a86 });
     }
   }
@@ -317,7 +317,10 @@ window.__mwRealSea = function (ctx) {
      Ora lo stesso nastro continua, si allarga e si mescola al mare
      a ovest del faro, con sponde di sabbia bagnata. Il sentiero
      esistente lo attraversa sulle sue pietre; acqua bloccata ai lati. */
-  const mouthPts = [[-31.4, 41.2], [-31.2, 44.2], [-30.4, 47.4], [-29.4, 50.6], [-28.6, 53.6], [-28.2, 56.4]];
+  /* v6.24: la foce parte sovrapposta al fiume (da z 39.6, stessa
+     larghezza/colore del nastro fiume) così non resta il taglio
+     diritto del vecchio pezzo di fiume/riga blu alla giunzione. */
+  const mouthPts = [[-30.9, 39.6], [-31.35, 41.6], [-31.2, 44.2], [-30.4, 47.4], [-29.4, 50.6], [-28.6, 53.6], [-28.2, 56.4]];
   const mouthCurve = new THREE.CatmullRomCurve3(mouthPts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
   function mouthRibbon(w0, w1, y, wet) {
     const pos = [], uv = [], cols = [], idx = [], segs = 64;
@@ -343,10 +346,10 @@ window.__mwRealSea = function (ctx) {
     geo.setIndex(idx); geo.computeVertexNormals(); return geo;
   }
   const mouthBankMat = sandMat.clone(); mouthBankMat.side = THREE.DoubleSide;
-  const mouthBanks = mesh(mouthRibbon(4.1, 7.6, 0.055, true), mouthBankMat, 0, 0, 0);
+  const mouthBanks = mesh(mouthRibbon(3.9, 7.6, 0.055, true), mouthBankMat, 0, 0, 0);
   mouthBanks.castShadow = false;
   const mouthUniforms = { uTime: { value: 0 } };
-  const mouth = new THREE.Mesh(mouthRibbon(2.9, 6.4, 0.105, false),
+  const mouth = new THREE.Mesh(mouthRibbon(2.85, 6.4, 0.108, false),
     new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: mouthUniforms,
       vertexShader: `varying vec2 vUv; varying vec3 vWorld;
         void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.);
@@ -363,8 +366,10 @@ window.__mwRealSea = function (ctx) {
           vec3 normal = normalize(vec3((n1-.5)*.6, 1., (n2-.5)*.6));
           vec3 viewDir = normalize(cameraPosition - vWorld);
           float fresnel = pow(1. - max(dot(viewDir, normal), 0.), 3.);
-          vec3 col = mix(vec3(.015,.16,.28), vec3(.06,.38,.48), edge * .55 + n1 * .25);
-          col = mix(col, vec3(.42,.54,.68), fresnel * .26);
+          vec3 riverCol = mix(vec3(.03,.22,.34), vec3(.10,.48,.58), edge * .55 + n1 * .25);
+          vec3 seaCol = mix(vec3(.015,.16,.28), vec3(.06,.38,.48), edge * .55 + n1 * .25);
+          vec3 col = mix(riverCol, seaCol, smoothstep(.08,.55,vUv.y / 7.));
+          col = mix(col, vec3(.55,.66,.78), fresnel * .36);
           vec3 sunDir = normalize(vec3(-.82,.34,.12));
           vec3 halfDir = normalize(sunDir + viewDir);
           col += vec3(1.,.72,.42) * pow(max(dot(normal, halfDir), 0.), 90.) * .55;
@@ -375,7 +380,12 @@ window.__mwRealSea = function (ctx) {
         }` }));
   mouth.renderOrder = 2; group.add(mouth);
   animated.push({ obj: mouth, kind: 'lakeShader', uniforms: [mouthUniforms] });
-  block(-31.3, 42.6, 1.5, 1.3);
+  /* v6.24: niente blocker unico sulla foce (chiudeva il sentiero
+     approdo->spiaggia, Giuseppe doveva fare tutto il giro): due
+     blocker ai lati dell'attraversamento sulle pietre esistenti,
+     varco libero lungo il sentiero, acqua bloccata ai lati. */
+  block(-32.4, 44.2, 0.85, 0.85);
+  block(-30.0, 41.6, 0.85, 0.85);
   block(-29.7, 48.6, 1.7, 2.4);
   block(-28.8, 52.8, 2.1, 2.2);
   zone(-29.5, 50.5, 4.6, '🌊 Foce del Fiume: l’acqua del Lago delle Stelle arriva al mare, a ovest del faro.');
@@ -852,7 +862,7 @@ window.__mwRealSea = function (ctx) {
   instanced(new THREE.SphereGeometry(1, 12, 9), glassMat, lampGlass, group, false);
   instanced(new THREE.ConeGeometry(1, 1, 12), ironMat, lampCaps);
   animated.push({ obj: detail, kind: 'riverLod', phase: 0, centerX: 2, centerZ: 52, radius: 46 });
-  window.__mwMare = { version: 'v6.23', group: group, detail: detail, sea: sea, mouth: mouth,
+  window.__mwMare = { version: 'v6.24', group: group, detail: detail, sea: sea, mouth: mouth,
     ferris: ferris, cabins: cabins, uniforms: [seaUniforms, mouthUniforms] };
   return group;
 };
