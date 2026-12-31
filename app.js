@@ -10888,6 +10888,19 @@ function openWorld3D(mode, focus) {
      nessun asset esterno nuovo. Budget: ~5.5k triangoli, acqua 1 draw call,
      dettagli LOD visibili solo entro 34 m dal centro espansione. */
   function buildRiverExpansion() {
+    /* v6.21 fiume/ponte/approdo realistici coerenti con lago v6.20:
+       scenografia in fiume-reale.js, layout/blocker/zone/percorso
+       identici. Cascata e lago approvati non alterati.
+       Fallback: codice stilizzato seguente. */
+    if (window.__mwRealRiver) {
+      window.__mwRealRiver({ scene: scene, animated: animated, block: block, zone: zone });
+      if (typeof window !== 'undefined') {
+        window.__mwRiverExpansion = { district: MUSE_WORLD_MAP.riverDistrict,
+          bridge: { x: -29.1, z: 34.5 },
+          budget: { lodRadius: 50, newLights: 0 } };
+      }
+      return;
+    }
     const detail = new THREE.Group();
     detail.userData.noMerge = true;
     scene.add(detail); lodDetailGroups.push(detail);
