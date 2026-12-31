@@ -11430,6 +11430,20 @@ function openWorld3D(mode, focus) {
      materiali condivisi della piazza; nessun asset esterno, nessuna
      luce nuova. Budget ~14k triangoli; dettagli LOD entro 32 m (spenti da spawn piazza). */
   function buildSeaExpansion() {
+    /* v6.23 mare realistico: stessi elementi/layout/blocker/zone in
+       mare-reale.js, foce fiume->mare continua senza riga blu.
+       Fallback: codice classico seguente, invariato. */
+    if (window.__mwRealSea) {
+      window.__mwRealSea({ scene: scene, animated: animated, block: block, zone: zone });
+      if (typeof window !== 'undefined') {
+        window.__mwSeaExpansion = { district: MUSE_WORLD_MAP.seaDistrict,
+          pier: { x: -14, z: 56.5 }, ferris: { x: 16.5, z: 52.6, radius: 6, cabins: 12 },
+          boardwalk: { southZ: 69.6, eastX: 71 },
+          detailVisible: () => !!(window.__mwMare && window.__mwMare.detail.visible),
+          budget: { approxTris: 60000, waterDrawCalls: 2, detailDrawCallsMax: 12, lodRadius: 46, newLights: 0 } };
+      }
+      return;
+    }
     const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
     const detailMesh = (geo, material, x, y, z, ry = 0) => {
       const mesh = new THREE.Mesh(geo, material); mesh.position.set(x, y, z); mesh.rotation.y = ry;
