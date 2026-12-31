@@ -1,4 +1,4 @@
-/* v6.25 scelta Classico/Reale (Giuseppe): stessi layout, percorsi,
+/* v6.26 scelta Classico/Reale (Giuseppe): stessi layout, percorsi,
    funzioni e robot; classico = aspetto precedente dei distretti
    convertiti (fallback in app.js), reale = moduli realistici.
    Scelta salvata sul dispositivo, ?stile=classico|reale la forza.
@@ -25,7 +25,7 @@ window.__mwStyle = (function () {
       try { localStorage.setItem('mw-stile', next); } catch (e) {}
       var url = new URL(location.href);
       url.searchParams.set('stile', next);
-      url.searchParams.set('v', '625stile');
+      url.searchParams.set('v', '626cascata');
       location.href = url.toString();
     });
   }

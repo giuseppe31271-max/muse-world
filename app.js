@@ -10857,6 +10857,87 @@ function openWorld3D(mode, focus) {
     // Layout, blocker, pontile e zona invariati rispetto alla v6.18.
     if (window.__mwRealWaterfall) {
       window.__mwRealWaterfall({ scene: scene, animated: animated });
+    } else {
+      /* v6.26 Classico = come due giorni fa (Giuseppe 31 dic): cascata
+         classica originale v5.42 ripristinata dal backup v6.18, stessa
+         posizione; in Reale resta la cascata realistica v6.19. */
+    // Cascata in fondo al lago (ovest) v5.42: rocce sfaccettate, veli curvi
+    // a nastro che cadono nel lago, schiuma e mist all'impatto. Niente barra.
+    {
+      const rockMat = (c) => mat(c, { roughness: 0.72, flatShading: true });
+      const rocks = [[-50.8,2.0,15.0,2.7,0x333d59],[-51.4,3.2,19,3.4,0x29324a],[-50.8,2.0,23.0,2.7,0x333d59],
+        [-50.0,4.8,16.2,2.0,0x3d4a68],[-50.0,4.8,21.8,2.0,0x3d4a68],[-50.4,6.0,19,2.3,0x323e5c],
+        [-50.1,1.0,16.6,1.5,0x29324a],[-50.1,1.0,21.4,1.5,0x29324a],[-49.7,3.6,14.2,1.7,0x3d4a68],[-49.7,3.6,23.8,1.7,0x3d4a68]];
+      rocks.forEach(([x,y,z,r,col], i) => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat(col));
+        rock.position.set(x, y, z);
+        rock.scale.set(0.78, 1.08, 0.95);
+        rock.rotation.set(i * 0.7, i * 1.3, i * 0.4);
+        rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
+        const wet = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.55, 0), rockMat(0x2c3550));
+        wet.position.set(x + r * 0.28, Math.max(0.5, y - r * 0.55), z); // v5.43 roccia dietro velo
+        wet.scale.set(0.6, 0.9, 0.9); wet.rotation.set(i, i * 2.1, 0); scene.add(wet);
+      });
+      for (const [x,y,z] of [[-49.8,7.15,16.2],[-50.2,7.7,19],[-49.8,7.15,21.8]]) {
+        /* v5.43 niente neve/schiuma sopra cascata */
+        const blob = sphereLow(x+0.7,y-0.6,z,0.72,0x2e7a4a); blob.scale.y=0.78;
+      }
+      /* ruscello superiore che alimenta la cascata, tra le rocce */
+      const feed = cyl(-49.55, 6.95, 19, 0.3, 0.4, 2.2, 0x5fa8dd, 12);
+      feed.rotation.z = Math.PI / 2 - 0.22;
+      const fc=document.createElement('canvas'); fc.width=128; fc.height=256; const fg=fc.getContext('2d');
+      fg.clearRect(0,0,128,256);
+      const base=fg.createLinearGradient(0,0,128,0);
+      base.addColorStop(0,'rgba(110,190,245,0)'); base.addColorStop(.18,'rgba(150,215,255,.38)');
+      base.addColorStop(.5,'rgba(225,246,255,.62)'); base.addColorStop(.82,'rgba(150,215,255,.38)');
+      base.addColorStop(1,'rgba(110,190,245,0)');
+      fg.fillStyle=base; fg.fillRect(0,0,128,256);
+      let fseed=19; const frnd=()=>{fseed=(fseed*1664525+1013904223)>>>0;return fseed/4294967296;};
+      for(let i=0;i<220;i++){
+        const x=4+frnd()*120, w=1+frnd()*3.2;
+        const gr=fg.createLinearGradient(x,0,x+w,0);
+        gr.addColorStop(0,'rgba(140,210,255,0)');
+        gr.addColorStop(.5,`rgba(235,250,255,${.35+frnd()*.55})`);
+        gr.addColorStop(1,'rgba(140,210,255,0)');
+        fg.fillStyle=gr;
+        fg.fillRect(x, frnd()*30, w, 210+frnd()*46);
+      }
+      const fallTex=new THREE.CanvasTexture(fc); fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping; fallTex.encoding=THREE.sRGBEncoding;
+      fallTex.anisotropy=Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      /* veli curvi: stretti in alto, si allargano e avanzano verso il lago in basso */
+      for (const [w,x,z,op,curve] of [[3.6,-47.45,19,0.95,1.35],[1.7,-47.25,16.95,0.8,1.15],[1.7,-47.25,21.05,0.8,1.15],[2.4,-47.65,19,0.55,1.0]]) { // v5.43 veli davanti roccia
+        const geo=new THREE.PlaneGeometry(w,7.4,6,14);
+        const pos=geo.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const px=pos.getX(i), py=pos.getY(i);
+          const t=(3.7-py)/7.4; /* 0 alto, 1 basso */
+          pos.setX(i, px*(0.72+0.5*t));
+          pos.setZ(i, curve*t*t + Math.sin(px*2.1)*0.06*t);
+        }
+        geo.computeVertexNormals();
+        const fall=new THREE.Mesh(geo,
+          new THREE.MeshBasicMaterial({map:fallTex.clone(),color:0xbfe6ff,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
+        fall.material.map.wrapS=fall.material.map.wrapT=THREE.RepeatWrapping; fall.material.map.needsUpdate=true;
+        fall.position.set(x,3.68,z); fall.rotation.y=Math.PI/2; fall.userData.noMerge=true; fall.renderOrder=3; scene.add(fall);
+        animated.push({obj:fall,kind:'waterfall',phase:z});
+      }
+      /* v5.43: niente schiuma sopra (sembrava contraria, Giuseppe) */
+      /* impatto nel lago: anello schiuma + bolle + spruzzi */
+      const impact=new THREE.Mesh(new THREE.RingGeometry(1.15,2.5,32), // v5.51
+        new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.5,depthWrite:false}));
+      impact.rotation.x=-Math.PI/2; impact.position.set(-46.55,0.16,19); impact.scale.set(0.72,1.35,1);
+      impact.userData.noMerge=true; impact.renderOrder=2; scene.add(impact);
+      animated.push({obj:impact,kind:'mist',phase:19,baseY:0.16});
+      for (let i=0;i<20;i++) {
+        const a=i/20*Math.PI*2;
+        const foamBall=sphereLow(-46.55+Math.cos(a)*(0.7+(i%4)*0.32),0.2+(i%3)*0.07,19+Math.sin(a)*(1.5+(i%5)*0.34),0.3+(i%4)*0.09,0xeaf7ff,{emissive:0x9fd8ff});
+        foamBall.scale.y=0.4;
+      }
+      for (const [x,z,sc] of [[-46.7,17.2,2.8],[-46.4,19,3.8],[-46.7,20.8,2.8],[-47.1,19,2.2]]) {
+        const mist=glowSprite(x,0.95,z,sc,0.36); mist.material.color.set(0xcfeaff);
+        animated.push({obj:mist,kind:'mist',phase:z,baseY:0.95});
+      }
+      }
     }
     block(-50,19,1.6,4.6);
     zone(-43,19,5,'🌊 Cascata del Lago delle Stelle: in fondo al lago, oltre il pontile.');
