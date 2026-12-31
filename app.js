@@ -5940,7 +5940,7 @@ function openWorld3D(mode, focus) {
   const dayNight = {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
-    lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null,
+    lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null, moonHalo: null,
     sunMesh: null, sunHalo: null, skyMesh: null, skyPhotoMesh: null,
     ridgeMaterials: [], cloudFactor: 0.7, // v6.18 cielo/montagne reali prova2
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
@@ -6282,16 +6282,28 @@ function openWorld3D(mode, focus) {
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
     if (dayNight.starsMaterial) { dayNight.starsMaterial.opacity = palette.stars * ((typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.75 : 1); dayNight.starsMaterial.size = (typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.055 : 0.09; } // v6.33 stelle puntiformi
     if (dayNight.moonMesh) {
+      const realeMoon = typeof window === 'undefined' || window.__mwStyle !== 'classico';
       dayNight.moonMesh.material.opacity = palette.moon;
-      if (typeof window === 'undefined' || window.__mwStyle !== 'classico') { // v6.33 luna pallida credibile
-        dayNight.moonMesh.material.color.set(0xe9eef6);
-        if (dayNight.moonMesh.material.emissive) dayNight.moonMesh.material.emissive.set(0xb9c6da);
-        dayNight.moonMesh.scale.setScalar(0.72);
+      if (realeMoon) { // v6.34 Luna con la L maiuscola: grande, mari/crateri, alone tenue
+        dayNight.moonMesh.material.color.set(0xffffff);
+        if (dayNight.moonMesh.material.emissive) dayNight.moonMesh.material.emissive.set(0xdfe9f7);
+        if ('emissiveIntensity' in dayNight.moonMesh.material) dayNight.moonMesh.material.emissiveIntensity = 0.3 + palette.moon * 0.58;
+        dayNight.moonMesh.scale.setScalar(4.35);
+        if (state.altitudeDeg < -3) { moonLight.color.set(0xcfe0ff); }
       }
       dayNight.moonMesh.visible = palette.moon > 0.02;
-      dayNight.moonOffset = { x: -Math.sin(az) * 62, y: 24 + Math.max(0, -state.altitudeDeg) * 0.35, z: Math.cos(az) * 62 };
+      dayNight.moonOffset = realeMoon
+        ? { x: -Math.sin(az - 0.98) * 62, y: 44 + Math.max(0, -state.altitudeDeg) * 0.2, z: Math.cos(az - 0.98) * 62 } // v6.34 alta a nord-est, visibile da piazza
+        : { x: -Math.sin(az) * 62, y: 24 + Math.max(0, -state.altitudeDeg) * 0.35, z: Math.cos(az) * 62 };
       dayNight.moonMesh.position.set(dayNight.shadowCenter.x + dayNight.moonOffset.x,
         dayNight.moonOffset.y, dayNight.shadowCenter.z + dayNight.moonOffset.z);
+      dayNight.moonMesh.lookAt(dayNight.shadowCenter.x, 2, dayNight.shadowCenter.z);
+      dayNight.moonMesh.rotateY(-0.55);
+      if (dayNight.moonHalo) {
+        dayNight.moonHalo.position.copy(dayNight.moonMesh.position);
+        dayNight.moonHalo.material.opacity = realeMoon ? palette.moon * 0.26 : 0;
+        dayNight.moonHalo.visible = realeMoon && palette.moon > 0.02;
+      }
     }
     if (dayNight.sunMesh) {
       const sunY = Math.max(4, Math.sin(alt) * 78);
@@ -9715,6 +9727,91 @@ function openWorld3D(mode, focus) {
       { emissive: 0xffe9a8, transparent: true, opacity: 1, fog: false });
     dayNight.moonMesh.userData.noMerge = true;
     dayNight.moonMesh.material.bumpMap = null;
+    if (typeof window === 'undefined' || window.__mwStyle !== 'classico') {
+      /* v6.34 Luna Reale: stessa luna esistente trasformata, texture
+         procedurale originale Muse&Giuse (mari scuri, crateri con bordo
+         chiaro/ombra, grana, terminatore morbido sul lato destro). */
+      const mc = document.createElement('canvas'); mc.width = 1024; mc.height = 512;
+      const mg = mc.getContext('2d');
+      const base = mg.createLinearGradient(0, 0, 1024, 0);
+      base.addColorStop(0, '#c8d2df'); base.addColorStop(0.38, '#eef3f8');
+      base.addColorStop(0.72, '#dbe4ef'); base.addColorStop(1, '#aebdd0');
+      mg.fillStyle = base; mg.fillRect(0, 0, 1024, 512);
+      let mSeed = 20261231;
+      const mRnd = () => { mSeed = (mSeed * 1664525 + 1013904223) >>> 0; return mSeed / 4294967296; };
+      const blob = (x, y, rx, ry, color, alpha) => {
+        for (const ox of [-1024, 0, 1024]) {
+          const gr = mg.createRadialGradient(x + ox, y, 2, x + ox, y, Math.max(rx, ry));
+          gr.addColorStop(0, color.replace('A', String(alpha)));
+          gr.addColorStop(0.72, color.replace('A', String(alpha * 0.55)));
+          gr.addColorStop(1, color.replace('A', '0'));
+          mg.save(); mg.translate(x + ox, y); mg.scale(1, ry / rx); mg.translate(-(x + ox), -y);
+          mg.fillStyle = gr; mg.beginPath(); mg.arc(x + ox, y, rx, 0, Math.PI * 2); mg.fill(); mg.restore();
+        }
+      };
+      // Mari lunari: grandi macchie grigio-blu irregolari, non dischi cartoon.
+      const maria = [[430,150,118,74],[545,205,96,82],[360,255,82,62],[610,300,112,70],[475,330,88,58],[300,165,58,44],[690,175,64,48],[565,120,70,42]];
+      for (const [x,y,rx,ry] of maria) {
+        blob(x,y,rx,ry,'rgba(88,104,128,A)',0.68);
+        blob(x-rx*0.25,y-ry*0.2,rx*0.62,ry*0.6,'rgba(76,92,116,A)',0.34);
+        blob(x+rx*0.3,y+ry*0.25,rx*0.5,ry*0.48,'rgba(122,138,160,A)',0.28);
+      }
+      // Grana fine e altipiani chiari.
+      for (let i = 0; i < 5200; i++) {
+        const x = mRnd() * 1024, y = 28 + mRnd() * 456, r = 0.7 + mRnd() * 2.4;
+        mg.fillStyle = mRnd() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(92,108,130,0.10)';
+        mg.beginPath(); mg.arc(x, y, r, 0, Math.PI * 2); mg.fill();
+      }
+      // Crateri: ombra interna, bordo illuminato, qualche raggio chiaro.
+      for (let i = 0; i < 150; i++) {
+        const x = 70 + mRnd() * 884, y = 55 + mRnd() * 402;
+        const r = 3 + Math.pow(mRnd(), 2.2) * 24;
+        for (const ox of [-1024, 0, 1024]) {
+          mg.fillStyle = 'rgba(88,104,126,0.28)';
+          mg.beginPath(); mg.arc(x + ox, y, r, 0, Math.PI * 2); mg.fill();
+          mg.strokeStyle = 'rgba(255,255,255,0.55)'; mg.lineWidth = Math.max(1, r * 0.14);
+          mg.beginPath(); mg.arc(x + ox, y, r * 0.92, Math.PI * 0.95, Math.PI * 1.75); mg.stroke();
+          mg.strokeStyle = 'rgba(70,86,108,0.42)';
+          mg.beginPath(); mg.arc(x + ox, y, r * 0.92, Math.PI * -0.05, Math.PI * 0.75); mg.stroke();
+          if (r > 15) {
+            mg.strokeStyle = 'rgba(255,255,255,0.13)'; mg.lineWidth = 1.4;
+            for (let k = 0; k < 7; k++) { const a = mRnd() * Math.PI * 2;
+              mg.beginPath(); mg.moveTo(x + ox + Math.cos(a) * r, y + Math.sin(a) * r);
+              mg.lineTo(x + ox + Math.cos(a) * r * (2 + mRnd() * 2), y + Math.sin(a) * r * (2 + mRnd() * 2)); mg.stroke(); }
+          }
+        }
+      }
+      // Terminatore morbido e limb darkening: volume, niente disco piatto.
+      const term = mg.createLinearGradient(620, 0, 1024, 0);
+      term.addColorStop(0, 'rgba(38,52,78,0)'); term.addColorStop(0.72, 'rgba(38,52,78,0.18)');
+      term.addColorStop(1, 'rgba(24,36,60,0.46)');
+      mg.fillStyle = term; mg.fillRect(620, 0, 404, 512);
+      const limb = mg.createLinearGradient(0, 0, 0, 512);
+      limb.addColorStop(0, 'rgba(70,88,114,0.34)'); limb.addColorStop(0.22, 'rgba(70,88,114,0)');
+      limb.addColorStop(0.78, 'rgba(70,88,114,0)'); limb.addColorStop(1, 'rgba(70,88,114,0.34)');
+      mg.fillStyle = limb; mg.fillRect(0, 0, 1024, 512);
+      const moonTex = new THREE.CanvasTexture(mc); moonTex.encoding = THREE.sRGBEncoding;
+      moonTex.anisotropy = 4;
+      dayNight.moonMesh.geometry.dispose();
+      dayNight.moonMesh.geometry = new THREE.SphereGeometry(1.55, 48, 32);
+      dayNight.moonMesh.material = new THREE.MeshStandardMaterial({
+        map: moonTex, emissive: 0xdfe9f7, emissiveMap: moonTex, emissiveIntensity: 1.05,
+        roughness: 1, metalness: 0, transparent: true, opacity: 1, fog: false });
+      // Alone atmosferico tenue: sprite radiale, nessuna luce nuova.
+      const hc = document.createElement('canvas'); hc.width = hc.height = 256;
+      const hg = hc.getContext('2d');
+      const halo = hg.createRadialGradient(128, 128, 34, 128, 128, 128);
+      halo.addColorStop(0, 'rgba(215,230,255,0.72)');
+      halo.addColorStop(0.42, 'rgba(170,198,242,0.28)');
+      halo.addColorStop(1, 'rgba(150,180,235,0)');
+      hg.fillStyle = halo; hg.fillRect(0, 0, 256, 256);
+      const haloTex = new THREE.CanvasTexture(hc); haloTex.encoding = THREE.sRGBEncoding;
+      dayNight.moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloTex, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+      dayNight.moonHalo.scale.set(24, 24, 1);
+      dayNight.moonHalo.position.copy(dayNight.moonMesh.position);
+      scene.add(dayNight.moonHalo);
+    }
     dayNight.sunMesh = sphere(24, 18, -34, 1.9, 0xfff2b8,
       { emissive: 0xffdf7d, transparent: true, opacity: 0, fog: false });
     dayNight.sunMesh.userData.noMerge = true;
@@ -15067,8 +15164,10 @@ function openWorld3D(mode, focus) {
         moonLight.position.set(player.x + dayNight.lightOffset.x, dayNight.lightOffset.y,
           player.z + dayNight.lightOffset.z);
         moonLight.target.position.set(player.x, 0, player.z);
-        if (dayNight.moonMesh) dayNight.moonMesh.position.set(
+        if (dayNight.moonMesh) { dayNight.moonMesh.position.set(
           player.x + dayNight.moonOffset.x, dayNight.moonOffset.y, player.z + dayNight.moonOffset.z);
+          dayNight.moonMesh.lookAt(player.x, 2, player.z); dayNight.moonMesh.rotateY(-0.55);
+          if (dayNight.moonHalo) dayNight.moonHalo.position.copy(dayNight.moonMesh.position); }
         if (dayNight.sunMesh) dayNight.sunMesh.position.set(
           player.x + dayNight.sunOffset.x, dayNight.sunOffset.y, player.z + dayNight.sunOffset.z);
         if (dayNight.sunHalo && dayNight.sunMesh) dayNight.sunHalo.position.copy(dayNight.sunMesh.position);
