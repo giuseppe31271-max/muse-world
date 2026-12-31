@@ -6443,6 +6443,66 @@ function openWorld3D(mode, focus) {
      cortili e piattaforme delle espansioni; piazza core invariata. */
   const stoneFineTex = stoneTex.clone(); stoneFineTex.repeat.set(24, 18); stoneFineTex.needsUpdate = true;
   const stoneFineMat = new THREE.MeshStandardMaterial({ map: stoneFineTex, bumpMap: detailTex, bumpScale: 0.012, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.32 }); stoneFineMat.userData.sharedMat = true; registerEnvMaterial(stoneFineMat);
+  /* v6.30 (Giuseppe, screenshot Motorola: "Sono fusi?"): solo in Reale
+     torre ed edifici esistenti con finiture naturali e volumi leggibili
+     separati. Pietra a conci rettangolari al posto degli ovali marroni,
+     cornici/pilastri in pietra, finestre incassate con vetro caldo.
+     Classico invariato: questi materiali si usano solo se reale. */
+  const realStyle = window.__mwStyle === 'reale';
+  const realTowerTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#4c4236'; g.fillRect(0, 0, 512, 512);
+    let seed = 6302026;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const tones = ['#937c5c', '#847052', '#9d8663', '#7a684e', '#96805f'];
+    for (let row = 0; row < 8; row++) {
+      let x = (row % 2) * -64;
+      while (x < 512) {
+        const w = 104 + rnd() * 52, y = row * 64;
+        g.fillStyle = tones[(rnd() * tones.length) | 0];
+        g.fillRect(x + 3, y + 3, w - 6, 58);
+        const grad = g.createLinearGradient(x, y, x, y + 64);
+        grad.addColorStop(0, 'rgba(255,244,220,.20)');
+        grad.addColorStop(0.55, 'rgba(255,244,220,0)');
+        grad.addColorStop(1, 'rgba(38,28,18,.30)');
+        g.fillStyle = grad; g.fillRect(x + 3, y + 3, w - 6, 58);
+        g.fillStyle = 'rgba(255,246,226,.28)'; g.fillRect(x + 3, y + 3, w - 6, 3);
+        g.fillStyle = 'rgba(30,22,14,.42)'; g.fillRect(x + 3, y + 57, w - 6, 4);
+        x += w;
+      }
+    }
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = rnd() > 0.5 ? 'rgba(58,44,30,.20)' : 'rgba(242,230,205,.16)';
+      g.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 2);
+    }
+    for (let i = 0; i < 14; i++) { // velature verticali discrete, niente macchie ovali
+      const x = rnd() * 512;
+      const grad = g.createLinearGradient(x, 0, x + 26, 0);
+      grad.addColorStop(0, 'rgba(52,40,26,0)'); grad.addColorStop(0.5, 'rgba(52,40,26,.13)');
+      grad.addColorStop(1, 'rgba(52,40,26,0)');
+      g.fillStyle = grad; g.fillRect(x, 0, 26, 512);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1.35, 3.1); t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    return t;
+  })();
+  const realTowerMat = new THREE.MeshStandardMaterial({ map: realTowerTex, bumpMap: realTowerTex,
+    bumpScale: 0.035, roughness: 0.9, metalness: 0.01, envMapIntensity: 0.34 });
+  realTowerMat.userData.sharedMat = true; registerEnvMaterial(realTowerMat);
+  const realStoneTrimMat = new THREE.MeshStandardMaterial({ color: 0x54432f, roughness: 0.86,
+    metalness: 0.02, envMapIntensity: 0.34 });
+  realStoneTrimMat.userData.sharedMat = true; registerEnvMaterial(realStoneTrimMat);
+  const realWoodDarkMat = new THREE.MeshStandardMaterial({ color: 0x33241a, roughness: 0.82,
+    metalness: 0.02, envMapIntensity: 0.3 });
+  realWoodDarkMat.userData.sharedMat = true; registerEnvMaterial(realWoodDarkMat);
+  const realIronMat = new THREE.MeshStandardMaterial({ color: 0x2e2a28, roughness: 0.55,
+    metalness: 0.55, envMapIntensity: 0.45 });
+  realIronMat.userData.sharedMat = true; registerEnvMaterial(realIronMat);
+  const realGlassMat = new THREE.MeshStandardMaterial({ color: 0x9a5a1e, roughness: 0.32,
+    metalness: 0.05, emissive: 0x7a3d0c, emissiveIntensity: 0.5, envMapIntensity: 0.22 });
+  realGlassMat.userData.sharedMat = true; registerEnvMaterial(realGlassMat);
   /* v6.29 (Giuseppe): montagne cono lavanda del rifugio trasformate
      solo in Reale come le catene realistiche di sfondo: stessa
      silhouette/posizione, creste irregolari, versanti bosco/roccia,
@@ -8710,9 +8770,15 @@ function openWorld3D(mode, focus) {
       const c = document.createElement('canvas'); c.width = 512; c.height = 768;
       const e = document.createElement('canvas'); e.width = 512; e.height = 768;
       const g = c.getContext('2d'); const eg = e.getContext('2d');
-      const base = `#${baseColor.toString(16).padStart(6, '0')}`;
+      // v6.30 Reale: intonaci caldi naturali, edifici adiacenti leggibili
+      // come volumi separati; Classico conserva i viola di due giorni fa.
+      const base = realStyle
+        ? ['#b39a76', '#a37f63', '#8f9a7d', '#9a8d7c', '#c0a06e'][variant % 5]
+        : `#${baseColor.toString(16).padStart(6, '0')}`;
       const grad = g.createLinearGradient(0, 0, 0, 768);
-      grad.addColorStop(0, base); grad.addColorStop(0.55, base); grad.addColorStop(0.86, '#3a2850'); grad.addColorStop(1, '#241a3d');
+      grad.addColorStop(0, base); grad.addColorStop(0.55, base);
+      grad.addColorStop(0.86, realStyle ? '#6a5540' : '#3a2850');
+      grad.addColorStop(1, realStyle ? '#453729' : '#241a3d');
       g.fillStyle = grad; g.fillRect(0, 0, 512, 768);
       eg.fillStyle = '#000'; eg.fillRect(0, 0, 512, 768);
       let seed = 9000 + variant * 7919 + baseColor % 10007;
@@ -8782,7 +8848,7 @@ function openWorld3D(mode, focus) {
         g.beginPath(); g.moveTo(x, y + 49); g.lineTo(x + 86, y + 49); g.stroke();
         g.fillStyle = '#f7f1e3'; g.fillRect(x - 10, y + 103, 106, 9);
         // v5.28: persiane laterali a stecche, colore per variante.
-        const shutter = ['#2f6b4f', '#7a3a4a', '#33548a', '#8a5a2a', '#4a3a7a'][variant % 5];
+        const shutter = (realStyle ? ['#4c5a44', '#6e4a3d', '#4d5a63', '#7a5a34', '#5d5148'] : ['#2f6b4f', '#7a3a4a', '#33548a', '#8a5a2a', '#4a3a7a'])[variant % 5]; // v6.30 persiane naturali in Reale
         for (const sx of [x - 24, x + 92]) {
           g.fillStyle = shutter; g.fillRect(sx, y - 2, 18, 102);
           g.fillStyle = 'rgba(0,0,0,.28)';
@@ -8973,6 +9039,24 @@ function openWorld3D(mode, focus) {
         g.fillStyle = baseAO2; g.fillRect(0, 640, 512, 128);
         g.fillStyle = 'rgba(255,217,59,.55)'; g.fillRect(0, 14, 512, 4);
       }
+      if (realStyle) {
+        // v6.30: giunti verticali scuri ai bordi e ombra interna finestre:
+        // il volume si stacca dai vicini e il vetro non e' una lastra bianca.
+        const seamL = g.createLinearGradient(0, 0, 34, 0);
+        seamL.addColorStop(0, 'rgba(28,20,12,.62)'); seamL.addColorStop(1, 'rgba(28,20,12,0)');
+        g.fillStyle = seamL; g.fillRect(0, 0, 34, 768);
+        const seamR = g.createLinearGradient(512, 0, 478, 0);
+        seamR.addColorStop(0, 'rgba(28,20,12,.62)'); seamR.addColorStop(1, 'rgba(28,20,12,0)');
+        g.fillStyle = seamR; g.fillRect(478, 0, 34, 768);
+        g.fillStyle = 'rgba(255,240,214,.20)'; g.fillRect(34, 0, 3, 768); g.fillRect(475, 0, 3, 768);
+        for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+          const x = 58 + col * 150, y = 86 + row * 138;
+          g.fillStyle = 'rgba(24,16,10,.48)'; g.fillRect(x, y, 86, 12); g.fillRect(x, y, 10, 98);
+          g.fillStyle = 'rgba(255,246,226,.26)'; g.fillRect(x, y + 94, 86, 4); g.fillRect(x + 82, y, 4, 98);
+          g.strokeStyle = 'rgba(42,30,20,.92)'; g.lineWidth = 7; g.strokeRect(x - 2, y - 2, 90, 102);
+        }
+        g.fillStyle = 'rgba(214,188,150,.10)'; g.fillRect(0, 0, 512, 768);
+      }
       const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
       map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); // v5.55 facciate più nitide in scorcio
       const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.encoding = THREE.sRGBEncoding;
@@ -8992,7 +9076,12 @@ function openWorld3D(mode, focus) {
     for (let i = 0; i < 18; i++) {
       if (i === 2 || i === 7) continue; /* varchi veri: strada sud-est e sentiero ovest verso il Lago delle Stelle v5.39 */
       const a = (i / 18) * Math.PI * 2 + 0.08;
-      const x = Math.cos(a) * 24.5; const z = Math.sin(a) * 24.5;
+      // v6.30 Reale: l'edificio nord (i=13) compenetrava la Torre delle
+      // Stelle (centri a 3,7 unita', volumi sovrapposti). Solo in Reale
+      // arretra radialmente fuori dalla cinta: stesso edificio, percorsi,
+      // blocker e Classico invariati, niente piu' effetto "fuso".
+      const ringR = (realStyle && i === 13) ? 27.1 : 24.5;
+      const x = Math.cos(a) * ringR; const z = Math.sin(a) * ringR;
       const h = 5.2 + (i % 5) * 1.25;
       const b = box(x, h / 2, z, 4.4, h, 3.6, buildingColors[i % buildingColors.length]);
       // v5.22: facciata procedurale su tutto il volume, non solo davanti:
@@ -9004,20 +9093,20 @@ function openWorld3D(mode, focus) {
       const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.82, 4), mat(0xe7ddf8, { roughness: 0.5 })); // v6.13 neve tetti luminosa non slavata
       snowRoof.position.set(x, h + 1.08, z); snowRoof.rotation.y = roof.rotation.y; scene.add(snowRoof);
       // Cornicione dorato e basamento: profilo leggibile contro il cielo.
-      const cornice = box(x, h - 0.12, z, 4.62, 0.2, 3.82, 0xc9a35c, { roughness: 0.45, metalness: 0.35 });
+      const cornice = box(x, h - 0.12, z, 4.62, 0.2, 3.82, realStyle ? 0x54432f : 0xc9a35c, { roughness: realStyle ? 0.86 : 0.45, metalness: realStyle ? 0.02 : 0.35 }); // v6.30 cornicione pietra in Reale
       cornice.lookAt(0, h - 0.12, 0);
-      const plinth = box(x, 0.32, z, 4.62, 0.64, 3.82, 0x2c2145);
+      const plinth = box(x, 0.32, z, 4.62, 0.64, 3.82, realStyle ? 0x4a3d31 : 0x2c2145); // v6.30 basamento pietra scura in Reale
       plinth.lookAt(0, 0.32, 0);
       // v5.39 profili scolpiti: cornice tonda crema, sfere angolari glossy, fascia oro.
-      sculptedTrim(x * 0.905, h - 0.34, z * 0.905, 4.5, -a + Math.PI / 2, 0xfff3df, 0.1);
-      sculptedTrim(x * 0.905, h - 0.58, z * 0.905, 4.5, -a + Math.PI / 2, 0xc9a35c, 0.05); // v5.47 doppio profilo cornice edifici
+      sculptedTrim(x * 0.905, h - 0.34, z * 0.905, 4.5, -a + Math.PI / 2, realStyle ? 0xbfae90 : 0xfff3df, 0.1); // v6.30 profilo pietra chiara in Reale
+      sculptedTrim(x * 0.905, h - 0.58, z * 0.905, 4.5, -a + Math.PI / 2, realStyle ? 0x9a7a4a : 0xc9a35c, 0.05); // v6.30 bronzo naturale in Reale
       sculptedTrim(x * 0.905, 0.72, z * 0.905, 4.5, -a + Math.PI / 2, 0xc9a35c, 0.07);
       sculptedTrim(x * 0.905, 0.48, z * 0.905, 4.5, -a + Math.PI / 2, 0xfff3df, 0.045); // v5.48 doppio profilo base edifici
       for (const side of [-2.05, 2.05]) {
         sculptedOrb(x * 0.905 - Math.sin(a) * side, h - 0.34, z * 0.905 + Math.cos(a) * side, 0.17, 0xfff3df);
         sculptedOrb(x * 0.905 - Math.sin(a) * side, 0.72, z * 0.905 + Math.cos(a) * side, 0.13, 0xffd27d, 0xffb84d);
         /* v5.42 pilastri angolari tondi: facciata scolpita, stessi bucket */
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, h - 1.1, 8), mat(0xfff3df, { roughness: 0.36 }));
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, h - 1.1, 8), mat(realStyle ? 0x7d6a52 : 0xfff3df, { roughness: realStyle ? 0.84 : 0.36 })); // v6.30 pilastri pietra, niente tubi bianchi in Reale
         pil.position.set(x * 0.905 - Math.sin(a) * side, h / 2, z * 0.905 + Math.cos(a) * side);
         scene.add(pil);
       }
@@ -9048,9 +9137,9 @@ function openWorld3D(mode, focus) {
         const front = (off, side) => [x - fx * off + tx * side, z - fz * off + tz * side];
         for (const side of [-1.35, 1.35]) {
           const [bx, bz] = front(2.05, side);
-          const slab = box(bx, 2.55, bz, 1.5, 0.14, 0.72, 0xe8dcc8);
+          const slab = box(bx, 2.55, bz, 1.5, 0.14, 0.72, realStyle ? 0x54432f : 0xe8dcc8); // v6.30 balcone pietra in Reale
           slab.lookAt(bx - fx, 2.55, bz - fz);
-          const rail = box(bx - fx * 0.33, 3.02, bz - fz * 0.33, 1.5, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.4 });
+          const rail = box(bx - fx * 0.33, 3.02, bz - fz * 0.33, 1.5, 0.07, 0.07, realStyle ? 0x2e2a28 : 0xc9a35c, { roughness: realStyle ? 0.55 : 0.4, metalness: realStyle ? 0.55 : 0.4 }); // v6.30 ringhiera ferro in Reale
           rail.lookAt(bx - fx * 1.33, 3.02, bz - fz * 1.33);
           for (let rp = -3; rp <= 3; rp++) {
             const [rx, rz] = [bx - fx * 0.33 + tx * rp * 0.22, bz - fz * 0.33 + tz * rp * 0.22];
@@ -9444,25 +9533,43 @@ function openWorld3D(mode, focus) {
       // Torre delle Stelle: landmark a nord, visibile appena entri.
       const tower = new THREE.Group(); tower.position.set(0, 0, -21.5); scene.add(tower);
       const towerBody = gBox(tower, 0, 5.5, 0, 3.4, 11, 3.4, 0x7a5588);
-      towerBody.material = stoneMat; // v4 torre in pietra materica esistente, stesso volume
-      gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
+      towerBody.material = realStyle ? realTowerMat : stoneMat; // v6.30 Reale: conci rettangolari, niente ovali; Classico invariato
+      const towerCap = gBox(tower, 0, 11.3, 0, 4.1, 0.7, 4.1, 0x5d3a2a);
+      if (realStyle) towerCap.material = realWoodDarkMat; // v6.30 coronamento legno scuro in Reale
       const spire = gCone(tower, 0, 14.2, 0, 2.6, 5.2, 0x3a4a9e, 4); spire.rotation.y = Math.PI / 4;
       spire.material = shingleMat(); // v4 guglia a tegole esistenti, stesso volume
       const spireSnow = gCone(tower, 0, 15.1, 0, 1.7, 3.2, 0xe9e1fa, 4); // v6.13 neve guglia lavanda luminosa spireSnow.rotation.y = Math.PI / 4;
       // v5.35 torre concept: pilastri angolari, cornici dorate, balconcino
       // sotto l'orologio e finestre incorniciate. Statico fuso per materiale.
-      for (const sx of [-1, 1]) for (const sz of [-1, 1])
-        gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x5a3d72); // v6.13 angoli Torre più profondi contro cielo
-      for (const cy of [1.1, 4.9, 8.15, 10.95]) gBox(tower, 0, cy, 0, 3.72, 0.22, 3.72, 0xd9b06a, { roughness: 0.3, metalness: 0.55 }); // v6.13 cornici Torre oro vero
-      gBox(tower, 0, 8.32, 1.95, 2.2, 0.16, 0.55, 0xe8dcc8);
-      for (let rp = -4; rp <= 4; rp++) gBox(tower, rp * 0.24, 8.62, 2.18, 0.045, 0.48, 0.045, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
-      gBox(tower, 0, 8.88, 2.18, 2.2, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const corner = gBox(tower, sx * 1.62, 5.5, sz * 1.62, 0.34, 11, 0.34, 0x5a3d72); // v6.13 angoli Torre
+        if (realStyle) corner.material = realStoneTrimMat; // v6.30 pilastri pietra, niente rosa/viola in Reale
+      }
+      for (const cy of [1.1, 4.9, 8.15, 10.95]) {
+        const band = gBox(tower, 0, cy, 0, 3.72, 0.22, 3.72, 0xd9b06a, { roughness: 0.3, metalness: 0.55 }); // v6.13 cornici Torre
+        if (realStyle) band.material = realStoneTrimMat; // v6.30 marcapiano pietra in Reale
+      }
+      const towerBalcony = gBox(tower, 0, 8.32, 1.95, 2.2, 0.16, 0.55, 0xe8dcc8);
+      if (realStyle) towerBalcony.material = realStoneTrimMat; // v6.30 balconcino pietra in Reale
+      for (let rp = -4; rp <= 4; rp++) {
+        const post = gBox(tower, rp * 0.24, 8.62, 2.18, 0.045, 0.48, 0.045, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
+        if (realStyle) post.material = realIronMat; // v6.30 ringhiera ferro in Reale
+      }
+      const towerRail = gBox(tower, 0, 8.88, 2.18, 2.2, 0.07, 0.07, 0xc9a35c, { roughness: 0.4, metalness: 0.35 });
+      if (realStyle) towerRail.material = realIronMat;
       gSculptedTrim(tower, 0, 8.14, 2.22, 2.2, 0, 0xfff3df, 0.045); // v5.48 profilo balconcino torre
       gSculptedTrim(tower, 0, 11.14, 1.92, 3.7, 0, 0xfff3df, 0.05); // v5.48 profilo cornice torre
       for (let i = 0; i < 4; i++) {
-        gBox(tower, 0, 2.2 + i * 2.4, 1.72, 1.05, 1.45, 0.07, 0xe8dcc8);
-        gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffc98a, { emissive: 0xf2a84b }); // v6.13 finestre Torre più calde
-        gBox(tower, 0, 2.2 + i * 2.4, 1.81, 0.07, 1.25, 0.04, 0x5d3a2a);
+        const frame = gBox(tower, 0, 2.2 + i * 2.4, 1.72, 1.05, 1.45, 0.07, 0xe8dcc8);
+        const glass = gBox(tower, 0, 2.2 + i * 2.4, 1.76, 0.85, 1.25, 0.08, 0xffc98a, { emissive: 0xf2a84b }); // v6.13 finestre Torre più calde
+        const mullion = gBox(tower, 0, 2.2 + i * 2.4, 1.81, 0.07, 1.25, 0.04, 0x5d3a2a);
+        if (realStyle) {
+          // v6.30: telaio legno sporgente, vetro caldo davanti al telaio scuro,
+          // montante davanti: profondita' vera, niente lastre bianche piatte.
+          frame.material = realWoodDarkMat; frame.position.z = 1.73;
+          glass.material = realGlassMat; glass.position.z = 1.775;
+          mullion.material = realWoodDarkMat; mullion.position.z = 1.83;
+        }
       }
       const clockFace = gCyl(tower, 0, 9.6, 1.78, 1.15, 1.15, 0.12, 0xfff6e9, 24); // v5.48
       clockFace.rotation.x = Math.PI / 2;
