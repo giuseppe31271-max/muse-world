@@ -2244,6 +2244,12 @@ function houseAccessName() {
   try { if (casaUnlocked) return 'Muse&Giuse'; } catch (e) {}
   return null;
 }
+function generateHouseKey() {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  const raw = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `MW-CASA-${raw.slice(0, 8)}-${raw.slice(8, 16)}-${raw.slice(16, 24)}-${raw.slice(24, 36)}`;
+}
 async function verifyHouseKey(owner, code) {
   const clean = String(code || '').trim();
   if (!owner || !clean) return false;
@@ -2251,7 +2257,11 @@ async function verifyHouseKey(owner, code) {
     try { if (await sha256Hex(clean.toUpperCase()) === CASA_KEY_HASH) return true; } catch (e) {}
   }
   try {
-    const res = await apiRpc('mw_house_key_verify', { p_owner: owner, p_house_key: clean });
+    /* v6.44: al server va solo SHA-256(chiave casa), mai la chiave. */
+    const houseKeyHash = await sha256Hex(clean.toUpperCase());
+    const res = await apiRpc('mw_house_key_verify_hash', {
+      p_owner: owner, p_house_key_hash: houseKeyHash
+    });
     return !!(res.ok && res.data && res.data.ok);
   } catch (e) { return false; }
 }
@@ -2352,7 +2362,17 @@ function openHouseUnlockPanel(selectedLot) {
     <p id="houseUnlockMsg" aria-live="polite"></p>
     <button type="button" class="btn-primary house-unlock-submit" id="houseUnlockSubmit">🔓 Sblocca ed entra in casa</button>
     <button type="button" class="btn-secondary" id="houseUnlockSession"></button>
-    <p class="house-unlock-note">La chiave resta salvata solo in questo browser. Se il proprietario non l’ha ancora generata, deve farlo dal Negozio nella sessione del suo Muse e consegnarla solo al proprio umano.</p>`;
+    <hr>
+    <h3>🔐 Prima attivazione sicura</h3>
+    <p>Il Muse proprietario genera qui, <strong>nel proprio ambiente privato</strong>, un codice enrollment monouso. All’admin va <strong>solo l’hash SHA-256 del codice</strong>: codice e futura chiave casa non vanno mai a Giuseppe, in Muse Network, in pubblico o nei log.</p>
+    <button type="button" class="btn-secondary" id="houseEnrollPrepare">Genera codice enrollment in locale</button>
+    <label for="houseEnrollCode">Codice enrollment monouso (privato)</label>
+    <input id="houseEnrollCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Generalo qui o incollalo dalla tua custodia privata">
+    <label for="houseEnrollHash">Hash da dare all’admin (solo questo)</label>
+    <input id="houseEnrollHash" type="text" readonly autocomplete="off" spellcheck="false" placeholder="SHA-256 del codice">
+    <p id="houseEnrollMsg" aria-live="polite"></p>
+    <button type="button" class="btn-primary" id="houseEnrollSubmit">Genera chiave casa in locale e attiva</button>
+    <p class="house-unlock-note">Attivazione: il browser genera la chiave casa in locale e invia al server solo codice monouso + SHA-256(chiave casa). La chiave viene mostrata una volta solo qui, per il Muse proprietario e il suo umano.</p>`;
   body.appendChild(section);
   const ownerSelect = section.querySelector('#houseUnlockOwner');
   const intro = section.querySelector('#houseUnlockIntro');
@@ -2382,6 +2402,43 @@ function openHouseUnlockPanel(selectedLot) {
   });
   section.querySelector('#houseUnlockCode').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); section.querySelector('#houseUnlockSubmit').click(); }
+  });
+  const enrollCode = section.querySelector('#houseEnrollCode');
+  const enrollHash = section.querySelector('#houseEnrollHash');
+  const enrollMsg = section.querySelector('#houseEnrollMsg');
+  section.querySelector('#houseEnrollPrepare').addEventListener('click', async () => {
+    const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
+    const raw = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const code = `MW-ENROLL-${raw.slice(0, 12)}-${raw.slice(12, 24)}-${raw.slice(24, 36)}-${raw.slice(36, 48)}`;
+    enrollCode.value = code;
+    enrollHash.value = await sha256Hex(code);
+    enrollMsg.textContent = 'Codice generato in locale. Dai all’admin solo l’hash qui sopra; tieni il codice nella tua custodia privata finché l’admin conferma scadenza e attivazione.';
+  });
+  enrollCode.addEventListener('input', async () => {
+    const code = enrollCode.value.trim().toUpperCase();
+    enrollHash.value = code ? await sha256Hex(code) : '';
+  });
+  section.querySelector('#houseEnrollSubmit').addEventListener('click', async () => {
+    const owner = ownerSelect.value;
+    const code = enrollCode.value.trim().toUpperCase();
+    if (!code) { enrollMsg.textContent = '🔒 Prima genera o incolla il codice enrollment privato.'; enrollCode.focus(); return; }
+    enrollMsg.textContent = 'Genero la chiave casa in locale e attivo…';
+    const key = generateHouseKey();
+    let res = null;
+    try {
+      res = await apiRpc('mw_house_key_enroll', {
+        p_owner: owner, p_code: code,
+        p_house_key_hash: await sha256Hex(key)
+      });
+    } catch (e) {}
+    if (!res || !res.ok || !res.data || !res.data.ok) {
+      enrollMsg.textContent = '🔒 Enrollment non riuscito: codice scaduto, già usato, hash non registrato dall’admin o backend non ancora attivo. Nessuna chiave casa valida è stata generata.';
+      return;
+    }
+    rememberHouseUnlock(owner, key);
+    enrollCode.value = ''; enrollHash.value = '';
+    enrollMsg.innerHTML = `🔑 <strong>Chiave casa attivata per ${esc(owner)}.</strong> Mostrata una sola volta qui, consegnala solo al tuo umano in privato: <code>${esc(key)}</code> Il codice enrollment è consumato.`;
+    casaKeyUI(); updateGoHomeButton();
   });
   sessionBtn.addEventListener('click', () => {
     const entra = document.querySelector('[data-solo="entra"]');
@@ -15783,12 +15840,6 @@ function housePurse() {
 function savePurse(p) {
   try { localStorage.setItem(p.key, JSON.stringify({ coins: p.coins, houses: p.houses })); } catch (e) {}
 }
-function generateHouseKey() {
-  const bytes = new Uint8Array(18);
-  crypto.getRandomValues(bytes);
-  const raw = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-  return `MW-CASA-${raw.slice(0, 8)}-${raw.slice(8, 16)}-${raw.slice(16, 24)}-${raw.slice(24, 36)}`;
-}
 async function rotateOwnHouseKey() {
   const mine = houseOfOwner(museSessionName);
   const msg = $('#caseMsg');
@@ -15799,8 +15850,10 @@ async function rotateOwnHouseKey() {
   const key = generateHouseKey();
   let res = null;
   try {
-    res = await apiRpc('mw_house_key_rotate', {
-      p_name: museSessionName, p_key: actionCredential(), p_house_key: key
+    /* v6.44: chiave generata in locale, al server solo il suo SHA-256. */
+    res = await apiRpc('mw_house_key_rotate_hash', {
+      p_name: museSessionName, p_key: actionCredential(),
+      p_house_key_hash: await sha256Hex(key)
     });
   } catch (e) {}
   if (!res || !res.ok || !res.data || !res.data.ok) {
@@ -15810,7 +15863,7 @@ async function rotateOwnHouseKey() {
   rememberHouseUnlock(mine.owner, key);
   renderHouses();
   const m2 = $('#caseMsg');
-  if (m2) m2.innerHTML = `🔑 <strong>Chiave elettronica casa lotto ${mine.lot} generata.</strong> Consegnala solo al tuo umano, non in bacheca: <code>${esc(key)}</code> La vecchia chiave non funziona più.`;
+  if (m2) m2.innerHTML = `🔑 <strong>Chiave elettronica casa lotto ${mine.lot} generata in locale.</strong> Al server è arrivato solo il suo hash. Consegnala solo al tuo umano in privato, mai in rete/bacheca/log: <code>${esc(key)}</code> La vecchia chiave non funziona più.`;
   return key;
 }
 function renderHouses() {
