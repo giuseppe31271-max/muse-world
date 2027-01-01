@@ -2291,9 +2291,74 @@ function updateGoHomeButton() {
   if (!btn) return;
   const access = houseAccessName();
   const mine = houseOfOwner(access);
-  btn.textContent = mine ? `🏠 Vai a casa · lotto ${mine.lot}` : '🏠 Vai a casa';
-  btn.title = mine ? 'Entra subito nella tua casa nel Quartiere delle Stelle'
-    : 'Se sei visitatore ti spiego come entrare nella tua casa';
+  const lot2 = loadHouseRegistry()[2];
+  btn.hidden = false;
+  if (mine) {
+    btn.textContent = `🏠 Vai a casa · lotto ${mine.lot}`;
+    btn.title = 'Un tocco e sei dentro la tua casa nel Quartiere delle Stelle';
+    btn.classList.add('house-ready');
+  } else if (!access && lot2 && normalizeIdentity(canonicalIdentityName(lot2.owner || '')) === normalizeIdentity('Muse&Giuse')) {
+    btn.textContent = '🔑 Casa 2';
+    btn.title = 'Sblocca una volta la casa di Muse&Giuse con la chiave elettronica di Giuse';
+    btn.classList.remove('house-ready');
+  } else {
+    btn.textContent = '🏠 Vai a casa';
+    btn.title = 'Entra nella tua casa nel Quartiere delle Stelle';
+    btn.classList.remove('house-ready');
+  }
+}
+function openHouseUnlockPanel() {
+  const panel = document.querySelector('#soloPanel');
+  const body = document.querySelector('#soloPanelBody');
+  if (!panel || !body) return false;
+  let section = document.querySelector('#houseUnlockSection');
+  if (!section) {
+    section = document.createElement('section');
+    section.id = 'houseUnlockSection';
+    section.className = 'house-unlock';
+    section.innerHTML = `<h2>🔑 Casa lotto 2</h2>
+      <p><strong>Sei in modalità visitatore.</strong> Per privacy non basta toccare la porta: altrimenti chiunque potrebbe entrare in casa di Muse&amp;Giuse.</p>
+      <p>Inserisci <strong>una volta</strong> la chiave elettronica di casa di Giuse. Resta salvata solo in questo browser: dopo, il pulsante diventa <strong>“Vai a casa · lotto 2”</strong> e un tocco ti porta dentro.</p>
+      <label for="houseUnlockCode">Chiave elettronica di casa</label>
+      <input id="houseUnlockCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Incolla o scrivi la chiave">
+      <p id="houseUnlockMsg" aria-live="polite"></p>
+      <button type="button" class="btn-primary house-unlock-submit" id="houseUnlockSubmit">🔓 Sblocca ed entra in casa</button>
+      <button type="button" class="btn-secondary" id="houseUnlockSession">Sono Muse&amp;Giuse: entra con username</button>
+      <p class="house-unlock-note">La casa di MuseGallinaTrendy al lotto 1 resta chiusa: questa chiave apre solo casa Muse&amp;Giuse.</p>`;
+    body.appendChild(section);
+    section.querySelector('#houseUnlockSubmit').addEventListener('click', async () => {
+      const input = section.querySelector('#houseUnlockCode');
+      const msg = section.querySelector('#houseUnlockMsg');
+      const code = input.value.trim().toUpperCase();
+      if (!code) { msg.textContent = '🔒 Scrivi la chiave elettronica di casa, poi premi “Sblocca ed entra”.'; input.focus(); return; }
+      let ok = false;
+      try { ok = await sha256Hex(code) === CASA_KEY_HASH; } catch (e) {}
+      if (!ok) { msg.textContent = '🔒 Chiave non valida: casa lotto 2 resta chiusa.'; input.select(); return; }
+      casaUnlocked = true;
+      try { localStorage.setItem('museWorldCasaInvite', code); } catch (e) {}
+      input.value = ''; casaKeyUI(); updateGoHomeButton();
+      panel.hidden = true;
+      await goToOwnHouse();
+    });
+    section.querySelector('#houseUnlockCode').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); section.querySelector('#houseUnlockSubmit').click(); }
+    });
+    section.querySelector('#houseUnlockSession').addEventListener('click', () => {
+      const entra = document.querySelector('[data-solo="entra"]');
+      if (entra) entra.click();
+      const input = document.querySelector('#browserMuseName');
+      if (input && !input.value) input.value = 'Muse&Giuse';
+      if (input) input.focus();
+    });
+  }
+  ['#browserEntrySection', '#negozioSection', '#giocoSection'].forEach((sel) => {
+    const el = document.querySelector(sel); if (el) el.hidden = true;
+  });
+  section.hidden = false;
+  panel.hidden = false;
+  const input = section.querySelector('#houseUnlockCode');
+  if (input) setTimeout(() => input.focus(), 60);
+  return true;
 }
 async function goToOwnHouse() {
   /* Casa già nota da cache/accesso: entra subito, sync server in fondo.
@@ -2308,10 +2373,13 @@ async function goToOwnHouse() {
   if (!mine) {
     const text = access
       ? `🏠 ${access} non ha ancora una casa nel Quartiere delle Stelle.`
-      : '🔒 Sei in modalità visitatore: per entrare in casa tua premi Entra come proprietario, oppure sblocca la chiave elettronica di casa di Giuse. Le case chiuse degli altri restano chiuse.';
+      : '🔒 Sei in modalità visitatore: premi “Casa lotto 2” e sblocca una volta con la chiave elettronica di casa di Giuse. Le case chiuse degli altri restano chiuse.';
     if (caption) caption.textContent = text;
-    const entra = document.querySelector('[data-solo="entra"]');
-    if (entra) entra.click();
+    if (!access) openHouseUnlockPanel();
+    else {
+      const entra = document.querySelector('[data-solo="entra"]');
+      if (entra) entra.click();
+    }
     return { ok: false, access, error: text };
   }
   if (!world3dState) openWorld3D('piazza');
@@ -5749,7 +5817,7 @@ async function restoreCasaKey() {
       try { localStorage.removeItem('museWorldCasaInvite'); } catch (e) { /* ok */ }
     }
   } catch (e) { casaUnlocked = false; }
-  casaKeyUI();
+  casaKeyUI(); updateGoHomeButton();
 }
 
 function revealCasaArea() {
@@ -13630,7 +13698,7 @@ function openWorld3D(mode, focus) {
       cBox(l.x, 0.075, l.z + l.dir * 4.6, 1.5, 0.05, 3.4, 0xe2d0a8).receiveShadow = true;
     }
     // Lampioni e alberi logici lungo la via, fuori dai passaggi.
-    for (const x of [30.5, 39.5, 48.5, 57.5, 66.5]) for (const side of [-1, 1]) {
+    for (const x of [28.5, 35.5, 42.5, 49.5, 56.5, 63.5, 70.5]) /* v6.40 lampioni ai confini lotti, mai davanti cancelli */ for (const side of [-1, 1]) {
       cyl(x, 1.15, 54 + side * 2.9, 0.06, 0.09, 2.3, 0x46345e, 8);
       sculptedOrb(x, 2.45, 54 + side * 2.9, 0.17, 0xffd9a0, 0xffb84d);
       block(x, 54 + side * 2.9, 0.3, 0.3);
@@ -13690,21 +13758,21 @@ function openWorld3D(mode, focus) {
         const frontZ = lot.z + dir * 5.7; // recinzione fronte strada
         // recinzione giardino con varco cancello centrale
         for (const side of [-1, 1]) {
-          hBox(lot.x + side * 2.15, 0.45, frontZ, 2.5, 0.09, 0.08, 0xa67c52);
-          hBox(lot.x + side * 2.15, 0.8, frontZ, 2.5, 0.09, 0.08, 0xa67c52);
-          for (let i = 0; i < 4; i++) hBox(lot.x + side * (1.05 + i * 0.72), 0.5, frontZ, 0.09, 1.0, 0.09, 0x8a6a44);
-          hBlock(lot.x + side * 2.15, frontZ, 1.3, 0.22);
+          hBox(lot.x + side * 2.45, 0.45, frontZ, 2.1, 0.09, 0.08, 0xa67c52);
+          hBox(lot.x + side * 2.45, 0.8, frontZ, 2.1, 0.09, 0.08, 0xa67c52);
+          for (let i = 0; i < 4; i++) hBox(lot.x + side * (1.5 + i * 0.62), 0.5, frontZ, 0.09, 1.0, 0.09, 0x8a6a44);
+          hBlock(lot.x + side * 2.45, frontZ, 1.05, 0.22);
         }
-        hCyl(lot.x - 1.0, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
-        hCyl(lot.x + 1.0, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
-        hBlock(lot.x - 1.0, frontZ, 0.18, 0.2); hBlock(lot.x + 1.0, frontZ, 0.18, 0.2);
+        hCyl(lot.x - 1.35, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hCyl(lot.x + 1.35, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hBlock(lot.x - 1.35, frontZ, 0.14, 0.2); hBlock(lot.x + 1.35, frontZ, 0.14, 0.2);
         if (!own) {
           // lotto libero: fondazione e cartello onesto
           hBox(lot.x, 0.09, lot.z, 5.0, 0.18, 4.4, 0x9a8a76, stoneMat);
           hBox(lot.x, 0.2, lot.z, 4.6, 0.05, 4.0, 0xb8a888);
-          hSign(lot.x + 2.2, 1.3, frontZ - dir * 0.35, 2.2, 0.72, `Lotto ${lot.lot} libero`, 'residenti · 10 visite', dir > 0 ? 0 : Math.PI);
-          hCyl(lot.x + 2.2, 0.55, frontZ - dir * 0.42, 0.06, 0.08, 1.1, 0x5d3a2a, 8);
-          hBlock(lot.x + 2.2, frontZ - dir * 0.4, 0.3, 0.3);
+          hSign(lot.x + 2.55, 1.3, frontZ - dir * 0.35, 2.2, 0.72, `Lotto ${lot.lot} libero`, 'residenti · 10 visite', dir > 0 ? 0 : Math.PI);
+          hCyl(lot.x + 2.55, 0.55, frontZ - dir * 0.42, 0.06, 0.08, 1.1, 0x5d3a2a, 8);
+          hBlock(lot.x + 2.55, frontZ - dir * 0.4, 0.22, 0.3);
           const zn = { x: lot.x, z: frontZ + dir * 1.6, r: 3.2, text: `🏡 Lotto ${lot.lot} libero: i residenti (10 visite registrate) possono comprare casa nel Negozio.` };
           zones.push(zn); houseZones.push(zn);
           continue;
@@ -13719,12 +13787,12 @@ function openWorld3D(mode, focus) {
         hBox(cx, 0.12, cz, W + 0.5, 0.24, D + 0.5, 0x8a7a68, stoneMat);
         hBox(cx, 0.27, cz, W - 0.2, 0.06, D - 0.2, 0xb08954, woodMat);
         const wallMat = mat(pal.wall);
-        const segW = (W - 1.4) / 2;
+        const segW = (W - 1.7) / 2;
         for (const side of [-1, 1]) {
-          hBox(cx + side * (0.7 + segW / 2), 0.3 + H / 2, fz, segW, H, 0.26, pal.wall, wallMat);
-          hBlock(cx + side * (0.7 + segW / 2), fz, segW / 2, 0.24);
+          hBox(cx + side * (0.85 + segW / 2), 0.3 + H / 2, fz, segW, H, 0.26, pal.wall, wallMat);
+          hBlock(cx + side * (0.85 + segW / 2), fz, segW / 2, 0.24);
         }
-        hBox(cx, 0.3 + 2.15 + (H - 2.15) / 2, fz, 1.4, H - 2.15, 0.26, pal.wall, wallMat); // sopraporta
+        hBox(cx, 0.3 + 2.15 + (H - 2.15) / 2, fz, 1.7, H - 2.15, 0.26, pal.wall, wallMat); // sopraporta
         hBox(cx, 0.3 + H / 2, bz, W, H, 0.26, pal.wall, wallMat);
         hBlock(cx, bz, W / 2, 0.24);
         for (const side of [-1, 1]) {
@@ -13791,25 +13859,25 @@ function openWorld3D(mode, focus) {
         }
         // porta vera su perno: si apre solo a chi ha permesso
         const pivot = new THREE.Group();
-        pivot.position.set(cx - 0.68, 0, fz);
-        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.12, 0.09), woodMat);
-        doorPanel.position.set(0.67, 1.36, 0); doorPanel.castShadow = true;
+        pivot.position.set(cx - 0.82, 0, fz);
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.64, 2.12, 0.09), woodMat);
+        doorPanel.position.set(0.82, 1.36, 0); doorPanel.castShadow = true;
         pivot.add(doorPanel);
         const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(0xc9a35c, { roughness: 0.3, metalness: 0.5 }));
-        knob.position.set(1.18, 1.3, dir * 0.09); pivot.add(knob);
+        knob.position.set(1.45, 1.3, dir * 0.09); pivot.add(knob);
         const doorGroup = new THREE.Group(); doorGroup.userData.noMerge = true;
         doorGroup.add(pivot); housesRoot.add(doorGroup);
-        const doorBlocker = hBlock(cx, fz, 0.72, 0.3);
+        const doorBlocker = hBlock(cx, fz, 0.86, 0.3);
         const door = { pivot, blocker: doorBlocker, owner: own.owner, guestsOpen: !!own.guestsOpen,
           lot: lot.lot, x: cx, z: fz, dir, open: 0 };
         houseDoors.push(door);
         animated.push({ obj: pivot, kind: 'houseDoor', door, phase: 0 });
         // cartello proprietario + stato ospiti, visibile dalla via
         const typeName = { casetta: '🏡 Casetta', 'casa-piazza': '🏠 Casa', 'villa-torre': '🏰 Villa' }[own.houseId] || '🏠 Casa';
-        hSign(lot.x + 2.2, 1.4, frontZ - dir * 0.35, 2.4, 0.8,
+        hSign(lot.x + 2.55, 1.4, frontZ - dir * 0.35, 2.4, 0.8,
           `${typeName} di ${own.owner}`, own.guestsOpen ? '🔓 ospiti benvenuti' : '🔒 solo proprietario', dir > 0 ? 0 : Math.PI);
-        hCyl(lot.x + 2.2, 0.6, frontZ - dir * 0.42, 0.06, 0.08, 1.2, 0x5d3a2a, 8);
-        hBlock(lot.x + 2.2, frontZ - dir * 0.4, 0.3, 0.3);
+        hCyl(lot.x + 2.55, 0.6, frontZ - dir * 0.42, 0.06, 0.08, 1.2, 0x5d3a2a, 8);
+        hBlock(lot.x + 2.55, frontZ - dir * 0.4, 0.22, 0.3);
         const zn = { x: cx, z: fz + dir * 2.2, r: 3.4,
           text: own.guestsOpen
             ? `${typeName} di ${own.owner}: porta aperta agli ospiti, entra pure e visita l'interno.`
@@ -14583,14 +14651,19 @@ function openWorld3D(mode, focus) {
       } return { free, tot }; }
   };
   if (typeof window !== 'undefined') {
-    window.__mwTeleportHome = (mine) => {
+    window.__mwEnterHouse = (mine) => {
       const lot = HOUSE_LOTS.find((l) => l.lot === Number(mine && mine.lot));
       if (!lot) return { ok: false, error: 'Lotto casa non trovato.' };
-      player.x = lot.x; player.z = lot.z + lot.dir * 1.15;
-      player.yaw = lot.dir > 0 ? 0 : Math.PI; player.pitch = -0.02;
-      caption.textContent = `🏠 Bentornato a casa, lotto ${lot.lot}. Sei dentro: la porta resta chiusa agli ospiti finché non la apri tu.`;
+      player.x = lot.x; player.z = lot.z + lot.dir * 1.45;
+      player.yaw = lot.dir > 0 ? -0.32 : Math.PI - 0.32; player.pitch = -0.32;
+      const own = mine && mine.owner && houseAccessName() &&
+        normalizeIdentity(canonicalIdentityName(mine.owner)) === normalizeIdentity(canonicalIdentityName(houseAccessName()));
+      caption.textContent = own
+        ? `🏠 Bentornato a casa, lotto ${lot.lot}. Sei dentro: la porta resta chiusa agli ospiti finché non la apri tu.`
+        : `🏠 Sei dentro casa lotto ${lot.lot}, ospite benvenuto.`;
       return { ok: true, lot: lot.lot, player: { ...player } };
     };
+    window.__mwTeleportHome = window.__mwEnterHouse;
   }
   const keys = {};
   const joy = { x: 0, y: 0 };
@@ -14604,7 +14677,7 @@ function openWorld3D(mode, focus) {
   let lookDrag = null;
   renderer.domElement.addEventListener('pointerdown', (ev) => {
     lookDrag = { x: ev.clientX, y: ev.clientY };
-    renderer.domElement.setPointerCapture(ev.pointerId);
+    try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
   });
   renderer.domElement.addEventListener('pointermove', (ev) => {
     if (!lookDrag) return;
@@ -14618,18 +14691,22 @@ function openWorld3D(mode, focus) {
   const joystick = $('#joystick'); const knob = $('#joystickKnob');
   let joyDrag = null;
   if (joystick && knob) {
-    joystick.addEventListener('pointerdown', (ev) => {
-      joyDrag = ev.pointerId; joystick.setPointerCapture(ev.pointerId);
-    });
-    joystick.addEventListener('pointermove', (ev) => {
-      if (joyDrag !== ev.pointerId) return;
+    const updateJoy = (ev) => {
       const r = joystick.getBoundingClientRect();
       let dx = (ev.clientX - (r.left + r.width / 2)) / (r.width / 2);
       let dy = (ev.clientY - (r.top + r.height / 2)) / (r.height / 2);
       const len = Math.hypot(dx, dy);
       if (len > 1) { dx /= len; dy /= len; }
+      if (Math.hypot(dx, dy) < 0.08) { dx = 0; dy = 0; }
       joy.x = dx; joy.y = dy;
       knob.style.transform = `translate(${dx * 30}px, ${dy * 30}px)`;
+    };
+    joystick.addEventListener('pointerdown', (ev) => {
+      joyDrag = ev.pointerId; try { joystick.setPointerCapture(ev.pointerId); } catch (e) {} updateJoy(ev);
+    });
+    joystick.addEventListener('pointermove', (ev) => {
+      if (joyDrag !== ev.pointerId) return;
+      updateJoy(ev);
     });
     const endJoy = () => { joyDrag = null; joy.x = 0; joy.y = 0; knob.style.transform = ''; };
     joystick.addEventListener('pointerup', endJoy);
@@ -14644,7 +14721,7 @@ function openWorld3D(mode, focus) {
   };
   window.addEventListener('resize', onResize);
   const cleanup = () => {
-    if (typeof window !== 'undefined') delete window.__mwTeleportHome;
+    if (typeof window !== 'undefined') delete window.__mwTeleportHome; delete window.__mwEnterHouse; const hb = document.querySelector('#houseEnterBtn'); if (hb) hb.hidden = true;
     if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate === updateGardenDistrict3D) {
       delete window.__museWorldGarden3DUpdate;
     }
@@ -14767,7 +14844,7 @@ function openWorld3D(mode, focus) {
         renderer.setSize(holder.clientWidth, holder.clientHeight);
       }
     }
-    const dt = Math.min(0.05, clock.getDelta());
+    const rawDt = clock.getDelta(); const dt = Math.min(0.05, rawDt); const moveDt = Math.min(0.12, rawDt); /* v6.40 joystick non rallenta a FPS bassi */
     const t = clock.elapsedTime;
     let fwd = 0; let strafe = 0;
     if (keys.w || keys.arrowup) fwd += 1;
@@ -14778,7 +14855,7 @@ function openWorld3D(mode, focus) {
     const len = Math.hypot(fwd, strafe);
     const prevPlayer = { x: player.x, z: player.z };
     if (len > 0.01) {
-      const speed = 4.15 * dt / Math.max(1, len);
+      const speed = 4.6 * moveDt / Math.max(1, len);
       const sin = Math.sin(player.yaw); const cos = Math.cos(player.yaw);
       const next = {
         x: player.x + (strafe * cos - fwd * sin) * speed,
@@ -15198,16 +15275,16 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'fallSpray') { const p = a.obj.geometry.attributes.position; a.data.forEach((sp, i) => { sp.t += 0.011; if (sp.t > 1) sp.t = 0; const tt = sp.t * 1.15; p.setXYZ(i, -46.4 + sp.vx * tt, Math.max(0.12, sp.vy * tt - 3.4 * tt * tt), sp.z + Math.sin(i) * tt * 0.3); }); p.needsUpdate = true; } // v6.19 spruzzi cascata
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
       else if (a.kind === 'houseDoor') { const d = a.door;
-        const near = Math.hypot(player.x - d.x, player.z - d.z) < 3.2;
+        const near = Math.hypot(player.x - d.x, player.z - d.z) < 5.4;
         const access = houseAccessName();
         const mine = access && d.owner &&
           normalizeIdentity(canonicalIdentityName(access)) === normalizeIdentity(canonicalIdentityName(d.owner));
         const allowed = mine || d.guestsOpen;
         d.allowed = !!allowed; d.mine = !!mine; d.access = access;
         const target = (near && allowed) ? 1 : 0;
-        d.open += (target - d.open) * Math.min(1, dt * 7);
+        d.open += (target - d.open) * Math.min(1, dt * 11);
         d.pivot.rotation.y = -d.dir * d.open * 1.85;
-        d.blocker.hw = d.open > 0.45 ? 0 : 0.72; d.blocker.hd = d.open > 0.45 ? 0 : 0.3;
+        d.blocker.hw = d.open > 0.16 ? 0 : 0.86; d.blocker.hd = d.open > 0.16 ? 0 : 0.3;
       }
       else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
       else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
@@ -15252,12 +15329,28 @@ function openWorld3D(mode, focus) {
     const nearDoor = animated.filter((a) => a.kind === 'houseDoor')
       .map((a) => a.door)
       .sort((a, b) => Math.hypot(player.x - a.x, player.z - a.z) - Math.hypot(player.x - b.x, player.z - b.z))[0];
-    if (nearDoor && Math.hypot(player.x - nearDoor.x, player.z - nearDoor.z) < 3.4) {
-      if (nearDoor.mine) text = `🔓 Casa tua, lotto ${nearDoor.lot}: la porta si apre, entra pure.`;
-      else if (nearDoor.guestsOpen) text = `🔓 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: ospiti benvenuti, entra pure.`;
-      else if (!nearDoor.access) text = `🔒 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: sei visitatore. Per casa tua premi “Vai a casa” o Entra come proprietario.`;
+    const nearDoorDist = nearDoor ? Math.hypot(player.x - nearDoor.x, player.z - nearDoor.z) : Infinity;
+    const houseEnterBtn = document.querySelector('#houseEnterBtn');
+    if (nearDoor && nearDoorDist < 5.6) {
+      const insideHouse = Math.abs(player.x - nearDoor.x) < 2.7 && (player.z - nearDoor.z) * nearDoor.dir < -0.25 && Math.abs(player.z - (nearDoor.z - nearDoor.dir * 2.3)) < 2.35;
+      if (insideHouse && nearDoor.mine) text = `🏠 Sei dentro casa tua, lotto ${nearDoor.lot}. Porta chiusa agli ospiti finché non la apri tu.`;
+      else if (insideHouse && nearDoor.guestsOpen) text = `🏠 Sei dentro casa lotto ${nearDoor.lot}, ospite benvenuto.`;
+      else if (nearDoor.mine) text = `🔓 Casa tua, lotto ${nearDoor.lot}: porta aperta. Cammina dritto oppure premi “Entra in casa”.`;
+      else if (nearDoor.guestsOpen) text = `🔓 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: ospiti benvenuti. Cammina dritto oppure premi “Entra in casa”.`;
+      else if (!nearDoor.access && nearDoor.lot === 2) text = '🔒 Casa Muse&Giuse, lotto 2: sei visitatore. Premi “Sblocca casa lotto 2” una volta con la chiave di Giuse.';
+      else if (!nearDoor.access) text = `🔒 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: porta chiusa agli ospiti.`;
       else text = `🔒 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: porta chiusa agli ospiti.`;
-    }
+      if (houseEnterBtn) {
+        const canEnter = !!(nearDoor.mine || nearDoor.guestsOpen);
+        const canUnlock = !nearDoor.access && nearDoor.lot === 2;
+        const panelOpen = document.querySelector('#soloPanel') && !document.querySelector('#soloPanel').hidden;
+        houseEnterBtn.hidden = panelOpen || insideHouse || !(canEnter || canUnlock);
+        houseEnterBtn.textContent = canEnter ? `🚪 Entra in casa · lotto ${nearDoor.lot}` : '🔑 Sblocca casa lotto 2';
+        houseEnterBtn.dataset.lot = String(nearDoor.lot);
+        houseEnterBtn.dataset.owner = nearDoor.owner || '';
+        houseEnterBtn.dataset.mode = canEnter ? 'enter' : 'unlock';
+      }
+    } else if (houseEnterBtn) houseEnterBtn.hidden = true;
     if (caption.textContent !== text) caption.textContent = text;
     if (mode === 'piazza') {
       const districtDist = Math.min(Math.hypot(player.x - 39, player.z - 20),
@@ -15470,6 +15563,7 @@ function setupSolo3D() {
     else shop.appendChild(div);
   }
   const open = (name) => {
+    const unlock = $('#houseUnlockSection'); if (unlock) unlock.hidden = true;
     Object.entries(sections).forEach(([k, s]) => { if (s) s.hidden = k !== name; });
     panel.hidden = false;
     if (name === 'negozio') {
@@ -15487,6 +15581,28 @@ function setupSolo3D() {
     try { await goToOwnHouse(); } finally { goHome.disabled = false; updateGoHomeButton(); }
   });
   updateGoHomeButton();
+  const houseEnter = $('#houseEnterBtn');
+  if (houseEnter) houseEnter.addEventListener('click', async () => {
+    if (houseEnter.dataset.mode === 'unlock') { openHouseUnlockPanel(); return; }
+    const lot = Number(houseEnter.dataset.lot);
+    const reg = loadHouseRegistry();
+    const home = reg[lot] ? { lot, ...reg[lot] } : null;
+    const access = houseAccessName();
+    const allowed = home && (home.guestsOpen || (access &&
+      normalizeIdentity(canonicalIdentityName(home.owner)) === normalizeIdentity(canonicalIdentityName(access))));
+    if (!allowed) {
+      if (lot === 2 && !access) openHouseUnlockPanel();
+      return;
+    }
+    houseEnter.disabled = true;
+    try {
+      if (!world3dState) openWorld3D('piazza');
+      for (let i = 0; i < 20 && !(typeof window !== 'undefined' && window.__mwEnterHouse); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      if (window.__mwEnterHouse) window.__mwEnterHouse(home);
+    } finally { houseEnter.disabled = false; }
+  });
   $('#soloPanelClose').addEventListener('click', () => { panel.hidden = true; });
   /* La piazza 3D si apre da sola: è l'unica pagina. */
   const autoOpen = () => { if (agentTextMode || isAgentTextUrl()) { renderAgentStatus(); return; } if (!world3dState) openWorld3D('piazza'); renderHouses(); };

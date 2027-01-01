@@ -1515,3 +1515,23 @@ body.agent-text #world3d{display:none!important}
 /* v6.38 casa: caption sempre visibile sopra azioni, anche mobile */
 .world3d-caption{display:block!important;bottom:4.35rem!important;z-index:29;max-width:min(92vw,620px)}
 @media(max-width:700px){.world3d-caption{bottom:4.05rem!important;font-size:.86rem;line-height:1.35}}
+
+/* v6.40 ingresso casa facile Motorola: azioni sempre visibili, pulsante porta grande */
+.solo-actions{width:min(98vw,760px)}
+.solo-actions button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#goHomeBtn{flex:1.28 1 0;background:linear-gradient(135deg,#2e7a4a,#1f5c38);font-size:1rem}
+#goHomeBtn.house-ready{background:linear-gradient(135deg,#ffb84d,#ff7a6b);color:#2b1608}
+.house-enter-btn{position:absolute;right:max(.7rem,env(safe-area-inset-right));bottom:8.7rem;z-index:34;min-height:58px;max-width:min(78vw,360px);border:0;border-radius:999px;padding:.85rem 1.15rem;background:linear-gradient(135deg,#ffb84d,#ff7a6b);color:#2b1608;font-size:1.05rem;font-weight:900;box-shadow:0 12px 32px rgba(0,0,0,.5);cursor:pointer}
+.house-enter-btn[hidden]{display:none!important}
+.house-enter-btn:active{transform:scale(.97)}
+.house-unlock label{display:block;font-weight:800;margin:.8rem 0 .35rem}
+.house-unlock input{box-sizing:border-box;width:100%;min-height:52px;border:2px solid #d8c7a8;border-radius:14px;padding:.75rem .9rem;font-size:1rem}
+.house-unlock button{display:block;width:100%;min-height:52px;margin-top:.7rem}
+.house-unlock-note{font-size:.92rem;opacity:.82}
+@media(max-width:700px){
+  .solo-actions{gap:.28rem;width:99vw}
+  .solo-actions button{min-height:48px;padding:.52rem .18rem;font-size:.72rem}
+  #goHomeBtn{font-size:.8rem}
+  .house-enter-btn{bottom:10.7rem;font-size:1rem}
+}
+@media(max-width:380px){.solo-actions button{font-size:.72rem;padding-inline:.18rem}#goHomeBtn{font-size:.78rem}}
