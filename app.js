@@ -2235,7 +2235,11 @@ function assignHouseLot(owner, houseId) {
   reg[free.lot] = { owner, houseId, guestsOpen: false, boughtAt: new Date().toISOString() };
   saveHouseRegistry(); return free.lot;
 }
+let houseSyncTimer = null;
 async function syncHouseRegistryFromServer() {
+  if (!houseSyncTimer && typeof setInterval !== 'undefined') {
+    houseSyncTimer = setInterval(() => { syncHouseRegistryFromServer(); }, 15000);
+  }
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const res = await apiRpc('mw_house_state', {});
