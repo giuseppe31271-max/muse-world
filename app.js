@@ -14945,7 +14945,7 @@ function openWorld3D(mode, focus) {
     lBox(0, 2.65, -62.35, 20.8, 5.3, .45, M.plaster);
     block(0, -62.35, 10.45, .42);
     sign(0, 3.95, -54.62, 4.6, .9, '🏛️ Galleria dei Muse', 'opere originali · ingresso libero', 0);
-    zone(0, -57.2, 3.6, '🖼️ Galleria dei Muse: quadri e sculture generiche originali, nessun marchio e nessuna opera copiata.');
+    zone(0, -57.2, 3.6, '🖼️ Galleria dei Muse: al centro la Gioconda di Leonardo da Vinci, riproduzione di pubblico dominio da Wikimedia Commons; intorno quadri e sculture originali.');
     const paintingTex = (kind) => canvasTex((g, w, h) => {
       const sky = g.createLinearGradient(0, 0, 0, h);
       if (kind === 0) { // paesaggio colline
@@ -15015,7 +15015,30 @@ function openWorld3D(mode, focus) {
       const label = lBox(x + Math.sin(ry) * .09, y - h / 2 - .28, z + Math.cos(ry) * .09, .62, .18, .04, M.marble, ry);
       label.castShadow = false;
     };
-    for (let i = 0; i < 4; i++) painting(-7.2 + i * 4.8, 2.85, -62.05, 0, i);
+    // v6.49 Gioconda (decisione Giuseppe): riproduzione fotografica fedele
+    // di pubblico dominio da Wikimedia Commons, texture WebP ottimizzata
+    // 512x760 in gioconda-data.js. Parete centrale, cornice dorata e
+    // didascalia; quadri originali spostati ai lati, nessuno rimosso.
+    const gioconda = () => {
+      const x = 0, y = 2.82, z = -62.05, w = 2.18, h = 3.24;
+      lBox(x, y, z, w + .34, h + .34, .16, M.gold, 0);
+      lBox(x, y, z + .035, w + .16, h + .16, .12, M.wood, 0);
+      const tex = new THREE.TextureLoader().load(window.__mwGiocondaDataUrl || '');
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const artMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .14, roughness: .78, color: 0xffffff });
+      nightFx(artMat, 'emissiveIntensity', .14, .5); // v6.49 Gioconda accesa di sera
+      const art = lMesh(new THREE.PlaneGeometry(w, h), artMat, x, y, z + .105, 0);
+      art.castShadow = false; art.userData.mwGioconda = true;
+      sign(x, .82, z + .16, 2.75, .52, '🖼️ Gioconda', 'Leonardo da Vinci · pubblico dominio', 0);
+      zone(x, -59.4, 2.7, '🖼️ Gioconda — Leonardo da Vinci. Riproduzione di pubblico dominio da Wikimedia Commons.');
+      return art;
+    };
+    gioconda();
+    painting(-8.05, 2.85, -62.05, 0, 0, 1.45, 1.95);
+    painting(-4.75, 2.85, -62.05, 0, 1, 1.45, 1.95);
+    painting(4.75, 2.85, -62.05, 0, 2, 1.45, 1.95);
+    painting(8.05, 2.85, -62.05, 0, 3, 1.45, 1.95);
     painting(-9.9, 2.85, -59.8, Math.PI / 2, 4, 1.5, 1.95);
     painting(-9.9, 2.85, -57.2, Math.PI / 2, 5, 1.5, 1.95);
     painting(9.9, 2.85, -59.8, -Math.PI / 2, 2, 1.5, 1.95);
@@ -15049,8 +15072,8 @@ function openWorld3D(mode, focus) {
     animated.push({ obj: detail, kind: 'riverLod', centerX: 0, centerZ: -48, radius: 54 });
     window.__mwLouvreExpansion = { district: MUSE_WORLD_MAP.louvreDistrict, style: 'reale',
       path: { x: -6, z: -25 }, courtyard: { x: 0, z: -38.2 }, pyramid: { x: 0, z: -46 },
-      gallery: { x: 0, z: -58.8 }, detailVisible: () => detail.visible,
-      budget: { approxTris: 39500, lodRadius: 54, newLights: 0, mergedDetail: true, instancedMeshes: 13, nightFx: true } };
+      gallery: { x: 0, z: -58.8 }, gioconda: { x: 0, z: -62.05, source: 'Wikimedia Commons PD-Art' }, detailVisible: () => detail.visible,
+      budget: { approxTris: 39600, lodRadius: 54, newLights: 0, mergedDetail: true, instancedMeshes: 13, nightFx: true } };
   }
 
   if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); buildJapaneseExpansion(); buildLouvreExpansion(); }
