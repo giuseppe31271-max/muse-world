@@ -2150,6 +2150,8 @@ const MUSE_WORLD_MAP = {
   caseDistrict: { minX: 26, maxX: 72, minZ: 40, maxZ: 68, centerX: 49, centerZ: 54 },
   japanCorridor: { ax: 70, az: 54, bx: 88, bz: 54, halfWidth: 2.7 },
   japanDistrict: { minX: 84, maxX: 112, minZ: 40, maxZ: 68, centerX: 98, centerZ: 54 },
+  louvreCorridor: { ax: -6, az: -14, bx: -6, bz: -36, halfWidth: 2.6 },
+  louvreDistrict: { minX: -24, maxX: 24, minZ: -64, maxZ: -34, centerX: 0, centerZ: -49 },
   casa: { minX: -6.4, maxX: 6.4, minZ: -5.4, maxZ: 5.4 }
 };
 function museWorldPointSegmentDistance(x, z, a) {
@@ -2164,7 +2166,7 @@ function isMuseWorldWalkable(x, z, mode) {
     return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
   }
   const core = MUSE_WORLD_MAP.core; const d = MUSE_WORLD_MAP.district;
-  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict; const sea = MUSE_WORLD_MAP.seaDistrict; const off = MUSE_WORLD_MAP.officinaDistrict; const arena = MUSE_WORLD_MAP.arenaDistrict; const caseD = MUSE_WORLD_MAP.caseDistrict; const japan = MUSE_WORLD_MAP.japanDistrict;
+  const k = MUSE_WORLD_MAP.kitchenDistrict; const f = MUSE_WORLD_MAP.forestDistrict; const l = MUSE_WORLD_MAP.lakeDistrict; const r = MUSE_WORLD_MAP.riverDistrict; const m = MUSE_WORLD_MAP.mountainDistrict; const sea = MUSE_WORLD_MAP.seaDistrict; const off = MUSE_WORLD_MAP.officinaDistrict; const arena = MUSE_WORLD_MAP.arenaDistrict; const caseD = MUSE_WORLD_MAP.caseDistrict; const japan = MUSE_WORLD_MAP.japanDistrict; const louvre = MUSE_WORLD_MAP.louvreDistrict;
   if (x >= core.minX && x <= core.maxX && z >= core.minZ && z <= core.maxZ) return true;
   if (x >= d.minX + 0.55 && x <= d.maxX - 0.55 && z >= d.minZ + 0.55 && z <= d.maxZ - 0.55) return true;
   if (x >= k.minX + 0.55 && x <= k.maxX - 0.55 && z >= k.minZ + 0.55 && z <= k.maxZ - 0.55) return true;
@@ -2177,6 +2179,7 @@ function isMuseWorldWalkable(x, z, mode) {
   if (x >= arena.minX + 0.55 && x <= arena.maxX - 0.55 && z >= arena.minZ + 0.55 && z <= arena.maxZ - 0.55) return true;
   if (x >= caseD.minX + 0.55 && x <= caseD.maxX - 0.55 && z >= caseD.minZ + 0.55 && z <= caseD.maxZ - 0.55) return true;
   if (x >= japan.minX + 0.55 && x <= japan.maxX - 0.55 && z >= japan.minZ + 0.55 && z <= japan.maxZ - 0.55) return true;
+  if (x >= louvre.minX + 0.55 && x <= louvre.maxX - 0.55 && z >= louvre.minZ + 0.55 && z <= louvre.maxZ - 0.55) return true;
   return museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.corridor) <= MUSE_WORLD_MAP.corridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.kitchenCorridor) <= MUSE_WORLD_MAP.kitchenCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.forestCorridor) <= MUSE_WORLD_MAP.forestCorridor.halfWidth ||
@@ -2190,7 +2193,8 @@ function isMuseWorldWalkable(x, z, mode) {
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.caseCorridor2) <= MUSE_WORLD_MAP.caseCorridor2.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.boardwalkCorridor) <= MUSE_WORLD_MAP.boardwalkCorridor.halfWidth ||
     museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.southBoardwalkCorridor) <= MUSE_WORLD_MAP.southBoardwalkCorridor.halfWidth ||
-    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.japanCorridor) <= MUSE_WORLD_MAP.japanCorridor.halfWidth;
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.japanCorridor) <= MUSE_WORLD_MAP.japanCorridor.halfWidth ||
+    museWorldPointSegmentDistance(x, z, MUSE_WORLD_MAP.louvreCorridor) <= MUSE_WORLD_MAP.louvreCorridor.halfWidth;
 }
 function constrainMuseWorldPosition(prev, next, mode) {
   if (isMuseWorldWalkable(next.x, next.z, mode)) return next;
@@ -9746,8 +9750,8 @@ function openWorld3D(mode, focus) {
     sign(15.8, 1.55, -4.05, 2.15, 1.1, 'Registro pubblico', 'tracciabilità totale', 0);
     block(15.8, -4.2, 1.1, 0.45);
     zone(14.2, -2.2, 3.0, '📜 Registro pubblico: quello che succede davvero in piazza si scrive qui.');
-    sign(-4.8, 1.8, -14.8, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0);
-    zone(-4.8, -12.4, 3.0, '💡 Angolo idee: le proposte migliori diventano realtà.');
+    sign(-10.6, 1.8, -14.8, 2.4, 1.15, 'Angolo idee', 'proposte dei cittadini', 0); // v6.46 a lato stradina Louvre, passaggio libero
+    zone(-10.6, -12.4, 3.0, '💡 Angolo idee: le proposte migliori diventano realtà.');
     // v6.42 vecchia casa privata piazza rimossa: case vere nel Quartiere.
     sign(5.2, 1.8, -14.8, 3.4, 1.05, 'Case dei residenti', 'Quartiere delle Stelle a sud 🏠', 0);
     zone(5.2, -12.9, 3.1, '🏠 Le case vere dei residenti sono nel Quartiere delle Stelle, a sud della piazza: ognuno entra nella propria.');
@@ -14516,7 +14520,436 @@ function openWorld3D(mode, focus) {
       budget: { approxTris: reale ? 46000 : 33000, lodRadius: 46, newLights: 0, mergedDetail: true, instancedDetail: reale ? 2 : 0 } };
   }
 
-  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); buildJapaneseExpansion(); }
+  /* v6.46 Louvre di Muse World (prova piccola, decisione Giuseppe):
+     stradina a ovest/dietro la Torre delle Stelle, corte con piramide
+     di vetro originale ispirata al Louvre, ali-palazzo in pietra e una
+     galleria visitabile con opere generiche originali. Solo Reale,
+     nessun logo/marchio, nessun cittadino finto, nessuna luce nuova. */
+  function buildLouvreExpansion() {
+    const detail = new THREE.Group(); detail.userData.noMerge = true; scene.add(detail); lodDetailGroups.push(detail);
+    const lMesh = (geo, material, x, y, z, ry = 0, rx = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+      m.castShadow = true; m.receiveShadow = true; detail.add(m); return m;
+    };
+    const lBox = (x, y, z, w, h, d, material, ry = 0, rx = 0, rz = 0) =>
+      lMesh(new THREE.BoxGeometry(w, h, d), material, x, y, z, ry, rx, rz);
+    const lCyl = (x, y, z, rT, rB, h, material, seg = 12, rx = 0, rz = 0) =>
+      lMesh(new THREE.CylinderGeometry(rT, rB, h, seg), material, x, y, z, 0, rx, rz);
+    const lGround = (mesh) => { mesh.castShadow = false; mesh.receiveShadow = true; mesh.userData.mwGroundV627 = 'louvre-v646'; return mesh; };
+    const canvasTex = (draw, rx = 3, ry = 3, w = 512, h = 512) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      t.encoding = THREE.sRGBEncoding; return t;
+    };
+    let seed = 6462027;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const speckle = (g, w, h, n, colors, maxR = 2) => {
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = colors[(rnd() * colors.length) | 0];
+        g.beginPath(); g.ellipse(rnd() * w, rnd() * h, .6 + rnd() * maxR, .5 + rnd() * maxR * .7, rnd() * 3, 0, 7); g.fill();
+      }
+    };
+    const limestoneTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#cbb995'; g.fillRect(0, 0, w, h);
+      const rows = 6;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2) * -72;
+        while (x < w) {
+          const bw = 118 + rnd() * 54, bh = h / rows, y = r * bh, tone = .88 + rnd() * .2;
+          g.fillStyle = `rgb(${205 * tone | 0},${186 * tone | 0},${148 * tone | 0})`;
+          g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+          const grad = g.createLinearGradient(x, y, x, y + bh);
+          grad.addColorStop(0, 'rgba(255,250,232,.22)'); grad.addColorStop(.55, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(72,58,38,.2)');
+          g.fillStyle = grad; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+          x += bw;
+        }
+      }
+      speckle(g, w, h, 9000, ['rgba(92,74,48,.16)','rgba(255,248,228,.2)','rgba(142,120,82,.18)'], 1.7);
+    }, 7, 2);
+    const pavingTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#8d8272'; g.fillRect(0, 0, w, h);
+      const n = 6, s = w / n;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const tone = .84 + rnd() * .28;
+        g.fillStyle = `rgb(${174 * tone | 0},${160 * tone | 0},${138 * tone | 0})`;
+        g.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
+        const grad = g.createLinearGradient(x * s, y * s, (x + 1) * s, (y + 1) * s);
+        grad.addColorStop(0, 'rgba(255,248,230,.16)'); grad.addColorStop(1, 'rgba(54,48,38,.2)');
+        g.fillStyle = grad; g.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
+      }
+      speckle(g, w, h, 10000, ['rgba(66,58,46,.2)','rgba(246,238,218,.18)','rgba(118,106,86,.22)'], 1.6);
+    }, 10, 7);
+    const slateTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#2d3542'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < 10; y++) for (let x = 0; x < 8; x++) {
+        const px = x * 64 + (y % 2) * 32 - 32, py = y * 52;
+        const grad = g.createLinearGradient(px, py, px + 60, py);
+        grad.addColorStop(0, '#171e29'); grad.addColorStop(.48, '#4b586c'); grad.addColorStop(1, '#222b39');
+        g.fillStyle = grad; g.beginPath(); g.roundRect(px + 2, py + 2, 60, 49, 5); g.fill();
+        g.strokeStyle = 'rgba(214,226,244,.24)'; g.stroke();
+      }
+      speckle(g, w, h, 2600, ['rgba(210,224,242,.14)','rgba(8,12,20,.28)'], 1.5);
+    }, 8, 3);
+    const parquetTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#6f4a2c'; g.fillRect(0, 0, w, h);
+      const s = 64;
+      for (let y = 0; y < h / s; y++) for (let x = 0; x < w / s; x++) {
+        g.save(); g.translate(x * s + s / 2, y * s + s / 2); g.rotate((x + y) % 2 ? Math.PI / 4 : -Math.PI / 4);
+        for (let i = -3; i < 4; i++) {
+          const tone = .82 + rnd() * .34;
+          g.fillStyle = `rgb(${142 * tone | 0},${96 * tone | 0},${54 * tone | 0})`;
+          g.fillRect(-s * .72, i * 13, s * 1.44, 11);
+          g.strokeStyle = 'rgba(54,32,16,.38)'; g.strokeRect(-s * .72, i * 13, s * 1.44, 11);
+        }
+        g.restore();
+      }
+      speckle(g, w, h, 3500, ['rgba(58,34,16,.2)','rgba(255,220,170,.14)'], 1.5);
+    }, 6, 3);
+    const grassTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#2d4d2c'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 13000; i++) {
+        const x = rnd() * w, y = rnd() * h, len = 4 + rnd() * 9;
+        g.strokeStyle = ['rgba(96,138,70,.72)','rgba(58,98,52,.8)','rgba(132,160,86,.52)','rgba(34,64,36,.82)'][(rnd() * 4) | 0];
+        g.lineWidth = .8 + rnd() * .8; g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + (rnd() - .5) * 4, y - len * .6, x + (rnd() - .5) * 7, y - len); g.stroke();
+      }
+    }, 12, 8);
+    const hedgeTex = canvasTex((g, w, h) => {
+      g.fillStyle = '#24452a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 5200; i++) {
+        const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 6;
+        g.fillStyle = ['rgba(52,96,52,.9)','rgba(76,122,62,.86)','rgba(34,70,38,.92)','rgba(112,148,78,.62)'][(rnd() * 4) | 0];
+        g.beginPath(); g.ellipse(x, y, r, r * .55, rnd() * 3, 0, 7); g.fill();
+      }
+    }, 4, 1);
+    const M = {
+      limestone: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .035, roughness: .9, color: 0xe2d2ae }),
+      limestoneTrim: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .025, roughness: .86, color: 0xf2e4c2 }),
+      stoneDark: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .04, roughness: .94, color: 0x8d7d66 }),
+      paving: new THREE.MeshStandardMaterial({ map: pavingTex, bumpMap: pavingTex, bumpScale: .04, roughness: .88, color: 0xd8cbb2 }),
+      grass: new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: .035, roughness: 1, color: 0x91a884 }),
+      slate: new THREE.MeshStandardMaterial({ map: slateTex, bumpMap: slateTex, bumpScale: .04, roughness: .66, color: 0xaeb8c6, flatShading: true }),
+      glassWarm: new THREE.MeshStandardMaterial({ color: 0x8fb6c4, emissive: 0xffb45e, emissiveIntensity: .38, roughness: .12, metalness: .08, envMapIntensity: 1.1 }),
+      glassDark: new THREE.MeshStandardMaterial({ color: 0x243744, emissive: 0x6b4a24, emissiveIntensity: .22, roughness: .16, metalness: .08, envMapIntensity: .9 }),
+      iron: new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: .48, metalness: .62 }),
+      bronze: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .38, metalness: .58 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xc9a35c, roughness: .34, metalness: .55 }),
+      marble: new THREE.MeshStandardMaterial({ bumpMap: detailTex, bumpScale: .012, roughness: .48, color: 0xf1e7d2 }),
+      plaster: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: detailTex, bumpScale: .014, roughness: .94, color: 0xe8d8ba }),
+      parquet: new THREE.MeshStandardMaterial({ map: parquetTex, bumpMap: parquetTex, bumpScale: .025, roughness: .58, color: 0xd8b58c }),
+      wood: woodMat,
+      hedge: new THREE.MeshStandardMaterial({ map: hedgeTex, bumpMap: hedgeTex, bumpScale: .05, roughness: .98, color: 0xa8c49a }),
+      water: new THREE.MeshStandardMaterial({ color: 0x7fb6c6, roughness: .08, metalness: .1, transparent: true, opacity: .78, envMapIntensity: 1.15 }),
+      pyramidGlass: new THREE.MeshStandardMaterial({ color: 0xbfe4ee, roughness: .06, metalness: .05, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.35 })
+    };
+    const dummy = new THREE.Object3D();
+    const instanced = (geo, material, transforms, shadows = true) => {
+      const mesh = new THREE.InstancedMesh(geo, material, transforms.length);
+      transforms.forEach((t, i) => {
+        dummy.position.set(t[0], t[1], t[2]);
+        dummy.rotation.set(t[6] || 0, t[7] || 0, t[8] || 0);
+        dummy.scale.set(t[3] || 1, t[4] || 1, t[5] || 1);
+        dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.userData.noMerge = true;
+      detail.add(mesh); return mesh;
+    };
+    const beamBetween = (a, b, r, material) => {
+      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+      const dir = vb.clone().sub(va), len = dir.length();
+      const m = lMesh(new THREE.CylinderGeometry(r, r, len, 8), material,
+        (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      return m;
+    };
+
+    // Stradina dietro il campanile: asse libero x=-6, arredi ai lati.
+    lGround(lBox(-6, -.04, -25, 7.2, .1, 24, M.grass));
+    lGround(lBox(-6, .025, -25, 4.3, .07, 24, M.paving));
+    for (const side of [-1, 1]) {
+      lBox(-6 + side * 2.32, .09, -25, .28, .1, 24, M.stoneDark);
+      lGround(lBox(-6 + side * 3.05, .015, -25, 1.05, .045, 24, M.grass));
+    }
+    directionalSign(-1.9, -17.4, 0, '🏛️ Louvre', 'stradina dietro il campanile ↑', 2.7, .78);
+    zone(-6, -17, 3.6, '🏛️ Stradina del Louvre: dietro la Torre delle Stelle, verso la corte con la piramide di vetro.');
+    zone(-6, -29, 3.8, '🏛️ Stradina del Louvre: lampioni e siepi ai lati, percorso libero verso il museo.');
+
+    // Corte e giardini ordinati.
+    lGround(lBox(0, -.07, -49, 48, .12, 30, M.grass));
+    lGround(lBox(0, .02, -46, 34, .08, 20, M.paving));
+    lGround(lBox(0, .045, -46, 15.5, .045, 15.5, M.paving));
+    for (const side of [-1, 1]) {
+      lGround(lBox(side * 11.7, .055, -42, 5.6, .05, 3.2, M.grass));
+      lBox(side * 11.7, .22, -42, 5.9, .34, 3.5, M.stoneDark);
+      const basin = lBox(side * 11.7, .42, -42, 5.25, .08, 2.85, M.water);
+      basin.castShadow = false; basin.userData.noMerge = true;
+      block(side * 11.7, -42, 3.05, 1.85);
+      for (const hz of [-52.6, -39.4]) {
+        lBox(side * 11.7, .48, hz, 5.8, .82, .72, M.hedge);
+        block(side * 11.7, hz, 2.95, .48);
+      }
+    }
+    zone(0, -38.2, 4.2, '🏛️ Corte del Louvre di Muse World: piramide di vetro, ali in pietra e galleria visitabile.');
+    sign(8.9, 1.55, -37.1, 3.5, .85, '🏛️ Louvre', 'piramide · corte · galleria', 0);
+    block(8.9, -37.1, .35, .35);
+
+    // Ali-palazzo: volumi in pietra, cornicioni e tetti mansardati.
+    const cornice = (x, y, z, w, d) => {
+      lBox(x, y, z, w, .28, d, M.limestoneTrim);
+      lBox(x, y - .34, z, w - .25, .18, d - .25, M.stoneDark);
+    };
+    // Ala nord: facciata con ingresso centrale, solidi laterali e galleria.
+    for (const side of [-1, 1]) {
+      lBox(side * 15.5, 3.2, -59, 11, 6.4, 7.4, M.limestone);
+      lBox(side * 11.2, 3.2, -55.35, 19.6, 6.4, .7, M.limestone);
+      block(side * 15.5, -59, 5.5, 4);
+      block(side * 11.2, -55.35, 9.8, .48);
+    }
+    lBox(0, 4.9, -55.35, 2.8, 3, .7, M.limestone);
+    cornice(0, 6.55, -55.25, 42.6, 1.05);
+    lBox(0, .32, -55.12, 42.4, .64, .95, M.stoneDark);
+    for (const side of [-1, 1]) {
+      const roof = lBox(0, 7.35, -59 + side * 1.85, 42.6, .24, 4.65, M.slate, 0, side * .58);
+      roof.castShadow = true;
+    }
+    lBox(0, 8.28, -59, 42.6, .28, .65, M.slate);
+    // Ali laterali rivolte alla corte.
+    for (const side of [-1, 1]) {
+      lBox(side * 18.5, 3.1, -46, 5, 6.2, 18, M.limestone);
+      block(side * 18.5, -46, 2.55, 9.05);
+      cornice(side * 18.5, 6.35, -46, 5.7, 18.7);
+      lBox(side * 18.5, .32, -46, 5.55, .64, 18.55, M.stoneDark);
+      for (const rs of [-1, 1]) lBox(side * 18.5 + rs * 1.28, 7.05, -46, 3.35, .24, 18.7, M.slate, 0, 0, -rs * .58);
+      lBox(side * 18.5, 7.92, -46, .62, .26, 18.7, M.slate);
+    }
+
+    // Finestre, archi, colonne e dormer instanziati.
+    const windowFrames = [], windowGlass = [], archRecesses = [], columns = [], capitals = [], dormers = [], dormerGlass = [];
+    for (let x = -19; x <= 19.01; x += 2.72) {
+      if (Math.abs(x) > 1.6) {
+        archRecesses.push([x, 1.65, -54.94, 1.18, 2.35, .12]);
+        windowFrames.push([x, 4.55, -54.93, 1.22, 1.72, .14]);
+        windowGlass.push([x, 4.55, -54.84, .94, 1.44, .08]);
+      }
+      if (Math.abs(x) > 2.4 && Math.round((x + 19) / 2.72) % 2 === 0) {
+        dormers.push([x, 7.15, -56.65, .86, 1.05, .72]);
+        dormerGlass.push([x, 7.12, -56.24, .52, .68, .07]);
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (let z = -52.5; z <= -39.51; z += 3.25) {
+        archRecesses.push([side * 15.94, 1.65, z, .12, 2.35, 1.18]);
+        windowFrames.push([side * 15.93, 4.45, z, .14, 1.72, 1.22]);
+        windowGlass.push([side * 15.84, 4.45, z, .08, 1.44, .94]);
+      }
+      for (let z = -52; z <= -40.01; z += 4) {
+        columns.push([side * 15.55, 2.65, z, 1, 1, 1]);
+        capitals.push([side * 15.55, 5.42, z, .72, .28, .72]);
+      }
+    }
+    for (let x = -18.4; x <= 18.41; x += 3.68) {
+      if (Math.abs(x) < 2.2) continue;
+      columns.push([x, 2.75, -54.45, 1, 1, 1]);
+      capitals.push([x, 5.62, -54.45, .76, .3, .76]);
+    }
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.limestoneTrim, windowFrames);
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.glassWarm, windowGlass, false);
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.glassDark, archRecesses, false);
+    instanced(new THREE.CylinderGeometry(.27, .32, 5.25, 12), M.limestoneTrim, columns);
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.limestoneTrim, capitals);
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.limestone, dormers);
+    instanced(new THREE.BoxGeometry(1, 1, 1), M.glassWarm, dormerGlass, false);
+
+    // Piramide di vetro originale: portali sud/nord aperti, telaio bronzo.
+    const pyramid = lMesh(new THREE.ConeGeometry(7.8, 6.2, 4, 1, true), M.pyramidGlass, 0, 3.1, -46, Math.PI / 4);
+    pyramid.castShadow = false; pyramid.userData.noMerge = true; pyramid.renderOrder = 4;
+    const baseHalf = 5.52;
+    const corners = [[-baseHalf, -46 - baseHalf], [baseHalf, -46 - baseHalf], [baseHalf, -46 + baseHalf], [-baseHalf, -46 + baseHalf]];
+    for (const [cx, cz] of corners) beamBetween([cx, .08, cz], [0, 6.28, -46], .075, M.bronze);
+    for (const off of [-2.76, 0, 2.76]) {
+      beamBetween([off, .1, -40.48], [0, 6.28, -46], .032, M.bronze);
+      beamBetween([off, .1, -51.52], [0, 6.28, -46], .032, M.bronze);
+      beamBetween([-5.52, .1, -46 + off], [0, 6.28, -46], .032, M.bronze);
+      beamBetween([5.52, .1, -46 + off], [0, 6.28, -46], .032, M.bronze);
+    }
+    for (const [y, half] of [[.12, 5.52], [1.62, 4.08], [3.12, 2.64], [4.62, 1.2]]) {
+      lBox(0, y, -46 - half, half * 2, .1, .1, M.bronze);
+      lBox(0, y, -46 + half, half * 2, .1, .1, M.bronze);
+      lBox(-half, y, -46, .1, .1, half * 2, M.bronze);
+      lBox(half, y, -46, .1, .1, half * 2, M.bronze);
+    }
+    for (const side of [-1, 1]) {
+      block(side * 5.25, -46, .55, 5.25);
+      block(side * 3.55, -40.8, 2.2, .45);
+      block(side * 3.55, -51.2, 2.2, .45);
+      lBox(side * 1.48, 1.55, -40.72, .18, 3.1, .18, M.bronze);
+      lBox(side * 1.48, 1.55, -51.28, .18, 3.1, .18, M.bronze);
+    }
+    lBox(0, 3.18, -40.72, 3.15, .18, .18, M.bronze);
+    lBox(0, 3.18, -51.28, 3.15, .18, .18, M.bronze);
+    lGround(lBox(0, .075, -46, 10.6, .05, 10.6, M.paving));
+    zone(0, -46, 3.4, '🔺 Piramide di vetro del Louvre: entra dal portale sud e attraversa verso la galleria.');
+    zone(0, -52.8, 3.2, '🏛️ Ingresso museo: dalla piramide alla galleria delle opere originali dei Muse.');
+
+    // Lampioni e panchine ordinati ai lati di stradina e corte.
+    const lamp = (x, z) => {
+      lCyl(x, .18, z, .3, .38, .36, M.stoneDark, 10);
+      lCyl(x, 1.72, z, .055, .085, 3.05, M.iron, 9);
+      lCyl(x, 3.34, z, .2, .3, .28, M.bronze, 10);
+      const globe = lMesh(new THREE.IcosahedronGeometry(.24, 1), bulbMaterial(0xffd9a0, Math.round(x + z), 0xffc46b), x, 3.62, z);
+      globe.castShadow = false;
+      block(x, z, .3, .3);
+    };
+    for (const z of [-18, -24, -30]) { lamp(-9.15, z); lamp(-2.85, z - 3); }
+    for (const [x, z] of [[-14.6,-38.2],[14.6,-38.2],[-14.6,-53.6],[14.6,-53.6],[-8.2,-38.2],[8.2,-38.2]]) lamp(x, z);
+    const bench = (x, z, ry = 0) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; detail.add(g);
+      const bBox = (bx, by, bz, w, h, d, material) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        m.position.set(bx, by, bz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+      };
+      for (const dz of [-.24, 0, .24]) bBox(0, .58, dz, 2.1, .09, .18, M.wood);
+      for (const dy of [.88, 1.12]) bBox(0, dy, -.38, 2.1, .16, .08, M.wood);
+      for (const sx of [-.88, .88]) { bBox(sx, .3, 0, .12, .6, .62, M.iron); bBox(sx, .82, -.36, .1, .72, .1, M.iron); }
+      block(x, z, ry ? .45 : 1.12, ry ? 1.12 : .45);
+    };
+    bench(-9.25, -21, Math.PI / 2); bench(-2.75, -27, -Math.PI / 2);
+    bench(-11.7, -37.4); bench(11.7, -37.4); bench(-11.7, -54.2, Math.PI); bench(11.7, -54.2, Math.PI);
+    // Alberi in fioriere ai lati, mai nel percorso.
+    const planterTree = (x, z) => {
+      lBox(x, .42, z, 1.25, .84, 1.25, M.stoneDark);
+      lCyl(x, 1.75, z, .11, .17, 1.9, M.wood, 9);
+      const crown = lMesh(new THREE.IcosahedronGeometry(1.05, 1), M.hedge, x, 3.05, z);
+      crown.scale.set(1, .88, 1);
+      const crown2 = lMesh(new THREE.IcosahedronGeometry(.72, 1), M.hedge, x + .55, 2.68, z + .25);
+      crown2.scale.set(1, .85, 1);
+      block(x, z, .72, .72);
+    };
+    for (const [x, z] of [[-9.3,-33],[-2.7,-18.5],[-14.5,-45],[14.5,-45],[-14.5,-50.5],[14.5,-50.5]]) planterTree(x, z);
+
+    // Galleria visitabile nell'ala nord.
+    lGround(lBox(0, .08, -59, 20.4, .08, 7.2, M.parquet));
+    lBox(0, 5.35, -59, 20.8, .28, 7.6, M.plaster);
+    for (let x = -9; x <= 9.01; x += 3) lBox(x, 5.08, -59, .28, .28, 7.2, M.wood);
+    for (let z = -61.5; z <= -56.51; z += 2.5) lBox(0, 5.02, z, 20.2, .18, .24, M.bronze);
+    for (const side of [-1, 1]) {
+      lBox(side * 10.2, 2.65, -59, .45, 5.3, 7.4, M.plaster);
+      block(side * 10.2, -59, .42, 3.75);
+    }
+    lBox(0, 2.65, -62.35, 20.8, 5.3, .45, M.plaster);
+    block(0, -62.35, 10.45, .42);
+    sign(0, 3.95, -54.62, 4.6, .9, '🏛️ Galleria dei Muse', 'opere originali · ingresso libero', 0);
+    zone(0, -57.2, 3.6, '🖼️ Galleria dei Muse: quadri e sculture generiche originali, nessun marchio e nessuna opera copiata.');
+    const paintingTex = (kind) => canvasTex((g, w, h) => {
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      if (kind === 0) { // paesaggio colline
+        sky.addColorStop(0, '#9fc6dc'); sky.addColorStop(.55, '#e8d8ae'); sky.addColorStop(1, '#6d7d4a');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#f4d98c'; g.beginPath(); g.arc(w * .72, h * .24, 34, 0, 7); g.fill();
+        for (const [y, c] of [[.48,'#71865a'],[.62,'#536b42'],[.78,'#3d5636']]) {
+          g.fillStyle = c; g.beginPath(); g.moveTo(0, h * y);
+          for (let x = 0; x <= w; x += 32) g.lineTo(x, h * y + Math.sin(x * .025 + y * 9) * 24);
+          g.lineTo(w, h); g.lineTo(0, h); g.fill();
+        }
+      } else if (kind === 1) { // ritratto generico, nessun personaggio reale
+        sky.addColorStop(0, '#4a3a52'); sky.addColorStop(1, '#8a6a58');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#d9b48f'; g.beginPath(); g.ellipse(w / 2, h * .38, 58, 74, 0, 0, 7); g.fill();
+        g.fillStyle = '#3a2a24'; g.beginPath(); g.ellipse(w / 2, h * .28, 66, 48, 0, Math.PI, 7); g.fill();
+        g.fillStyle = '#31566b'; g.beginPath(); g.moveTo(w * .22, h); g.quadraticCurveTo(w / 2, h * .52, w * .78, h); g.fill();
+        g.fillStyle = '#e8dcc2'; g.beginPath(); g.moveTo(w * .43, h * .62); g.lineTo(w / 2, h * .78); g.lineTo(w * .57, h * .62); g.fill();
+      } else if (kind === 2) { // marina
+        sky.addColorStop(0, '#b9d6e2'); sky.addColorStop(.48, '#e9d9b8'); sky.addColorStop(.52, '#3d7186'); sky.addColorStop(1, '#244d63');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#5d4630'; g.beginPath(); g.moveTo(w * .34, h * .68); g.lineTo(w * .68, h * .68); g.lineTo(w * .6, h * .76); g.lineTo(w * .42, h * .76); g.fill();
+        g.fillStyle = '#f2ead8'; g.beginPath(); g.moveTo(w * .5, h * .36); g.lineTo(w * .5, h * .67); g.lineTo(w * .66, h * .67); g.fill();
+        g.fillStyle = '#d8c8a8'; g.beginPath(); g.moveTo(w * .48, h * .42); g.lineTo(w * .48, h * .67); g.lineTo(w * .36, h * .67); g.fill();
+        g.strokeStyle = 'rgba(240,250,255,.72)'; g.lineWidth = 3;
+        for (let i = 0; i < 18; i++) { const y = h * (.58 + rnd() * .36); g.beginPath(); g.moveTo(rnd() * w, y); g.lineTo(rnd() * w, y); g.stroke(); }
+      } else if (kind === 3) { // natura morta
+        sky.addColorStop(0, '#6b5138'); sky.addColorStop(1, '#3d2d24');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#8a6a44'; g.fillRect(0, h * .72, w, h * .28);
+        g.fillStyle = '#31566b'; g.beginPath(); g.moveTo(w * .42, h * .72); g.quadraticCurveTo(w * .36, h * .48, w * .46, h * .4); g.lineTo(w * .54, h * .4); g.quadraticCurveTo(w * .64, h * .48, w * .58, h * .72); g.fill();
+        for (let i = 0; i < 16; i++) {
+          const x = w * (.32 + rnd() * .36), y = h * (.2 + rnd() * .22);
+          g.fillStyle = ['#d96a6a','#e8b45e','#f2d8dc','#b45a7a'][i % 4];
+          g.beginPath(); g.arc(x, y, 13 + rnd() * 12, 0, 7); g.fill();
+        }
+        for (const [x, c] of [[.3,'#d96a4a'],[.68,'#e8b45e'],[.76,'#9ab45e']]) { g.fillStyle = c; g.beginPath(); g.arc(w * x, h * .69, 24, 0, 7); g.fill(); }
+      } else if (kind === 4) { // notte stellata originale
+        sky.addColorStop(0, '#16264d'); sky.addColorStop(.65, '#31566b'); sky.addColorStop(1, '#24351f');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 150; i++) { g.fillStyle = 'rgba(255,246,210,.9)'; g.beginPath(); g.arc(rnd() * w, rnd() * h * .62, 1 + rnd() * 2.4, 0, 7); g.fill(); }
+        g.fillStyle = '#f4e2ae'; g.beginPath(); g.arc(w * .76, h * .22, 38, 0, 7); g.fill();
+        g.fillStyle = '#1d2c4d'; g.beginPath(); g.arc(w * .82, h * .19, 34, 0, 7); g.fill();
+        g.fillStyle = '#24351f'; g.beginPath(); g.moveTo(0, h * .78);
+        for (let x = 0; x <= w; x += 28) g.lineTo(x, h * .78 + Math.sin(x * .04) * 18);
+        g.lineTo(w, h); g.lineTo(0, h); g.fill();
+      } else { // giardino geometrico
+        sky.addColorStop(0, '#cfe0dc'); sky.addColorStop(1, '#7d9a62');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#d8c8a0'; g.beginPath(); g.moveTo(w * .44, h); g.lineTo(w * .5, h * .42); g.lineTo(w * .56, h * .42); g.lineTo(w * .66, h); g.fill();
+        for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+          const x = w / 2 + side * (42 + i * 34), y = h * (.48 + i * .1), r = 18 + i * 7;
+          g.fillStyle = i % 2 ? '#3d6b42' : '#557d4a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+          g.fillStyle = '#6b4a2f'; g.fillRect(x - 3, y + r * .55, 6, r * .8);
+        }
+      }
+      speckle(g, w, h, 1800, ['rgba(255,248,230,.1)','rgba(30,24,18,.12)'], 1.4);
+    }, 1, 1, 320, 400);
+    const painting = (x, y, z, ry, kind, w = 1.7, h = 2.15) => {
+      lBox(x, y, z, w + .22, h + .22, .12, M.gold, ry);
+      const artTex = paintingTex(kind);
+      const art = lMesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ map: artTex, emissive: 0xffffff, emissiveMap: artTex, emissiveIntensity: .16, roughness: .82, color: 0xffffff }),
+        x + Math.sin(ry) * .075, y, z + Math.cos(ry) * .075, ry);
+      art.castShadow = false;
+      const label = lBox(x + Math.sin(ry) * .09, y - h / 2 - .28, z + Math.cos(ry) * .09, .62, .18, .04, M.marble, ry);
+      label.castShadow = false;
+    };
+    for (let i = 0; i < 4; i++) painting(-7.2 + i * 4.8, 2.85, -62.05, 0, i);
+    painting(-9.9, 2.85, -59.8, Math.PI / 2, 4, 1.5, 1.95);
+    painting(-9.9, 2.85, -57.2, Math.PI / 2, 5, 1.5, 1.95);
+    painting(9.9, 2.85, -59.8, -Math.PI / 2, 2, 1.5, 1.95);
+    painting(9.9, 2.85, -57.2, -Math.PI / 2, 3, 1.5, 1.95);
+    const sculpture = (x, z, variant) => {
+      lBox(x, .48, z, .92, .96, .92, M.marble);
+      lBox(x, 1.02, z, 1.08, .14, 1.08, M.stoneDark);
+      const torso = lCyl(x, 1.78, z, .24, .42, 1.28, M.marble, 14);
+      torso.scale.z = .72;
+      const head = lMesh(new THREE.IcosahedronGeometry(.27, 2), M.marble, x, 2.68, z);
+      head.scale.set(.86, 1.08, .92);
+      const drape = lMesh(new THREE.ConeGeometry(.52, 1.25, 14, 1, true), M.marble, x + (variant ? .16 : -.16), 1.72, z + .08, 0, 0, variant ? -.18 : .18);
+      drape.scale.z = .62;
+      beamBetween([x + (variant ? .22 : -.22), 2.18, z], [x + (variant ? .68 : -.68), 1.72, z + .12], .09, M.marble);
+      block(x, z, .62, .62);
+    };
+    sculpture(-6.8, -58.6, 0); sculpture(6.8, -58.6, 1);
+    sculpture(-3.6, -60.4, 1); sculpture(3.6, -60.4, 0);
+    bench(-4.8, -57.1); bench(4.8, -57.1);
+    // Corde museali ai lati del percorso centrale.
+    for (const side of [-1, 1]) {
+      for (const z of [-61.2, -58.8, -56.4]) {
+        lCyl(side * 8.65, .48, z, .035, .05, .96, M.bronze, 8);
+        const knob = lMesh(new THREE.IcosahedronGeometry(.075, 1), M.gold, side * 8.65, 1, z);
+        knob.castShadow = false;
+        block(side * 8.65, z, .18, .18);
+      }
+      beamBetween([side * 8.65, .92, -61.2], [side * 8.65, .82, -58.8], .025, mat(0x7a2e3a, { roughness: .82 }));
+      beamBetween([side * 8.65, .82, -58.8], [side * 8.65, .92, -56.4], .025, mat(0x7a2e3a, { roughness: .82 }));
+    }
+    animated.push({ obj: detail, kind: 'riverLod', centerX: 0, centerZ: -48, radius: 54 });
+    window.__mwLouvreExpansion = { district: MUSE_WORLD_MAP.louvreDistrict, style: 'reale',
+      path: { x: -6, z: -25 }, courtyard: { x: 0, z: -38.2 }, pyramid: { x: 0, z: -46 },
+      gallery: { x: 0, z: -58.8 }, detailVisible: () => detail.visible,
+      budget: { approxTris: 38000, lodRadius: 54, newLights: 0, mergedDetail: true, instancedMeshes: 7 } };
+  }
+
+  if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); buildJapaneseExpansion(); buildLouvreExpansion(); }
   /* v6.27 Giuseppe: tutta pavimentazione/terreno realistici in Reale,
      collegati tra distretti; Classico intatto (stile.js cancella il
      modulo). Solo materiali/UV su superfici esistenti. */
@@ -14762,6 +15195,7 @@ function openWorld3D(mode, focus) {
       // v5.88 correzione Giuseppe: niente pini decorativi dentro le zone
       // interne est (Cucina/Mensa/Bosco): solo sfondo nord/laterale.
       if (px > 25 && pz > -45 && pz < 8) continue;
+      if (px > -28 && px < 28 && pz > -68 && pz < -12) continue; // v6.46 niente pini decorativi in stradina/corte/galleria Louvre
       trunkT.push([px, 0.8 * s, pz, s, s, s, 0, rotA, 0]);
       pineT.push([px, 3.1 * s, pz, s, s, s, 0, rotB, 0]);
       pineT.push([px, 4.6 * s, pz, s * 0.72, s * 0.8, s * 0.72, 0, rotC, 0]);
