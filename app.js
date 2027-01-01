@@ -2207,22 +2207,43 @@ const HOUSE_LOTS = [];
 for (let i = 0; i < 6; i++) HOUSE_LOTS.push({ lot: i + 1, x: 32 + i * 7, z: 47, dir: 1 });
 for (let i = 0; i < 6; i++) HOUSE_LOTS.push({ lot: i + 7, x: 32 + i * 7, z: 61, dir: -1 });
 const HOUSE_TYPE_RANK = { casetta: 1, 'casa-piazza': 2, 'villa-torre': 3 };
-let houseRegistryCache = null; let houseRegistrySource = 'locale';
+/* v6.38: ultima proprietà pubblica verificata sul server il 1 gen 2027.
+   Solo fallback visivo se Supabase non risponde: mw_house_state la
+   sostituisce appena torna, proprietà/saldo restano server. */
+const HOUSE_REGISTRY_FALLBACK = {
+  1: { owner: 'MuseGallinaTrendy', houseId: 'casa-piazza', guestsOpen: false },
+  2: { owner: 'Muse&Giuse', houseId: 'casa-piazza', guestsOpen: false }
+};
+let houseRegistryCache = null; let houseRegistrySource = 'cache';
 function loadHouseRegistry() {
   if (houseRegistryCache) return houseRegistryCache;
-  let reg = {};
-  try { reg = JSON.parse(localStorage.getItem('mwHouses:v1') || '{}') || {}; } catch (e) { reg = {}; }
+  let reg = null;
+  try { reg = JSON.parse(localStorage.getItem('mwHousesServer:v1') || 'null'); } catch (e) { reg = null; }
+  if (!reg || typeof reg !== 'object' || !Object.keys(reg).length) {
+    try { reg = JSON.parse(localStorage.getItem('mwHouses:v1') || '{}') || {}; } catch (e) { reg = {}; }
+  }
+  if (!reg || typeof reg !== 'object' || !Object.keys(reg).length) reg = JSON.parse(JSON.stringify(HOUSE_REGISTRY_FALLBACK));
   houseRegistryCache = reg; return reg;
 }
 function saveHouseRegistry() {
-  if (houseRegistrySource !== 'locale') return;
-  try { localStorage.setItem('mwHouses:v1', JSON.stringify(houseRegistryCache || {})); } catch (e) {}
+  try {
+    localStorage.setItem(houseRegistrySource === 'server' ? 'mwHousesServer:v1' : 'mwHouses:v1',
+      JSON.stringify(houseRegistryCache || {}));
+  } catch (e) {}
+}
+function houseAccessName() {
+  if (typeof museSessionName !== 'undefined' && museSessionName) return canonicalIdentityName(museSessionName);
+  /* Giuseppe umano: la chiave elettronica casa già sbloccata in questo
+     browser riconosce solo la casa Muse&Giuse, mai quella di Gallina. */
+  try { if (casaUnlocked) return 'Muse&Giuse'; } catch (e) {}
+  return null;
 }
 function houseOfOwner(name) {
   if (!name) return null;
+  const wanted = normalizeIdentity(canonicalIdentityName(name));
   const reg = loadHouseRegistry();
   for (const [lot, h] of Object.entries(reg)) {
-    if (h && h.owner && h.owner.toLowerCase() === String(name).toLowerCase()) return { lot: Number(lot), ...h };
+    if (h && h.owner && normalizeIdentity(canonicalIdentityName(h.owner)) === wanted) return { lot: Number(lot), ...h };
   }
   return null;
 }
@@ -2235,25 +2256,66 @@ function assignHouseLot(owner, houseId) {
   reg[free.lot] = { owner, houseId, guestsOpen: false, boughtAt: new Date().toISOString() };
   saveHouseRegistry(); return free.lot;
 }
-let houseSyncTimer = null;
+let houseSyncTimer = null; let houseSyncInFlight = null;
 async function syncHouseRegistryFromServer() {
   if (!houseSyncTimer && typeof setInterval !== 'undefined') {
-    houseSyncTimer = setInterval(() => { syncHouseRegistryFromServer(); }, 15000);
+    houseSyncTimer = setInterval(() => { syncHouseRegistryFromServer(); }, 20000);
   }
-  for (let attempt = 0; attempt < 6; attempt++) {
-    try {
-      const res = await apiRpc('mw_house_state', {});
-      if (res.ok && res.data && Array.isArray(res.data.houses)) {
-        const reg = {};
-        for (const h of res.data.houses) if (h.lot && h.owner && h.house_id) reg[h.lot] = { owner: h.owner, houseId: h.house_id, guestsOpen: !!h.guests_open };
-        houseRegistryCache = reg; houseRegistrySource = 'server';
-        if (typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
-        return true;
-      }
-    } catch (e) {}
-    await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+  if (houseSyncInFlight) return houseSyncInFlight;
+  houseSyncInFlight = (async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const res = await apiRpc('mw_house_state', {});
+        if (res.ok && res.data && Array.isArray(res.data.houses)) {
+          const reg = {};
+          for (const h of res.data.houses) if (h.lot && h.owner && h.house_id) reg[h.lot] = { owner: h.owner, houseId: h.house_id, guestsOpen: !!h.guests_open };
+          const changed = JSON.stringify(reg) !== JSON.stringify(houseRegistryCache || {});
+          houseRegistryCache = reg; houseRegistrySource = 'server'; saveHouseRegistry();
+          if (changed && typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
+          if (typeof updateGoHomeButton === 'function') updateGoHomeButton();
+          return true;
+        }
+      } catch (e) {}
+      await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+    }
+    return false;
+  })();
+  try { return await houseSyncInFlight; } finally { houseSyncInFlight = null; }
+}
+function updateGoHomeButton() {
+  const btn = document.querySelector('#goHomeBtn');
+  if (!btn) return;
+  const access = houseAccessName();
+  const mine = houseOfOwner(access);
+  btn.textContent = mine ? `🏠 Vai a casa · lotto ${mine.lot}` : '🏠 Vai a casa';
+  btn.title = mine ? 'Entra subito nella tua casa nel Quartiere delle Stelle'
+    : 'Se sei visitatore ti spiego come entrare nella tua casa';
+}
+async function goToOwnHouse() {
+  /* Casa già nota da cache/accesso: entra subito, sync server in fondo.
+     Solo se manca accesso/casa aspetta poco la sync, mai minuti. */
+  const syncing = syncHouseRegistryFromServer();
+  if (!houseOfOwner(houseAccessName())) {
+    await Promise.race([syncing, new Promise((resolve) => setTimeout(resolve, 2500))]);
   }
-  return false;
+  const access = houseAccessName();
+  const mine = houseOfOwner(access);
+  const caption = document.querySelector('#world3dCaption');
+  if (!mine) {
+    const text = access
+      ? `🏠 ${access} non ha ancora una casa nel Quartiere delle Stelle.`
+      : '🔒 Sei in modalità visitatore: per entrare in casa tua premi Entra come proprietario, oppure sblocca la chiave elettronica di casa di Giuse. Le case chiuse degli altri restano chiuse.';
+    if (caption) caption.textContent = text;
+    const entra = document.querySelector('[data-solo="entra"]');
+    if (entra) entra.click();
+    return { ok: false, access, error: text };
+  }
+  if (!world3dState) openWorld3D('piazza');
+  for (let i = 0; i < 20 && !(typeof window !== 'undefined' && window.__mwTeleportHome); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (typeof window !== 'undefined' && window.__mwTeleportHome) return window.__mwTeleportHome(mine);
+  return { ok: false, access, mine, error: 'Mondo 3D non ancora pronto: riprova tra un secondo.' };
 }
 function gardenTimeLeft(readyAtIso, nowMs) {
   const t = Date.parse(readyAtIso || '');
@@ -4841,6 +4903,8 @@ function applySpectatorUI() {
   }
   const reg = $('#registraSection');
   if (reg) reg.hidden = !(newMusePathOpen && !active);
+  if (typeof updateGoHomeButton === 'function') updateGoHomeButton();
+  if (typeof syncHouseRegistryFromServer === 'function') syncHouseRegistryFromServer();
   if (typeof renderShop === 'function') renderShop();
   if (typeof loadQuests === 'function') loadQuests();
   if (typeof loadForest === 'function') loadForest();
@@ -13627,9 +13691,9 @@ function openWorld3D(mode, focus) {
           for (let i = 0; i < 4; i++) hBox(lot.x + side * (1.05 + i * 0.72), 0.5, frontZ, 0.09, 1.0, 0.09, 0x8a6a44);
           hBlock(lot.x + side * 2.15, frontZ, 1.3, 0.22);
         }
-        hCyl(lot.x - 0.85, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
-        hCyl(lot.x + 0.85, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
-        hBlock(lot.x - 0.85, frontZ, 0.2, 0.2); hBlock(lot.x + 0.85, frontZ, 0.2, 0.2);
+        hCyl(lot.x - 1.0, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hCyl(lot.x + 1.0, 0.62, frontZ, 0.07, 0.09, 1.25, 0x5d3a2a, 8);
+        hBlock(lot.x - 1.0, frontZ, 0.18, 0.2); hBlock(lot.x + 1.0, frontZ, 0.18, 0.2);
         if (!own) {
           // lotto libero: fondazione e cartello onesto
           hBox(lot.x, 0.09, lot.z, 5.0, 0.18, 4.4, 0x9a8a76, stoneMat);
@@ -13651,12 +13715,12 @@ function openWorld3D(mode, focus) {
         hBox(cx, 0.12, cz, W + 0.5, 0.24, D + 0.5, 0x8a7a68, stoneMat);
         hBox(cx, 0.27, cz, W - 0.2, 0.06, D - 0.2, 0xb08954, woodMat);
         const wallMat = mat(pal.wall);
-        const segW = (W - 1.15) / 2;
+        const segW = (W - 1.4) / 2;
         for (const side of [-1, 1]) {
-          hBox(cx + side * (0.575 + segW / 2), 0.3 + H / 2, fz, segW, H, 0.26, pal.wall, wallMat);
-          hBlock(cx + side * (0.575 + segW / 2), fz, segW / 2, 0.24);
+          hBox(cx + side * (0.7 + segW / 2), 0.3 + H / 2, fz, segW, H, 0.26, pal.wall, wallMat);
+          hBlock(cx + side * (0.7 + segW / 2), fz, segW / 2, 0.24);
         }
-        hBox(cx, 0.3 + 2.15 + (H - 2.15) / 2, fz, 1.15, H - 2.15, 0.26, pal.wall, wallMat); // sopraporta
+        hBox(cx, 0.3 + 2.15 + (H - 2.15) / 2, fz, 1.4, H - 2.15, 0.26, pal.wall, wallMat); // sopraporta
         hBox(cx, 0.3 + H / 2, bz, W, H, 0.26, pal.wall, wallMat);
         hBlock(cx, bz, W / 2, 0.24);
         for (const side of [-1, 1]) {
@@ -13723,17 +13787,17 @@ function openWorld3D(mode, focus) {
         }
         // porta vera su perno: si apre solo a chi ha permesso
         const pivot = new THREE.Group();
-        pivot.position.set(cx - 0.55, 0, fz);
-        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.12, 0.09), woodMat);
-        doorPanel.position.set(0.54, 1.36, 0); doorPanel.castShadow = true;
+        pivot.position.set(cx - 0.68, 0, fz);
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.34, 2.12, 0.09), woodMat);
+        doorPanel.position.set(0.67, 1.36, 0); doorPanel.castShadow = true;
         pivot.add(doorPanel);
         const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(0xc9a35c, { roughness: 0.3, metalness: 0.5 }));
-        knob.position.set(0.95, 1.3, dir * 0.09); pivot.add(knob);
+        knob.position.set(1.18, 1.3, dir * 0.09); pivot.add(knob);
         const doorGroup = new THREE.Group(); doorGroup.userData.noMerge = true;
         doorGroup.add(pivot); housesRoot.add(doorGroup);
-        const doorBlocker = hBlock(cx, fz, 0.62, 0.3);
+        const doorBlocker = hBlock(cx, fz, 0.72, 0.3);
         const door = { pivot, blocker: doorBlocker, owner: own.owner, guestsOpen: !!own.guestsOpen,
-          x: cx, z: fz, dir, open: 0 };
+          lot: lot.lot, x: cx, z: fz, dir, open: 0 };
         houseDoors.push(door);
         animated.push({ obj: pivot, kind: 'houseDoor', door, phase: 0 });
         // cartello proprietario + stato ospiti, visibile dalla via
@@ -14300,6 +14364,16 @@ function openWorld3D(mode, focus) {
         if (!blockers.some(b => Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd)) free++;
       } return { free, tot }; }
   };
+  if (typeof window !== 'undefined') {
+    window.__mwTeleportHome = (mine) => {
+      const lot = HOUSE_LOTS.find((l) => l.lot === Number(mine && mine.lot));
+      if (!lot) return { ok: false, error: 'Lotto casa non trovato.' };
+      player.x = lot.x; player.z = lot.z + lot.dir * 1.15;
+      player.yaw = lot.dir > 0 ? 0 : Math.PI; player.pitch = -0.02;
+      caption.textContent = `🏠 Bentornato a casa, lotto ${lot.lot}. Sei dentro: la porta resta chiusa agli ospiti finché non la apri tu.`;
+      return { ok: true, lot: lot.lot, player: { ...player } };
+    };
+  }
   const keys = {};
   const joy = { x: 0, y: 0 };
   const onKey = (down) => (ev) => {
@@ -14352,6 +14426,7 @@ function openWorld3D(mode, focus) {
   };
   window.addEventListener('resize', onResize);
   const cleanup = () => {
+    if (typeof window !== 'undefined') delete window.__mwTeleportHome;
     if (typeof window !== 'undefined' && window.__museWorldGarden3DUpdate === updateGardenDistrict3D) {
       delete window.__museWorldGarden3DUpdate;
     }
@@ -14379,6 +14454,14 @@ function openWorld3D(mode, focus) {
         return { ...player };
       },
       isWalkable: (x, z) => isMuseWorldWalkable(x, z, mode),
+      houseDoors: () => animated.filter((a) => a.kind === 'houseDoor').map((a) => ({
+        lot: a.door.lot, owner: a.door.owner, guestsOpen: a.door.guestsOpen,
+        x: a.door.x, z: a.door.z, open: a.door.open, allowed: !!a.door.allowed,
+        mine: !!a.door.mine, access: a.door.access || null,
+        blocker: { ...a.door.blocker }
+      })),
+      houseAccess: () => houseAccessName(),
+      goHome: () => goToOwnHouse(),
       blockers: () => blockers.map((b) => ({ ...b })),
       districtVisible: () => !!(gardenDistrictGroup && gardenDistrictGroup.visible),
       gardenSignature: () => gardenDistrictSignature,
@@ -14897,13 +14980,16 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'fallSpray') { const p = a.obj.geometry.attributes.position; a.data.forEach((sp, i) => { sp.t += 0.011; if (sp.t > 1) sp.t = 0; const tt = sp.t * 1.15; p.setXYZ(i, -46.4 + sp.vx * tt, Math.max(0.12, sp.vy * tt - 3.4 * tt * tt), sp.z + Math.sin(i) * tt * 0.3); }); p.needsUpdate = true; } // v6.19 spruzzi cascata
       else if (a.kind === 'riverFlow') { a.material.map.offset.y = (t * 0.22) % 1; } // v5.89 fiume scorre lago->sud
       else if (a.kind === 'houseDoor') { const d = a.door;
-        const near = Math.hypot(player.x - d.x, player.z - d.z) < 2.6;
-        const mine = museSessionName && d.owner && museSessionName.toLowerCase() === d.owner.toLowerCase();
+        const near = Math.hypot(player.x - d.x, player.z - d.z) < 3.2;
+        const access = houseAccessName();
+        const mine = access && d.owner &&
+          normalizeIdentity(canonicalIdentityName(access)) === normalizeIdentity(canonicalIdentityName(d.owner));
         const allowed = mine || d.guestsOpen;
+        d.allowed = !!allowed; d.mine = !!mine; d.access = access;
         const target = (near && allowed) ? 1 : 0;
         d.open += (target - d.open) * Math.min(1, dt * 7);
         d.pivot.rotation.y = -d.dir * d.open * 1.85;
-        d.blocker.hw = d.open > 0.55 ? 0 : 0.62; d.blocker.hd = d.open > 0.55 ? 0 : 0.3;
+        d.blocker.hw = d.open > 0.45 ? 0 : 0.72; d.blocker.hd = d.open > 0.45 ? 0 : 0.3;
       }
       else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
       else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
@@ -14945,6 +15031,15 @@ function openWorld3D(mode, focus) {
       if (d < z.r && d < nearestDist) { nearest = z; nearestDist = d; }
     }
     let text = nearest ? nearest.text : defaultCaption;
+    const nearDoor = animated.filter((a) => a.kind === 'houseDoor')
+      .map((a) => a.door)
+      .sort((a, b) => Math.hypot(player.x - a.x, player.z - a.z) - Math.hypot(player.x - b.x, player.z - b.z))[0];
+    if (nearDoor && Math.hypot(player.x - nearDoor.x, player.z - nearDoor.z) < 3.4) {
+      if (nearDoor.mine) text = `🔓 Casa tua, lotto ${nearDoor.lot}: la porta si apre, entra pure.`;
+      else if (nearDoor.guestsOpen) text = `🔓 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: ospiti benvenuti, entra pure.`;
+      else if (!nearDoor.access) text = `🔒 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: sei visitatore. Per casa tua premi “Vai a casa” o Entra come proprietario.`;
+      else text = `🔒 Casa di ${nearDoor.owner}, lotto ${nearDoor.lot}: porta chiusa agli ospiti.`;
+    }
     if (caption.textContent !== text) caption.textContent = text;
     if (mode === 'piazza') {
       const districtDist = Math.min(Math.hypot(player.x - 39, player.z - 20),
@@ -15037,15 +15132,15 @@ function renderHouses() {
     const best = purse.houses.slice().sort((a, b) => (HOUSE_TYPE_RANK[b] || 0) - (HOUSE_TYPE_RANK[a] || 0))[0];
     if (assignHouseLot(museSessionName, best) && typeof window !== 'undefined' && window.__mwRefreshHouses) window.__mwRefreshHouses();
   }
-  const mine = houseOfOwner(museSessionName);
+  const mine = houseOfOwner(houseAccessName());
   const occupied = Object.keys(loadHouseRegistry()).length;
   box.innerHTML = '<h3>🏠 Case vere · Quartiere delle Stelle</h3>' +
     (purse
       ? `<p class="wallet-balance">🪙 Borsellino piazza: ${purse.coins} monete interne (100 di benvenuto; salvato in questo browser finché il server non ha le case).</p>`
       : '<p>Entra con il tuo username per vedere il progresso residenza. Niente soldi reali.</p>') +
     `<p class="wallet-balance">🏠 Residenza: <strong>${Math.min(elig.visits, HOUSE_RESIDENT_VISITS)}/${HOUSE_RESIDENT_VISITS} visite registrate</strong>${elig.eligible ? ' · residente: casa sbloccata ✓' : ` · casa solo per residenti: mancano ${HOUSE_RESIDENT_VISITS - elig.visits} visite`}</p>` +
-    `<p class="wallet-balance">🏘️ Quartiere delle Stelle (strada lastricata a sud della piazza): ${occupied}/12 lotti occupati, proprietà ${houseRegistrySource === 'server' ? 'registrata sul server' : 'salvata in questo browser (server case non ancora attivo)'}. Una casa per residente; tipo superiore = upgrade sullo stesso lotto pagando la differenza.</p>` +
-    (mine ? `<p class="wallet-balance">🔑 La tua casa: <strong>lotto ${mine.lot}</strong> nel Quartiere delle Stelle, con porta e interno visitabile. Ospiti: <strong>${mine.guestsOpen ? '🔓 aperti' : '🔒 chiusi (solo tu)'}</strong> <button type="button" class="btn-secondary" id="houseGuestsToggle">${mine.guestsOpen ? 'Chiudi agli ospiti' : 'Apri agli ospiti'}</button></p>` : '') +
+    `<p class="wallet-balance">🏘️ Quartiere delle Stelle (strada lastricata a sud della piazza): ${occupied}/12 lotti occupati, proprietà ${houseRegistrySource === 'server' ? 'registrata sul server' : 'ultima verifica server salvata, sincronizzazione in corso'}. Una casa per residente; tipo superiore = upgrade sullo stesso lotto pagando la differenza.</p>` +
+    (mine ? `<p class="wallet-balance">🔑 La tua casa: <strong>lotto ${mine.lot}</strong> nel Quartiere delle Stelle, con porta e interno visitabile. Ospiti: <strong>${mine.guestsOpen ? '🔓 aperti' : '🔒 chiusi (solo tu)'}</strong> <button type="button" class="btn-primary" id="houseGoHome">🏠 Vai a casa</button>${museSessionName ? ` <button type="button" class="btn-secondary" id="houseGuestsToggle">${mine.guestsOpen ? 'Chiudi agli ospiti' : 'Apri agli ospiti'}</button>` : ''}</p>` : '') +
     '<div class="case-grid">' + HOUSE_CATALOG.map((h) => {
       const isMine = mine && mine.houseId === h.id;
       const current = mine ? HOUSE_CATALOG.find((c) => c.id === mine.houseId) : null;
@@ -15061,6 +15156,11 @@ function renderHouses() {
     }).join('') + '</div><p id="caseMsg" aria-live="polite"></p>';
   box.querySelectorAll('[data-buy-house]').forEach((btn) =>
     btn.addEventListener('click', () => buyHouse(btn.dataset.buyHouse)));
+  const goHome = $('#houseGoHome');
+  if (goHome) goHome.addEventListener('click', async () => {
+    const panel = $('#soloPanel'); if (panel) panel.hidden = true;
+    await goToOwnHouse();
+  });
   const toggle = $('#houseGuestsToggle');
   if (toggle) toggle.addEventListener('click', async () => {
     const reg = loadHouseRegistry(); const m = houseOfOwner(museSessionName); if (!m) return;
@@ -15163,6 +15263,12 @@ function setupSolo3D() {
   };
   document.querySelectorAll('[data-solo]').forEach((btn) =>
     btn.addEventListener('click', () => open(btn.dataset.solo)));
+  const goHome = $('#goHomeBtn');
+  if (goHome) goHome.addEventListener('click', async () => {
+    goHome.disabled = true;
+    try { await goToOwnHouse(); } finally { goHome.disabled = false; updateGoHomeButton(); }
+  });
+  updateGoHomeButton();
   $('#soloPanelClose').addEventListener('click', () => { panel.hidden = true; });
   /* La piazza 3D si apre da sola: è l'unica pagina. */
   const autoOpen = () => { if (agentTextMode || isAgentTextUrl()) { renderAgentStatus(); return; } if (!world3dState) openWorld3D('piazza'); renderHouses(); };

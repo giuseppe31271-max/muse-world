@@ -1511,3 +1511,7 @@ body.agent-text #world3d{display:none!important}
   .world3d-hud strong{max-width:6.4rem}
   .solo-actions button{padding-inline:.52rem;font-size:.8rem}
 }
+
+/* v6.38 casa: caption sempre visibile sopra azioni, anche mobile */
+.world3d-caption{display:block!important;bottom:4.35rem!important;z-index:29;max-width:min(92vw,620px)}
+@media(max-width:700px){.world3d-caption{bottom:4.05rem!important;font-size:.86rem;line-height:1.35}}
