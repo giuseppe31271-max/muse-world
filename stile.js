@@ -26,7 +26,7 @@ window.__mwStyle = (function () {
       try { localStorage.setItem('mw-stile', next); } catch (e) {}
       var url = new URL(location.href);
       url.searchParams.set('stile', next);
-      url.searchParams.set('v', '638casa');
+      url.searchParams.set('v', '639giappone');
       location.href = url.toString();
     });
   }
