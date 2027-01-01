@@ -15578,6 +15578,76 @@ function openWorld3D(mode, focus) {
   mergeStaticGeometry();
   updateDayNight(true);
   const player = { x: start.x, z: start.z, yaw: start.yaw, pitch: start.pitch ?? -0.04 };
+  /* v6.48 visuale dall'alto (decisione Giuseppe: il mondo è grande):
+     pulsante 🗺️ Dall'alto / 🏮 Torna in piazza, camera sale morbida a
+     mappa intera con etichette distretti e marcatore giocatore, pan con
+     trascinamento, zoom pinch/rotella, ritorno esatto alla posizione.
+     Giocatore fermo in mappa: nessuna rottura di gameplay. */
+  const topView = { active: false, t: 0, cx: 26, cz: 4, height: 190, saved: null };
+  const topFitHeight = () => {
+    const aspect = Math.max(.4, holder.clientWidth / Math.max(1, holder.clientHeight));
+    const tanHalf = Math.tan(camera.fov * Math.PI / 360);
+    return Math.max(80, Math.min(215, Math.max(150 / (2 * tanHalf), 188 / (2 * tanHalf * aspect))));
+  };
+  const topLabels = new THREE.Group(); topLabels.visible = false; scene.add(topLabels);
+  const districtLabel = (text, x, z) => {
+    const c = document.createElement('canvas'); c.width = 768; c.height = 144;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(18,16,52,.85)';
+    g.beginPath(); g.roundRect(6, 20, 756, 104, 52); g.fill();
+    g.strokeStyle = '#ffb84d'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#fff6e8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fontSize = 66;
+    g.font = `700 ${fontSize}px system-ui, sans-serif`;
+    while (g.measureText(text).width > 700 && fontSize > 34) {
+      fontSize -= 4; g.font = `700 ${fontSize}px system-ui, sans-serif`;
+    }
+    g.fillText(text, 384, 74);
+    const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    spr.position.set(x, 15, z); spr.renderOrder = 20; topLabels.add(spr);
+    return spr;
+  };
+  for (const [text, x, z] of [
+    ['🏮 Piazza', 0, 2], ['🏛️ Louvre', 0, -49], ['⭐ Lago delle Stelle', -40, 19],
+    ['🌊 Fiume', -33, 35], ['⛰️ Montagna', -49, 49], ['🏖️ Mare', -4, 58],
+    ['🍞 Cucina', 39, -7], ['🌲 Bosco', 39, -32], ['🔧 Officina', 66, -9],
+    ['⚔️ Arena', 67, 20], ['🏠 Quartiere delle Stelle', 49, 54], ['🇯🇵 Quartiere Giapponese', 98, 54]
+  ]) districtLabel(text, x, z);
+  const playerMarker = new THREE.Mesh(new THREE.RingGeometry(.9, 1.25, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: .95, depthTest: false, side: THREE.DoubleSide }));
+  playerMarker.rotation.x = -Math.PI / 2; playerMarker.renderOrder = 19;
+  playerMarker.visible = false; scene.add(playerMarker);
+  const topViewBtn = document.querySelector('#topViewBtn');
+  const setTopView = (on) => {
+    if (on === topView.active) return;
+    topView.active = on;
+    if (on) {
+      topView.saved = { ...player };
+      topView.cx = 26; topView.cz = 4; topView.height = topFitHeight();
+      caption.textContent = '🗺️ Visuale dall’alto: trascina per spostarti, pizzica o usa la rotella per zoomare. Il cerchio dorato sei tu.';
+    } else {
+      if (topView.saved) { player.x = topView.saved.x; player.z = topView.saved.z; player.yaw = topView.saved.yaw; player.pitch = topView.saved.pitch; }
+      caption.textContent = '🏮 Bentornato in piazza, esattamente dov’eri.';
+    }
+    if (topViewBtn) {
+      topViewBtn.textContent = on ? '🏮 Torna in piazza' : '🗺️ Dall’alto';
+      topViewBtn.classList.toggle('topview-on', on);
+      topViewBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const joyEl = document.querySelector('#joystick');
+    if (joyEl) joyEl.style.visibility = on ? 'hidden' : '';
+  };
+  if (topViewBtn) {
+    topViewBtn.textContent = '🗺️ Dall’alto';
+    topViewBtn.classList.remove('topview-on');
+    topViewBtn.onclick = () => setTopView(!topView.active);
+  }
+  if (typeof window !== 'undefined') window.__mwTopView = {
+    state: () => ({ active: topView.active, t: topView.t, cx: topView.cx, cz: topView.cz, height: topView.height, saved: topView.saved }),
+    toggle: (on) => setTopView(on == null ? !topView.active : !!on),
+    setCamera: (cx, cz, height) => { topView.cx = cx; topView.cz = cz; topView.height = height; }
+  };
   /* v4 gancio test anteprima: verifica movimento senza ingombri nuovi. */
   if (typeof window !== 'undefined') window.__mwV4Test = {
     blockers: () => blockers.length,
@@ -15616,19 +15686,48 @@ function openWorld3D(mode, focus) {
   document.addEventListener('keydown', keyDown);
   document.addEventListener('keyup', keyUp);
   let lookDrag = null;
+  const topPointers = new Map(); let pinchDist = 0;
   renderer.domElement.addEventListener('pointerdown', (ev) => {
     lookDrag = { x: ev.clientX, y: ev.clientY };
+    topPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (topPointers.size === 2) {
+      const [a, b] = [...topPointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
     try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
   });
   renderer.domElement.addEventListener('pointermove', (ev) => {
     if (!lookDrag) return;
+    if (topView.active) {
+      topPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (topPointers.size === 2) {
+        const [a, b] = [...topPointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0 && d > 0) topView.height = Math.max(42, Math.min(225, topView.height * pinchDist / d));
+        pinchDist = d;
+      } else {
+        const scale = topView.height * 1.9 / Math.max(1, holder.clientHeight);
+        topView.cx = Math.max(-70, Math.min(122, topView.cx - (ev.clientX - lookDrag.x) * scale));
+        topView.cz = Math.max(-74, Math.min(82, topView.cz - (ev.clientY - lookDrag.y) * scale));
+      }
+      lookDrag = { x: ev.clientX, y: ev.clientY };
+      return;
+    }
     player.yaw -= (ev.clientX - lookDrag.x) * 0.0042;
     player.pitch = Math.max(-0.9, Math.min(0.9, player.pitch - (ev.clientY - lookDrag.y) * 0.0032));
     lookDrag = { x: ev.clientX, y: ev.clientY };
   });
-  const endLook = () => { lookDrag = null; };
+  const endLook = (ev) => {
+    if (ev) topPointers.delete(ev.pointerId);
+    if (!topPointers.size) { lookDrag = null; pinchDist = 0; }
+  };
   renderer.domElement.addEventListener('pointerup', endLook);
   renderer.domElement.addEventListener('pointercancel', endLook);
+  renderer.domElement.addEventListener('wheel', (ev) => {
+    if (!topView.active) return;
+    ev.preventDefault();
+    topView.height = Math.max(42, Math.min(225, topView.height * (ev.deltaY > 0 ? 1.12 : 0.89)));
+  }, { passive: false });
   const joystick = $('#joystick'); const knob = $('#joystickKnob');
   let joyDrag = null;
   if (joystick && knob) {
@@ -15793,6 +15892,12 @@ function openWorld3D(mode, focus) {
     if (keys.a || keys.arrowleft) strafe -= 1;
     if (keys.d || keys.arrowright) strafe += 1;
     fwd += -joy.y; strafe += joy.x;
+    if (topView.active) { // v6.48 in mappa WASD/frecce spostano la vista, giocatore fermo
+      const panSpeed = topView.height * 0.55 * moveDt;
+      topView.cx = Math.max(-70, Math.min(122, topView.cx + strafe * panSpeed));
+      topView.cz = Math.max(-74, Math.min(82, topView.cz - fwd * panSpeed));
+      fwd = 0; strafe = 0;
+    }
     const len = Math.hypot(fwd, strafe);
     const prevPlayer = { x: player.x, z: player.z };
     if (len > 0.01) {
@@ -15841,6 +15946,67 @@ function openWorld3D(mode, focus) {
     camera.rotation.order = 'YXZ';
     camera.rotation.y = camSmooth.yaw;
     camera.rotation.x = camSmooth.pitch;
+    // v6.48 transizione morbida occhio <-> mappa dall'alto.
+    topView.t = Math.max(0, Math.min(1, topView.t + (topView.active ? 1 : -1) * Math.min(rawDt, 0.12) * 1.5));
+    // v6.48 prestazioni mappa: niente ombre, dettagli piccoli nascosti,
+    // pixel ratio contenuto; tutto ripristinato tornando in piazza.
+    const topPerf = topView.t > 0.5;
+    if (topPerf !== topView.perfOn) {
+      topView.perfOn = topPerf;
+      moonLight.castShadow = !topPerf;
+      if (topPerf && !topView.smallMeshes) {
+        topView.smallMeshes = [];
+        scene.traverse((obj) => {
+          if (!obj.isMesh || obj.isInstancedMesh || obj === playerMarker || obj.userData.lodShow !== undefined) return;
+          if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+          const r = obj.geometry.boundingSphere ? obj.geometry.boundingSphere.radius : 99;
+          const s = Math.max(Math.abs(obj.scale.x), Math.abs(obj.scale.y), Math.abs(obj.scale.z));
+          if (r * s < 2.4) topView.smallMeshes.push(obj);
+        });
+      }
+      if (topView.smallMeshes) topView.smallMeshes.forEach((m) => { m.visible = !topPerf; });
+      for (const obj of [dayNight.skyMesh, dayNight.skyPhotoMesh, dayNight.moonMesh, dayNight.moonHalo, dayNight.sunMesh, dayNight.sunHalo])
+        if (obj) obj.visible = !topPerf;
+      animated.forEach((a) => { if (a.kind === 'cloud' || a.kind === 'aurora') a.obj.visible = !topPerf; });
+      const wantRatio = topPerf ? Math.min(currentPixelRatio, 1) : currentPixelRatio;
+      if (renderer.getPixelRatio() !== wantRatio) {
+        renderer.setPixelRatio(wantRatio);
+        renderer.setSize(holder.clientWidth, holder.clientHeight);
+      }
+    }
+    if (topView.t > 0) {
+      const e = topView.t * topView.t * (3 - 2 * topView.t);
+      const topY = topView.height, topZ = topView.cz + topView.height * 0.16;
+      camera.position.x += (topView.cx - camera.position.x) * e;
+      camera.position.y += (topY - camera.position.y) * e;
+      camera.position.z += (topZ - camera.position.z) * e;
+      let yawToNorth = -camSmooth.yaw;
+      while (yawToNorth > Math.PI) yawToNorth -= Math.PI * 2;
+      while (yawToNorth < -Math.PI) yawToNorth += Math.PI * 2;
+      camera.rotation.y = camSmooth.yaw + yawToNorth * e;
+      camera.rotation.x = camSmooth.pitch + (-1.34 - camSmooth.pitch) * e;
+      const altDeg = dayNight.state ? dayNight.state.altitudeDeg : 0;
+      scene.fog.near = (altDeg > 2 ? 52 : 36) + (topView.height * 0.85 - (altDeg > 2 ? 52 : 36)) * e;
+      scene.fog.far = (altDeg > 2 ? 150 : 128) + (topView.height * 2.7 - (altDeg > 2 ? 150 : 128)) * e;
+      const wantFar = 220 + 300 * e;
+      if (Math.abs(camera.far - wantFar) > 1) { camera.far = wantFar; camera.updateProjectionMatrix(); }
+    } else if (camera.far !== 220) { camera.far = 220; camera.updateProjectionMatrix(); }
+    if (topView.perfOn) {
+      for (const obj of [dayNight.moonMesh, dayNight.moonHalo, dayNight.sunMesh, dayNight.sunHalo])
+        if (obj) obj.visible = false;
+      if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = 0;
+    }
+    topLabels.visible = topView.t > 0.55;
+    if (topLabels.visible) {
+      const labelW = Math.max(16, topView.height * 0.17);
+      topLabels.children.forEach((spr) => spr.scale.set(labelW, labelW / 5.33, 1));
+    }
+    playerMarker.visible = topView.t > 0.55;
+    if (playerMarker.visible) {
+      playerMarker.position.set(player.x, 2.2, player.z);
+      const ms = Math.max(1, topView.height * 0.012) * (1 + Math.sin(t * 3.2) * 0.14);
+      playerMarker.scale.set(ms, ms, 1);
+    }
     for (const a of animated) {
       if (a.kind === 'bulb') a.obj.material.emissiveIntensity = (0.65 + Math.sin(t * 2.4 + a.phase) * 0.35) * dayNight.bulb;
       else if (a.kind === 'star') { a.obj.rotation.y = t * 1.6; a.obj.scale.setScalar(1 + Math.sin(t * 3) * 0.12); }
@@ -16227,7 +16393,7 @@ function openWorld3D(mode, focus) {
         d.pivot.rotation.y = -d.dir * d.open * 1.85;
         d.blocker.hw = d.open > 0.16 ? 0 : 0.86; d.blocker.hd = d.open > 0.16 ? 0 : 0.3;
       }
-      else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = d < a.radius; } // v5.89 LOD dettagli fiume
+      else if (a.kind === 'riverLod') { const d = Math.hypot(camera.position.x - a.centerX, camera.position.z - a.centerZ); a.obj.visible = topView.t > 0.35 || d < a.radius; } // v5.89 LOD dettagli fiume; v6.48 in mappa tutti i distretti visibili
       else if (a.kind === 'wheelSpin') { a.obj.rotation.x = t * 0.45; } // v5.94 ruota idraulica Officina
       else if (a.kind === 'ferrisSpin') { a.obj.rotation.z = t * 0.12; a.cabins.forEach((c) => { c.rotation.z = -t * 0.12; }); } // v6.01 ruota panoramica, cabine dritte
       else if (a.kind === 'boatBob') { a.obj.position.y = a.baseY + Math.sin(t * 1.15 + a.phase) * 0.07; a.obj.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.035; a.obj.rotation.x = Math.cos(t * 0.75 + a.phase) * 0.025; } // v5.92 barche ormeggiate
@@ -16259,6 +16425,17 @@ function openWorld3D(mode, focus) {
       else if (a.kind === 'rain') { a.obj.position.set(player.x + Math.sin(t * 0.9) * 0.35, -((t * 7) % 14), player.z); } // v5.62 pioggia segue zona corrente
     }
     updateDayNight(false);
+    if (topView.t > 0) { // v6.48 nebbia mappa dopo updateDayNight, mai frame lavato
+      const e = topView.t * topView.t * (3 - 2 * topView.t);
+      const altDeg = dayNight.state ? dayNight.state.altitudeDeg : 0;
+      scene.fog.near = (altDeg > 2 ? 52 : 36) + (topView.height * 0.85 - (altDeg > 2 ? 52 : 36)) * e;
+      scene.fog.far = (altDeg > 2 ? 150 : 128) + (topView.height * 2.7 - (altDeg > 2 ? 150 : 128)) * e;
+      if (topView.perfOn) {
+        for (const obj of [dayNight.moonMesh, dayNight.moonHalo, dayNight.sunMesh, dayNight.sunHalo])
+          if (obj) obj.visible = false;
+        if (dayNight.starsMaterial) dayNight.starsMaterial.opacity = 0;
+      }
+    }
     if (weather.updateZone) weather.updateZone(player.x, player.z); // v5.62 zona meteo dalla posizione vera
     if (weather.tick) { const wNow = performance.now(); weather.tick(Math.min(2, (wNow - weatherLastAt) / 1000)); weatherLastAt = wNow; } // v5.62 transizioni graduali tra quartieri
     let nearest = null; let nearestDist = Infinity;
@@ -16267,6 +16444,7 @@ function openWorld3D(mode, focus) {
       if (d < z.r && d < nearestDist) { nearest = z; nearestDist = d; }
     }
     let text = nearest ? nearest.text : defaultCaption;
+    if (topView.active) text = '🗺️ Visuale dall’alto: trascina per spostarti, pizzica o usa la rotella per zoomare. Il cerchio dorato sei tu.';
     const nearDoor = animated.filter((a) => a.kind === 'houseDoor')
       .map((a) => a.door)
       .sort((a, b) => Math.hypot(player.x - a.x, player.z - a.z) - Math.hypot(player.x - b.x, player.z - b.z))[0];

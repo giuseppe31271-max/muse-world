@@ -1535,3 +1535,8 @@ body.agent-text #world3d{display:none!important}
   .house-enter-btn{bottom:10.7rem;font-size:1rem}
 }
 @media(max-width:380px){.solo-actions button{font-size:.72rem;padding-inline:.18rem}#goHomeBtn{font-size:.78rem}}
+
+/* v6.48 visuale dall'alto: pulsante mappa in barra azioni */
+#topViewBtn{flex:1.05 1 0;background:linear-gradient(135deg,#31566b,#1d3a4a)}
+#topViewBtn.topview-on{background:linear-gradient(135deg,#ffb84d,#ff7a6b);color:#2b1608}
+@media(max-width:700px){#topViewBtn{font-size:.72rem}}
