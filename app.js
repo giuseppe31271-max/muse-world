@@ -13864,11 +13864,21 @@ function openWorld3D(mode, focus) {
       jMesh(new THREE.BoxGeometry(w, h, d), material, x, y, z, ry, rx, rz);
     const jCyl = (x, y, z, rT, rB, h, material, seg = 10, rx = 0, rz = 0) =>
       jMesh(new THREE.CylinderGeometry(rT, rB, h, seg), material, x, y, z, 0, rx, rz);
-    const canvasTex = (draw, rx = 3, ry = 3) => {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
-      draw(c.getContext('2d'));
+    const canvasTex = (draw, rx = 3, ry = 3, size = 256) => {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      draw(c.getContext('2d'), size);
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(rx, ry); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
+      t.repeat.set(rx, ry); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      t.encoding = THREE.sRGBEncoding; return t;
+    };
+    let jSeed = 6432027;
+    const jRnd = () => { jSeed = (jSeed * 1664525 + 1013904223) >>> 0; return jSeed / 4294967296; };
+    const jSpeckle = (g, size, n, colors, maxR = 2.4) => {
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = colors[(jRnd() * colors.length) | 0];
+        const r = .6 + jRnd() * maxR;
+        g.beginPath(); g.ellipse(jRnd() * size, jRnd() * size, r, r * (.45 + jRnd() * .8), jRnd() * 3, 0, 7); g.fill();
+      }
     };
     const tileTex = reale ? canvasTex((g) => {
       g.fillStyle = '#2d3542'; g.fillRect(0, 0, 256, 256);
@@ -13885,15 +13895,117 @@ function openWorld3D(mode, focus) {
       for (let i = 0; i < 2600; i++) { g.fillStyle = i % 3 ? 'rgba(120,96,64,.10)' : 'rgba(255,255,255,.16)'; g.fillRect((i * 73) % 256, (i * 131) % 256, 2, 2); }
       for (let y = 32; y < 256; y += 42) { g.fillStyle = 'rgba(110,86,58,.13)'; g.fillRect(0, y, 256, 2); }
     }, 2, 2) : null;
-    const stonePathTex = reale ? canvasTex((g) => {
-      g.fillStyle = '#8d929b'; g.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-        const v = 118 + ((x * 17 + y * 29) % 34);
-        g.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
-        g.beginPath(); g.roundRect(x * 64 + 3, y * 64 + 3, 58, 58, 8); g.fill();
-        for (let i = 0; i < 45; i++) { g.fillStyle = 'rgba(40,46,58,.16)'; g.fillRect(x * 64 + ((i * 37) % 56), y * 64 + ((i * 53) % 56), 2, 2); }
+    const stonePathTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#38342d'; g.fillRect(0, 0, size, size);
+      jSpeckle(g, size, 5200, ['rgba(24,22,18,.5)','rgba(112,100,82,.35)','rgba(72,82,58,.28)'], 2);
+      const rows = 5;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2) * -54;
+        while (x < size) {
+          const w = 82 + jRnd() * 58, h = size / rows, y = r * h;
+          const tone = .82 + jRnd() * .34;
+          const base = [126, 119, 104].map((v) => Math.min(255, (v * tone) | 0));
+          g.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`;
+          g.beginPath();
+          g.moveTo(x + 5 + jRnd() * 5, y + 5);
+          g.lineTo(x + w - 5 - jRnd() * 5, y + 4 + jRnd() * 4);
+          g.lineTo(x + w - 4, y + h - 6 - jRnd() * 4);
+          g.lineTo(x + 6 + jRnd() * 5, y + h - 4);
+          g.closePath(); g.fill();
+          const grad = g.createLinearGradient(x, y, x + w, y + h);
+          grad.addColorStop(0, 'rgba(255,248,232,.16)');
+          grad.addColorStop(.55, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, 'rgba(28,26,22,.24)');
+          g.fillStyle = grad; g.fill();
+          x += w;
+        }
       }
-    }, 10, 2) : null;
+      jSpeckle(g, size, 9000, ['rgba(42,40,34,.28)','rgba(238,230,210,.18)','rgba(86,96,66,.22)','rgba(112,104,88,.28)'], 1.8);
+      g.strokeStyle = 'rgba(38,36,30,.28)'; g.lineWidth = 1;
+      for (let i = 0; i < 18; i++) {
+        let x = jRnd() * size, y = jRnd() * size; g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { x += (jRnd() - .5) * 42; y += (jRnd() - .5) * 34; g.lineTo(x, y); }
+        g.stroke();
+      }
+    }, 7, 2, 512) : null;
+    const grassTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#263d27'; g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 150; i++) {
+        g.fillStyle = ['rgba(38,66,38,.55)','rgba(52,82,42,.45)','rgba(28,48,30,.55)','rgba(76,96,48,.32)'][i % 4];
+        g.beginPath(); g.ellipse(jRnd() * size, jRnd() * size, 22 + jRnd() * 62, 10 + jRnd() * 28, jRnd() * 3, 0, 7); g.fill();
+      }
+      for (let i = 0; i < 15000; i++) {
+        const x = jRnd() * size, y = jRnd() * size, h = 4 + jRnd() * 9;
+        g.strokeStyle = ['rgba(92,132,66,.72)','rgba(58,96,52,.78)','rgba(126,154,82,.55)','rgba(34,62,36,.8)'][(jRnd() * 4) | 0];
+        g.lineWidth = .8 + jRnd() * .8; g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + (jRnd() - .5) * 4, y - h * .6, x + (jRnd() - .5) * 7, y - h); g.stroke();
+      }
+      jSpeckle(g, size, 900, ['rgba(232,183,196,.28)','rgba(244,220,224,.2)','rgba(112,92,58,.28)'], 2.2);
+    }, 15, 15, 512) : null;
+    const gravelTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#a99b7d'; g.fillRect(0, 0, size, size);
+      for (let y = 8; y < size; y += 17) {
+        g.strokeStyle = 'rgba(76,66,50,.34)'; g.lineWidth = 3; g.beginPath();
+        for (let x = -10; x <= size + 10; x += 16) g.lineTo(x, y + Math.sin(x * .035 + y) * 2.2);
+        g.stroke();
+        g.strokeStyle = 'rgba(246,238,218,.34)'; g.lineWidth = 1.4; g.beginPath();
+        for (let x = -10; x <= size + 10; x += 16) g.lineTo(x, y - 3 + Math.sin(x * .035 + y) * 2.2);
+        g.stroke();
+      }
+      jSpeckle(g, size, 15000, ['rgba(72,62,46,.34)','rgba(238,228,204,.36)','rgba(132,118,92,.4)','rgba(96,102,82,.26)'], 1.7);
+    }, 5, 3, 512) : null;
+    const graniteTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#5d5d58'; g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 110; i++) {
+        g.fillStyle = ['rgba(82,84,78,.55)','rgba(104,102,92,.45)','rgba(66,70,66,.55)','rgba(122,116,100,.34)'][i % 4];
+        g.beginPath(); g.ellipse(jRnd() * size, jRnd() * size, 18 + jRnd() * 58, 10 + jRnd() * 34, jRnd() * 3, 0, 7); g.fill();
+      }
+      jSpeckle(g, size, 18000, ['rgba(28,30,28,.42)','rgba(226,222,204,.34)','rgba(142,140,128,.42)','rgba(84,96,72,.3)'], 1.6);
+      g.strokeStyle = 'rgba(30,32,30,.36)';
+      for (let i = 0; i < 22; i++) {
+        let x = jRnd() * size, y = jRnd() * size; g.lineWidth = .8 + jRnd() * 1.4; g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) { x += (jRnd() - .5) * 54; y += (jRnd() - .5) * 44; g.lineTo(x, y); }
+        g.stroke();
+      }
+    }, 2, 2, 512) : null;
+    const blossomTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#b98a98'; g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 1700; i++) {
+        const x = jRnd() * size, y = jRnd() * size, r = 3 + jRnd() * 9;
+        g.fillStyle = ['rgba(244,183,201,.92)','rgba(232,151,178,.9)','rgba(252,220,228,.94)','rgba(207,112,148,.82)','rgba(255,240,244,.9)'][(jRnd() * 5) | 0];
+        for (let p = 0; p < 5; p++) {
+          const a = p / 5 * Math.PI * 2 + jRnd() * .4;
+          g.beginPath(); g.ellipse(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .58, r * .34, a, 0, 7); g.fill();
+        }
+        g.fillStyle = 'rgba(146,74,94,.72)'; g.beginPath(); g.arc(x, y, Math.max(1, r * .16), 0, 7); g.fill();
+      }
+      jSpeckle(g, size, 700, ['rgba(84,52,52,.35)','rgba(255,255,255,.28)'], 2);
+    }, 7, 5, 512) : null;
+    const bambooLeafTex = reale ? canvasTex((g, size) => {
+      g.clearRect(0, 0, size, size);
+      for (let i = 0; i < 90; i++) {
+        const x = 24 + jRnd() * (size - 48), y = 24 + jRnd() * (size - 48), a = jRnd() * Math.PI * 2, len = 42 + jRnd() * 62;
+        g.save(); g.translate(x, y); g.rotate(a);
+        const grad = g.createLinearGradient(0, 0, len, 0);
+        grad.addColorStop(0, '#2d5c34'); grad.addColorStop(.55, '#56834a'); grad.addColorStop(1, '#86a85e');
+        g.fillStyle = grad; g.beginPath();
+        g.moveTo(0, 0); g.quadraticCurveTo(len * .45, -7 - jRnd() * 5, len, 0);
+        g.quadraticCurveTo(len * .45, 7 + jRnd() * 5, 0, 0); g.fill();
+        g.strokeStyle = 'rgba(224,238,190,.55)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(2, 0); g.lineTo(len - 3, 0); g.stroke(); g.restore();
+      }
+    }, 1, 1, 256) : null;
+    const waterTex = reale ? canvasTex((g, size) => {
+      g.fillStyle = '#173f4d'; g.fillRect(0, 0, size, size);
+      for (let i = 0; i < 150; i++) {
+        g.strokeStyle = i % 3 ? 'rgba(154,214,224,.34)' : 'rgba(255,226,174,.28)';
+        g.lineWidth = .8 + jRnd() * 2.2; g.beginPath();
+        const y = jRnd() * size, x = jRnd() * size, len = 28 + jRnd() * 110;
+        g.moveTo(x, y); g.bezierCurveTo(x + len * .3, y - 5 + jRnd() * 10, x + len * .7, y + 5 - jRnd() * 10, x + len, y);
+        g.stroke();
+      }
+      jSpeckle(g, size, 1800, ['rgba(210,244,248,.22)','rgba(8,28,38,.34)','rgba(255,214,150,.18)'], 1.8);
+    }, 4, 2, 512) : null;
     const shojiTex = reale ? canvasTex((g) => {
       const grad = g.createLinearGradient(0, 0, 0, 256);
       grad.addColorStop(0, '#fff0c8'); grad.addColorStop(1, '#f3c98d');
@@ -13902,33 +14014,58 @@ function openWorld3D(mode, focus) {
       for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke(); }
     }, 1, 1) : null;
     const M = {
-      ground: new THREE.MeshStandardMaterial({ color: reale ? 0x46684c : 0x3f7a4a, bumpMap: reale ? detailTex : null, bumpScale: .035, roughness: .97 }),
-      gravel: new THREE.MeshStandardMaterial({ color: reale ? 0xcbbfa5 : 0xd8c8a8, bumpMap: reale ? detailTex : null, bumpScale: .025, roughness: .96 }),
-      stone: reale ? new THREE.MeshStandardMaterial({ color: 0xa8adb5, map: stonePathTex, bumpMap: stonePathTex, bumpScale: .035, roughness: .9 }) : mat(0x9aa0aa),
-      stoneDark: reale ? stoneMat : mat(0x7d8499),
+      ground: reale ? new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: .045, roughness: 1, color: 0x8fa382 }) : mat(0x3f7a4a),
+      gravel: reale ? new THREE.MeshStandardMaterial({ map: gravelTex, bumpMap: gravelTex, bumpScale: .035, roughness: .98, color: 0xffffff }) : mat(0xd8c8a8),
+      stone: reale ? new THREE.MeshStandardMaterial({ map: stonePathTex, bumpMap: stonePathTex, bumpScale: .055, roughness: .88, color: 0xcac2b2 }) : mat(0x9aa0aa),
+      stoneDark: reale ? new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: .05, roughness: .94, color: 0xb8b4a8, flatShading: true }) : mat(0x7d8499),
+      rock: reale ? new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: .07, roughness: .96, color: 0xa9a79c, flatShading: true }) : mat(0x7d8499),
+      rockWet: reale ? new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: .055, roughness: .58, color: 0x777d78, flatShading: true }) : mat(0x7d8499),
       wood: reale ? woodMat : mat(0x7a4a2f),
-      woodDark: mat(reale ? 0x4a3222 : 0x5d3a2a, { roughness: .82 }),
-      vermilion: mat(reale ? 0x7e241b : 0xb23a2e, { roughness: .72 }),
-      plaster: reale ? new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .018, roughness: .94 }) : mat(0xf0e2c8),
+      woodDark: reale ? (() => { const m = woodMat.clone(); m.color.set(0x8a6a50); m.roughness = .86; return m; })() : mat(0x5d3a2a, { roughness: .82 }),
+      vermilion: reale ? (() => { const m = woodMat.clone(); m.color.set(0xb84a38); m.roughness = .42; m.metalness = .02; m.envMapIntensity = .65; return m; })() : mat(0xb23a2e, { roughness: .72 }),
+      plaster: reale ? new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .018, roughness: .94, color: 0xd9c6a8 }) : mat(0xf0e2c8),
       tile: reale ? new THREE.MeshStandardMaterial({ color: 0x8b95a8, map: tileTex, bumpMap: tileTex, bumpScale: .045, roughness: .68, flatShading: true }) : mat(0x354052),
       shoji: reale ? new THREE.MeshStandardMaterial({ map: shojiTex, emissive: 0xffb45e, emissiveMap: shojiTex, emissiveIntensity: .55, roughness: .85 }) : mat(0xffd9a0, { emissive: 0xff9d3d }),
-      tatami: mat(reale ? 0xb9bd8a : 0xc8cc96, { roughness: .95 }),
-      bamboo: mat(reale ? 0x6f9a52 : 0x4a9a4a, { roughness: .8 }),
-      cherry: mat(reale ? 0xe8a7bd : 0xf2b8cc, { roughness: .92 }),
-      cherryPale: mat(reale ? 0xf4c7d4 : 0xffd3df, { roughness: .94 }),
-      water: mat(0x3d7f9e, { roughness: .28, metalness: .05, transparent: true, opacity: .88 })
+      tatami: reale ? new THREE.MeshStandardMaterial({ map: gravelTex, bumpMap: detailTex, bumpScale: .02, color: 0xaeb877, roughness: .96 }) : mat(0xc8cc96, { roughness: .95 }),
+      bamboo: reale ? new THREE.MeshStandardMaterial({ color: 0x2f5d2e, bumpMap: detailTex, bumpScale: .018, roughness: .78, envMapIntensity: .22 }) : mat(0x4a9a4a, { roughness: .8 }),
+      bambooLeaf: reale ? new THREE.MeshStandardMaterial({ map: bambooLeafTex, alphaTest: .32, side: THREE.DoubleSide, roughness: .82, color: 0xd8e8c2 }) : leafDarkMat,
+      cherry: reale ? new THREE.MeshStandardMaterial({ map: blossomTex, bumpMap: blossomTex, bumpScale: .032, roughness: .96, color: 0xffe3ea, flatShading: true }) : mat(0xf2b8cc, { roughness: .92 }),
+      cherryPale: reale ? new THREE.MeshStandardMaterial({ map: blossomTex, bumpMap: blossomTex, bumpScale: .028, roughness: .97, color: 0xffffff, flatShading: true }) : mat(0xffd3df, { roughness: .94 }),
+      water: reale ? new THREE.MeshStandardMaterial({ map: waterTex, bumpMap: waterTex, bumpScale: .035, color: 0x9fc6cf, roughness: .08, metalness: .12, transparent: true, opacity: .82, envMapIntensity: 1.15 }) : mat(0x3d7f9e, { roughness: .28, metalness: .05, transparent: true, opacity: .88 }),
+      pondBed: reale ? new THREE.MeshStandardMaterial({ map: graniteTex, color: 0x4c5a52, roughness: .72 }) : mat(0x3d7f9e)
     };
     const CX = 98, CZ = 54;
+    const jGround = (mesh) => { mesh.castShadow = false; mesh.receiveShadow = true; if (reale) mesh.userData.mwGroundV627 = 'giappone-v643'; return mesh; };
+    const naturalRock = (x, z, scale = .35, wet = false, squash = .58) => {
+      const geo = new THREE.IcosahedronGeometry(scale, 1);
+      const pos = geo.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n = .78 + ((Math.sin(v.x * 19.7 + v.y * 13.1 + v.z * 23.3 + x * 3.7 + z * 2.9) + 1) / 2) * .42;
+        v.multiplyScalar(n); pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      const rock = jMesh(geo, wet ? M.rockWet : M.rock, x, scale * squash * .72, z, x * 1.37 + z);
+      rock.scale.set(1.18, squash, .86);
+      return rock;
+    };
     // Terreno e strada dal Bosco: percorso continuo, bordi ordinati.
-    jBox(CX, -.06, CZ, 30, .12, 30, M.ground).castShadow = false;
-    jBox(79, -.03, CZ, 18, .1, 6.4, M.ground).castShadow = false;
-    jBox(79, .035, CZ, 18, .07, 3.6, M.stone).castShadow = false;
-    jBox(CX, .04, CZ, 29, .08, 4.2, M.stone).castShadow = false;
+    jGround(jBox(CX, -.06, CZ, 30, .12, 30, M.ground));
+    jGround(jBox(79, -.03, CZ, 18, .1, 6.4, M.ground));
+    jGround(jBox(79, .035, CZ, 18, .07, 3.6, M.stone));
+    jGround(jBox(CX, .04, CZ, 29, .08, 4.2, M.stone));
+    if (reale) {
+      // Muschio/terra scura ai bordi: niente lastra pallida infinita.
+      for (const side of [-1, 1]) {
+        jGround(jBox(79, .018, CZ + side * 2.22, 18, .045, .72, M.ground));
+        jGround(jBox(CX, .022, CZ + side * 2.55, 29, .045, .78, M.ground));
+      }
+    }
     for (const side of [-1, 1]) {
       jBox(79, .09, CZ + side * 2.02, 18, .1, .28, M.stoneDark);
       jBox(CX, .1, CZ + side * 2.32, 29, .1, .28, M.stoneDark);
     }
-    for (let x = 71; x <= 111; x += 2) jBox(x, .085, CZ, .09, .018, x < 84 ? 3.55 : 4.15, M.woodDark).castShadow = false;
+    if (!reale) for (let x = 71; x <= 111; x += 2) jBox(x, .085, CZ, .09, .018, x < 84 ? 3.55 : 4.15, M.woodDark).castShadow = false;
     directionalSign(70.5, 50.6, -Math.PI / 2, '⛩️ Quartiere Giapponese', 'strada di pietra a est →');
     zone(79, CZ, 5, '⛩️ Strada di pietra verso il Quartiere Giapponese: dal Quartiere delle Stelle verso est, lanterne ai lati.');
     // Torii originale all'ingresso.
@@ -13947,37 +14084,102 @@ function openWorld3D(mode, focus) {
     zone(88, CZ, 4.5, '⛩️ Quartiere Giapponese: case, casa del tè aperta, piccolo santuario, bancarelle, ruscello con ponte e giardini ordinati.');
     // Lanterne di pietra ordinate ai lati, mai in mezzo.
     const lantern = (x, z) => {
-      jBox(x, .18, z, .62, .36, .62, M.stoneDark);
-      jCyl(x, .72, z, .13, .17, .75, M.stoneDark, 8);
-      jBox(x, 1.28, z, .52, .48, .52, M.shoji);
-      jBox(x, 1.62, z, .78, .14, .78, M.tile);
-      jCyl(x, 1.82, z, .05, .16, .28, M.stoneDark, 8);
-      block(x, z, .38, .38);
+      if (!reale) {
+        jBox(x, .18, z, .62, .36, .62, M.stoneDark);
+        jCyl(x, .72, z, .13, .17, .75, M.stoneDark, 8);
+        jBox(x, 1.28, z, .52, .48, .52, M.shoji);
+        jBox(x, 1.62, z, .78, .14, .78, M.tile);
+        jCyl(x, 1.82, z, .05, .16, .28, M.stoneDark, 8);
+        block(x, z, .38, .38);
+        return;
+      }
+      // Tōrō in granito: base, fusto, piattaforma, camera fuoco con
+      // montanti, tetto piramidale e gioiello; alone caldo senza luci nuove.
+      jCyl(x, .1, z, .38, .46, .2, M.stoneDark, 8);
+      jBox(x, .28, z, .58, .16, .58, M.stoneDark);
+      jCyl(x, .68, z, .13, .18, .68, M.stoneDark, 10);
+      jBox(x, 1.06, z, .62, .13, .62, M.stoneDark);
+      jBox(x, 1.34, z, .38, .42, .38, M.shoji);
+      for (const dx of [-.24, .24]) for (const dz of [-.24, .24])
+        jBox(x + dx, 1.34, z + dz, .09, .5, .09, M.stoneDark);
+      jBox(x, 1.12, z, .56, .08, .56, M.stoneDark);
+      jBox(x, 1.57, z, .58, .08, .58, M.stoneDark);
+      const roof = jMesh(new THREE.ConeGeometry(.58, .38, 4), M.stoneDark, x, 1.8, z, Math.PI / 4);
+      roof.scale.z = .92;
+      jMesh(new THREE.SphereGeometry(.11, 10, 8), M.stoneDark, x, 2.08, z);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: .48,
+        depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      glow.position.set(x, 1.34, z); glow.scale.set(1.45, 1.45, 1); glow.renderOrder = 5;
+      detail.add(glow);
+      block(x, z, .4, .4);
     };
     for (const x of [74, 80, 90, 98, 106]) for (const side of [-1, 1]) { if (x === 90 && side === 1) continue; lantern(x, CZ + side * 2.85); }
     lantern(86.8, CZ + 2.85); // mai davanti alla porta della Casa del Tè
     const cherryTree = (x, z, s = 1) => {
       const trunk = jCyl(x, 1.05 * s, z, .16 * s, .26 * s, 2.1 * s, M.woodDark, 9);
       if (reale && realTreeKit) realTreeKit.trunk(trunk, .26 * s, 2.1 * s);
-      for (const [dx, dy, dz, r, m] of [[0,2.75,0,1.35,M.cherry],[-.78,2.35,.25,.92,M.cherryPale],[.78,2.42,-.2,.95,M.cherry],[.18,3.25,.35,.82,M.cherryPale],[-.25,2.15,-.55,.72,M.cherry]]) {
-        const c = jMesh(new THREE.IcosahedronGeometry(r * s, reale ? 1 : 0), m, x + dx * s, dy * s, z + dz * s);
-        c.scale.y = .72;
+      if (!reale) {
+        for (const [dx, dy, dz, r, m] of [[0,2.75,0,1.35,M.cherry],[-.78,2.35,.25,.92,M.cherryPale],[.78,2.42,-.2,.95,M.cherry],[.18,3.25,.35,.82,M.cherryPale],[-.25,2.15,-.55,.72,M.cherry]]) {
+          const c = jMesh(new THREE.IcosahedronGeometry(r * s, 0), m, x + dx * s, dy * s, z + dz * s);
+          c.scale.y = .72;
+        }
+        block(x, z, .45 * s, .45 * s);
+        return;
       }
+      // Rami veri verso grappoli di fiori irregolari, non sfere lisce.
+      const clusters = [[0,2.85,0,1.08],[-.82,2.42,.28,.72],[.82,2.5,-.22,.76],[.2,3.32,.34,.66],[-.28,2.2,-.58,.58],[.55,2.95,.48,.58],[-.58,3.02,-.34,.6]];
+      for (const [dx, dy, dz] of clusters) {
+        const len = Math.hypot(dx, dy - 1.75, dz);
+        const branch = jCyl(x + dx * s / 2, (1.75 + dy) * s / 2, z + dz * s / 2, .035 * s, .07 * s, len * s, M.woodDark, 7);
+        branch.rotation.z = -Math.atan2(dx, dy - 1.75);
+        branch.rotation.x = Math.atan2(dz, dy - 1.75);
+        if (realTreeKit) realTreeKit.trunk(branch, .07 * s, len * s);
+      }
+      clusters.forEach(([dx, dy, dz, r], ci) => {
+        for (let i = 0; i < 5; i++) {
+          const a = i * 2.4 + ci, rr = r * (.42 + (i % 3) * .13);
+          const c = jMesh(new THREE.IcosahedronGeometry(rr * s, 1), i % 2 ? M.cherryPale : M.cherry,
+            x + (dx + Math.cos(a) * r * .48) * s, (dy + Math.sin(a * 1.7) * r * .22) * s,
+            z + (dz + Math.sin(a) * r * .48) * s, a);
+          c.scale.set(1.18, .68, .94);
+        }
+      });
       block(x, z, .45 * s, .45 * s);
     };
     const bambooCluster = (x, z) => {
-      for (let i = 0; i < 9; i++) {
-        const bx = x + ((i * 37) % 13 - 6) * .13, bz = z + ((i * 53) % 11 - 5) * .13, h = 2.5 + (i % 4) * .45;
-        jCyl(bx, h / 2, bz, .045, .06, h, M.bamboo, 7);
-        for (let y = .65; y < h; y += .65) jCyl(bx, y, bz, .065, .065, .055, M.woodDark, 7);
-        const leaf = jMesh(new THREE.IcosahedronGeometry(.38, 0), leafDarkMat, bx, h + .28, bz);
-        leaf.scale.set(1, 1.35, .72);
+      if (!reale) {
+        for (let i = 0; i < 9; i++) {
+          const bx = x + ((i * 37) % 13 - 6) * .13, bz = z + ((i * 53) % 11 - 5) * .13, h = 2.5 + (i % 4) * .45;
+          jCyl(bx, h / 2, bz, .045, .06, h, M.bamboo, 7);
+          for (let y = .65; y < h; y += .65) jCyl(bx, y, bz, .065, .065, .055, M.woodDark, 7);
+          const leaf = jMesh(new THREE.IcosahedronGeometry(.38, 0), leafDarkMat, bx, h + .28, bz);
+          leaf.scale.set(1, 1.35, .72);
+        }
+        block(x, z, .75, .75);
+        return;
       }
-      block(x, z, .75, .75);
+      // Canne segmentate con nodi chiari e foglie lanceolate alpha-test:
+      // niente chiome scure a blocco sopra pali pallidi.
+      const leafGeo = new THREE.PlaneGeometry(1.05, .72);
+      for (let i = 0; i < 13; i++) {
+        const bx = x + ((i * 37) % 17 - 8) * .11, bz = z + ((i * 53) % 13 - 6) * .11;
+        const h = 2.7 + (i % 5) * .42, lean = ((i % 5) - 2) * .018;
+        const culm = jCyl(bx, h / 2, bz, .038, .055, h, M.bamboo, 9);
+        culm.rotation.z = lean;
+        for (let y = .48; y < h; y += .52)
+          jCyl(bx - lean * y, y, bz, .058, .058, .045, mat(0x9aa978, { roughness: .8 }), 9);
+        for (let j = 0; j < 4; j++) {
+          const leaf = jMesh(leafGeo, M.bambooLeaf, bx + Math.cos(i + j * 1.7) * .28,
+            h - .18 - j * .34, bz + Math.sin(i + j * 1.7) * .28, i * .7 + j * 1.57, -.42, .18);
+          leaf.castShadow = false;
+        }
+      }
+      block(x, z, .78, .78);
     };
     const japaneseHouse = (cx, cz, dir, visitable, label, kind = 'casa') => {
       const W = 7.2, D = 5.4, H = 3.15, fz = cz + dir * D / 2, bz = cz - dir * D / 2;
       jBox(cx, .16, cz, W + .8, .32, D + .8, M.stoneDark);
+      if (reale) for (let i = 0; i < 9; i++) naturalRock(cx - W / 2 + .45 + i * (W - .9) / 8, fz + dir * .48, .17 + (i % 3) * .035, false, .5);
       jBox(cx, .36, cz, W - .25, .08, D - .25, visitable ? M.tatami : M.wood);
       // Pareti: fronte con varco vero se visitabile, altrimenti porta chiusa.
       const doorW = 1.45, segW = (W - doorW) / 2;
@@ -13999,6 +14201,7 @@ function openWorld3D(mode, focus) {
       }
       // Engawa legno davanti, gradini pietra.
       jBox(cx, .48, fz + dir * .72, W + .7, .16, 1.25, M.wood);
+      if (reale) for (let i = 0; i < 13; i++) jBox(cx - W / 2 + .3 + i * (W - .6) / 12, .565, fz + dir * .72, .035, .018, 1.18, M.woodDark).castShadow = false;
       for (const dx of [-3.4, -1.7, 0, 1.7, 3.4]) jBox(cx + dx, .24, fz + dir * 1.22, .18, .48, .18, M.woodDark);
       jBox(cx, .18, fz + dir * 1.62, 1.8, .2, .62, M.stoneDark);
       // Tetto tegole scure, gronde larghe e colmo.
@@ -14009,13 +14212,27 @@ function openWorld3D(mode, focus) {
       }
       jBox(cx, 5.08, cz, W + 1.45, .28, .52, M.tile);
       for (const side of [-1, 1]) jBox(cx + side * (W / 2 + .72), 4.92, cz, .34, .5, .62, M.tile);
+      if (reale) {
+        // Colmo a tegole tonde e gronde con travetti: silhouette da tetto vero.
+        for (let i = 0; i < 15; i++)
+          jCyl(cx - W / 2 - .55 + i * (W + 1.1) / 14, 5.28, cz, .14, .14, .42, M.tile, 9, Math.PI / 2);
+        for (const side of [-1, 1]) for (let i = 0; i < 13; i++)
+          jBox(cx - W / 2 + .25 + i * (W - .5) / 12, 3.5, cz + side * 3.18, .11, .11, .62, M.woodDark);
+      }
       // Giardino ghiaia, recinzione bassa con varco, pietre ordinate.
       const gz = cz + dir * 4.0;
-      jBox(cx, .025, gz, W + 2.2, .05, 1.8, M.gravel).castShadow = false;
-      for (let i = 0; i < 4; i++) jCyl(cx, .09, fz + dir * (1.75 + i * .32), .42, .48, .12, M.stoneDark, 9);
+      jGround(jBox(cx, .025, gz, W + 2.2, .05, 1.8, M.gravel));
+      if (reale) {
+        for (let i = 0; i < 4; i++) {
+          const step = naturalRock(cx + (i % 2 ? .16 : -.16), fz + dir * (1.78 + i * .34), .34, false, .28);
+          step.scale.set(1.25, .28, .92);
+        }
+        naturalRock(cx - 3.55, gz - dir * .35, .3); naturalRock(cx + 3.65, gz + dir * .28, .24);
+      } else for (let i = 0; i < 4; i++) jCyl(cx, .09, fz + dir * (1.75 + i * .32), .42, .48, .12, M.stoneDark, 9);
       for (const side of [-1, 1]) {
-        jBox(cx + side * 2.75, .48, gz + dir * .85, 3.7, .09, .09, M.bamboo);
-        jBox(cx + side * 2.75, .82, gz + dir * .85, 3.7, .09, .09, M.bamboo);
+        jBox(cx + side * 2.75, .48, gz + dir * .85, 3.7, .07, .07, reale ? M.woodDark : M.bamboo);
+        jBox(cx + side * 2.75, .82, gz + dir * .85, 3.7, .07, .07, reale ? M.woodDark : M.bamboo);
+        if (reale) for (let i = 0; i < 7; i++) jCyl(cx + side * 2.75 - 1.65 + i * .55, .42, gz + dir * .85, .035, .045, .84, M.bamboo, 7);
         block(cx + side * 2.75, gz + dir * .85, 1.9, .2);
       }
       if (visitable) {
@@ -14066,13 +14283,16 @@ function openWorld3D(mode, focus) {
     // Percorso ad anello: due sentieri laterali collegano strada, case,
     // casa del tè, mercato e ruscello senza tagliare i giardini.
     for (const px of [87.2, 109.6]) {
-      jBox(px, .045, CZ, 1.7, .07, 19, M.stone).castShadow = false;
+      jGround(jBox(px, .045, CZ, 1.7, .07, 19, M.stone));
       for (const side of [-1, 1]) jBox(px + side * .92, .09, CZ, .16, .1, 19, M.stoneDark);
+      if (reale) for (const side of [-1, 1]) jGround(jBox(px + side * 1.22, .018, CZ, .42, .04, 19, M.ground));
     }
-    jBox(98, .04, 63.9, 23, .07, 1.55, M.stone).castShadow = false;
+    jGround(jBox(98, .04, 63.9, 23, .07, 1.55, M.stone));
+    if (reale) for (const side of [-1, 1]) jGround(jBox(98, .018, 63.9 + side * 1.02, 23, .04, .46, M.ground));
     // Piccolo santuario tra Sakura e Bambù: gradini, altare, tetto, corde.
     {
       const sx = 98, sz = 45.7;
+      if (reale) jGround(jBox(sx, .035, sz + .65, 5.4, .07, 4.7, M.gravel));
       jBox(sx, .14, sz, 3.6, .28, 3.2, M.stoneDark);
       jBox(sx, .34, sz + 1.75, 2.2, .18, .65, M.stone);
       for (const side of [-1, 1]) { jCyl(sx + side * 1.05, 1.45, sz, .13, .16, 2.3, M.vermilion, 10); block(sx + side * 1.05, sz, .3, .3); }
@@ -14110,41 +14330,136 @@ function openWorld3D(mode, focus) {
       block(bx, 56.15, 1.0, .34);
     }
     // Ruscello a sud con ponte di legno: acqua bloccata, ponte libero.
-    jBox(98, .025, 66.25, 24, .05, 1.75, M.water).castShadow = false;
-    for (const side of [-1, 1]) for (let x = 87; x <= 109; x += 2.2) {
-      const rock = jMesh(new THREE.DodecahedronGeometry(.3, 0), M.stoneDark, x, .18, 66.25 + side * 1.02, x);
-      rock.scale.y = .58;
+    if (reale) {
+      jGround(jBox(98, .012, 66.25, 24, .035, 2.15, M.pondBed));
+      const stream = jBox(98, .055, 66.25, 24, .035, 1.72, M.water);
+      stream.castShadow = false; stream.receiveShadow = true;
+      animated.push({ obj: stream, kind: 'riverFlow', material: M.water });
+      for (const side of [-1, 1]) for (let x = 86.8; x <= 109.4; x += 1.55) {
+        if (Math.abs(x - 101.8) < 1.55) continue; // ponte e accessi liberi
+        naturalRock(x + ((Math.round(x * 10) % 3) - 1) * .16, 66.25 + side * (1.18 + (Math.round(x) % 2) * .14),
+          .2 + (Math.round(x * 7) % 3) * .055, true, .52);
+      }
+      for (const side of [-1, 1]) {
+        jBox(101.8, .24, 66.25 + side * 1.48, 2.35, .48, .72, M.stoneDark);
+        naturalRock(100.55, 66.25 + side * 1.62, .3, true); naturalRock(103.05, 66.25 + side * 1.58, .26, true);
+      }
+    } else {
+      jBox(98, .025, 66.25, 24, .05, 1.75, M.water).castShadow = false;
+      for (const side of [-1, 1]) for (let x = 87; x <= 109; x += 2.2) {
+        const rock = jMesh(new THREE.DodecahedronGeometry(.3, 0), M.stoneDark, x, .18, 66.25 + side * 1.02, x);
+        rock.scale.y = .58;
+      }
     }
     block(92.5, 66.25, 5.5, .95); block(107, 66.25, 4.2, .95);
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6, bz = 64.85 + t * 2.8, by = .34 + Math.sin(t * Math.PI) * .42;
-      jBox(101.8, by, bz, 1.9, .14, .46, M.wood, 0, Math.cos(t * Math.PI) * .28);
+    if (reale) {
+      // Ponte arcuato: tavole laccate separate, travi laterali segmentate,
+      // parapetti a due altezze e cappucci sui montanti.
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10, bz = 64.72 + t * 3.06, by = .38 + Math.sin(t * Math.PI) * .46;
+        jBox(101.8, by, bz, 1.92, .13, .34, i % 2 ? M.vermilion : M.wood, 0, Math.cos(t * Math.PI) * .3);
+      }
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 10; i++) {
+          const t = (i + .5) / 10, bz = 64.72 + t * 3.06, by = .3 + Math.sin(t * Math.PI) * .46;
+          jBox(101.8 + side * .94, by, bz, .16, .24, .38, M.vermilion, 0, Math.cos(t * Math.PI) * .3);
+          jBox(101.8 + side * .94, by + .82, bz, .1, .1, .4, M.vermilion, 0, Math.cos(t * Math.PI) * .3);
+          jBox(101.8 + side * .94, by + .48, bz, .07, .07, .4, M.woodDark, 0, Math.cos(t * Math.PI) * .3);
+        }
+        for (let i = 0; i < 5; i++) {
+          const t = i / 4, bz = 64.92 + t * 2.66, by = .38 + Math.sin(t * Math.PI) * .46;
+          jCyl(101.8 + side * .94, by + .42, bz, .065, .075, .9, M.vermilion, 10);
+          jMesh(new THREE.SphereGeometry(.085, 10, 8), M.vermilion, 101.8 + side * .94, by + .9, bz);
+        }
+      }
+    } else {
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6, bz = 64.85 + t * 2.8, by = .34 + Math.sin(t * Math.PI) * .42;
+        jBox(101.8, by, bz, 1.9, .14, .46, M.wood, 0, Math.cos(t * Math.PI) * .28);
+      }
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const t = i / 4, bz = 65.05 + t * 2.4;
+        jCyl(101.8 + side * .92, .78 + Math.sin(t * Math.PI) * .38, bz, .055, .065, .82, M.vermilion, 8);
+      }
+      for (const side of [-1, 1]) jBox(101.8 + side * .92, 1.28, 66.25, .09, .09, 2.75, M.vermilion);
     }
-    for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-      const t = i / 4, bz = 65.05 + t * 2.4;
-      jCyl(101.8 + side * .92, .78 + Math.sin(t * Math.PI) * .38, bz, .055, .065, .82, M.vermilion, 8);
-    }
-    for (const side of [-1, 1]) jBox(101.8 + side * .92, 1.28, 66.25, .09, .09, 2.75, M.vermilion);
     sign(103.55, 1.2, 64.9, 2.35, .65, '🌉 Ponte sul ruscello', 'giardino sud', 0);
     block(103.55, 64.9, .75, .25);
     zone(101.8, 64.8, 3, '🌉 Ruscello del Quartiere Giapponese: ponte di legno rosso, rocce e bambù ai bordi.');
     lantern(87.2, 45.2); lantern(87.2, 62.8); lantern(109.6, 45.2); lantern(109.6, 62.8);
     // Laghetto piccolo ordinato a est, rocce ai bordi.
-    const pond = jMesh(new THREE.CircleGeometry(2.15, 28), M.water, 108.3, .075, 61.4, 0, -Math.PI / 2);
-    pond.scale.set(1.25, .78, 1); pond.castShadow = false;
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2, rock = jMesh(new THREE.DodecahedronGeometry(.34 + (i % 3) * .09, 0), M.stoneDark,
-        108.3 + Math.cos(a) * 2.65, .22, 61.4 + Math.sin(a) * 1.72, a);
-      rock.scale.y = .62;
+    if (reale) {
+      const bed = jMesh(new THREE.CircleGeometry(2.32, 36), M.pondBed, 108.3, .035, 61.4, 0, -Math.PI / 2);
+      bed.scale.set(1.28, .8, 1); bed.castShadow = false; bed.receiveShadow = true;
+      bed.userData.mwGroundV627 = 'giappone-v643';
+      const pond = jMesh(new THREE.CircleGeometry(2.15, 36), M.water, 108.3, .075, 61.4, 0, -Math.PI / 2);
+      pond.scale.set(1.25, .78, 1); pond.castShadow = false; pond.receiveShadow = true;
+      // Rocce naturali piccole e variate SOLO sul bordo esterno: il
+      // sentiero a ovest e la strada restano completamente liberi.
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2 + .18;
+        const rx = 108.3 + Math.cos(a) * 2.86, rz = 61.4 + Math.sin(a) * 1.86;
+        if (rx < 106.15 && rz > 59.4 && rz < 63.4) continue;
+        naturalRock(rx, rz, .19 + (i % 4) * .045, i % 3 === 0, .54);
+      }
+      naturalRock(111.15, 59.65, .42); naturalRock(110.75, 63.15, .34, true);
+      // Ninfee e petali sull'acqua, senza bloccare il passaggio.
+      for (const [lx, lz, lr] of [[107.55,60.75,.28],[108.85,61.9,.34],[109.35,60.65,.24],[107.9,62.15,.22]]) {
+        const pad = jMesh(new THREE.CircleGeometry(lr, 18), mat(0x3f7350, { roughness: .72 }), lx, .092, lz, lx, -Math.PI / 2);
+        pad.castShadow = false;
+      }
+      jMesh(new THREE.SphereGeometry(.11, 10, 8), M.cherryPale, 108.85, .16, 61.9);
+    } else {
+      const pond = jMesh(new THREE.CircleGeometry(2.15, 28), M.water, 108.3, .075, 61.4, 0, -Math.PI / 2);
+      pond.scale.set(1.25, .78, 1); pond.castShadow = false;
+      for (let i = 0; i < 9; i++) {
+        const a = i / 9 * Math.PI * 2, rock = jMesh(new THREE.DodecahedronGeometry(.34 + (i % 3) * .09, 0), M.stoneDark,
+          108.3 + Math.cos(a) * 2.65, .22, 61.4 + Math.sin(a) * 1.72, a);
+        rock.scale.y = .62;
+      }
     }
     block(108.3, 61.4, 2.35, 1.45);
     zone(108.3, 58.6, 3.2, '💧 Laghetto del Quartiere Giapponese: acqua, rocce e bambù ai bordi, strada libera.');
     sign(111.2, 1.7, CZ, 3.8, .9, '⛩️ Quartiere Giapponese', 'tè · santuario · mercato · ponte', -Math.PI / 2);
     block(111.2, CZ, .35, 1.35);
+    if (reale) {
+      // Fondale vegetale logico ai confini est/sud: niente orizzonte vuoto,
+      // ma nessuna nuova costruzione e nessun blocco dei percorsi.
+      bambooCluster(112.2, 49.5); bambooCluster(112.4, 58.5); bambooCluster(104.5, 68.2); bambooCluster(93.5, 68.3);
+      for (const [mx, mz, ms] of [[111.6,50.4,.9],[111.6,57.6,.9],[111.8,64.2,1.05],[98,68.35,1.35],[88,68.2,1.1],[112.1,44.8,.95]]) {
+        const mound = jMesh(new THREE.IcosahedronGeometry(ms, 1), M.ground, mx, ms * .2, mz, mx);
+        mound.scale.set(1.35, .38, .9); mound.castShadow = false;
+      }
+      // Erba e petali instanziati: 2 draw call, dettaglio solo nel LOD.
+      const dummy = new THREE.Object3D();
+      const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(.045, .24, 5),
+        new THREE.MeshStandardMaterial({ color: 0x3d6538, roughness: .97 }), 260);
+      for (let i = 0; i < 260; i++) {
+        const bank = i >= 190;
+        const x = bank ? 88 + jRnd() * 21 : 84 + jRnd() * 28;
+        const z = bank ? 66.25 + (i % 2 ? 1 : -1) * (1.35 + jRnd() * .35) : CZ + (i % 2 ? 1 : -1) * (2.62 + jRnd() * .5);
+        dummy.position.set(x, .11, z);
+        dummy.rotation.set((jRnd() - .5) * .35, jRnd() * Math.PI, (jRnd() - .5) * .35);
+        dummy.scale.set(1, .75 + jRnd() * .8, 1); dummy.updateMatrix();
+        grass.setMatrixAt(i, dummy.matrix);
+      }
+      grass.castShadow = false; grass.receiveShadow = true; detail.add(grass);
+      const petals = new THREE.InstancedMesh(new THREE.CircleGeometry(.038, 7),
+        new THREE.MeshStandardMaterial({ color: 0xf3c3d2, roughness: .92, side: THREE.DoubleSide }), 170);
+      const petalCenters = [[88.2,49.2],[95.8,58.2],[108.2,47.2],[106.5,58.3],[108.3,61.4],[101.8,66.25]];
+      for (let i = 0; i < 170; i++) {
+        const c = petalCenters[i % petalCenters.length], a = jRnd() * Math.PI * 2, r = .35 + jRnd() * 2.1;
+        dummy.position.set(c[0] + Math.cos(a) * r, .105 + jRnd() * .025, c[1] + Math.sin(a) * r * .72);
+        dummy.rotation.set(-Math.PI / 2, 0, jRnd() * Math.PI);
+        dummy.scale.set(1, .68, 1); dummy.updateMatrix();
+        petals.setMatrixAt(i, dummy.matrix);
+      }
+      petals.castShadow = false; petals.receiveShadow = true; detail.add(petals);
+    }
     animated.push({ obj: detail, kind: 'riverLod', centerX: CX, centerZ: CZ, radius: 46 });
     window.__mwJapaneseExpansion = { district: MUSE_WORLD_MAP.japanDistrict, style: reale ? 'reale' : 'classico',
       houses: 4, visitableHouse: { x: 92, z: 46.8 }, teaHouse: { x: 90.5, z: 61.2 }, shrine: { x: 98, z: 45.7 }, bridge: { x: 101.8, z: 66.25 }, detailVisible: () => detail.visible,
-      budget: { approxTris: 33000, lodRadius: 46, newLights: 0, mergedDetail: true } };
+      budget: { approxTris: reale ? 46000 : 33000, lodRadius: 46, newLights: 0, mergedDetail: true, instancedDetail: reale ? 2 : 0 } };
   }
 
   if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); buildJapaneseExpansion(); }
