@@ -10077,7 +10077,7 @@ function openWorld3D(mode, focus) {
       pillarMat.userData.sharedMat = true;
       // Arco monumentale d'ingresso: incornicia la prima vista dallo spawn.
       for (const side of [-1, 1]) {
-        box(side * 3.4, 2.6, 11.6, 0.85, 5.2, 0.85, 0x5a4390).material = pillarMat; // v5
+        box(side * 3.4, 2.6, 11.6, 0.85, 5.2, 0.85, 0x8a7a66).material = stoneMat; // v6.45 pilastri pietra realistica, ai lati viale
         box(side * 3.4, 5.35, 11.6, 1.25, 0.35, 1.25, 0xffd93b, { emissive: 0xcc8f1a });
         sphere(side * 3.4, 5.95, 11.6, 0.34, 0xffe9a8, { emissive: 0xffc46b });
         const flame = sphere(side * 3.4, 4.55, 11.05, 0.17, 0xff9d3c, { emissive: 0xff7a2a });
@@ -10510,30 +10510,27 @@ function openWorld3D(mode, focus) {
         const t = i / 18;
         const cx = roadA.x + roadDx * t; const cz = roadA.z + roadDz * t;
         for (const side of [-1, 1]) {
-          const edge = box(cx + roadNormal.x * side * 2.85, 0.1, cz + roadNormal.z * side * 2.85,
-            0.34, 0.2, 0.72, i % 2 ? 0xe8dcc8 : 0x9a7a5c);
-          edge.rotation.y = roadYaw;
-        }
-        if (i % 3 === 0) {
-          const stone = cyl(cx, 0.055, cz, 0.34, 0.4, 0.07, 0xffe2b2, 14);
-          stone.scale.z = 0.72;
+          const edge = box(cx + roadNormal.x * side * 2.72, 0.055, cz + roadNormal.z * side * 2.72,
+            0.28, 0.09, 0.86, i % 2 ? 0x9a8a76 : 0x8a7a66); // v6.45 cordoli a filo, niente lastre sparse
+          edge.rotation.y = roadYaw; edge.material = stoneMat; edge.receiveShadow = true;
         }
       }
       // Lampioni della strada: emissivi leggeri, nessuna nuova luce dinamica.
       for (const [t, side] of [[0.08, -1], [0.34, 1], [0.62, -1], [0.88, 1]]) {
-        const lx = roadA.x + roadDx * t + roadNormal.x * side * 3.45;
-        const lz = roadA.z + roadDz * t + roadNormal.z * side * 3.45;
-        cyl(lx, 1.65, lz, 0.07, 0.1, 3.3, 0x3a2a63, 8);
+        const lx = roadA.x + roadDx * t + roadNormal.x * side * 4.25; // v6.45 lampioni fuori carreggiata
+        const lz = roadA.z + roadDz * t + roadNormal.z * side * 4.25;
+        cyl(lx, 1.65, lz, 0.07, 0.1, 3.3, 0x2f2a26, 8); // v6.45 palo metallo scuro
         const globe = sphere(lx, 3.45, lz, 0.24, 0xffd9a0, { emissive: 0xffc46b });
         globe.material = bulbMaterial(0xffd9a0, Math.round(t * 4), 0xffc46b);
         block(lx, lz, 0.28, 0.28);
       }
       // Varco nella cinta e cartello direzionale dal core.
       for (const side of [-1, 1]) {
-        const px = 17.7 + roadNormal.x * side * 3.35;
-        const pz = 15.05 + roadNormal.z * side * 3.35;
-        box(px, 1.65, pz, 0.72, 3.3, 0.72, 0x46345e);
-        sphere(px, 3.55, pz, 0.3, 0xffe9a8, { emissive: 0xffc46b });
+        const px = 17.7 + roadNormal.x * side * 4.65; // v6.45 pilastri varco ai lati, corridoio libero
+        const pz = 15.05 + roadNormal.z * side * 4.65;
+        const gatePillar = box(px, 1.65, pz, 0.62, 3.3, 0.62, 0x8a7a66); gatePillar.material = stoneMat;
+        box(px, 3.38, pz, 0.82, 0.16, 0.82, 0x6e5f4e).material = stoneMat;
+        sphere(px, 3.72, pz, 0.27, 0xffe9a8, { emissive: 0xffc46b });
         block(px, pz, 0.5, 0.5);
       }
       sign(18.6, 2.35, 9.6, 3.0, 0.95, '🌱 Quartiere Orto', 'strada sud-est →', 0.35);
@@ -13646,8 +13643,8 @@ function openWorld3D(mode, focus) {
       }
       for (const side of [-1, 1]) {
         const ex = Math.cos(ang) * side * (width / 2 + 0.18), ez = -Math.sin(ang) * side * (width / 2 + 0.18);
-        const edge = cBox((ax + bx) / 2 + ex, 0.1, (az + bz) / 2 + ez, 0.26, 0.1, len + 0.4, 0xe8dcc8);
-        edge.rotation.y = ang; edge.receiveShadow = true;
+        const edge = cBox((ax + bx) / 2 + ex, 0.075, (az + bz) / 2 + ez, 0.24, 0.07, len + 0.4, 0x9a8a76);
+        edge.rotation.y = ang; edge.material = stoneMat; edge.receiveShadow = true; // v6.45 cordolo pietra a filo
       }
     };
     const approach = cBox(21, -0.06, 36, 17, 0.1, 40, 0x3f6b4a);
@@ -13668,7 +13665,7 @@ function openWorld3D(mode, focus) {
     }
     // Lampioni e alberi logici lungo la via, fuori dai passaggi.
     for (const x of [28.5, 35.5, 42.5, 49.5, 56.5, 63.5, 70.5]) /* v6.40 lampioni ai confini lotti, mai davanti cancelli */ for (const side of [-1, 1]) {
-      cyl(x, 1.15, 54 + side * 2.9, 0.06, 0.09, 2.3, 0x46345e, 8);
+      cyl(x, 1.15, 54 + side * 2.9, 0.06, 0.09, 2.3, 0x2f2a26, 8); // v6.45 metallo scuro
       sculptedOrb(x, 2.45, 54 + side * 2.9, 0.17, 0xffd9a0, 0xffb84d);
       block(x, 54 + side * 2.9, 0.3, 0.3);
     }
@@ -13679,11 +13676,11 @@ function openWorld3D(mode, focus) {
       block(x, z, 0.45, 0.45);
     }
     // Segnaletica: piazza -> sentiero -> quartiere.
-    directionalSign(18.4, 17.7, 0.5, '🏠 Case dei residenti', 'strada lastricata a sud →');
-    directionalSign(22.7, 39.4, 0.35, '🏠 Quartiere delle Stelle', 'dritto · case dei residenti');
-    sign(29.5, 2.5, 50.6, 5.4, 1.05, '🏠 Quartiere delle Stelle', 'case dei residenti · ospiti con permesso', Math.PI / 2);
-    cyl(29.5, 1.1, 48.9, 0.09, 0.12, 2.2, 0x5d3a2a, 9); cyl(29.5, 1.1, 52.3, 0.09, 0.12, 2.2, 0x5d3a2a, 9);
-    block(29.5, 48.9, 0.32, 0.32); block(29.5, 52.3, 0.32, 0.32);
+    directionalSign(14.9, 20.3, 0.5, '🏠 Case dei residenti', 'strada lastricata a sud →'); // v6.45 cartello a lato, fuori incrocio
+    directionalSign(20.8, 40.3, 0.35, '🏠 Quartiere delle Stelle', 'dritto · case dei residenti'); // v6.45 cartello a lato strada
+    sign(29.5, 2.5, 48.7, 5.4, 1.05, '🏠 Quartiere delle Stelle', 'case dei residenti · ospiti con permesso', Math.PI / 2); // v6.45 fuori carreggiata
+    cyl(29.5, 1.1, 46.9, 0.09, 0.12, 2.2, 0x5d3a2a, 9); cyl(29.5, 1.1, 50.5, 0.09, 0.12, 2.2, 0x5d3a2a, 9);
+    block(29.5, 46.9, 0.32, 0.32); block(29.5, 50.5, 0.32, 0.32);
     zone(32, 54, 5, '🏠 Quartiere delle Stelle: le case vere dei residenti, con lotto, porta e interno. Ospiti solo con permesso del proprietario.');
     zone(23.5, 36, 4, '🛣️ Strada lastricata delle Case: dalla piazza al Quartiere delle Stelle, comoda e segnalata.');
 
