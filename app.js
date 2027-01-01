@@ -6158,7 +6158,7 @@ function openWorld3D(mode, focus) {
   const dayNight = {
     bulb: 1, state: null, palette: null, overrideMs: null, lastUpdateAt: 0,
     skyCanvas: null, skyTexture: null, facadeMaterials: [], lampPools: [],
-    lampGlobes: [], lampHalos: [], envMaterials: [], starsMaterial: null, moonMesh: null, moonHalo: null,
+    lampGlobes: [], lampHalos: [], envMaterials: [], nightFx: [], starsMaterial: null, moonMesh: null, moonHalo: null,
     sunMesh: null, sunHalo: null, skyMesh: null, skyPhotoMesh: null,
     ridgeMaterials: [], cloudFactor: 0.7, // v6.18 cielo/montagne reali prova2
     shadowCenter: { x: 0, z: 0 }, lightOffset: { x: -14, y: 22, z: 10 },
@@ -6497,6 +6497,9 @@ function openWorld3D(mode, focus) {
     dayNight.lampPools.forEach((material) => { material.opacity = 0.01 + palette.lamp * (window.__mwStyle === 'reale' ? 0.07 : 0.15); }); // v6.28 Reale: pozze luce a terra dimezzate, solo ai lampioni; v6.09 contenute
     dayNight.lampGlobes.forEach((material) => { material.emissiveIntensity = 0.15 + palette.lamp * 2.1; });
     dayNight.lampHalos.forEach((material) => { material.opacity = Math.min(1, palette.lamp * 1.15); });
+    // v6.47 effetti serali registrati (Louvre): giorno intatto, notte piena.
+    const nightFxT = Math.max(0, Math.min(1, (palette.lamp - 0.2) / 1.0));
+    dayNight.nightFx.forEach((e) => { e.material[e.prop] = e.day + (e.night - e.day) * nightFxT; });
     dayNight.envMaterials.forEach((entry) => { entry.material.envMapIntensity = palette.env * entry.scale; });
     if (dayNight.starsMaterial) { dayNight.starsMaterial.opacity = palette.stars * ((typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.75 : 1); dayNight.starsMaterial.size = (typeof window === 'undefined' || window.__mwStyle !== 'classico') ? 0.055 : 0.09; } // v6.33 stelle puntiformi
     if (dayNight.moonMesh) {
@@ -14624,26 +14627,47 @@ function openWorld3D(mode, focus) {
         g.beginPath(); g.ellipse(x, y, r, r * .55, rnd() * 3, 0, 7); g.fill();
       }
     }, 4, 1);
+    // v6.47 Louvre illuminato di sera (decisione Giuseppe): uplight caldi
+    // sulle facciate, piramide dorata, finestre/galleria accese, lampioni
+    // e segnapasso sulla stradina. Zero luci nuove: emissive, aloni e
+    // pozze istanziati registrati in dayNight.nightFx, giorno intatto.
+    const nightFx = (material, prop, day, night) => {
+      material[prop] = day;
+      dayNight.nightFx.push({ material, prop, day, night });
+      return material;
+    };
     const M = {
-      limestone: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .035, roughness: .9, color: 0xe2d2ae }),
-      limestoneTrim: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .025, roughness: .86, color: 0xf2e4c2 }),
-      stoneDark: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .04, roughness: .94, color: 0x8d7d66 }),
-      paving: new THREE.MeshStandardMaterial({ map: pavingTex, bumpMap: pavingTex, bumpScale: .04, roughness: .88, color: 0xd8cbb2 }),
+      limestone: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .035, roughness: .9, color: 0xe2d2ae, emissive: 0xff9e50, emissiveMap: limestoneTex, emissiveIntensity: 0 }),
+      limestoneTrim: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .025, roughness: .86, color: 0xf2e4c2, emissive: 0xffa860, emissiveMap: limestoneTex, emissiveIntensity: 0 }),
+      stoneDark: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: limestoneTex, bumpScale: .04, roughness: .94, color: 0x8d7d66, emissive: 0xd9823e, emissiveMap: limestoneTex, emissiveIntensity: 0 }),
+      paving: new THREE.MeshStandardMaterial({ map: pavingTex, bumpMap: pavingTex, bumpScale: .04, roughness: .88, color: 0xd8cbb2, emissive: 0xffb066, emissiveMap: pavingTex, emissiveIntensity: 0 }),
       grass: new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: .035, roughness: 1, color: 0x91a884 }),
       slate: new THREE.MeshStandardMaterial({ map: slateTex, bumpMap: slateTex, bumpScale: .04, roughness: .66, color: 0xaeb8c6, flatShading: true }),
-      glassWarm: new THREE.MeshStandardMaterial({ color: 0x8fb6c4, emissive: 0xffb45e, emissiveIntensity: .38, roughness: .12, metalness: .08, envMapIntensity: 1.1 }),
-      glassDark: new THREE.MeshStandardMaterial({ color: 0x243744, emissive: 0x6b4a24, emissiveIntensity: .22, roughness: .16, metalness: .08, envMapIntensity: .9 }),
+      glassWarm: new THREE.MeshStandardMaterial({ color: 0x8fb6c4, emissive: 0xffa64d, emissiveIntensity: .38, roughness: .12, metalness: .08, envMapIntensity: 1.1 }),
+      glassDark: new THREE.MeshStandardMaterial({ color: 0x243744, emissive: 0xe08a3e, emissiveIntensity: .22, roughness: .16, metalness: .08, envMapIntensity: .9 }),
       iron: new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: .48, metalness: .62 }),
-      bronze: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .38, metalness: .58 }),
+      bronze: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .38, metalness: .58, emissive: 0x9a6420, emissiveIntensity: 0 }),
       gold: new THREE.MeshStandardMaterial({ color: 0xc9a35c, roughness: .34, metalness: .55 }),
       marble: new THREE.MeshStandardMaterial({ bumpMap: detailTex, bumpScale: .012, roughness: .48, color: 0xf1e7d2 }),
-      plaster: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: detailTex, bumpScale: .014, roughness: .94, color: 0xe8d8ba }),
-      parquet: new THREE.MeshStandardMaterial({ map: parquetTex, bumpMap: parquetTex, bumpScale: .025, roughness: .58, color: 0xd8b58c }),
+      plaster: new THREE.MeshStandardMaterial({ map: limestoneTex, bumpMap: detailTex, bumpScale: .014, roughness: .94, color: 0xe8d8ba, emissive: 0xffb066, emissiveMap: limestoneTex, emissiveIntensity: 0 }),
+      parquet: new THREE.MeshStandardMaterial({ map: parquetTex, bumpMap: parquetTex, bumpScale: .025, roughness: .58, color: 0xd8b58c, emissive: 0xd98a44, emissiveMap: parquetTex, emissiveIntensity: 0 }),
       wood: woodMat,
       hedge: new THREE.MeshStandardMaterial({ map: hedgeTex, bumpMap: hedgeTex, bumpScale: .05, roughness: .98, color: 0xa8c49a }),
-      water: new THREE.MeshStandardMaterial({ color: 0x7fb6c6, roughness: .08, metalness: .1, transparent: true, opacity: .78, envMapIntensity: 1.15 }),
-      pyramidGlass: new THREE.MeshStandardMaterial({ color: 0xbfe4ee, roughness: .06, metalness: .05, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.35 })
+      water: new THREE.MeshStandardMaterial({ color: 0x7fb6c6, roughness: .08, metalness: .1, transparent: true, opacity: .78, envMapIntensity: 1.15, emissive: 0xffa64d, emissiveIntensity: 0 }),
+      pyramidGlass: new THREE.MeshStandardMaterial({ color: 0xbfe4ee, roughness: .06, metalness: .05, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.35, emissive: 0xffb45e, emissiveIntensity: 0 })
     };
+    nightFx(M.limestone, 'emissiveIntensity', 0, .30);
+    nightFx(M.limestoneTrim, 'emissiveIntensity', 0, .42);
+    nightFx(M.stoneDark, 'emissiveIntensity', 0, .16);
+    nightFx(M.paving, 'emissiveIntensity', 0, .10);
+    nightFx(M.glassWarm, 'emissiveIntensity', .38, 2.0);
+    nightFx(M.glassDark, 'emissiveIntensity', .22, .95);
+    nightFx(M.bronze, 'emissiveIntensity', 0, .38);
+    nightFx(M.plaster, 'emissiveIntensity', 0, .24);
+    nightFx(M.parquet, 'emissiveIntensity', 0, .12);
+    nightFx(M.water, 'emissiveIntensity', 0, .38);
+    nightFx(M.pyramidGlass, 'emissiveIntensity', 0, .62);
+    nightFx(M.pyramidGlass, 'opacity', .34, .46);
     const dummy = new THREE.Object3D();
     const instanced = (geo, material, transforms, shadows = true) => {
       const mesh = new THREE.InstancedMesh(geo, material, transforms.length);
@@ -14795,7 +14819,9 @@ function openWorld3D(mode, focus) {
     zone(0, -52.8, 3.2, '🏛️ Ingresso museo: dalla piramide alla galleria delle opere originali dei Muse.');
 
     // Lampioni e panchine ordinati ai lati di stradina e corte.
+    const lampPositions = [];
     const lamp = (x, z) => {
+      lampPositions.push([x, z]);
       lCyl(x, .18, z, .3, .38, .36, M.stoneDark, 10);
       lCyl(x, 1.72, z, .055, .085, 3.05, M.iron, 9);
       lCyl(x, 3.34, z, .2, .3, .28, M.bronze, 10);
@@ -14830,11 +14856,88 @@ function openWorld3D(mode, focus) {
     };
     for (const [x, z] of [[-9.3,-33],[-2.7,-18.5],[-14.5,-45],[14.5,-45],[-14.5,-50.5],[14.5,-50.5]]) planterTree(x, z);
 
+    // v6.47 illuminazione serale: aloni lampioni, pozze a terra, corpi
+    // uplight alla base delle facciate con velatura calda, segnapasso
+    // sulla stradina e nucleo luminoso dentro la piramide. Tutto
+    // istanziato/emissive, zero luci nuove, percorso sempre libero.
+    const haloGeo = new THREE.BufferGeometry();
+    haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(
+      lampPositions.flatMap(([x, z]) => [x, 3.62, z]).concat([0, 5.4, -46, 0, 3.2, -46]), 3));
+    const haloMat = new THREE.PointsMaterial({ color: 0xffc98a, size: 2.6, map: glowTex,
+      transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+    const halos = new THREE.Points(haloGeo, haloMat);
+    halos.frustumCulled = false; halos.renderOrder = 6; halos.userData.noMerge = true;
+    detail.add(halos);
+    nightFx(haloMat, 'opacity', 0, .55);
+    const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffb066,
+      transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const poolTransforms = lampPositions.map(([x, z]) => [x, .09, z, 5.2, 5.2, 1, -Math.PI / 2]);
+    poolTransforms.push([0, .1, -46, 17, 17, 1, -Math.PI / 2]); // riflesso dorato sotto la piramide
+    for (const side of [-1, 1]) poolTransforms.push([side * 11.7, .5, -42, 7.5, 4.6, 1, -Math.PI / 2]); // vasche
+    const pools = instanced(new THREE.PlaneGeometry(1, 1), poolMat, poolTransforms, false);
+    pools.receiveShadow = false; pools.renderOrder = 3;
+    nightFx(poolMat, 'opacity', 0, .20);
+    // Velatura uplight: gradiente verticale additivo davanti alle facciate.
+    const washTex = canvasTex((g, w, h) => {
+      const grad = g.createLinearGradient(0, h, 0, 0);
+      grad.addColorStop(0, 'rgba(255,166,77,.95)');
+      grad.addColorStop(.45, 'rgba(255,150,64,.42)');
+      grad.addColorStop(1, 'rgba(255,140,60,0)');
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      const side = g.createLinearGradient(0, 0, w, 0);
+      side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(.25, 'rgba(0,0,0,0)');
+      side.addColorStop(.75, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = side; g.fillRect(0, 0, w, h);
+    }, 1, 1, 128, 256);
+    const washMat = new THREE.MeshBasicMaterial({ map: washTex, transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const washTransforms = [];
+    for (let x = -16.5; x <= 16.51; x += 5.5) washTransforms.push([x, 3.1, -54.55, 5.6, 6.2, 1]);
+    for (const side of [-1, 1]) for (let z = -51; z <= -41.01; z += 5)
+      washTransforms.push([side * 15.55, 3.0, z, 5.2, 6.0, 1, 0, Math.PI / 2]);
+    const washes = instanced(new THREE.PlaneGeometry(1, 1), washMat, washTransforms, false);
+    washes.receiveShadow = false; washes.renderOrder = 4;
+    nightFx(washMat, 'opacity', 0, .34);
+    // Corpi uplight in bronzo alla base, ai lati del percorso centrale.
+    const uplightTransforms = [];
+    for (let x = -16.5; x <= 16.51; x += 5.5) uplightTransforms.push([x, .22, -54.35, 1, 1, 1, -.5]);
+    for (const side of [-1, 1]) for (let z = -51; z <= -41.01; z += 5)
+      uplightTransforms.push([side * 15.35, .22, z, 1, 1, 1, 0, 0, side * .5]);
+    instanced(new THREE.CylinderGeometry(.17, .23, .42, 10), M.bronze, uplightTransforms);
+    const uplightLensMat = new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffb45e, emissiveIntensity: .1, roughness: .3 });
+    instanced(new THREE.CylinderGeometry(.13, .13, .06, 10), uplightLensMat,
+      uplightTransforms.map(([x, y, z, sx, sy, sz, rx, ry, rz]) => [x, y + .2, z, sx, sy, sz, rx, ry, rz]), false);
+    nightFx(uplightLensMat, 'emissiveIntensity', .1, 2.6);
+    // Segnapasso bassi alternati ai lati della stradina dietro la torre.
+    const bollardTransforms = [], bollardLensTransforms = [];
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 ? 1 : -1, x = -6 + side * 2.62, z = -16.5 - i * 3.4;
+      bollardTransforms.push([x, .3, z, 1, 1, 1]);
+      bollardLensTransforms.push([x, .62, z, 1, 1, 1]);
+      block(x, z, .2, .2);
+    }
+    instanced(new THREE.CylinderGeometry(.09, .12, .6, 9), M.iron, bollardTransforms);
+    instanced(new THREE.CylinderGeometry(.075, .075, .1, 9), uplightLensMat, bollardLensTransforms, false);
+    // Nucleo luminoso interno piramide: cono additivo tenue.
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: 0,
+      depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const pyramidCore = lMesh(new THREE.ConeGeometry(5.4, 4.6, 4, 1, true), coreMat, 0, 2.3, -46, Math.PI / 4);
+    pyramidCore.castShadow = false; pyramidCore.receiveShadow = false;
+    pyramidCore.userData.noMerge = true; pyramidCore.renderOrder = 3;
+    nightFx(coreMat, 'opacity', 0, .16);
+
     // Galleria visitabile nell'ala nord.
     lGround(lBox(0, .08, -59, 20.4, .08, 7.2, M.parquet));
     lBox(0, 5.35, -59, 20.8, .28, 7.6, M.plaster);
     for (let x = -9; x <= 9.01; x += 3) lBox(x, 5.08, -59, .28, .28, 7.2, M.wood);
     for (let z = -61.5; z <= -56.51; z += 2.5) lBox(0, 5.02, z, 20.2, .18, .24, M.bronze);
+    // v6.47 pannelli luminosi a soffitto galleria, accesi di sera.
+    const galleryPanelMat = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffc98a, emissiveIntensity: .08, roughness: .4 });
+    const panelTransforms = [];
+    for (let x = -7.5; x <= 7.51; x += 5) for (let z = -61; z <= -57.01; z += 4) panelTransforms.push([x, 5.16, z, 2.6, .07, 1.1]);
+    instanced(new THREE.BoxGeometry(1, 1, 1), galleryPanelMat, panelTransforms, false);
+    nightFx(galleryPanelMat, 'emissiveIntensity', .08, 1.15);
     for (const side of [-1, 1]) {
       lBox(side * 10.2, 2.65, -59, .45, 5.3, 7.4, M.plaster);
       block(side * 10.2, -59, .42, 3.75);
@@ -14904,8 +15007,9 @@ function openWorld3D(mode, focus) {
     const painting = (x, y, z, ry, kind, w = 1.7, h = 2.15) => {
       lBox(x, y, z, w + .22, h + .22, .12, M.gold, ry);
       const artTex = paintingTex(kind);
-      const art = lMesh(new THREE.PlaneGeometry(w, h),
-        new THREE.MeshStandardMaterial({ map: artTex, emissive: 0xffffff, emissiveMap: artTex, emissiveIntensity: .16, roughness: .82, color: 0xffffff }),
+      const artMat = new THREE.MeshStandardMaterial({ map: artTex, emissive: 0xffffff, emissiveMap: artTex, emissiveIntensity: .16, roughness: .82, color: 0xffffff });
+      nightFx(artMat, 'emissiveIntensity', .16, .55); // v6.47 quadri accesi di sera
+      const art = lMesh(new THREE.PlaneGeometry(w, h), artMat,
         x + Math.sin(ry) * .075, y, z + Math.cos(ry) * .075, ry);
       art.castShadow = false;
       const label = lBox(x + Math.sin(ry) * .09, y - h / 2 - .28, z + Math.cos(ry) * .09, .62, .18, .04, M.marble, ry);
@@ -14946,7 +15050,7 @@ function openWorld3D(mode, focus) {
     window.__mwLouvreExpansion = { district: MUSE_WORLD_MAP.louvreDistrict, style: 'reale',
       path: { x: -6, z: -25 }, courtyard: { x: 0, z: -38.2 }, pyramid: { x: 0, z: -46 },
       gallery: { x: 0, z: -58.8 }, detailVisible: () => detail.visible,
-      budget: { approxTris: 38000, lodRadius: 54, newLights: 0, mergedDetail: true, instancedMeshes: 7 } };
+      budget: { approxTris: 39500, lodRadius: 54, newLights: 0, mergedDetail: true, instancedMeshes: 13, nightFx: true } };
   }
 
   if (mode === 'piazza') { buildLakeDistrict(); buildRiverExpansion(); buildMountainExpansion(); buildSeaExpansion(); buildDistrictGraphics(); buildOfficinaExpansion(); buildArenaExpansion(); buildCaseExpansion(); buildJapaneseExpansion(); buildLouvreExpansion(); }
