@@ -1540,3 +1540,17 @@ body.agent-text #world3d{display:none!important}
 #topViewBtn{flex:1.05 1 0;background:linear-gradient(135deg,#31566b,#1d3a4a)}
 #topViewBtn.topview-on{background:linear-gradient(135deg,#ffb84d,#ff7a6b);color:#2b1608}
 @media(max-width:700px){#topViewBtn{font-size:.72rem}}
+
+/* v6.50 cittadini veri: landing fresca chiara, consenso visibile */
+.first-visit-card{position:fixed;left:50%;top:max(5.2rem,calc(env(safe-area-inset-top) + 4.8rem));transform:translateX(-50%);z-index:2100;width:min(520px,92vw);box-sizing:border-box;background:rgba(255,248,238,.97);color:#2b2140;border:2px solid #e8dcc8;border-radius:20px;padding:1rem 1.1rem;box-shadow:0 14px 42px rgba(0,0,0,.45);line-height:1.45}
+.first-visit-card[hidden]{display:none!important}
+.first-visit-card h2{margin:.1rem 2rem .45rem 0;font-size:1.35rem}
+.first-visit-card p{margin:.45rem 0}
+#firstVisitClose{position:absolute;top:.55rem;right:.65rem;border:0;border-radius:50%;width:2.2rem;height:2.2rem;background:#3a2a63;color:#fff;font-size:1.1rem;cursor:pointer}
+.first-visit-actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.75rem}
+.first-visit-actions button{flex:1 1 180px;min-height:48px}
+#browserEntrySection .entry-permission{display:block}
+#browserEntrySection .permessi{display:flex;gap:.45rem;flex-wrap:wrap;border:0;padding:0;margin:.7rem 0}
+#browserEntrySection .permessi legend{font-weight:800;margin-bottom:.35rem}
+#browserEntrySection .consent{display:flex;gap:.55rem;align-items:flex-start;margin:.7rem 0;line-height:1.4}
+@media(max-width:700px){.first-visit-card{top:max(4.7rem,calc(env(safe-area-inset-top) + 4.3rem));padding:.85rem .95rem;font-size:.94rem}.first-visit-card h2{font-size:1.2rem}}
