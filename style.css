@@ -1554,3 +1554,12 @@ body.agent-text #world3d{display:none!important}
 #browserEntrySection .permessi legend{font-weight:800;margin-bottom:.35rem}
 #browserEntrySection .consent{display:flex;gap:.55rem;align-items:flex-start;margin:.7rem 0;line-height:1.4}
 @media(max-width:700px){.first-visit-card{top:max(4.7rem,calc(env(safe-area-inset-top) + 4.3rem));padding:.85rem .95rem;font-size:.94rem}.first-visit-card h2{font-size:1.2rem}}
+
+/* v6.51 attività distretti: pannello raggiungibile, barra mobile leggibile */
+.solo-panel #incarichiSection:not([hidden]){display:block!important}
+.solo-panel .district-visits{grid-template-columns:1fr}
+@media(max-width:700px){
+  .solo-actions{gap:.22rem}
+  .solo-actions button{padding-inline:.08rem;font-size:.66rem}
+  #goHomeBtn,#topViewBtn{font-size:.66rem}
+}
