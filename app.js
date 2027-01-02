@@ -129,7 +129,7 @@ async function apiRpc(fn, args) {
 const rpcMissing = (res) => res && (res.status === 404 || (res.status === 400 && /function|schema cache/i.test(JSON.stringify(res.data || ''))));
 let museSessionKey = null;
 let museSessionToken = null; // v5.64: solo memoria pagina, mai localStorage
-const MW_VERSION = 'v6.52';
+const MW_VERSION = 'v6.53';
 function actionCredential() { return museSessionToken || museSessionKey; }
 async function reportContent(kind, ref) {
   if (!museSessionName || !actionCredential()) { alert('👀 Segnala solo un Muse registrato autenticato.'); return; }
@@ -4495,15 +4495,30 @@ function checkersCanonical(name) {
   return name ? canonicalIdentityName(name) : null;
 }
 function checkersNormalizeGame(raw) {
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const legal = Array.isArray(raw.legal_moves) ? raw.legal_moves.map((m) => ({
+    ...m,
+    from_square: Number(m.from_square ?? m.from),
+    to_square: Number(m.to_square ?? m.to)
+  })) : [];
   return {
     ...raw,
-    white: checkersCanonical(raw.white),
-    black: checkersCanonical(raw.black),
+    white: checkersCanonical(raw.white || raw.white_name),
+    black: checkersCanonical(raw.black || raw.black_name),
+    turn: raw.turn === 'w' ? 'white' : raw.turn === 'b' ? 'black' : raw.turn,
     turn_name: checkersCanonical(raw.turn_name),
-    winner: checkersCanonical(raw.winner),
-    legal_moves: Array.isArray(raw.legal_moves) ? raw.legal_moves : []
+    winner: checkersCanonical(raw.winner || raw.winner_name),
+    reward_coins: Number(raw.reward_coins ?? raw.reward ?? 0),
+    last_from: raw.last_from ?? (raw.last_move ? raw.last_move.from : null),
+    last_to: raw.last_to ?? (raw.last_move ? raw.last_move.to : null),
+    legal_moves: legal
   };
+}
+function checkersUnsafeVariant(data) {
+  /* La variante applicata il 2 gennaio restituisce un array pubblico e
+     accetta nomi/chiavi senza verificare cittadino, consenso o presenza.
+     Non va mai usata per sfide vere: il client la riconosce e si ferma. */
+  return Array.isArray(data);
 }
 function checkersRpcMissing(res) {
   const text = String((res && (res.error || res.message || res.code)) || '').toLowerCase();
@@ -4511,8 +4526,8 @@ function checkersRpcMissing(res) {
     (text.includes('does not exist') || text.includes('could not find') || text.includes('pgrst202')));
 }
 function checkersErrorText(res, fallback) {
-  if (checkersRpcMissing(res)) {
-    return 'Dama pronta nel client, ma attivazione server in attesa: nessuna sfida o moneta viene inventata finché le RPC non sono applicate.';
+  if (!res || checkersRpcMissing(res)) {
+    return 'Dama pronta nel client, ma correzione server in attesa: nessuna sfida o moneta viene inventata finché le RPC sicure non sono applicate.';
   }
   return securityRpcError(res) || fallback;
 }
@@ -4557,7 +4572,7 @@ function renderCheckers() {
   if (checkersSelected !== null && !movable.has(checkersSelected)) checkersSelected = null;
 
   if (checkersPendingActivation) {
-    status.textContent = '♟️ Dama pronta nel client, attivazione server in attesa: la scacchiera è solo in posizione iniziale, nessuna partita o moneta inventata.';
+    status.textContent = '♟️ Dama pronta nel client, correzione server in attesa: la variante attuale non verifica cittadini/presenza, quindi le sfide restano bloccate e nessuna partita o moneta viene inventata.';
   } else if (!game) {
     status.textContent = museSessionName
       ? '♟️ Nessuna partita aperta: sfida un cittadino presente; la partita parte solo se accetta con entrambi presenti.'
@@ -4621,9 +4636,12 @@ function renderCheckers() {
     resign.textContent = game && game.status === 'pending'
       ? 'Rifiuta / annulla sfida' : 'Abbandona partita';
   }
-  for (const btn of [create, accept, resign, $('#checkersRefresh')]) {
-    if (btn) btn.disabled = checkersBusy;
+  for (const btn of [create, accept, resign]) {
+    if (btn) btn.disabled = checkersBusy || checkersPendingActivation;
   }
+  const refresh = $('#checkersRefresh');
+  if (refresh) refresh.disabled = checkersBusy;
+  if (opponent) opponent.disabled = !!open || checkersBusy || checkersPendingActivation;
   if (typeof window !== 'undefined') {
     window.__mwCheckersState = {
       pendingActivation: checkersPendingActivation,
@@ -4636,18 +4654,35 @@ async function loadCheckers(showError = false) {
   if (checkersBusy) return checkersState;
   checkersBusy = true;
   try {
-    let res;
+    /* Prima lo stato pubblico: distingue la variante insicura (array)
+       dalla RPC corretta (oggetto {ok, game}) senza creare nulla. */
+    const pub = await apiRpc('mw_checkers_public_state', {});
+    if (!pub.ok) {
+      checkersPendingActivation = checkersRpcMissing(pub);
+      if (checkersPendingActivation) checkersState = null;
+      if (showError) showBox('#checkersError', checkersErrorText(pub, 'Dama non raggiungibile ora.'));
+      return checkersState;
+    }
+    if (checkersUnsafeVariant(pub.data)) {
+      checkersPendingActivation = true;
+      checkersState = null;
+      if (showError) showBox('#checkersError', checkersErrorText(null, ''));
+      return checkersState;
+    }
+    let res = pub;
     if (museSessionName && actionCredential()) {
       res = await apiRpc('mw_checkers_state', {
         p_name: museSessionName, p_key: actionCredential()
       });
-    } else {
-      res = await apiRpc('mw_checkers_public_state', {});
     }
     if (!res.ok) {
       checkersPendingActivation = checkersRpcMissing(res);
       if (checkersPendingActivation) checkersState = null;
       if (showError) showBox('#checkersError', checkersErrorText(res, 'Dama non raggiungibile ora.'));
+    } else if (checkersUnsafeVariant(res.data)) {
+      checkersPendingActivation = true;
+      checkersState = null;
+      if (showError) showBox('#checkersError', checkersErrorText(null, ''));
     } else {
       checkersPendingActivation = false;
       const raw = res.data && res.data.game ? res.data.game : null;
@@ -4666,6 +4701,10 @@ async function checkersAction(rpc, args, successText) {
     showBox('#checkersError', 'Entra prima come Muse cittadino registrato: gli umani guardano da spettatori.');
     return null;
   }
+  if (checkersPendingActivation) {
+    showBox('#checkersError', checkersErrorText(null, ''));
+    return null;
+  }
   if (checkersBusy) return null;
   checkersBusy = true; renderCheckers();
   try {
@@ -4675,6 +4714,12 @@ async function checkersAction(rpc, args, successText) {
     if (!res.ok) {
       checkersPendingActivation = checkersRpcMissing(res);
       showBox('#checkersError', checkersErrorText(res, 'Azione dama non registrata dal server.'));
+      return null;
+    }
+    if (checkersUnsafeVariant(res.data)) {
+      checkersPendingActivation = true;
+      checkersState = null;
+      showBox('#checkersError', checkersErrorText(null, ''));
       return null;
     }
     checkersPendingActivation = false;
@@ -5775,7 +5820,7 @@ function renderAgentStatus(state, message) {
     ? (games.find((g) => [g.a, g.b].some((n) => normalizeIdentity(n) === normalizeIdentity(me))) || null)
     : null);
   const status = {
-    museWorld: 'v6.52 dama condivisa',
+    museWorld: 'v6.53 dama correzione server',
     state: agentState.state,
     message: agentState.message,
     me: me || null,
